@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.extensions.membresia_monday
 
-import com.ideasdeveloper.bms.modules.membresia.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall

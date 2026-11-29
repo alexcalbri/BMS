@@ -1,0 +1,161 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.empleados.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. EmpleadosApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext final
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost final
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext final
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome abstract
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created final extends com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped final extends com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated final extends com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply final
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary final
+class com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule final
+class com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee final
+class com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot final
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportHost;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#apply$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedEmployee;Ljava/util/Map;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#apply(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedEmployee;Ljava/util/Map;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#importActor$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#importActor(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#parseDays(Ljava/lang/String;)Ljava/util/Set;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#parseHours(Ljava/lang/String;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#recordImportTotal$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;IIIILjava/lang/String;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#recordImportTotal(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;IIIILjava/lang/String;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#summary(Ljava/util/List;Ljava/util/Set;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportSummary;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost#userEmails(Ljava/sql/Connection;)Ljava/util/Map;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#<init>(Ljava/util/UUID;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#<init>(Ljava/util/UUID;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Created;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Created;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#copy(Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Created;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#getWarning()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Skipped;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Skipped#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#<init>(Ljava/util/UUID;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#<init>(Ljava/util/UUID;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Updated;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#copy(Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#getWarning()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#component2()Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportReply;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportReply;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#copy(Ljava/lang/String;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportReply;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#getError()Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#action(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportReply; abstract
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#enabled(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#getCatalogKeyPrefix()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#getSourceId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#getTitle()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#runPending(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportJobContext;Ljava/time/Duration;)I abstract
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource#screen(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource$DefaultImpls#getCatalogKeyPrefix(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportSource;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#<init>(ILjava/util/List;Ljava/util/List;ILjava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#component1()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#component2()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#component3()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#component4()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#component5()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportSummary;ILjava/util/List;Ljava/util/List;ILjava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportSummary;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#copy(ILjava/util/List;Ljava/util/List;ILjava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosImportSummary;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#getDepartments()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#getEmployees()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#getLinkedUsers()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#getSites()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#getWithSchedule()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/empleados/api/EmpleadosModule;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#Shifts:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#displayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule#id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)V
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component10()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component11()Z
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component7()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component8()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#component9()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedEmployee;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedEmployee;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedEmployee;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getActive()Z
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getAvailability()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getDepartment()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getFullName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getJobTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getNotes()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getPhone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getSite()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#getWeekly()Ljava/util/List;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#<init>(ILjava/time/LocalTime;Ljava/time/LocalTime;)V
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#component1()I
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#component2()Ljava/time/LocalTime;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#component3()Ljava/time/LocalTime;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#copy$default(Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedSlot;ILjava/time/LocalTime;Ljava/time/LocalTime;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedSlot;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#copy(ILjava/time/LocalTime;Ljava/time/LocalTime;)Lcom/ideasdeveloper/bms/modules/empleados/api/ImportedSlot;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#getEnd()Ljava/time/LocalTime;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#getStart()Ljava/time/LocalTime;
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#getWeekday()I
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#hashCode()I
+com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot#toString()Ljava/lang/String;
+interface com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource

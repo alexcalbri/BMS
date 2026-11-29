@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.empleados_monday
 
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportSummary
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosScheduleText
-import com.ideasdeveloper.bms.modules.empleados.ImportedEmployee
-import com.ideasdeveloper.bms.modules.empleados.ImportedSlot
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary
+import com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee
+import com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot
 import com.ideasdeveloper.bms.server.i18n.msg
 import java.text.Normalizer
 import java.time.LocalTime
@@ -157,8 +157,8 @@ object EmpleadosMondayMapping {
         var weekly: List<ImportedSlot> = emptyList()
         var problem = ""
         if (daysText.isNotEmpty() || hoursText.isNotEmpty()) {
-            val days = if (daysText.isEmpty()) null else EmpleadosScheduleText.parseDays(daysText)
-            val hours = if (hoursText.isEmpty()) null else EmpleadosScheduleText.parseHours(hoursText)
+            val days = if (daysText.isEmpty()) null else EmpleadosImportHost.parseDays(daysText)
+            val hours = if (hoursText.isEmpty()) null else EmpleadosImportHost.parseHours(hoursText)
             if (days != null && hours != null && days.isNotEmpty()) {
                 weekly = days.sorted().map { ImportedSlot(it, hours.first, hours.second) }
             } else {

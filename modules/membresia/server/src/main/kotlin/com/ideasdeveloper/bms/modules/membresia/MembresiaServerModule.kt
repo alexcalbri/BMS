@@ -11,6 +11,7 @@ import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
 import com.ideasdeveloper.bms.server.modules.SettingsTable
 import com.ideasdeveloper.bms.ui.ModuleUiEntry
 import io.ktor.server.routing.Route
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
 
 object MembresiaServerModule : ServerModule {
     override val migrationPaths = listOf(
@@ -47,7 +48,7 @@ object MembresiaServerModule : ServerModule {
             ModulePermissionDefinition(MembresiaModule.Import, "Importar datos", "Permite ver y usar la pantalla Importar para traer miembros, membresías y visitas desde otra herramienta."),
         ),
         ui = ModuleUiEntry(type = "native", entry = MembresiaModule.UiRoute, home = "recepcion"),
-        minCoreVersion = "0.13.1",
+        minCoreVersion = "0.17.0",
         supportsExtensions = true,
         extensionPermissions = listOf(MembresiaModule.ImportWrite),
     )

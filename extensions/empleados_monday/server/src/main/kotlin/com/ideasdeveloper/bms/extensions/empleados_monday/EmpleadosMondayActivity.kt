@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.extensions.empleados_monday
 
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosModule
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange

@@ -22,20 +22,22 @@ import com.ideasdeveloper.bms.server.auth.application.AccountException
 import com.ideasdeveloper.bms.server.auth.application.AccountPasswords
 import com.ideasdeveloper.bms.server.auth.application.AccountService
 import com.ideasdeveloper.bms.server.company.api.companyRoutes
-import com.ideasdeveloper.bms.server.company.api.StorageAdmin
-import com.ideasdeveloper.bms.server.company.api.storageRoutes
+import com.ideasdeveloper.bms.server.storage.StorageAdmin
+import com.ideasdeveloper.bms.server.storage.storageRoutes
 import com.ideasdeveloper.bms.server.company.application.CompanyProvisioningException
 import com.ideasdeveloper.bms.server.company.application.CompanyProvisioningConfig
 import com.ideasdeveloper.bms.server.company.application.CompanyProvisioningService
 import com.ideasdeveloper.bms.server.company.application.CompanySelfService
-import com.ideasdeveloper.bms.server.company.application.CoreUpdateService
-import com.ideasdeveloper.bms.server.company.application.JdbcCoreUpdateStore
-import com.ideasdeveloper.bms.server.company.application.ServerMcpTools
-import com.ideasdeveloper.bms.server.company.application.ServerOwnerAuthorizer
+import com.ideasdeveloper.bms.server.platform.coreupdate.CoreUpdateService
+import com.ideasdeveloper.bms.server.platform.coreupdate.JdbcCoreUpdateStore
+import com.ideasdeveloper.bms.server.platform.mcp.ServerMcpTools
+import com.ideasdeveloper.bms.server.admins.ServerOwnerAuthorizer
 import com.ideasdeveloper.bms.server.infrastructure.database.DatabaseFactory
+import com.ideasdeveloper.bms.server.http.ClientAddresses
+import com.ideasdeveloper.bms.server.http.PublicOrigin
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.PackageInstallQueue
-import com.ideasdeveloper.bms.server.modules.CompanyFiles
+import com.ideasdeveloper.bms.server.storage.CompanyFiles
 import com.ideasdeveloper.bms.server.modules.ModuleDefinition
 import com.ideasdeveloper.bms.server.modules.CustomerReferenceSource
 import com.ideasdeveloper.bms.server.modules.ModuleJobScheduler
@@ -48,7 +50,7 @@ import com.ideasdeveloper.bms.server.modules.RemoteModuleCatalog
 import com.ideasdeveloper.bms.server.modules.ServerMcpModuleId
 import com.ideasdeveloper.bms.server.modules.ServerModule
 import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import com.ideasdeveloper.bms.server.modules.moduleRoutes
 import com.ideasdeveloper.bms.server.extensions.ExtensionActors
 import com.ideasdeveloper.bms.server.extensions.ExtensionActorLookup
@@ -69,7 +71,7 @@ import com.ideasdeveloper.bms.server.extensions.ExtensionStorage
 import com.ideasdeveloper.bms.server.extensions.extensionRoutes
 import com.ideasdeveloper.bms.server.security.MasterKeySecretBox
 import com.ideasdeveloper.bms.server.security.SecretBox
-import com.ideasdeveloper.bms.server.modules.notificationRoutes
+import com.ideasdeveloper.bms.server.notifications.notificationRoutes
 import com.ideasdeveloper.bms.server.i18n.installI18n
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.*
@@ -97,61 +99,7 @@ fun main(args: Array<String>) {
 fun Application.module() {
     // Language of every request (Accept-Language, then the user's stored language) and the Core catalog.
     installI18n()
-    install(ContentNegotiation) {
-        json(kotlinx.serialization.json.Json { encodeDefaults = true; ignoreUnknownKeys = true })
-    }
-    // Every body is limited unless the route is an upload that limits itself (B10, UploadRoutes).
-    install(RequestBodyLimit) {
-        defaultBytes = environment.config.propertyOrNull("http.maxRequestBodyBytes")?.getString()?.trim()?.toLongOrNull()
-            ?.takeIf { it > 0 } ?: DefaultRequestBodyBytes
-    }
-    install(RateLimit) {
-        register(RateLimitName("login")) {
-            rateLimiter(
-                limit = 5,
-                refillPeriod = 60.seconds,
-            )
-
-            requestKey { call -> com.ideasdeveloper.bms.server.auth.application.ClientAddresses.group(clientAddress(call)) }
-        }
-        register(RateLimitName("admin")) {
-            rateLimiter(
-                limit = 60,
-                refillPeriod = 60.seconds,
-            )
-
-            // Siempre por IP: una clave derivada de la cabecera Authorization se evade rotando el
-            // token (basta con enviar uno distinto en cada peticion) y haria crecer el mapa sin tope.
-            requestKey { call -> com.ideasdeveloper.bms.server.auth.application.ClientAddresses.group(clientAddress(call)) }
-        }
-        // Lecturas del Core (/version, /modules, /notifications): por IP, holgado para el uso normal
-        // de la app pero evita inundaciones que abririan una conexion a la base de datos cada una.
-        register(RateLimitName("public")) {
-            rateLimiter(
-                limit = 300,
-                refillPeriod = 60.seconds,
-            )
-            requestKey { call -> com.ideasdeveloper.bms.server.auth.application.ClientAddresses.group(clientAddress(call)) }
-        }
-        // Reads of the activity logs (/companies/me/activity*, /server/activity*): each one reads one or
-        // every company database, so per client IP and tighter than the other admin routes.
-        register(RateLimitName(com.ideasdeveloper.bms.server.activity.ActivityRateLimit)) {
-            rateLimiter(
-                limit = 30,
-                refillPeriod = 60.seconds,
-            )
-            requestKey { call -> com.ideasdeveloper.bms.server.auth.application.ClientAddresses.group(clientAddress(call)) }
-        }
-        // Routes of extensions, including public webhooks (Meta, WordPress): per client IP, generous
-        // enough for webhook bursts, but it stops floods that would open a database connection each.
-        register(RateLimitName("extensions")) {
-            rateLimiter(
-                limit = 300,
-                refillPeriod = 60.seconds,
-            )
-            requestKey { call -> com.ideasdeveloper.bms.server.auth.application.ClientAddresses.group(clientAddress(call)) }
-        }
-    }
+    installHttpPlugins()
     DatabaseFactory.init(environment.config)
     // Read the package signing keys now: a rejected keys folder is logged as an error at startup, not at the first install.
     log.info("Package signing keys configured: {}", com.ideasdeveloper.bms.server.extensions.packages.BMSPublicKeys.installed)
@@ -163,21 +111,24 @@ fun Application.module() {
     // Every write is limited by the company's quota, a free-disk floor and a cap on uploads in progress (STORAGE_QUOTA.md).
     val companyFilesRoot = Path.of(environment.config.propertyOrNull("company.filesRoot")?.getString() ?: "build/company-files")
     val companyBackupsRoot = Path.of(environment.config.propertyOrNull("company.backupsRoot")?.getString() ?: "build/company-backups")
-    val storageQuotas = com.ideasdeveloper.bms.server.modules.StorageQuotas(DatabaseFactory.getDataSource())
-    val storageGuard = com.ideasdeveloper.bms.server.modules.StorageGuard(
+    val storageQuotas = com.ideasdeveloper.bms.server.storage.StorageQuotas(DatabaseFactory.getDataSource())
+    val storageGuard = com.ideasdeveloper.bms.server.storage.StorageGuard(
         root = companyFilesRoot,
         quotaFor = storageQuotas::effectiveQuotaBytes,
         minFreeBytes = environment.config.propertyOrNull("company.minFreeDiskBytes")?.getString()?.trim()?.toLongOrNull()
-            ?.coerceAtLeast(0) ?: com.ideasdeveloper.bms.server.modules.StorageGuard.DefaultMinFreeBytes,
+            ?.coerceAtLeast(0) ?: com.ideasdeveloper.bms.server.storage.StorageGuard.DefaultMinFreeBytes,
         maxConcurrentUploads = environment.config.propertyOrNull("company.maxConcurrentUploads")?.getString()?.trim()?.toIntOrNull()
-            ?.coerceAtLeast(1) ?: com.ideasdeveloper.bms.server.modules.StorageGuard.DefaultMaxConcurrentUploads,
+            ?.coerceAtLeast(1) ?: com.ideasdeveloper.bms.server.storage.StorageGuard.DefaultMaxConcurrentUploads,
         // The company's backups count in its quota too.
         extraRoots = listOf(companyBackupsRoot),
     )
     val companyFiles = CompanyFiles.local(companyFilesRoot, storageGuard)
     val classpathModules = loadServerModules()
     val packageRequirements = mutableMapOf<String, ModuleRequirements>()
-    val packagedModules = loadPackagedModules(DatabaseFactory.getDataSource(), classpathModules.map { it.definition.id }.toSet(), packageRequirements, modulePackagesRoot)
+    // What is known about packages that no longer link with this Core (shown in the server panel).
+    val packageHealth = com.ideasdeveloper.bms.server.platform.health.PackageHealth()
+    com.ideasdeveloper.bms.server.extensions.ExtensionProblems.receiveInto(packageHealth)
+    val packagedModules = loadPackagedModules(DatabaseFactory.getDataSource(), classpathModules.map { it.definition.id }.toSet(), packageRequirements, modulePackagesRoot, packageHealth)
     val serverModules = (classpathModules + packagedModules).sortedBy { it.definition.id }
     val installedServerModules = loadInstalledServerModuleDefinitions(DatabaseFactory.getDataSource(), serverModules)
     val moduleRegistry = ModuleRegistry(
@@ -185,6 +136,7 @@ fun Application.module() {
         installedModuleIds = installedServerModules.map { it.id }.toSet(),
         packagedModuleIds = packagedModules.map { it.definition.id }.toSet(),
         packageRequirements = packageRequirements,
+        health = packageHealth,
     ).also { registry ->
         installedServerModules.forEach { definition ->
             registry.registerInstalled(definition)
@@ -218,19 +170,21 @@ fun Application.module() {
     val provisioningConfig = companyProvisioningConfig()
     // Set below; the integrity service notifies the server owners through it (their notifications in the workspace).
     lateinit var moduleAccessRef: ModuleAccessService
+    // A connection to a company database as the runtime role, not pooled (full reads of a log, backfills).
+    val tenantConnect: (String) -> java.sql.Connection? = { databaseName ->
+        loginDatabases.tenantConfig(databaseName)?.let { tenant ->
+            org.postgresql.ds.PGSimpleDataSource().apply {
+                setURL(tenant.jdbcUrl)
+                user = tenant.user
+                password = tenant.password
+            }.connection
+        }
+    }
     // Tamper evidence of the company activity logs (ACTIVITY_LOG.md §9): verification, anchors, hourly job.
     val activityIntegrity = com.ideasdeveloper.bms.server.activity.ActivityIntegrityService(
         central = DatabaseFactory.getDataSource(),
         // Not pooled: a full check reads a whole log and must not hold one of the requests' few connections.
-        connect = { databaseName ->
-            loginDatabases.tenantConfig(databaseName)?.let { tenant ->
-                org.postgresql.ds.PGSimpleDataSource().apply {
-                    setURL(tenant.jdbcUrl)
-                    user = tenant.user
-                    password = tenant.password
-                }.connection
-            }
-        },
+        connect = tenantConnect,
         notifyOwners = { title, text -> notifyServerOwners(DatabaseFactory.getDataSource(), moduleAccessRef, title, text) },
     )
     com.ideasdeveloper.bms.server.activity.CoreActivity.integrityAlarm = activityIntegrity::alarm
@@ -337,7 +291,7 @@ fun Application.module() {
                     }
                 }?.let { moduleAccessService.tenantConnectionForDatabase(it) }
             }
-            tenant?.use { moduleAccessService.notifications.notify(it, com.ideasdeveloper.bms.server.modules.NewNotification(userId, com.ideasdeveloper.bms.server.activity.CoreModuleId, title, text)) }
+            tenant?.use { moduleAccessService.notifications.notify(it, com.ideasdeveloper.bms.server.notifications.NewNotification(userId, com.ideasdeveloper.bms.server.activity.CoreModuleId, title, text)) }
     }
     val emailRecovery = com.ideasdeveloper.bms.server.auth.twofactor.TwoFactorEmailRecovery(
         central = DatabaseFactory.getDataSource(),
@@ -377,6 +331,7 @@ fun Application.module() {
             validator = ExtensionManifestValidator(
                 installedModuleVersion = { id -> moduleRegistry.definition(id)?.version },
                 modulePermissions = { id -> moduleRegistry.availableDefinition(id)?.extensionPermissions.orEmpty() },
+                moduleBaseline = { id -> moduleRegistry.extensionApiSince(id) },
             ),
             verifier = ExtensionSignatureVerifier(),
             authorizations = unsignedAuthorizations,
@@ -384,6 +339,7 @@ fun Application.module() {
             githubToken = githubToken,
         ),
         authorizations = unsignedAuthorizations,
+        health = packageHealth,
         requestRestart = ::restartToLoadModules,
         // The services pass the login of who acted (owner or administrator); the audit names that user.
         // A blank login is the system (a queued install dropped while nobody acted).
@@ -398,10 +354,27 @@ fun Application.module() {
     )
     val packageExtensions = extensionPackages.loadInstalled(
         moduleClassLoader = { id -> moduleRegistry.module(id)?.javaClass?.classLoader },
+        health = packageHealth,
     )
     val extensionRegistry = ExtensionRegistry.of(serverModules, packageExtensions)
     extensionRegistryForReferences = extensionRegistry
     serverModules.forEach { module -> module.linkExtensions(extensionRegistry.forModule(module.definition.id)) }
+    // The names the log's actors have (declared by the packages, never fewer than before), before routes and jobs open.
+    reserveActivityActorNames(
+        central = DatabaseFactory.getDataSource(),
+        modules = serverModules,
+        extensions = extensionRegistry.all,
+        companyDatabases = { activityIntegrity.companies().map { it.databaseName } },
+        connect = tenantConnect,
+        afterMigrations = { migrationsDone.await() },
+    )
+    // package-health.json for the smoke check of update.sh (C0.12): written now, again after the schemas check and when it changes.
+    val packageHealthProbe = com.ideasdeveloper.bms.server.platform.health.PackageHealthProbe(
+        file = modulePackagesRoot.resolve(com.ideasdeveloper.bms.server.platform.health.PackageHealthProbe.FileName),
+        core = BMSVersion,
+        source = com.ideasdeveloper.bms.server.platform.health.PackageHealthProbe.snapshotOf(moduleRegistry, { extensionRegistry }, packageHealth),
+    )
+    packageHealthProbe.start()
     extensionService = ExtensionService(
         connections = extensionConnections,
         storage = extensionStorage,
@@ -450,6 +423,7 @@ fun Application.module() {
             log.error("Extension schemas were not checked at startup", failure)
         } finally {
             extensionsReady.countDown()
+            packageHealthProbe.schemasChecked()
         }
     }, "extension-compatibility").apply { isDaemon = true }.start()
     // Every hour: suspended extensions (and companies that could not be read) are retried.
@@ -543,7 +517,7 @@ fun Application.module() {
         serverConfig = com.ideasdeveloper.bms.server.assistant.AssistantServerConfig(DatabaseFactory.getDataSource(), secretBox),
         secrets = secretBox,
         models = assistantModels,
-        serverHosts = setOfNotNull(configuredPublicBase()?.let { runCatching { java.net.URI(it).host?.lowercase() }.getOrNull() }),
+        serverHosts = setOfNotNull(PublicOrigin.configured()?.let { runCatching { java.net.URI(it).host?.lowercase() }.getOrNull() }),
         // The server owner and the administrators use it in the server workspace and in switcher sessions (Core 0.14.1).
         serverActors = serverActors,
         liveServerActor = { userId -> ServerOwnerAuthorizer.liveActor(loginDatabases.admins, DatabaseFactory.getDataSource(), userId) },
@@ -712,325 +686,4 @@ fun Application.module() {
             extensionRegistry.installRoutes(this, moduleAccessService, extensionStorage)
         }
     }
-}
-
-/**
- * A notification to every active server owner, in the server workspace (where their bell reads them); nothing when the
- * workspace does not exist yet. Used for integrity failures of the activity logs.
- */
-private fun notifyServerOwners(central: DataSource, access: ModuleAccessService, title: String, text: String) {
-    val (workspace, owners) = central.connection.use { connection ->
-        val database = connection.prepareStatement("SELECT database_name FROM companies WHERE is_server_workspace").use { query ->
-            query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
-        }
-        val ids = connection.prepareStatement(
-            "SELECT owners.user_id FROM server_owners owners JOIN application_users users ON users.id = owners.user_id WHERE users.is_active"
-        ).use { query -> query.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getObject(1, java.util.UUID::class.java)) } } }
-        database to ids
-    }
-    if (workspace == null || owners.isEmpty()) return
-    access.tenantConnectionForDatabase(workspace)?.use { tenant ->
-        owners.forEach { owner ->
-            access.notifications.notify(tenant, com.ideasdeveloper.bms.server.modules.NewNotification(owner, com.ideasdeveloper.bms.server.activity.CoreModuleId, title, text))
-        }
-    }
-}
-
-// Public origin for links in emails (review item 4): BMS_PUBLIC_BASE_URL when set; otherwise the request's Host only
-// when [knownHost] says it is a domain of this server (never X-Forwarded-Host). Null: build no link.
-internal fun publicBase(call: ApplicationCall, knownHost: (String) -> Boolean): String? {
-    configuredPublicBase()?.let { return it }
-    val proxied = call.request.local.remoteAddress.let { it == "127.0.0.1" || it == "::1" || it == "0:0:0:0:0:0:0:1" }
-    val scheme = (if (proxied) call.request.headers["X-Forwarded-Proto"]?.substringBefore(',')?.trim() else null)
-        ?.takeIf { it == "https" || it == "http" } ?: call.request.local.scheme
-    val host = call.request.headers["Host"]?.trim()?.lowercase()
-        ?.takeIf { it.isNotEmpty() && it.length <= 255 && Regex("[a-z0-9.-]+(:[0-9]{1,5})?").matches(it) } ?: return null
-    return if (knownHost(host.substringBefore(':'))) "$scheme://$host" else null
-}
-
-/** CORE_UPDATE_REQUIRE_APPROVED_COMMIT: on unless it says false (review item 7). */
-internal fun coreUpdateRequiresApprovedCommit(value: String?): Boolean = value?.trim()?.equals("false", ignoreCase = true) != true
-
-internal fun configuredPublicBase(): String? =
-    System.getenv("BMS_PUBLIC_BASE_URL")?.trim()?.trimEnd('/')?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-
-// IP del cliente; detras del proxy local se toma X-Real-IP.
-internal fun clientAddress(call: ApplicationCall): String {
-    val remoteAddress = call.request.local.remoteAddress
-    // Solo se confia en X-Real-IP cuando la peticion llega del proxy local (IPv4 o IPv6).
-    val fromLocalProxy = remoteAddress == "127.0.0.1" || remoteAddress == "::1" || remoteAddress == "0:0:0:0:0:0:0:1"
-    if (!fromLocalProxy) return remoteAddress
-    // Tope de longitud y solo caracteres de una IP: la cabecera es del cliente y es clave del limitador.
-    return call.request.headers["X-Real-IP"]
-        ?.trim()
-        ?.take(64)
-        ?.takeIf { it.isNotEmpty() && it.all { char -> char.isLetterOrDigit() || char == '.' || char == ':' } }
-        ?: remoteAddress
-}
-
-// Valor en memoria con expiracion: evita recalcular (y repetir peticiones salientes) en cada llamada.
-// Un fallo tambien se guarda, con un TTL corto, para no reintentar la carga en cada peticion.
-private class ExpiringCache<T : Any>(private val ttlMillis: Long, private val failureTtlMillis: Long) {
-    private val mutex = kotlinx.coroutines.sync.Mutex()
-    private var value: T? = null
-    private var failure: Throwable? = null
-    private var expiresAt = 0L
-
-    suspend fun get(load: () -> T): T = mutex.withLock {
-        val now = System.currentTimeMillis()
-        if (now < expiresAt) {
-            value?.let { return@withLock it }
-            failure?.let { throw it }
-        }
-        try {
-            // La carga hace HTTP bloqueante: fuera de los hilos del dispatcher de peticiones.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { load() }.also {
-                value = it
-                failure = null
-                expiresAt = now + ttlMillis
-            }
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            value = null
-            failure = error
-            expiresAt = now + failureTtlMillis
-            throw error
-        }
-    }
-}
-
-private suspend fun <T> withContextIO(block: () -> T): T = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { block() }
-
-private val versionCache = ExpiringCache<VersionResponse>(ttlMillis = 5 * 60_000L, failureTtlMillis = 45_000L)
-
-private fun versionResponse(
-    catalogUrl: String,
-    central: DataSource,
-    remoteModuleCatalog: RemoteModuleCatalog,
-    defaultModuleCatalogUrl: String,
-): VersionResponse {
-    val remote = VersionCatalogClient.fetch(catalogUrl)
-    return VersionResponse(
-        latestCoreVersion = remote?.latestCoreVersion,
-        latestAppVersion = remote?.latestAppVersion,
-        moduleUpdates = moduleUpdates(central, remoteModuleCatalog, defaultModuleCatalogUrl),
-    )
-}
-
-private fun moduleUpdates(
-    central: DataSource,
-    remoteModuleCatalog: RemoteModuleCatalog,
-    defaultModuleCatalogUrl: String,
-): List<ModuleVersionUpdate> {
-    val installed = installedModuleVersions(central)
-    if (installed.isEmpty()) return emptyList()
-    val latestById = remoteModuleCatalog.modules(moduleCatalogUrl(central, defaultModuleCatalogUrl))
-        .associateBy { it.definition.id }
-    return installed.mapNotNull { installedModule ->
-        val latest = latestById[installedModule.moduleId]?.definition ?: return@mapNotNull null
-        latest.version
-            .takeIf { it.isNotBlank() && it != installedModule.version }
-            ?.let {
-                ModuleVersionUpdate(
-                    moduleId = installedModule.moduleId,
-                    displayName = latest.displayName,
-                    currentVersion = installedModule.version,
-                    latestVersion = it,
-                )
-            }
-    }.sortedBy { it.moduleId }
-}
-
-private fun installedModuleVersions(central: DataSource): List<InstalledModuleVersion> =
-    try {
-        central.connection.use { connection ->
-            connection.prepareStatement(
-                "SELECT module_id, display_name, version FROM server_modules ORDER BY module_id"
-            ).use { query ->
-                query.executeQuery().use { rows ->
-                    buildList {
-                        while (rows.next()) {
-                            add(
-                                InstalledModuleVersion(
-                                    moduleId = rows.getString("module_id"),
-                                    displayName = rows.getString("display_name"),
-                                    version = rows.getString("version"),
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    } catch (_: SQLException) {
-        emptyList()
-    }
-
-private fun moduleCatalogUrl(central: DataSource, defaultModuleCatalogUrl: String): String =
-    try {
-        central.connection.use { connection ->
-            connection.prepareStatement("SELECT setting_value FROM server_settings WHERE setting_key = ?").use { query ->
-                query.setString(1, "module.catalog.url")
-                query.executeQuery().use { rows ->
-                    if (rows.next()) rows.getString(1) else defaultModuleCatalogUrl
-                }
-            }
-        }
-    } catch (_: SQLException) {
-        defaultModuleCatalogUrl
-    }.trim()
-
-private data class InstalledModuleVersion(
-    val moduleId: String,
-    val displayName: String,
-    val version: String,
-)
-
-private fun loadServerModules() =
-    ServiceLoader.load(ServerModuleProvider::class.java)
-        .map { it.create() }
-        .sortedBy { it.definition.id }
-
-/**
- * Loads the packages built on this server for installed optional modules. A package that fails to
- * load (for example after a core update that broke it) is skipped so the server still starts.
- */
-private fun loadPackagedModules(
-    central: DataSource,
-    classpathModuleIds: Set<String>,
-    requirements: MutableMap<String, ModuleRequirements>,
-    packagesRoot: Path,
-): List<ServerModule> {
-    val log = LoggerFactory.getLogger("ModulePackages")
-    val packages = try {
-        central.connection.use { connection ->
-            connection.prepareStatement(
-                "SELECT module_id, installed_package_path, package_sha256 FROM server_modules WHERE installed_package_path LIKE '%.jar'"
-            ).use { query ->
-                query.executeQuery().use { rows ->
-                    buildList { while (rows.next()) add(Triple(rows.getString("module_id"), rows.getString("installed_package_path"), rows.getString("package_sha256"))) }
-                }
-            }
-        }
-    } catch (_: SQLException) {
-        emptyList()
-    }
-    return packages.flatMap { (moduleId, path, sha256) ->
-        // B8: only a jar inside the modules folder whose hash is the one recorded at install (ModuleJarIntegrity).
-        val checked = if (moduleId in classpathModuleIds || !Files.isRegularFile(Path.of(path))) null
-            else com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.check(moduleId, path, sha256, packagesRoot) { actual ->
-                com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.recordFirst(central, moduleId, actual)
-            }
-        val jar = when (checked) {
-            is com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.Result.Verified -> checked.jar
-            is com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.Result.Recorded -> checked.jar
-            else -> Path.of(path)
-        }
-        when {
-            // A module compiled into this server (base module or :server:run) wins over a package.
-            moduleId in classpathModuleIds -> emptyList()
-            !Files.isRegularFile(jar) -> {
-                log.error("Package of module {} not found at {}; reinstall the module.", moduleId, jar)
-                emptyList()
-            }
-            checked is com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.Result.Refused -> {
-                log.error("Package of module {} was NOT loaded: {}. Reinstall the module.", moduleId, checked.reason)
-                emptyList()
-            }
-            else -> try {
-                ModulePackageLoader.load(jar).filter { it.definition.id == moduleId }
-                    .also { loaded -> if (loaded.isNotEmpty()) requirements[moduleId] = ModulePackageLoader.readRequirements(jar, moduleId) }
-            } catch (failure: Throwable) {
-                log.error("Package of module {} could not be loaded; reinstall it for this server version.", moduleId, failure)
-                emptyList()
-            }
-        }
-    }
-}
-
-// systemd (Restart=on-failure) starts the server again within seconds and the new package loads.
-// Jar of an optional module built on this server, which extension packages compile against; null for base modules.
-private fun installedModuleJar(central: DataSource, moduleId: String, packagesRoot: Path): Path? = try {
-    central.connection.use { connection ->
-        connection.prepareStatement("SELECT installed_package_path, package_sha256 FROM server_modules WHERE module_id = ? AND installed_package_path LIKE '%.jar'").use { query ->
-            query.setString(1, moduleId)
-            query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getString(2) else null }
-        }
-    }?.let { (path, sha256) ->
-        // The same check as loading it (B8): extensions compile against a verified jar only.
-        when (val checked = com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.check(moduleId, path, sha256, packagesRoot) { false }) {
-            is com.ideasdeveloper.bms.server.modules.ModuleJarIntegrity.Result.Verified -> checked.jar
-            else -> null
-        }
-    }
-} catch (_: SQLException) {
-    null
-}
-
-private fun restartToLoadModules() {
-    Thread({
-        Thread.sleep(2_000)
-        LoggerFactory.getLogger("ModulePackages").info("Restarting to load the installed module package.")
-        exitProcess(RestartExitCode)
-    }, "module-restart").start()
-}
-
-private const val RestartExitCode = 3
-
-private fun loadInstalledServerModuleDefinitions(central: DataSource, modules: List<ServerModule>): List<ModuleDefinition> {
-    val lockedDefinitions = modules.filter { it.definition.locked }.map { it.definition }
-    return try {
-        central.connection.use { connection ->
-            connection.prepareStatement("SELECT module_id, display_name, description, version, locked FROM server_modules ORDER BY module_id").use { query ->
-                query.executeQuery().use { rows ->
-                    buildList {
-                        addAll(lockedDefinitions)
-                        while (rows.next()) {
-                            // Only modules whose code is loaded count as installed. Rows left by older
-                            // servers or by a package that no longer loads show as available to install.
-                            val moduleId = rows.getString("module_id")
-                            modules.firstOrNull { it.definition.id == moduleId }?.definition?.let(::add)
-                        }
-                    }.distinctBy { it.id }
-                }
-            }
-        }
-    } catch (_: SQLException) {
-        lockedDefinitions
-    }
-}
-
-private fun Application.serverMailSettings(): SmtpSettings? {
-    fun value(key: String) = environment.config.propertyOrNull("mail.$key")?.getString()?.trim().orEmpty()
-    return SmtpSettings(
-        host = value("host"),
-        port = value("port").toIntOrNull() ?: 587,
-        username = value("username"),
-        password = environment.config.propertyOrNull("mail.password")?.getString().orEmpty(),
-        from = value("from"),
-        security = value("security").ifBlank { "starttls" },
-        // SMTP del servidor (lo configura el dueno del servidor): se permite un relay local o interno,
-        // a diferencia del SMTP por empresa que valida el host contra redes privadas (anti-SSRF).
-        trusted = true,
-    ).takeIf { it.isUsable }
-}
-
-private fun Application.companyProvisioningConfig(): CompanyProvisioningConfig {
-    val databaseUrl = environment.config.property("database.url").getString()
-    val runtimeUser = environment.config.property("database.user").getString()
-    val runtimePassword = environment.config.property("database.password").getString()
-    return CompanyProvisioningConfig(
-        administrationJdbcUrl = environment.config.propertyOrNull("provisioning.administrationJdbcUrl")?.getString()
-            ?: databaseUrl,
-        runtimeUser = runtimeUser,
-        runtimePassword = runtimePassword,
-        tenantJdbcUrlPrefix = environment.config.propertyOrNull("provisioning.tenantJdbcUrlPrefix")?.getString()
-            ?: databaseUrl.substringBeforeLast('/') + "/",
-        migrationsRoot = environment.config.propertyOrNull("provisioning.migrationsRoot")?.getString()
-            ?: ".",
-        // Separate login for provisioning (DB_PROVISIONING_USER/PASSWORD, written by install.sh and update.sh).
-        provisioningUser = environment.config.propertyOrNull("provisioning.user")?.getString()?.trim()?.takeIf { it.isNotEmpty() },
-        provisioningPassword = environment.config.propertyOrNull("provisioning.password")?.getString(),
-    )
 }

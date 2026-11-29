@@ -33,6 +33,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
 
 object EventosServerModule : ServerModule {
     private val log = LoggerFactory.getLogger(EventosServerModule::class.java)
@@ -99,8 +101,8 @@ object EventosServerModule : ServerModule {
         id = EventosModule.id,
         displayName = EventosModule.displayName,
         description = "Eventos publicos con cupo, lista de espera, inscripciones, asistencia y precio de miembro, y eventos privados con contratante, monto acordado y abonos.",
-        version = "0.4.1",
-        minCoreVersion = "0.13.1",
+        version = "0.5.0",
+        minCoreVersion = "0.17.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(
@@ -121,7 +123,7 @@ object EventosServerModule : ServerModule {
             ModulePermissionDefinition(
                 EventosModule.Import,
                 "Importar datos",
-                "Permite importar eventos desde otros sistemas (por ejemplo Monday) con las extensiones de importacion instaladas.",
+                "Permite importar eventos desde otros sistemas con las extensiones de importacion instaladas.",
             ),
         ),
         supportsExtensions = true,

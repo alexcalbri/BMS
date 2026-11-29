@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext
+import com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerException
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
@@ -78,7 +80,7 @@ object HotspotScreens {
         sendingAvailable: Boolean,
         notice: UiNotice? = null,
         submittedValues: Map<String, String>? = null,
-        // Console and site pickers of the UniFi connection.
+        // Panels the network controller's last setup step asked to show after its cards (for example the pickers of its connection).
         pickers: List<UiNode> = emptyList(),
         // Network form as the user typed it, shown again when saving it failed.
         networkValues: Map<String, String>? = null,
@@ -91,7 +93,7 @@ object HotspotScreens {
             return frame(settings, permissions, screen, title, UiNotice(tr("No tienes permiso para ver esta seccion."), UiTone.Danger), emptyList())
         }
         val values = submittedValues ?: HotspotSettingsRepository.toFormValues(
-            settings, domainStatus, sendingAvailable, HotspotCrmPipeline.stageName(tenant, settings.crmStageId),
+            settings, domainStatus, sendingAvailable, HotspotCrmPipeline.stageName(tenant, settings.crmStageId), HotspotIntegrations.controller(tenant)?.id,
         )
         val body = customBody ?: when (screen) {
             "dashboard" -> dashboard(tenant, settings, permissions, domainActive)
@@ -356,8 +358,9 @@ object HotspotScreens {
                     children = listOf(UiStatus(tr("Elige el controlador de red (UniFi u otro) en Integraciones."), UiTone.Warning)),
                 )
             )
-            controller.id == HotspotIntegrations.NetworkUnifi -> listOf(unifiCard(settings, permissions, values)) + pickers
-            else -> emptyList()
+            else -> controller.settingsCards(
+                ControllerScreenContext(tenant, permissions.has(SettingsManage), values, HotspotModuleExtensions.hostFor(controller.id)), pickers,
+            )
         }
         val crmFields = listOf(
             UiField(
@@ -400,30 +403,6 @@ object HotspotScreens {
     }
 
     /**
-     * UniFi connection. Buscar consolas shows only while no console is saved; with a console but no
-     * site it offers to pick the site. Clearing the console ID and saving brings the search back.
-     */
-    private fun unifiCard(settings: HotspotSettings, permissions: ModulePermissions, values: Map<String, String>): UiNode {
-        val canManage = permissions.has(SettingsManage)
-        val consoleId = settings.unifiConsoleId?.takeIf { it.isNotBlank() }
-        val (hint, action) = when {
-            !canManage -> null to null
-            consoleId == null -> tr("Escribe la API key y pulsa Buscar consolas para elegir la consola y el sitio por su nombre.") to
-                UiButton(tr("Buscar consolas"), unifiStep("consoles"))
-            settings.unifiSiteId.isNullOrBlank() -> tr("Falta elegir el sitio de la consola.") to UiButton(tr("Elegir sitio"), unifiStep("console", consoleId))
-            else -> null to null
-        }
-        return UiCard(
-            title = tr("Conexion con UniFi"),
-            actions = listOfNotNull(action),
-            children = listOfNotNull(
-                hint?.let { UiText(it, UiTextStyle.Caption) },
-                settingsFormNode("settings", "unifi", unifiFields(), permissions, values),
-            ),
-        )
-    }
-
-    /**
      * WiFi networks and their access type. ?networkId=<id> opens a network in the form; saving and
      * deleting post to the settings route with ?network=save|delete&id=<id>. The SSID is picked from
      * the networks of the enabled controller; without one it is typed.
@@ -431,7 +410,7 @@ object HotspotScreens {
     private fun networks(
         tenant: Connection,
         settings: HotspotSettings,
-        controller: NetworkController?,
+        controller: LinkedController?,
         permissions: ModulePermissions,
         params: Map<String, String>,
         submitted: Map<String, String>?,
@@ -487,7 +466,7 @@ object HotspotScreens {
     // SSIDs read from the controller (null when they cannot be read) and why they could not be read.
     private data class ConsoleSsids(val ssids: List<String>?, val problem: String?)
 
-    private fun consoleSsids(settings: HotspotSettings, controller: NetworkController?): ConsoleSsids = when {
+    private fun consoleSsids(settings: HotspotSettings, controller: LinkedController?): ConsoleSsids = when {
         controller == null -> ConsoleSsids(null, null)
         !controller.isConfigured(settings) -> ConsoleSsids(null, tr("Configura {0} para elegir la red de la lista de la consola.", controller.name))
         else -> try {
@@ -497,7 +476,7 @@ object HotspotScreens {
         }
     }
 
-    private fun ssidField(options: List<String>?, controller: NetworkController?): UiField = if (options != null) {
+    private fun ssidField(options: List<String>?, controller: LinkedController?): UiField = if (options != null) {
         UiField("ssid", tr("Red WiFi (SSID)"), "dropdown", required = true, options = options,
             help = tr("Redes WiFi de la consola de {0}.", controller?.name.orEmpty()))
     } else {
@@ -565,67 +544,12 @@ object HotspotScreens {
         )
     }
 
-    // UniFi picker steps post the UniFi form so a typed API key survives the round trip.
-    fun unifiStep(step: String, id: String? = null) = UiRequest(
-        route = "$UiRoute/settings",
-        params = buildMap {
-            put("unifi", step)
-            if (id != null) put("id", id)
-        },
-        formId = "unifi",
-    )
-
-    fun consolePicker(consoles: List<ControllerOption>, selectedId: String?): UiNode = UiCard(
-        title = tr("Selecciona la consola"),
-        children = if (consoles.isEmpty()) {
-            listOf(UiText(tr("La API key no tiene acceso a ninguna consola."), UiTextStyle.Caption))
-        } else {
-            listOf(
-                UiGrid(
-                    minItemWidth = 260,
-                    children = consoles.map { console ->
-                        UiCard(
-                            title = console.name,
-                            children = listOfNotNull(
-                                UiText(console.detail.ifBlank { tr("Consola UniFi") }, UiTextStyle.Caption),
-                                UiText(console.id, UiTextStyle.Caption),
-                                if (console.id == selectedId) UiStatus(tr("Seleccionada"), UiTone.Success) else null,
-                                UiButton(tr("Usar esta consola"), unifiStep("console", console.id)),
-                            ),
-                        )
-                    },
-                ),
-            )
-        },
-    )
-
-    fun sitePicker(sites: List<ControllerOption>, selectedId: String?): UiNode = UiCard(
-        title = tr("Selecciona el sitio"),
-        children = if (sites.isEmpty()) {
-            listOf(UiText(tr("Esta consola no tiene sitios disponibles en la API de UniFi."), UiTextStyle.Caption))
-        } else {
-            listOf(
-                UiGrid(
-                    minItemWidth = 260,
-                    children = sites.map { site ->
-                        UiCard(
-                            title = site.name,
-                            children = listOfNotNull(
-                                site.detail.takeIf { it.isNotBlank() }?.let { UiText(it, UiTextStyle.Caption) },
-                                UiText(site.id, UiTextStyle.Caption),
-                                if (site.id == selectedId) UiStatus(tr("Seleccionado"), UiTone.Success) else null,
-                                UiButton(tr("Usar este sitio"), unifiStep("site", site.id)),
-                            ),
-                        )
-                    },
-                ),
-            )
-        },
-    )
-
     // A form of [screen] saved on its own; it only carries the values of its fields.
-    private fun settingsFormNode(screen: String, id: String, fields: List<UiField>, permissions: ModulePermissions, values: Map<String, String>): UiForm {
-        val canManage = permissions.has(SettingsManage)
+    private fun settingsFormNode(screen: String, id: String, fields: List<UiField>, permissions: ModulePermissions, values: Map<String, String>): UiForm =
+        settingsForm(screen, id, fields, permissions.has(SettingsManage), values)
+
+    // The same form for a network controller's own fields (see HotspotControllerHost.settingsForm).
+    internal fun settingsForm(screen: String, id: String, fields: List<UiField>, canManage: Boolean, values: Map<String, String>): UiForm {
         val keys = fields.map { it.key }.toSet()
         return UiForm(
             id = id,
@@ -667,13 +591,6 @@ object HotspotScreens {
         UiField("footerText", tr("Pie de pagina"), section = tr("Textos legales")),
         UiField("successUrl", tr("Abrir al conectarse (URLs)"), section = tr("Textos legales"), placeholder = "https://miempresa.com, https://promo.miempresa.com",
             help = tr("Una o varias direcciones separadas por coma. Al conectarse se abre una de ellas al azar.")),
-    )
-
-    // Only shown while UniFi is the enabled network controller.
-    fun unifiFields() = listOf(
-        UiField("unifiConsoleId", tr("ID de consola"), help = tr("Para cambiar de consola borralo y guarda; volvera a aparecer Buscar consolas.")),
-        UiField("unifiSiteId", tr("ID de sitio"), help = tr("Se llena al elegir el sitio despues de la consola.")),
-        UiField("unifiApiKey", tr("API key de UniFi"), "password", help = tr("Si ya hay una clave guardada se muestra oculta; dejala asi para conservarla.")),
     )
 
     private fun accessFields() = listOf(

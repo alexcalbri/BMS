@@ -3,7 +3,7 @@ package com.ideasdeveloper.bms.modules.crm
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import com.ideasdeveloper.bms.server.outbound.OutboundEvent
 import com.ideasdeveloper.bms.server.outbound.OutboundEventKind
 import com.ideasdeveloper.bms.server.outbound.OutboundFieldDef
@@ -29,6 +29,11 @@ import java.sql.Connection
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
 
 /** Claves de los campos del lead que el CRM entrega a los servicios externos (OutboundFieldDef.key). */
 object CrmOutboundKeys {

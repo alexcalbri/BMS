@@ -1,14 +1,14 @@
 package com.ideasdeveloper.bms.extensions.mantenimiento_monday
 
-import com.ideasdeveloper.bms.modules.mantenimiento.ImportSummary
-import com.ideasdeveloper.bms.modules.mantenimiento.ImportedCheck
-import com.ideasdeveloper.bms.modules.mantenimiento.ImportedNote
-import com.ideasdeveloper.bms.modules.mantenimiento.ImportedOrder
-import com.ideasdeveloper.bms.modules.mantenimiento.ImportedPlan
-import com.ideasdeveloper.bms.modules.mantenimiento.OrderKind
-import com.ideasdeveloper.bms.modules.mantenimiento.OrderPriority
-import com.ideasdeveloper.bms.modules.mantenimiento.OrderStatus
-import com.ideasdeveloper.bms.modules.mantenimiento.PlanFrequency
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
+import com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.Serializable

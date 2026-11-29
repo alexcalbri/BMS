@@ -1,0 +1,1070 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.crm.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. CrmApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.crm.api.CrmActionContext final
+class com.ideasdeveloper.bms.modules.crm.api.CrmActionResult final
+class com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec final
+class com.ideasdeveloper.bms.modules.crm.api.CrmActor final
+class com.ideasdeveloper.bms.modules.crm.api.CrmAudit final
+class com.ideasdeveloper.bms.modules.crm.api.CrmChannelContext final
+class com.ideasdeveloper.bms.modules.crm.api.CrmChannelException final extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.crm.api.CrmEmail final
+class com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation final
+class com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult final
+class com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions final
+class com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection final
+class com.ideasdeveloper.bms.modules.crm.api.CrmExtensions final
+class com.ideasdeveloper.bms.modules.crm.api.CrmField final
+class com.ideasdeveloper.bms.modules.crm.api.CrmFieldType$Companion final
+class com.ideasdeveloper.bms.modules.crm.api.CrmHost final
+class com.ideasdeveloper.bms.modules.crm.api.CrmIdsKt final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportException final extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportField final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportHost final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportJob final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportKind final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportNote final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult final
+class com.ideasdeveloper.bms.modules.crm.api.CrmInbound final
+class com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked final implements com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+class com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created final implements com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+class com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Duplicate final implements com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+class com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored final implements com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+class com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated final implements com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+class com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider$DefaultImpls final
+class com.ideasdeveloper.bms.modules.crm.api.CrmItem final
+class com.ideasdeveloper.bms.modules.crm.api.CrmLead final
+class com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Auto final implements com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+class com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$None final implements com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+class com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row final implements com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+class com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter final
+class com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls final
+class com.ideasdeveloper.bms.modules.crm.api.CrmListing final
+class com.ideasdeveloper.bms.modules.crm.api.CrmListingException extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.crm.api.CrmOutboundHost final
+class com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds final
+class com.ideasdeveloper.bms.modules.crm.api.CrmReservation final
+class com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider$DefaultImpls final
+class com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult final
+class com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings final
+class com.ideasdeveloper.bms.modules.crm.api.CrmRoutes final
+class com.ideasdeveloper.bms.modules.crm.api.CrmScope final
+class com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider$DefaultImpls final
+class com.ideasdeveloper.bms.modules.crm.api.CrmStage final
+class com.ideasdeveloper.bms.modules.crm.api.CrmTable final
+class com.ideasdeveloper.bms.modules.crm.api.CrmTemplate final
+class com.ideasdeveloper.bms.modules.crm.api.CrmUser final
+class com.ideasdeveloper.bms.modules.crm.api.CrmValidationException final extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.crm.api.RenderedMail final
+class com.ideasdeveloper.bms.modules.crm.api.StageKind$Companion final
+class com.ideasdeveloper.bms.modules.crm.api.StageTone$Companion final
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#<init>(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/List;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#<init>(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/List;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getActor()Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getLead()Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getLeadId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getStages()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getValues()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider#actionSpecs()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider#execute(Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionContext;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionResult; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#<init>(Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#<init>(Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#component2()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionResult;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#copy(Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#getMessage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#getWarning()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#<init>(Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionSpec;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionSpec;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#copy(Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionSpec;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#<init>(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#<init>(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#component3()Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#copy(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#getActivity()Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#getUserId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmActor#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#Customer:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmAudit;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#Lead:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#Message:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#Module:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#Settings:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#atomically(Ljava/sql/Connection;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#getCustomerLabels()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#getLeadLabels()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#lead$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmAudit;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#lead(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/util/List;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#leadLabel(Ljava/sql/Connection;Ljava/util/UUID;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#record$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmAudit;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#record(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#removed$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmAudit;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#removed(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#saved$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmAudit;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#saved(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#settingsChanged$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmAudit;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmAudit#settingsChanged(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmChannel#getId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmChannel#getLabel()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmChannel#send(Lcom/ideasdeveloper/bms/modules/crm/api/CrmChannelContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;)Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmChannel#unavailable(Lcom/ideasdeveloper/bms/modules/crm/api/CrmChannelContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;)Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmChannelContext#<init>(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/mail/SmtpSettings;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmChannelContext#getServerMail()Lcom/ideasdeveloper/bms/server/mail/SmtpSettings;
+com.ideasdeveloper.bms.modules.crm.api.CrmChannelContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.crm.api.CrmChannelException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmChannelProvider#getChannels()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmChannelProvider#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#getHtml()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#getSubject()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#getText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmEmail#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#<init>()V
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#<init>(ZILjava/lang/String;Ljava/util/Set;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#<init>(ZILjava/lang/String;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#component1()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#component2()I
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#component4()Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmExitAutomation;ZILjava/lang/String;Ljava/util/Set;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExitAutomation;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#copy(ZILjava/lang/String;Ljava/util/Set;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExitAutomation;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#getEnabled()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#getHour()I
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#getStageIds()Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#getTimeZone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#<init>(Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNotice;Ljava/util/Map;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#<init>(Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNotice;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#component2()Lcom/ideasdeveloper/bms/ui/UiNotice;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#component4()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult;Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNotice;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#copy(Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNotice;Ljava/util/Map;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#getNotice()Lcom/ideasdeveloper/bms/ui/UiNotice;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#getScreen()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#getSubmitted()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#FieldsCreate:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionPermissions;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#ItemsWrite:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#LeadsCreate:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#LeadsExport:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#LeadsUpdate:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#MessagesWrite:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#ReservationsWrite:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions#getAll()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#component4()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionSection;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionSection;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionSection;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#getInMenu()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#getPermission()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensions;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#MaxWebhookBytes:I
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#MinModuleVersion:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#count(Ljava/sql/Connection;Ljava/lang/String;[Ljava/lang/String;)I
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#displayName(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#inactive(Ljava/sql/Connection;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#inactiveMessage(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#isEnabled(Ljava/sql/Connection;Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#item(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)Lcom/ideasdeveloper/bms/server/extensions/UninstallItem;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#manifest$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensions;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/server/extensions/ExtensionManifest;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#manifest(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/server/extensions/ExtensionManifest;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#missingNodes(Ljava/sql/Connection;Ljava/lang/String;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#publicBase(Lio/ktor/server/application/ApplicationCall;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#readBody(Lio/ktor/server/application/ApplicationCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#status(Ljava/sql/Connection;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#update(Ljava/sql/Connection;Ljava/lang/String;[Ljava/lang/String;)I
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#withEnabledTenant$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensions;Lio/ktor/server/application/ApplicationCall;Lcom/ideasdeveloper/bms/server/extensions/ExtensionAccess;Ljava/lang/String;Lio/ktor/http/HttpStatusCode;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.crm.api.CrmExtensions#withEnabledTenant(Lio/ktor/server/application/ApplicationCall;Lcom/ideasdeveloper/bms/server/extensions/ExtensionAccess;Ljava/lang/String;Lio/ktor/http/HttpStatusCode;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;Ljava/util/List;ZZILjava/util/UUID;Lkotlinx/serialization/json/JsonObject;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmField#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;Ljava/util/List;ZZILjava/util/UUID;Lkotlinx/serialization/json/JsonObject;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component10()Lkotlinx/serialization/json/JsonObject;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component4()Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component5()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component6()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component7()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component8()I
+com.ideasdeveloper.bms.modules.crm.api.CrmField#component9()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmField;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;Ljava/util/List;ZZILjava/util/UUID;Lkotlinx/serialization/json/JsonObject;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmField;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;Ljava/util/List;ZZILjava/util/UUID;Lkotlinx/serialization/json/JsonObject;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmField;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getConfig()Lkotlinx/serialization/json/JsonObject;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getMultiple()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getOptions()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getPosition()I
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getRequired()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getSectionId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#getType()Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmField#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmField#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Boolean:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Button:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Companion:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType$Companion;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Date:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Dropdown:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Email:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Files:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Number:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Phone:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Text:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Textarea:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#Url:Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#getUiType()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType#values()[Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType$Companion#byId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmFieldType$Companion#byLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmFieldType;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#DocumentsFieldKey:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#ExitActivityText:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#MaxAttachmentBytes:J
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#actor$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Lcom/ideasdeveloper/bms/server/modules/UserIdentity;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#actor(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Lcom/ideasdeveloper/bms/server/modules/UserIdentity;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#actorFor(Lcom/ideasdeveloper/bms/server/modules/McpToolCall;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#addActivity$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#addActivity(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#archiveLeadIfOpen(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)I
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#archivesOnCheckout$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Lcom/ideasdeveloper/bms/modules/crm/api/CrmExitAutomation;ZLjava/util/UUID;ZZILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#archivesOnCheckout(Lcom/ideasdeveloper/bms/modules/crm/api/CrmExitAutomation;ZLjava/util/UUID;ZZ)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#checked(Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#chosenRooms(Ljava/sql/Connection;Ljava/util/UUID;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#closeItemSale(Lcom/ideasdeveloper/bms/server/modules/McpToolCall;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/util/Map;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#customerInScope(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;Ljava/util/UUID;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#customerScopeSql(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#enqueueMail$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;Ljava/util/UUID;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#enqueueMail(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#extensionEnabled(Ljava/sql/Connection;Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#extensionInactiveReason(Ljava/sql/Connection;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#fields(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#findItem(Ljava/sql/Connection;Ljava/util/UUID;Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#getCheckInStatuses()Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#getDocumentsFieldLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#getItemStatusLabels()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#getReservationStatusLabels()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#getUnreadableSecretText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#importLinkedAttachment(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#importTargets()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxAdd$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/time/Instant;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxAdd(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/time/Instant;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxFillName$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxFillName(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxIdentity(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxLabel(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxNeedsName(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#inboxUnnamedIdentities(Ljava/sql/Connection;Ljava/lang/String;I)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#isEmail(Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#isSecretPlaceholder(Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#isSecretUnreadable(Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#itemStatusLabel(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#items$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#items(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#lead(Ljava/sql/Connection;Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#leads(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadFilter;II)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#linkItem$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/util/Map;ILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#linkItem(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/util/Map;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#listing(Ljava/sql/Connection;J)Lcom/ideasdeveloper/bms/modules/crm/api/CrmListing;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#listingsActive(Ljava/sql/Connection;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#loadExit(Ljava/sql/Connection;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExitAutomation;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#markListingSold(Ljava/sql/Connection;JLjava/math/BigDecimal;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#markReservationCheckedIn(Ljava/sql/Connection;Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#markReservationWelcomeSent(Ljava/sql/Connection;Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#maskSecret(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#matchCustomer(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#normalizePhone(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#notifyNewLead(Ljava/sql/Connection;Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#openLeadIdByEmail(Ljava/sql/Connection;Ljava/lang/String;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#openSecret(Ljava/sql/Connection;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#queryReservations$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#queryReservations(Ljava/sql/Connection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#receive$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#receive(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Lkotlin/jvm/functions/Function1;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#removeField(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmField;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)I
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#removeItem(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#renderFor$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmTemplate;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/RenderedMail;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#renderFor(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmTemplate;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/RenderedMail;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#reservationStatusLabel(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#reservationsForLead(Ljava/sql/Connection;Ljava/util/UUID;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#saveReservation(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationResult;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#scope(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#sealSecret(Ljava/sql/Connection;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#setItemData(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#setItemStatus$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/lang/String;Ljava/math/BigDecimal;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#setItemStatus(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/lang/String;Ljava/math/BigDecimal;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#setWelcomeEnabled(Ljava/sql/Connection;ZLcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#splitEvenly(Ljava/math/BigDecimal;I)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#splitName(Ljava/lang/String;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#stages(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#staySummary(Ljava/sql/Connection;Ljava/util/List;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#strings(Lcom/ideasdeveloper/bms/server/modules/McpToolCall;Ljava/lang/String;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#templates(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#updateReservationStatus(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#userNotifyEmails(Ljava/sql/Connection;)Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#users(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#winLead(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/List;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmIdsKt#CrmModuleId:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#<init>(Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#<init>(Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#component3()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportField;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportField;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#copy(Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportField;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#getHint()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#getRequired()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportField#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#CrmTargetPrefix:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#FilesTarget:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportHost;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#KeyColumn:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#ListingsColumn:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#MaxRows:I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#NotesColumn:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#activityOf(Ljava/sql/Connection;Ljava/util/UUID;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#create(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmTable;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#guessColumns(Ljava/util/List;)Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#insertJob$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#insertJob(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#jobCreated(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#jobQuery$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportHost;Ljava/sql/Connection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#jobQuery(Ljava/sql/Connection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#leadByKey(Ljava/sql/Connection;Ljava/lang/String;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#notesJson(Ljava/util/List;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#parseDate(Ljava/lang/String;)Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#parseHeader(Ljava/util/List;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#runPending$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportHost;Ljava/sql/Connection;ILjava/time/LocalDate;Ljava/time/Duration;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function5;ILjava/lang/Object;)I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#runPending(Ljava/sql/Connection;ILjava/time/LocalDate;Ljava/time/Duration;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function5;)I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#storeRows$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmTable;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Ljava/util/Set;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#storeRows(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmTable;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Ljava/util/Set;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportHost#transaction(Ljava/sql/Connection;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;Ljava/util/List;IIIIIIILjava/time/Instant;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;Ljava/util/List;IIIIIIILjava/time/Instant;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component10()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component11()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component12()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component13()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component14()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component15()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component16()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component17()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component5()Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component7()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component8()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#component9()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;Ljava/util/List;IIIIIIILjava/time/Instant;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;Ljava/util/List;IIIIIIILjava/time/Instant;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getBoards()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getColumnTypes()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getColumns()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getConflicts()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getCreated()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getCreatedAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getError()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getErrors()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getMapping()Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getProcessed()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getSkipped()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getSource()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getStatus()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getTotal()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#getUpdated()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportJob#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#component3()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportKind;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#copy(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportKind;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#getFields()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportKind#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#<init>()V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#<init>(Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#<init>(Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#component1()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#component2()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#component4()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#copy(Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportMapping;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#getColumns()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#getInterests()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#getOwners()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#getStages()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#<init>(Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#component1()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportNote;Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportNote;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#copy(Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportNote;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#getDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#getText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportNote#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#<init>(IIILjava/util/List;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#<init>(IIILjava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#component1()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#component2()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#component3()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#component4()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#component5()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportOutcome;IIILjava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportOutcome;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#copy(IIILjava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportOutcome;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#getCreated()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#getFailedKeys()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#getSkipped()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#getUpdated()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#getWarnings()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#<init>(Ljava/lang/String;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#component2()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportRecord;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportRecord;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#copy(Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportRecord;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#getImportKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#getValues()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#action$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Ljava/sql/Connection;Ljava/lang/String;Ljava/util/Map;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#action(Ljava/sql/Connection;Ljava/lang/String;Ljava/util/Map;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#columnLabel(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#describe(Ljava/sql/Connection;Lkotlinx/serialization/json/JsonObjectBuilder;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#fieldType(Ljava/lang/String;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#getId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#getLabel()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#getReadingLabel()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#importCards(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#importExtras(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Ljava/util/Map;)Lcom/ideasdeveloper/bms/ui/UiNode;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#mappingNotes(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#readQueued(Ljava/sql/Connection;)V abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#runPending(Ljava/sql/Connection;ILjava/time/LocalDate;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/time/Duration;)I abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource#statusScreen(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;Ljava/util/List;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#action$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Ljava/sql/Connection;Ljava/lang/String;Ljava/util/Map;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#action(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Ljava/sql/Connection;Ljava/lang/String;Ljava/util/Map;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#columnLabel(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#describe(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Ljava/sql/Connection;Lkotlinx/serialization/json/JsonObjectBuilder;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#fieldType(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Ljava/lang/String;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#importCards(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#importExtras(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Ljava/util/Map;)Lcom/ideasdeveloper/bms/ui/UiNode;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#mappingNotes(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSource$DefaultImpls#statusScreen(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSource;Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportJob;Ljava/util/List;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#component4()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportSourceResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#getMessage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#getScreen()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#getTone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmImportTarget#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportTarget#getImportKinds()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmImportTarget#importRecords(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/lang/String;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmImportOutcome; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component11()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component13()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component14()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component7()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component8()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#component9()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getChannel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getDetails()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getIdentity()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getInterestName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getLanguage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getMessage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getMessageId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getPhone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getSentAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getSource()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getSubject()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#getSuggestedOwnerUserId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmInbound#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Blocked;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Blocked;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Blocked;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Blocked#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Created;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Created;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Created;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#getLeadId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Duplicate#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Duplicate;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Duplicate#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Duplicate#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Duplicate#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Ignored;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Ignored;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Ignored;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Ignored#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Updated;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Updated;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntakeResult$Updated;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#getLeadId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider#describeIntegration(Ljava/sql/Connection;Lkotlinx/serialization/json/JsonObjectBuilder;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider#getIntegrationOps()Ljava/util/Set; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider#integrationAction(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider#integrationCards(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Ljava/util/Map;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider$DefaultImpls#describeIntegration(Lcom/ideasdeveloper/bms/modules/crm/api/CrmIntegrationProvider;Ljava/sql/Connection;Lkotlinx/serialization/json/JsonObjectBuilder;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#<init>(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#<init>(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component10()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component11()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component12()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component2()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component7()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component8()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#component9()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#copy(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getData()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getEndsOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getExternalId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getLeadId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getPrice()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getSource()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getStartsOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getStatus()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getSubtitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#getUrl()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmItem#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#<init>(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/time/LocalDate;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#<init>(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/time/LocalDate;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component13()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component14()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component15()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component16()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component17()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component18()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component19()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component2()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component20()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component21()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component22()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component23()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component24()Lkotlinx/serialization/json/JsonObject;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component25()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component26()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component6()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component7()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component8()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#component9()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/time/LocalDate;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#copy(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/time/LocalDate;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getArchivedAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getClosedAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getCreatedAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getCustomFields()Lkotlinx/serialization/json/JsonObject;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getCustomerCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getCustomerId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getDetails()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getEstimatedValue()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getFollowUpOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getImportKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getInterestId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getLanguage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getMessage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getOwnerUserIds()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getPhone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getRestoredAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getReviewReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getSource()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getStageChangedAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getStageId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getSuggestedOwnerUserId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getTargetEnd()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#getTargetStart()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmLead#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Auto#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit$Auto;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Auto#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Auto#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Auto#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$None#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit$None;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$None#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$None#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$None#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#component3()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit$Row;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit$Row;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#copy(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadAudit$Row;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#getAction()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#getChanges()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#getSummary()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit$Row#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#<init>()V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#<init>(Ljava/util/UUID;ZZLjava/util/UUID;ZLjava/util/UUID;Ljava/lang/String;ZZZZ)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#<init>(Ljava/util/UUID;ZZLjava/util/UUID;ZLjava/util/UUID;Ljava/lang/String;ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component10()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component11()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component2()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component3()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component4()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component5()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component6()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component7()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component8()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#component9()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadFilter;Ljava/util/UUID;ZZLjava/util/UUID;ZLjava/util/UUID;Ljava/lang/String;ZZZZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadFilter;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#copy(Ljava/util/UUID;ZZLjava/util/UUID;ZLjava/util/UUID;Ljava/lang/String;ZZZZ)Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadFilter;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getArchived()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getIncludeArchived()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getInterestId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getOpenOnly()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getOwnerUserId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getSearch()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getStageId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getUnassigned()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getUnqualified()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getWithMentions()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#getWithoutInterest()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#getItemSource()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#getLeadBlockSlot()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#getLeadOps()Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#importListing(Ljava/sql/Connection;Ljava/util/UUID;Lkotlinx/serialization/json/JsonElement;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#itemSold(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/math/BigDecimal;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#leadAction(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#leadBlock(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Z)Lcom/ideasdeveloper/bms/ui/UiNode;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider#onInbound(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#getItemSource(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#getLeadBlockSlot(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#getLeadOps(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;)Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#importListing(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;Ljava/sql/Connection;Ljava/util/UUID;Lkotlinx/serialization/json/JsonElement;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#itemSold(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/crm/api/CrmItem;Ljava/math/BigDecimal;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#leadAction(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#leadBlock(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Z)Lcom/ideasdeveloper/bms/ui/UiNode;
+com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider$DefaultImpls#onInbound(Lcom/ideasdeveloper/bms/modules/crm/api/CrmLeadProvider;Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmInbound;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#<init>(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component1()J
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component13()Ljava/lang/Long;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component14()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component15()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component7()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component8()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#component9()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmListing;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmListing;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#copy(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmListing;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getAgentEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getAgentId()Ljava/lang/Long;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getAgentName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getBaths()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getBeds()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getCity()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getId()J
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getMls()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getPrice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getPriceText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getPriceValue()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getPropertyTypes()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getSqft()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getStatuses()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getSummary()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#getUrl()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmListing#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmListingException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmListingProvider#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmListingProvider#listing(Ljava/sql/Connection;J)Lcom/ideasdeveloper/bms/modules/crm/api/CrmListing; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmListingProvider#listingsActive(Ljava/sql/Connection;)Z abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmListingProvider#markListingSold(Ljava/sql/Connection;JLjava/math/BigDecimal;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)V abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmOutboundHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmOutboundHost;
+com.ideasdeveloper.bms.modules.crm.api.CrmOutboundHost#LeadType:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmOutboundHost#getSource()Lcom/ideasdeveloper/bms/server/outbound/OutboundSource;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#Assign:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#Delete:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmPermissionIds;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#Reception:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#SeeAll:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#Settings:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#<init>(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component10()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component2()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component5()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component6()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component7()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component8()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#component9()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservation;Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservation;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#copy(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservation;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getEndDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getGuestEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getLeadId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getReservationId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getRooms()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getStartDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getStatus()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getTotal()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#getWelcomeSent()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmReservation#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider#getReservationSystemName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider#reservationSettings(Ljava/sql/Connection;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationSettings; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider#setWelcomeEnabled(Ljava/sql/Connection;ZLcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider$DefaultImpls#getReservationSystemName(Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationProvider;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider$DefaultImpls#setWelcomeEnabled(Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationProvider;Ljava/sql/Connection;ZLcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;I)V
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#component3()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#component4()I
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationResult;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;IILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#copy(Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;I)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationResult;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#getReservationId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#getStatus()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#getTotal()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#getUnassigned()I
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#<init>(ZZZZ)V
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#component1()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#component2()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#component3()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#component4()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationSettings;ZZZZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationSettings;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#copy(ZZZZ)Lcom/ideasdeveloper/bms/modules/crm/api/CrmReservationSettings;
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#getArchiveOnCheckout()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#getGuestCountryKnown()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#getReady()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#getWelcomeEnabled()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmRoutes#CustomerSuggestRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmRoutes#INSTANCE:Lcom/ideasdeveloper/bms/modules/crm/api/CrmRoutes;
+com.ideasdeveloper.bms.modules.crm.api.CrmRoutes#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#<init>(Ljava/util/UUID;ZZZLjava/util/Set;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#canRead$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;Ljava/util/UUID;Ljava/util/Collection;ZZILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#canRead(Ljava/util/UUID;Ljava/util/Collection;ZZ)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#canSee(Ljava/util/UUID;Ljava/util/Collection;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#canUseInterest(Ljava/util/UUID;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#component2()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#component3()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#component4()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#component5()Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;Ljava/util/UUID;ZZZLjava/util/Set;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#copy(Ljava/util/UUID;ZZZLjava/util/Set;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#getInterests()Ljava/util/Set;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#getInterestsEnabled()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#getReception()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#getSeesAll()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#getUserId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#sqlCondition$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;ZILjava/lang/Object;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#sqlCondition(Z)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.crm.api.CrmScope#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getFields()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getPublicBase()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getScope()Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getStages()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getTenant()Ljava/sql/Connection; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getToday()Ljava/time/LocalDate; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext#getUsers()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#action(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmExtensionActionResult; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#getScreenAliases()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#getSections()Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#leadPanel(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider#screen(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenProvider;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider$DefaultImpls#getScreenAliases(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenProvider;)Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider$DefaultImpls#leadPanel(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenProvider;Lcom/ideasdeveloper/bms/modules/crm/api/CrmScreenContext;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#<init>(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;I)V
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#component3()Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#component4()Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#component5()I
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmStage;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;IILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmStage;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#copy(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;I)Lcom/ideasdeveloper/bms/modules/crm/api/CrmStage;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#getKind()Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#getPosition()I
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#getTone()Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmStage#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#<init>(Ljava/util/List;Ljava/util/List;Ljava/util/Map;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#<init>(Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#component1()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#component2()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmTable;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmTable;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#copy(Ljava/util/List;Ljava/util/List;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmTable;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#getColumns()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#getRows()Ljava/util/List;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#getTypes()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmTable#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#component6()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmTemplate;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmTemplate;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/crm/api/CrmTemplate;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#getBaseLanguage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#getBody()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#getSubject()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#getTranslate()Z
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmTemplate#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmUser;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmUser;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmUser;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.CrmUser#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmValidationException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#component5()Z
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#copy$default(Lcom/ideasdeveloper/bms/modules/crm/api/RenderedMail;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/crm/api/RenderedMail;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/RenderedMail;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#getHtml()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#getLanguage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#getNote()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#getSubject()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#getText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#getTranslated()Z
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#hashCode()I
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#toEmail()Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;
+com.ideasdeveloper.bms.modules.crm.api.RenderedMail#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#Companion:Lcom/ideasdeveloper/bms/modules/crm/api/StageKind$Companion;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#Lost:Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#Open:Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#Won:Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageKind#values()[Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageKind$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.StageKind$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageKind$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/StageKind;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#Companion:Lcom/ideasdeveloper/bms/modules/crm/api/StageTone$Companion;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#Danger:Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#Info:Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#Neutral:Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#Success:Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#Warning:Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone#values()[Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.crm.api.StageTone$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+com.ideasdeveloper.bms.modules.crm.api.StageTone$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/crm/api/StageTone;
+enum com.ideasdeveloper.bms.modules.crm.api.CrmFieldType final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.crm.api.StageKind final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.crm.api.StageTone final extends java.lang.Enum
+interface com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider
+interface com.ideasdeveloper.bms.modules.crm.api.CrmChannel
+interface com.ideasdeveloper.bms.modules.crm.api.CrmChannelProvider
+interface com.ideasdeveloper.bms.modules.crm.api.CrmImportSource
+interface com.ideasdeveloper.bms.modules.crm.api.CrmImportTarget
+interface com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+interface com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider
+interface com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+interface com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider
+interface com.ideasdeveloper.bms.modules.crm.api.CrmListingProvider
+interface com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider
+interface com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+interface com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider

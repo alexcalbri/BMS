@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
 import java.sql.Connection
 
 /** Persistencia del token de monday en la tabla propia de la extension (ext_inmobiliaria_monday__settings, fila id = 1). */

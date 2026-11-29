@@ -3,13 +3,14 @@ package com.ideasdeveloper.bms.modules.hotspot
 import com.ideasdeveloper.bms.modules.hotspot.HotspotPortalPages.BasePath
 import com.ideasdeveloper.bms.modules.hotspot.HotspotPortalPages.FormValues
 import com.ideasdeveloper.bms.modules.hotspot.HotspotPortalPages.GuestContext
-import com.ideasdeveloper.bms.server.company.application.ServerWorkspace
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
+import com.ideasdeveloper.bms.server.http.ClientAddresses
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
-import com.ideasdeveloper.bms.server.modules.MailException
-import com.ideasdeveloper.bms.server.modules.MailSender
+import com.ideasdeveloper.bms.server.mail.MailException
+import com.ideasdeveloper.bms.server.mail.MailSender
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -36,10 +37,10 @@ import java.util.UUID
 /**
  * Public captive portal served on each company's configured domain.
  *
- * Flow: UniFi redirects the guest to /guest/s/default/?id=<mac>&ssid=<network>. On networks with
+ * Flow: the network controller redirects the guest to /guest/s/default/?id=<mac>&ssid=<network>. On networks with
  * form access (and SSIDs not configured) the guest registers, receives a one-time code by email and
  * enters it; on networks with customer-code access the guest types the code shown in Clientes. The
- * backend then authorizes the MAC through UniFi, only after UniFi confirms the device is on the SSID
+ * backend then authorizes the MAC through the controller, only after it confirms the device is on the SSID
  * of the redirect (the redirect is not signed, so a guest could edit it to pick another method). An
  * email can connect again only after the reconnection interval (the network's, or the company's).
  */
@@ -49,7 +50,6 @@ class HotspotPortal(private val access: ModuleAccessService) {
     private val macPattern = HotspotGuestCodes.MacPattern
     private val emailPattern = Regex("^[^\\s@<>\"]+@[^\\s@<>\"]+\\.[^\\s@<>\"]{2,}$")
     private val phonePattern = Regex("^[+0-9][0-9 ()-]{5,19}$")
-    private val maxCodeAttempts = 5
     // A new code is not emailed while the previous one for the same address is younger than this.
     // Wrong customer codes: per device within the window, and for the whole company per minute.
     private val maxCodeFailuresPerDevice = 5
@@ -63,7 +63,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
         val companyCode: String,
         val connection: Connection,
         val settings: HotspotSettings,
-        val controller: NetworkController,
+        val controller: LinkedController,
     )
 
     fun install(route: Route) {
@@ -104,12 +104,6 @@ class HotspotPortal(private val access: ModuleAccessService) {
 
     // IPv6: se agrupa por /64 (un cliente controla todo su /64); IPv4 queda igual.
     private fun ipGroup(ip: String): String = HotspotGuestCodes.ipGroup(ip)
-
-    // Misma regla que el resto del servidor: detras de nginx (127.0.0.1) la IP real viene en X-Real-IP.
-    private fun ApplicationCall.clientIp(): String {
-        val remote = request.local.remoteAddress
-        return if (remote == "127.0.0.1") request.headers["X-Real-IP"]?.takeIf { it.isNotBlank() }?.take(64) ?: remote else remote
-    }
 
     // True si esta IP ya agoto sus intentos de [action] en la ventana; si no, cuenta este.
     // Pre-filtro en memoria (ventana deslizante, tope duro). Se llama antes de abrir la base de la empresa.
@@ -171,7 +165,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
         HotspotPortalPages.message(null, tr("Demasiados intentos"), tr("Espera unos minutos y vuelve a intentarlo."), retry = false)
 
     private suspend fun ApplicationCall.register() {
-        val ip = clientIp()
+        val ip = ClientAddresses.of(this)
         if (overMemoryIpLimit(ip, "register", maxRegisterPerIp)) return respondHtml(tooManyRequestsHtml(), HttpStatusCode.TooManyRequests)
         val form = HotspotGuestCodes.readForm(this) ?: return
         val guest = guestContext(form)
@@ -198,7 +192,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
         val email = form["email"].orEmpty().trim().lowercase()
         val code = form["code"].orEmpty().filter { it.isDigit() }
         val guest = guestContext(form)
-        val ip = clientIp()
+        val ip = ClientAddresses.of(this)
         if (overMemoryIpLimit(ip, "verify", maxCodePerIp)) return respondHtml(tooManyRequestsHtml(), HttpStatusCode.TooManyRequests)
         val html = withPortal { target ->
             if (email.length > 120 || !emailPattern.matches(email)) {
@@ -211,7 +205,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
     }
 
     private suspend fun ApplicationCall.customerCode() {
-        val ip = clientIp()
+        val ip = ClientAddresses.of(this)
         if (overMemoryIpLimit(ip, "code", maxCodePerIp)) return respondHtml(tooManyRequestsHtml(), HttpStatusCode.TooManyRequests)
         val form = HotspotGuestCodes.readForm(this) ?: return
         val guest = guestContext(form)
@@ -389,7 +383,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
             return HotspotPortalPages.message(settings, tr("Red WiFi distinta"), wrongNetworkText())
         }
         if (!result.authorized) {
-            log.warn("Hotspot {}: UniFi rechazo {}: {}", target.companyCode, mac, result.message)
+            log.warn("Hotspot {}: {} rechazo {}: {}", target.companyCode, target.controller.name, mac, result.message)
             // Give the slot (and the code, when it was the first device) back so the guest can retry once the problem is fixed.
             HotspotGuestCodes.release(connection, codeId, mac)
             return again(tr("No pudimos activar tu acceso en este momento. Intenta de nuevo en unos segundos."))
@@ -790,7 +784,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
         owner: Owner,
         email: String?,
         mac: String,
-        result: GuestAuthorization,
+        result: com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization,
         minutes: Int,
         passId: UUID? = null,
         sessionId: UUID? = null,
@@ -798,7 +792,7 @@ class HotspotPortal(private val access: ModuleAccessService) {
     ) {
         connection.prepareStatement(
             """
-            INSERT INTO hotspot_accesses (id, registration_id, email, mac, authorized, minutes, unifi_message, user_id, user_company, pass_id, session_id, joined)
+            INSERT INTO hotspot_accesses (id, registration_id, email, mac, authorized, minutes, $ControllerMessageColumn, user_id, user_company, pass_id, session_id, joined)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent()
         ).use { insert ->

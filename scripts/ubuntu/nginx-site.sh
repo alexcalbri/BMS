@@ -5,11 +5,11 @@
 #
 # Request bodies: 2 MB everywhere (Nginx refuses more before the backend sees it; the Core's own default,
 # MAX_REQUEST_BODY_BYTES, is 4 MB behind it), except the exact routes found in the code that carry more. Each one here
-# is at least the Core's limit for it (RequestBodyLimits.kt: UploadRoutes and LargerBodyPaths):
+# is at least the Core's limit for it (RequestBodyLimits.kt: UploadRoutes and LargerBodyPatterns):
 #   POST /modules/<module>/ui/files        module attachments (CRM, Compras, Tareas, Propietarios, Mantenimiento...):
 #                                          no Nginx limit, streamed (proxy_request_buffering off); each module and
 #                                          the Core quota decide the limit.
-#   POST /modules/crm/ui/import            CRM import from pasted CSV text, JSON (25 MB, LargerBodyPaths).
+#   POST /modules/<module>/ui/import       import from pasted CSV text, JSON (25 MB, LargerBodyPatterns).
 #   POST /companies/me/backups/import      company profile backup ZIP, multipart (512 MB, BackupImportLimits), streamed.
 #   POST /server/extensions/upload         extension package ZIP, multipart (50 MB, ExtensionPackageService.MaxZipBytes).
 # JSON routes that stay under 2 MB on purpose: module screen actions, the MCP endpoint of Agentes (1 MB), OAuth (64 KB).
@@ -132,8 +132,8 @@ NGINX
     bms_nginx_location '~ "^/modules/[a-z][a-z0-9_]{0,62}/ui/files$"' "$port" "$(
         printf 'client_max_body_size 0;\nproxy_request_buffering off;\nclient_body_timeout 300s;\nproxy_send_timeout 3600s;\nproxy_read_timeout 3600s;\n'
         bms_nginx_headers "$scheme" '' SAMEORIGIN)"
-    printf '    # Importacion del CRM desde texto CSV pegado (25 MB, igual que el Core).\n'
-    bms_nginx_location '= /modules/crm/ui/import' "$port" "$(printf 'client_max_body_size 25m;\n'; bms_nginx_headers "$scheme" '' SAMEORIGIN)"
+    printf '    # Importacion desde texto CSV pegado (POST /modules/<modulo>/ui/import, 25 MB, igual que el Core).\n'
+    bms_nginx_location '~ "^/modules/[a-z][a-z0-9_]{0,62}/ui/import$"' "$port" "$(printf 'client_max_body_size 25m;\n'; bms_nginx_headers "$scheme" '' SAMEORIGIN)"
     cat <<'NGINX'
     # No publicar los source maps: exponen la estructura del codigo fuente.
     location ~ \.map$ {
@@ -285,7 +285,7 @@ bms_nginx_unknown_lines() {
 ^add_header (X-Content-Type-Options|X-Frame-Options|Referrer-Policy|Content-Security-Policy|Strict-Transport-Security|Alt-Svc|Cache-Control) .+ always;$
 ^location (/auth/|/companies|/companies/me/assistant/|/server|= /version|/notifications|/\.well-known/oauth-|/modules|/|= /companies/me/backups/import|= /server/extensions/upload|= /modules/crm/ui/import) \{$
 ^location ~ \\\.map\$ \{$
-^location ~ "\^/modules/\[a-z\]\[a-z0-9_\]\{0,62\}/ui/files\$" \{$
+^location ~ "\^/modules/\[a-z\]\[a-z0-9_\]\{0,62\}/ui/(files|import)\$" \{$
 ^location /\.well-known/acme-challenge/ \{ root [^;]+; \}$
 ^location / \{ return (301 https://[^ ]+\$request_uri|503); \}$
 ^proxy_pass http://127\.0\.0\.1:8080;$

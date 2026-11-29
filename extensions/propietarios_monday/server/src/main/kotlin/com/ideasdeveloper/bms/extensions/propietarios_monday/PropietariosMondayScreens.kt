@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.propietarios_monday
 
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportContext
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportReply
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosModule
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr

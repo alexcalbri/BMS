@@ -1,6 +1,7 @@
 package com.ideasdeveloper.bms.modules.mantenimiento
 
 import java.time.LocalDate
+import com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency
 
 /** Recurrencia de los planes preventivos. Reglas puras, sin base de datos. */
 object PlanSchedule {

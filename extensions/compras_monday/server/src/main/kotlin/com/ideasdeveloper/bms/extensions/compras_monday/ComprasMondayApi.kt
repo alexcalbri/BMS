@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.extensions.compras_monday
 
-import com.ideasdeveloper.bms.modules.compras.ComprasAttachments
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.net.PinnedHost
 import com.ideasdeveloper.bms.server.net.PinnedHostException
@@ -140,7 +140,7 @@ object ComprasMondayApi {
                 log.warn("monday no devolvio el archivo {}.", assetId)
                 return null
             }
-            if (size != null && size > ComprasAttachments.MaxFileBytes) {
+            if (size != null && size > ComprasImportHost.MaxFileBytes) {
                 log.warn("El archivo {} de monday supera el maximo de Compras.", assetId)
                 return null
             }
@@ -153,7 +153,7 @@ object ComprasMondayApi {
             val validated = PinnedHost.resolveValidated(uri.host)
             val response = PinnedHost.openPinnedHttps(
                 uri, validated, uri.host, timeoutMillis = minOf(30_000L, left).toInt(), connectTimeoutMillis = minOf(15_000L, left).toInt(),
-                totalMillis = minOf(5 * 60_000L, left), maxBodyBytes = ComprasAttachments.MaxFileBytes + 1,
+                totalMillis = minOf(5 * 60_000L, left), maxBodyBytes = ComprasImportHost.MaxFileBytes + 1,
             )
             if (response.status !in 200..299) {
                 response.close()

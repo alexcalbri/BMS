@@ -62,9 +62,9 @@ data class TokenOpener(val kind: String, val userId: UUID?, val companyCode: Str
         const val Company = "company"
         val Own = TokenOpener(Self, null, null)
 
-        fun of(opener: com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener?): TokenOpener = when (opener?.kind) {
-            com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener.Server -> TokenOpener(Server, opener.userId, null)
-            com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener.Company -> TokenOpener(Company, opener.userId, opener.companyCode)
+        fun of(opener: com.ideasdeveloper.bms.server.auth.application.SessionOpener?): TokenOpener = when (opener?.kind) {
+            com.ideasdeveloper.bms.server.auth.application.SessionOpener.Server -> TokenOpener(Server, opener.userId, null)
+            com.ideasdeveloper.bms.server.auth.application.SessionOpener.Company -> TokenOpener(Company, opener.userId, opener.companyCode)
             else -> Own
         }
     }
@@ -324,11 +324,11 @@ object AgentTokens {
             com.ideasdeveloper.bms.server.auth.application.CredentialsChanged.PasswordReset -> RevokedPasswordReset
             else -> RevokedCredentialsChanged
         }
-        val home = event.companyCode ?: com.ideasdeveloper.bms.server.company.application.ServerWorkspace.Code
+        val home = event.companyCode ?: com.ideasdeveloper.bms.server.platform.ServerWorkspace.Code
         var revoked = 0
         // Every active company and the server workspace: the account's own connections where it lives, and in
         // all of them the ones that person opened through a switcher session.
-        (access.activeCompanies() + com.ideasdeveloper.bms.server.company.application.ServerWorkspace.Code + home).distinct().forEach { company ->
+        (access.activeCompanies() + com.ideasdeveloper.bms.server.platform.ServerWorkspace.Code + home).distinct().forEach { company ->
             val tenant = access.tenantConnectionForCompany(company) ?: return@forEach
             tenant.use { connection ->
                 val present = connection.prepareStatement("SELECT to_regclass('public.agent_tokens') IS NOT NULL").use { q -> q.executeQuery().use { it.next() && it.getBoolean(1) } }

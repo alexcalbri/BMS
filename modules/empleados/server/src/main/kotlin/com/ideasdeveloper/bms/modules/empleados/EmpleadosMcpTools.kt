@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /**
  * Herramientas de Empleados para agentes. Toda escritura pasa por [EmpleadosService] (las mismas reglas que las pantallas) y
@@ -203,7 +204,7 @@ object EmpleadosMcpTools {
     )
 
     // Un getter: las herramientas de las extensiones de importacion se leen en cada peticion del puente (las extensiones se enlazan despues de cargar este objeto).
-    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + EmpleadosImportSources.all.flatMap { it.mcpTools })
+    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + EmpleadosImportSources.all.flatMap { source -> EmpleadosImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } })
 
     // ---- ayudas (publicas y sin base de datos para poder probarlas) ----
 

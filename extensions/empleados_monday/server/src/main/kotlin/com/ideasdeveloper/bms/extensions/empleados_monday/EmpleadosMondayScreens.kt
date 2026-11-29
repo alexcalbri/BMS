@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.empleados_monday
 
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportContext
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportReply
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr

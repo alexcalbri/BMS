@@ -20,13 +20,22 @@ class ExtensionManifestValidator(
     private val installedModuleVersion: (moduleId: String) -> String?,
     /** ModuleDefinition.extensionPermissions del modulo. */
     private val modulePermissions: (moduleId: String) -> List<String>,
+    /** extensionApiSince of the module (module.json), or null: an extension must declare a minModuleVersion at least that high. */
+    private val moduleBaseline: (moduleId: String) -> String? = { null },
+    /**
+     * false when the list of [modulePermissions] of a module cannot be known here (the rebuild tool does not run package code,
+     * so a package module that does not declare extensionPermissions in its module.json has no list): the extension is then
+     * refused, because its permissions could not be checked and nobody else checks them before the update.
+     */
+    private val modulePermissionsKnown: (moduleId: String) -> Boolean = { true },
 ) {
     /** [folderName] es el nombre de la carpeta del paquete; [packageDir] su contenido ya extraido. */
     fun validate(manifest: ExtensionManifest, folderName: String, packageDir: Path): List<String> {
         val problems = mutableListOf<String>()
         if (!ExtensionIdPattern.matches(manifest.id)) problems += "id '${manifest.id}' debe cumplir [a-z][a-z0-9_]{0,62}."
         if (manifest.id != folderName) problems += "id '${manifest.id}' debe ser igual al nombre de la carpeta '$folderName'."
-        if (manifest.version.isBlank()) problems += "version es obligatoria."
+        // The version names the jar (<id>-<version>-<hash>.jar): only digits and dots, so it can never leave the package folder.
+        if (!VersionPattern.matches(manifest.version)) problems += "version debe tener la forma MAYOR.MENOR.PARCHE (solo cifras)."
 
         val installed = installedModuleVersion(manifest.module)
         if (installed == null) {
@@ -37,13 +46,25 @@ class ExtensionManifestValidator(
                     problems += "requiere el modulo '${manifest.module}' $minimum o superior; esta instalado $installed."
                 }
             }
-            val allowed = modulePermissions(manifest.module)
-            manifest.permissions.filterNot { ExtensionPermissions.isAllowed(it, allowed) }
-                .forEach { problems += "permiso '$it' no esta en la lista cerrada." }
+            moduleBaseline(manifest.module)?.let { baseline ->
+                if (!com.ideasdeveloper.bms.server.extensions.ExtensionLifecycle.isCompatible(manifest.minModuleVersion, installed, baseline)) {
+                    problems += "la API de extensiones del modulo '${manifest.module}' cambio en la version $baseline: minModuleVersion debe ser $baseline o superior."
+                }
+            }
+            if (modulePermissionsKnown(manifest.module)) {
+                val allowed = modulePermissions(manifest.module)
+                manifest.permissions.filterNot { ExtensionPermissions.isAllowed(it, allowed, manifest.id) }
+                    .forEach { problems += "permiso '$it' no esta en la lista cerrada." }
+            } else {
+                problems += "el module.json del modulo '${manifest.module}' no declara extensionPermissions: sin ejecutar el paquete no se pueden comprobar los permisos de la extension (declara la lista, aunque sea vacia)."
+            }
         }
 
         sourceProblem(manifest)?.let { problems += it }
         problems += migrationProblems(manifest, packageDir)
+        // The display names the package writes to the activity log as (BOUNDARY_CLEANUP.md 5.1).
+        runCatching { Files.readString(packageDir.resolve("extension.json")) }.getOrNull()
+            ?.let { problems += com.ideasdeveloper.bms.server.activity.ActivityActorDeclarations.problems(it) }
         return problems
     }
 
@@ -80,6 +101,7 @@ class ExtensionManifestValidator(
 
     companion object {
         private val SourceUrl = Regex("https://github\\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/tree/[0-9a-f]{40}/extensions/([a-z][a-z0-9_]*)/?")
+        private val VersionPattern = Regex("[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}")
         private val MigrationPath = Regex("migrations/V[0-9]{3}__[a-z0-9_]+\\.sql")
     }
 }

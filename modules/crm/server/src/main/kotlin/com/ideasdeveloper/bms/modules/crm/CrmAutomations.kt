@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.JsonArray
@@ -16,6 +17,14 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.people.CrmContacts
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.CrmTemplate
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 // Model, validation and pure rules of the automations (CRM 0.24.0). The database lives in CrmAutomationStore and the
 // execution in CrmAutomationEngine; everything here can be tested without them.
@@ -72,15 +81,19 @@ data class CrmCondition(
     val value: String = "",
 )
 
-enum class CrmActionKind(val id: String, val label: String) {
+enum class CrmActionKind(val id: String, private val text: String) {
     SendTemplate("send_template", msg("Enviar una plantilla al correo del lead")),
     SetStage("set_stage", msg("Cambiar la etapa")),
     SetField("set_field", msg("Fijar un campo")),
     Notify("notify", msg("Avisar a usuarios")),
-    CloudbedsReserve("cloudbeds_reserve", msg("Cloudbeds: crear la reserva")),
-    CloudbedsCheckIn("cloudbeds_checkin", msg("Cloudbeds: hacer el check-in"));
+
+    // Las dos acciones de reservas: su texto lo da la extension que las ejecuta; sin ella, el generico.
+    CloudbedsReserve(CrmLegacyIds.ReservationCreateAction, msg("Reservas: crear la reserva")),
+    CloudbedsCheckIn(CrmLegacyIds.ReservationCheckInAction, msg("Reservas: hacer el check-in"));
 
     val isCloudbeds get() = this == CloudbedsReserve || this == CloudbedsCheckIn
+
+    val label: String get() = if (isCloudbeds) CrmReservationNames.actionLabel(id, text) else text
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id }
@@ -412,13 +425,13 @@ object CrmAutomationRules {
                 if (action.text.length > 500) throw CrmValidationException(tr("{0}: el texto admite hasta 500 caracteres.", where))
             }
             CrmActionKind.CloudbedsReserve, CrmActionKind.CloudbedsCheckIn ->
-                if (!refs.cloudbedsReady) throw CrmValidationException(tr("{0}: activa Cloudbeds en Configuracion > Integraciones para usar esta accion.", where))
+                if (!refs.cloudbedsReady) throw CrmValidationException(tr("{0}: activa {1} en Configuracion > Integraciones para usar esta accion.", where, CrmReservationNames.system()))
         }
     }
 
     /**
-     * Whether an enabled rule that sends a template on a stay date can send a second email next to the welcome of Cloudbeds
-     * ([welcomeActive]: Cloudbeds ready with its welcome on). [stayKeys]: keys of the fields mapped as check-in and check-out.
+     * Whether an enabled rule that sends a template on a stay date can send a second email next to the welcome of the reservations extension
+     * ([welcomeActive]: reservations ready with its welcome on). [stayKeys]: keys of the fields mapped as check-in and check-out.
      */
     fun duplicatesCloudbedsWelcome(automation: CrmAutomation, stayKeys: Collection<String>, welcomeActive: Boolean): Boolean =
         welcomeActive && automation.enabled && automation.trigger.type == CrmTriggerType.Date &&
@@ -431,7 +444,12 @@ object CrmAutomationRules {
             tr("Con \"mensaje nuevo\" y \"enviar plantilla\" la regla responde como maximo una vez al dia por lead (y automatizaciones en total, 3 correos por hora por lead), para no cruzarse con respuestas automaticas.")
         } else null
 
-    val DuplicateWelcomeWarning = msg("Esta regla envia un correo por una fecha de la estadia y la bienvenida de Cloudbeds tambien esta activa: el huesped puede recibir dos correos.")
+    /** El aviso de la regla que duplica la bienvenida de la extension de reservas (la bienvenida solo esta activa con esa extension). */
+    fun duplicateWelcomeWarningSource(): String =
+        "Esta regla envia un correo por una fecha de la estadia y la bienvenida de ${CrmReservationNames.systemSource()} tambien esta activa: el huesped puede recibir dos correos."
+
+    fun duplicateWelcomeWarning(): String =
+        tr("Esta regla envia un correo por una fecha de la estadia y la bienvenida de {0} tambien esta activa: el huesped puede recibir dos correos.", CrmReservationNames.system())
 }
 
 /** Conditions of an automation against a lead. */
@@ -494,12 +512,12 @@ data class CrmLeadFacts(
     val email: String,
     val startDate: LocalDate? = null,
     val endDate: LocalDate? = null,
-    // Dates (start, end) of each room chosen in Cloudbeds that is not reserved yet.
+    // Dates (start, end) of each room chosen in the reservations extension that is not reserved yet.
     val chosenRooms: List<Pair<LocalDate?, LocalDate?>> = emptyList(),
-    // Statuses of the Cloudbeds reservations of the lead.
+    // Statuses of the reservations of the lead.
     val reservationStatuses: List<String> = emptyList(),
     val cloudbedsReady: Boolean = true,
-    // The automations have no form, so the reservation needs the default guest country of Integraciones > Cloudbeds.
+    // The automations have no form, so the reservation needs the default guest country of Integraciones.
     val guestCountry: Boolean = true,
 )
 
@@ -514,21 +532,21 @@ object CrmAutomationRequirements {
     fun missing(action: CrmAction, facts: CrmLeadFacts, labels: CrmStayLabels = CrmStayLabels(), reservedBefore: Boolean = false): List<String> = when (action.kind) {
         CrmActionKind.SendTemplate -> if (CrmContacts.isEmail(facts.email)) emptyList() else listOf(tr("correo del lead"))
         CrmActionKind.CloudbedsReserve -> buildList {
-            if (!facts.cloudbedsReady) add(tr("integracion de Cloudbeds activa"))
+            if (!facts.cloudbedsReady) add(CrmReservationNames.named { tr("integracion de {0} activa", it) } ?: tr("integracion de reservas activa"))
             if (facts.startDate == null) add(labels.start)
             if (facts.endDate == null) add(labels.end)
             if (facts.chosenRooms.isEmpty()) {
-                add(tr("habitacion elegida en Cloudbeds"))
+                add(CrmReservationNames.named { tr("habitacion elegida en {0}", it) } ?: tr("habitacion elegida"))
             } else if (facts.startDate != null && facts.endDate != null && facts.chosenRooms.any { it.first != facts.startDate || it.second != facts.endDate }) {
                 add(tr("habitacion elegida para las fechas del lead ({0} a {1})", facts.startDate, facts.endDate))
             }
             if (!CrmContacts.isEmail(facts.email)) add(tr("correo del lead"))
-            if (!facts.guestCountry) add(tr("pais por defecto del huesped (Integraciones > Cloudbeds)"))
+            if (!facts.guestCountry) add(CrmReservationNames.named { tr("pais por defecto del huesped (Integraciones > {0})", it) } ?: tr("pais por defecto del huesped (en la integracion de reservas)"))
         }
         CrmActionKind.CloudbedsCheckIn -> buildList {
-            if (!facts.cloudbedsReady) add(tr("integracion de Cloudbeds activa"))
+            if (!facts.cloudbedsReady) add(CrmReservationNames.named { tr("integracion de {0} activa", it) } ?: tr("integracion de reservas activa"))
             // A reserve earlier in the same chain creates the reservation the check-in needs.
-            if (!reservedBefore && facts.reservationStatuses.none { it in CheckInStatuses }) add(tr("reserva de Cloudbeds pendiente de check-in"))
+            if (!reservedBefore && facts.reservationStatuses.none { it in CheckInStatuses }) add(CrmReservationNames.named { tr("reserva de {0} pendiente de check-in", it) } ?: tr("reserva pendiente de check-in"))
         }
         CrmActionKind.SetStage, CrmActionKind.SetField, CrmActionKind.Notify -> emptyList()
     }

@@ -33,20 +33,6 @@ enum class DisplayStatus(val label: String, val tone: String, val key: String) {
     }
 }
 
-data class Plan(
-    val id: UUID,
-    val name: String,
-    val description: String,
-    val price: BigDecimal,
-    val durationDays: Int,
-    /** Visitas incluidas por periodo; null = ilimitadas. */
-    val includedVisits: Int?,
-    val guestPasses: Int,
-    val wifiAccess: Boolean,
-    val active: Boolean,
-    val displayOrder: Int,
-)
-
 data class Membership(
     val id: UUID,
     val customerId: UUID,

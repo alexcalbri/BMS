@@ -24,6 +24,10 @@ import java.sql.Connection
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 // ---- HTTP behind an interface (tests use fakes) ----
 

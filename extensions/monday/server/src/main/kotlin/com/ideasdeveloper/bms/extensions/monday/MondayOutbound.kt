@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
 import com.ideasdeveloper.bms.server.outbound.IntegrationConnections
-import com.ideasdeveloper.bms.server.outbound.monday.JdbcMondayOutboundConfigStore
-import com.ideasdeveloper.bms.server.outbound.monday.MondayOutboundSink
+import com.ideasdeveloper.bms.extensions.monday.outbound.JdbcMondayOutboundConfigStore
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayOutboundSink
 import java.sql.Connection
 import java.sql.SQLException
 

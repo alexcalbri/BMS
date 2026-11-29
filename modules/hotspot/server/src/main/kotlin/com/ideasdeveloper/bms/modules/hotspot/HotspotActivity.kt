@@ -23,8 +23,8 @@ import java.util.UUID
 object HotspotActivity {
     const val ModuleId = HotspotModule.id
 
-    // Settings of the portal, by the field HotspotSettingsRepository reads. The UniFi keys are the
-    // controller's own (see NetworkControllerProvider.recordConfiguration).
+    // Settings of the portal, by the field HotspotSettingsRepository reads. The keys of the network controller are its
+    // own (see NetworkControllerProvider.recordConfiguration).
     val SettingsLabels: Map<String, String> = linkedMapOf(
         "domain" to "Dominio",
         "networkName" to "Nombre de la red",
@@ -162,7 +162,7 @@ object HotspotActivity {
         ActivityLog.record(connection, actor, ActivityEntry(module, entityType, entityId, label, action, summary, changes))
     }
 
-    // ---- Settings (Configuracion, Integraciones de UniFi aparte) ----
+    // ---- Settings (Configuracion; los del controlador de red los registra su extension) ----
 
     /** Saves the portal settings and records the fields that changed (see [settingsChanged]). */
     fun saveSettings(connection: Connection, actor: ActivityActor, before: HotspotSettings, after: HotspotSettings) {
@@ -179,9 +179,7 @@ object HotspotActivity {
             val count = if (changes.size == 1) "1 ajuste" else "${changes.size} ajustes"
             record(connection, actor, "configuracion", ModuleId, "Configuracion del hotspot", ActivityActions.SettingsChanged, "Cambio $count del hotspot.", changes)
         }
-        HotspotIntegrations.controller(connection)?.let { controller ->
-            HotspotModuleExtensions.providerFor(controller.id)?.recordConfiguration(connection, actor, before, after)
-        }
+        HotspotIntegrations.controller(connection)?.recordConfiguration(connection, actor, before, after)
     }
 
     private fun settingValues(settings: HotspotSettings): Map<String, Any?> = mapOf(

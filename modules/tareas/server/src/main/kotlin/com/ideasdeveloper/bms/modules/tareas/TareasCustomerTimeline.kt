@@ -4,6 +4,8 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerTimeline
 import com.ideasdeveloper.bms.server.modules.CustomerTimelineEntry
 import com.ideasdeveloper.bms.ui.UiOpenModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 
 /**
  * What Tareas adds to a customer's history in Clientes: the tasks linked to the customer, when they were created and

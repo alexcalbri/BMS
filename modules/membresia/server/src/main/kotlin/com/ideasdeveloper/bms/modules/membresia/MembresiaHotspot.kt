@@ -8,6 +8,7 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
 
 /**
  * WiFi mientras la membresia esta vigente, con el contrato de pases del hotspot (hotspot_pass_sources y

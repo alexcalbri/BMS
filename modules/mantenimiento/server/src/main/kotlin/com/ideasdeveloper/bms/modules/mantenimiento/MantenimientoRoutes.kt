@@ -35,6 +35,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
 
 @Serializable
 data class MantenimientoErrorResponse(val code: String, val message: String)
@@ -467,7 +472,7 @@ object MantenimientoRoutes {
             body = body,
         )
         if (sources.isEmpty()) {
-            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Mantenimiento (por ejemplo Monday) y vuelve aquí."))))
+            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Mantenimiento y vuelve aquí."))))
         }
         val chosen = sources.firstOrNull { it.sourceId == params["source"] } ?: sources.singleOrNull()
         val picker = if (sources.size > 1) {
@@ -477,7 +482,7 @@ object MantenimientoRoutes {
         }
         if (chosen == null) return screen(picker + UiText(tr("Elige desde dónde quieres importar."), UiTextStyle.Caption))
         val body = try {
-            localizedFor(chosen, chosen.screen(importContext(tenant, access, permissions), params))
+            localizedFor(chosen, MantenimientoImportSources.guarded(chosen, "screen", emptyList()) { chosen.screen(importContext(tenant, access, permissions), params) })
         } catch (failure: MantenimientoValidationException) {
             errorBody(failure.message.orEmpty())
         } catch (failure: CancellationException) {
@@ -493,7 +498,9 @@ object MantenimientoRoutes {
         val source = MantenimientoImportSources.enabled(tenant, permissions.companyCode).firstOrNull { it.sourceId == params["source"] }
             ?: return importScreen(tenant, access, permissions, emptyMap(), UiNotice(tr("Esa fuente de importación no está disponible."), UiTone.Danger))
         val reply = try {
-            source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            MantenimientoImportSources.guarded(source, "action", MantenimientoImportReply(tr("No se pudo completar la operación."), error = true)) {
+                source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            }
         } catch (failure: MantenimientoValidationException) {
             MantenimientoImportReply(failure.message.orEmpty(), error = true)
         } catch (failure: CancellationException) {

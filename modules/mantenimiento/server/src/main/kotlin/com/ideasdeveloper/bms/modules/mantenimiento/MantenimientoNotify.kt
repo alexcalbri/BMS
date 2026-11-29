@@ -2,13 +2,15 @@ package com.ideasdeveloper.bms.modules.mantenimiento
 
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.ModuleNotifier
-import com.ideasdeveloper.bms.server.modules.NotificationTarget
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
+import com.ideasdeveloper.bms.server.notifications.NotificationTarget
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
 
 /**
  * Avisos en el centro de notificaciones del Core. Un aviso nunca rompe el cambio que lo causó: cada uno se crea dentro de

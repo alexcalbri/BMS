@@ -1,12 +1,11 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmLead
-import com.ideasdeveloper.bms.modules.crm.CrmRepository
-import com.ideasdeveloper.bms.modules.crm.CrmUser
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressException
-import com.ideasdeveloper.bms.modules.crm.WpListing
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmListing
+import com.ideasdeveloper.bms.modules.crm.api.CrmListingException
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
@@ -49,6 +48,7 @@ data class DealDraft(
  * Lo que no puede ser clave foranea (usuarios, clientes, leads) se comprueba aqui: que exista y que el usuario lo vea.
  */
 object InmobiliariaService {
+    private const val WordPressExtensionId = "wordpress" // extension del sitio web cuyo catalogo usa la importacion (el CRM solo da CrmListingProvider)
     /** Fuente de los items de lead que crea la extension (crm_lead_items.source). */
     const val Source = "inmobiliaria"
     const val MaxLinks = 20
@@ -65,7 +65,7 @@ object InmobiliariaService {
     }
 
     /** Usuarios del CRM que pueden ser agentes. */
-    fun agents(s: InmobiliariaSession): List<CrmUser> = CrmRepository.users(s.tenant)
+    fun agents(s: InmobiliariaSession): List<CrmUser> = CrmHost.users(s.tenant)
 
     /** El agente por id o por nombre (sin distinguir mayusculas). */
     fun findAgent(s: InmobiliariaSession, wanted: String): CrmUser {
@@ -79,7 +79,7 @@ object InmobiliariaService {
     }
 
     private fun requireCustomer(s: InmobiliariaSession, id: UUID?, label: String) {
-        if (id != null && !CrmRepository.customerInScope(s.tenant, s.scope, id)) throw InmobiliariaException(tr("{0} no existe o no esta a tu alcance.", tr(label)))
+        if (id != null && !CrmHost.customerInScope(s.tenant, s.scope, id)) throw InmobiliariaException(tr("{0} no existe o no esta a tu alcance.", tr(label)))
     }
 
     private fun visibleLeadOrNull(s: InmobiliariaSession, id: UUID): CrmLead? =
@@ -639,10 +639,10 @@ object InmobiliariaService {
     // Marca vendido el listado del sitio una vez confirmada la transaccion de base de datos: si falla, el cierre ya esta hecho.
     private fun finishWordPress(s: InmobiliariaSession, effects: StageEffects) {
         val sale = effects.sale ?: return
-        if (!CrmHost.wordpressActive(s.tenant)) return
+        if (!CrmHost.listingsActive(s.tenant)) return
         try {
-            CrmHost.wordpressMarkSold(s.tenant, sale.listingId, sale.price, sale.date, s.actor.activity)
-        } catch (failure: CrmWordPressException) {
+            CrmHost.markListingSold(s.tenant, sale.listingId, sale.price, sale.date, s.actor.activity)
+        } catch (failure: CrmListingException) {
             effects.warnings += tr("El cierre quedo guardado, pero no se pudo marcar vendida en el sitio WordPress.")
         } catch (failure: Exception) {
             effects.warnings += tr("El cierre quedo guardado, pero fallo la comunicacion con el sitio web.")
@@ -718,14 +718,14 @@ object InmobiliariaService {
      */
     fun importFromWordPress(s: InmobiliariaSession, listingId: Long, propertyId: UUID? = null): ImportResult {
         requireCreate(s)
-        CrmHost.wordpressInactiveReason(s.tenant)?.let { throw InmobiliariaException(it) }
-        if (!CrmHost.wordpressActive(s.tenant)) throw InmobiliariaException(tr("WordPress no esta configurado: conectalo antes en Integraciones."))
+        CrmHost.extensionInactiveReason(s.tenant, WordPressExtensionId)?.let { throw InmobiliariaException(it) }
+        if (!CrmHost.listingsActive(s.tenant)) throw InmobiliariaException(tr("WordPress no esta configurado: conectalo antes en Integraciones."))
         InmobiliariaStore.findPropertyByWordPressListing(s.tenant, listingId)?.let { existing ->
             if (existing.id != propertyId) throw InmobiliariaException(tr("Ese listado ya esta importado como {0}.", existing.code))
         }
         val listing = try {
-            CrmHost.wordpressListing(s.tenant, listingId)
-        } catch (failure: CrmWordPressException) {
+            CrmHost.listing(s.tenant, listingId)
+        } catch (failure: CrmListingException) {
             throw InmobiliariaException(failure.message.orEmpty())
         }
         val warnings = mutableListOf<String>()
@@ -742,13 +742,13 @@ object InmobiliariaService {
     private fun listingBathrooms(text: String): BigDecimal? = runCatching { InmobiliariaInput.parseBathrooms(text) }.getOrNull()
 
     // El precio del sitio con las mismas reglas que un precio escrito a mano; si no vale, se importa sin precio y se avisa.
-    private fun listingPrice(listing: WpListing, warnings: MutableList<String>): BigDecimal? {
+    private fun listingPrice(listing: CrmListing, warnings: MutableList<String>): BigDecimal? {
         val price = listing.priceValue ?: return null
         return runCatching { InmobiliariaInput.requireMoney(price) }.getOrNull()
             ?: run { warnings += tr("El precio del sitio web no tiene un formato valido y no se importo."); null }
     }
 
-    private fun createFromListing(s: InmobiliariaSession, listing: WpListing, warnings: MutableList<String>): Property {
+    private fun createFromListing(s: InmobiliariaSession, listing: CrmListing, warnings: MutableList<String>): Property {
         val fields = PropertyFields(
             code = null,
             title = listing.title.take(300),
@@ -764,7 +764,7 @@ object InmobiliariaService {
         return property
     }
 
-    private fun completeFromListing(s: InmobiliariaSession, property: Property, listing: WpListing, warnings: MutableList<String>): Property {
+    private fun completeFromListing(s: InmobiliariaSession, property: Property, listing: CrmListing, warnings: MutableList<String>): Property {
         val fields = PropertyFields(
             code = property.code,
             title = property.title,
@@ -790,7 +790,7 @@ object InmobiliariaService {
     }
 
     // Agrega el enlace del listado del sitio web si es valido y la propiedad aun no lo tiene.
-    private fun addListingLink(s: InmobiliariaSession, property: Property, listing: WpListing) {
+    private fun addListingLink(s: InmobiliariaSession, property: Property, listing: CrmListing) {
         if (!InmobiliariaInput.isValidUrl(listing.url)) return
         val current = InmobiliariaStore.links(s.tenant, property.id)
         if (current.any { it.url == listing.url } || current.size >= MaxLinks) return

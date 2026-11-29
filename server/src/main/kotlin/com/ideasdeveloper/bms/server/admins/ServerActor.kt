@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.server.admins
 
 import com.ideasdeveloper.bms.ServerRoles
-import com.ideasdeveloper.bms.server.company.application.ServerWorkspace
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.util.UUID
 

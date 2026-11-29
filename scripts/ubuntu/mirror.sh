@@ -176,6 +176,52 @@ mirror_version_in() {
         LC_ALL=C sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' | head -n 1
 }
 
+# CoreApiSince declared by <commit> in <dir> (platform/health/CoreApi.kt): the first Core whose binary API an installed package must have been
+# built against. Fails closed: status 0 with the version, or with nothing when the commit declares none (null) or has no such file (an older
+# version); status 2, and nothing, when it cannot be known (the commit is not in <dir>, the file cannot be read, or it is neither null nor X.Y.Z).
+mirror_core_api_since_in() {
+    local dir=$1 commit=$2 path=server/src/main/kotlin/com/ideasdeveloper/bms/server/platform/health/CoreApi.kt text since
+    mirror_git_in "$dir" cat-file -e "$commit^{commit}" 2>/dev/null || return 2
+    mirror_git_in "$dir" cat-file -e "$commit:$path" 2>/dev/null || return 0
+    text=$(mirror_git_in "$dir" show "$commit:$path" 2>/dev/null) || return 2
+    since=$(LC_ALL=C sed -nE 's/^val CoreApiSince: String\? = "([0-9]+\.[0-9]+\.[0-9]+)"[[:space:]]*$/\1/p' <<< "$text" | head -n 1)
+    if [[ -n $since ]]; then
+        printf '%s\n' "$since"
+        return 0
+    fi
+    LC_ALL=C grep -qE '^val CoreApiSince: String\? = null[[:space:]]*$' <<< "$text" && return 0
+    return 2
+}
+
+# Whether <installed> is a version below <since> (both X.Y.Z): the packages built for the installed Core do not load in the new one.
+mirror_version_below() {
+    local installed=${1:-} since=${2:-}
+    bms_ascii_match "$installed" "$MIRROR_VERSION_PATTERN" && bms_ascii_match "$since" "$MIRROR_VERSION_PATTERN" || return 1
+    [[ $installed != "$since" && $(printf '%s\n%s\n' "$installed" "$since" | LC_ALL=C sort -V | head -n 1) == "$installed" ]]
+}
+
+# Whether a request from the app may install <target_commit> over <deployed_commit>: not when the target raises CoreApiSince above the installed
+# Core (its packages must be recompiled from the new tree, from an SSH terminal), and not when that cannot be known (CoreApiSince or the installed
+# version cannot be read: it fails closed). Prints the reason and fails when refused.
+mirror_core_api_gate_in() {
+    local dir=$1 target=${2:-} deployed=${3:-} target_version=${4:-} since deployed_version
+    since=$(mirror_core_api_since_in "$dir" "$target") || {
+        printf 'No se pudo leer CoreApiSince de la version %s: no se sabe si cambia la API de los paquetes, asi que no se actualiza desde la app. Ejecuta por SSH, como root: bash preflight.sh y despues bash update.sh (SIGNING.md, CRM_EXTENSION_API.md C0.9).\n' "$target_version"
+        return 1
+    }
+    [[ -n $since ]] || return 0
+    deployed_version=$(mirror_version_in "$dir" "$deployed")
+    bms_ascii_match "$deployed_version" "$MIRROR_VERSION_PATTERN" || {
+        printf 'No se pudo leer la version instalada y la version %s exige CoreApiSince %s: no se sabe si los paquetes cargan, asi que no se actualiza desde la app. Ejecuta por SSH, como root: bash preflight.sh --packages-from-release y despues bash update.sh --packages-from-release (SIGNING.md, CRM_EXTENSION_API.md C0.9).\n' "$target_version" "$since"
+        return 1
+    }
+    if mirror_version_below "$deployed_version" "$since"; then
+        printf 'La version %s cambia la API de los paquetes (CoreApiSince %s) y la instalada es anterior: no se actualiza desde la app. Ejecuta por SSH, como root: bash preflight.sh --packages-from-release y despues bash update.sh --packages-from-release (SIGNING.md, CRM_EXTENSION_API.md C0.9).\n' "$target_version" "$since"
+        return 1
+    fi
+    return 0
+}
+
 # Only forward (M3 of SECURITY_FIXES.md): a request may install <target> only when the deployed commit <deployed> is
 # an ancestor of it and <target_version> is strictly higher than the deployed one; otherwise a forged request row
 # could bring back an old commit and run its old update.sh as root. Prints the reason and fails when refused.

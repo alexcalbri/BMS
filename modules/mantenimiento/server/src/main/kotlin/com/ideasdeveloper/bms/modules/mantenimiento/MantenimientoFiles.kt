@@ -3,7 +3,7 @@ package com.ideasdeveloper.bms.modules.mantenimiento
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
-import com.ideasdeveloper.bms.server.modules.StorageQuotaException
+import com.ideasdeveloper.bms.server.storage.StorageQuotaException
 import com.ideasdeveloper.bms.ui.UiFileRef
 import com.ideasdeveloper.bms.ui.UiJson
 import io.ktor.http.ContentDisposition
@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
 
 /**
  * Subida y descarga de los adjuntos de las órdenes. Una subida espera (sin orden) a que se guarde su formulario; la descarga solo

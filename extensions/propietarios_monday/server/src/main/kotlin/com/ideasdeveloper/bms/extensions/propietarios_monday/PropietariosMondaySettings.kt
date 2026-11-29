@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.propietarios_monday
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.propietarios.ImportedLot
+import com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot
 import com.ideasdeveloper.bms.server.extensions.ExtensionStatus
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr

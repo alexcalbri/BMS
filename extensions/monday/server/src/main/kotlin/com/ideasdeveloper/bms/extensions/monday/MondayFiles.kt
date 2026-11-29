@@ -1,10 +1,10 @@
 package com.ideasdeveloper.bms.extensions.monday
 
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.crm.CrmAttachments
-import com.ideasdeveloper.bms.modules.crm.CrmImportException
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportException
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import com.ideasdeveloper.bms.server.net.PinnedHost
 import com.ideasdeveloper.bms.server.net.PinnedHostException
 import kotlinx.serialization.json.Json
@@ -103,14 +103,14 @@ object MondayFiles {
                 if (problems.isEmpty()) problems += "${file.name}: monday no lo devolvio"
                 return@forEach
             }
-            if (size != null && size > CrmAttachments.MaxFileBytes) {
-                problems += "${file.name}: supera ${CrmAttachments.MaxFileBytes / (1024 * 1024)} MB"
+            if (size != null && size > CrmHost.MaxAttachmentBytes) {
+                problems += "${file.name}: supera ${CrmHost.MaxAttachmentBytes / (1024 * 1024)} MB"
                 return@forEach
             }
             try {
                 val (fieldKey, folder) = place
                 fetch(url) { contentType, body ->
-                    CrmAttachments.importLinked(tenant, files, leadId, fieldKey, file.name, folder, contentType, body, ref(file), "Importacion monday", actor)
+                    CrmHost.importLinkedAttachment(tenant, files, leadId, fieldKey, file.name, folder, contentType, body, ref(file), "Importacion monday", actor)
                 }
             } catch (failure: Exception) {
                 problems += "${file.name}: ${(failure as? CrmValidationException ?: failure as? CrmImportException)?.message ?: "no se pudo descargar"}"
@@ -134,7 +134,7 @@ object MondayFiles {
         val response = try {
             PinnedHost.openPinnedHttps(
                 uri, validated, uri.host, timeoutMillis = 30_000, connectTimeoutMillis = 15_000,
-                totalMillis = 5 * 60_000L, maxBodyBytes = CrmAttachments.MaxFileBytes + 1,
+                totalMillis = 5 * 60_000L, maxBodyBytes = CrmHost.MaxAttachmentBytes + 1,
             )
         } catch (failure: Exception) {
             throw CrmImportException("no se pudo descargar")

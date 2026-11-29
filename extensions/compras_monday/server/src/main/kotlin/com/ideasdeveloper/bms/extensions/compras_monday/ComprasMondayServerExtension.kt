@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.compras_monday
 
-import com.ideasdeveloper.bms.modules.compras.ComprasExtensionPermissions
-import com.ideasdeveloper.bms.modules.compras.ComprasImportSource
+import com.ideasdeveloper.bms.modules.compras.api.ComprasExtensionPermissions
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource
 import com.ideasdeveloper.bms.server.extensions.ExtensionAccess
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
@@ -32,8 +32,8 @@ object ComprasMondayServerExtension : ServerExtension, ComprasImportSource by Co
         module = "compras",
         displayName = "Importacion desde monday",
         description = "Importa tableros de monday como solicitudes de compra: eliges los grupos de cada tablero, mapeas sus columnas y traen cotizaciones y archivos.",
-        version = "1.3.1",
-        minModuleVersion = "0.4.0", // activity log (module 0.4.0, minCoreVersion 0.12.0)
+        version = "1.4.0",
+        minModuleVersion = "0.6.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/compras_monday",

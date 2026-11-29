@@ -1,16 +1,34 @@
 package com.ideasdeveloper.bms.extensions.wordpress
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionPermissions
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmImportSource
-import com.ideasdeveloper.bms.modules.crm.CrmUser
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressSettings
-import com.ideasdeveloper.bms.modules.crm.WordPressProvider
-import com.ideasdeveloper.bms.modules.crm.WpAgent
-import com.ideasdeveloper.bms.modules.crm.WpListing
-import com.ideasdeveloper.bms.modules.crm.WpSearchResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSource
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmItem
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.CrmListing
+import com.ideasdeveloper.bms.modules.crm.api.CrmListingProvider
+import com.ideasdeveloper.bms.server.modules.McpTool
+import com.ideasdeveloper.bms.ui.UiNode
+import com.ideasdeveloper.bms.ui.UiNotice
+import com.ideasdeveloper.bms.ui.UiTone
+import com.ideasdeveloper.bms.server.i18n.msg
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import com.ideasdeveloper.bms.server.extensions.ExtensionAccess
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
@@ -24,7 +42,6 @@ import com.ideasdeveloper.bms.server.extensions.ServerExtensionProvider
 import com.ideasdeveloper.bms.server.extensions.UninstallDefault
 import com.ideasdeveloper.bms.server.extensions.UninstallItem
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.modules.crm.CrmHost
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -40,12 +57,16 @@ import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
 
+/** Id de esta extension (manifiesto, tablas ext_wordpress__*, estado en la empresa). */
+internal const val WordPressExtensionId = "wordpress"
+
 /**
  * Extension "wordpress": sitio con Real Estate 7 y el plugin BMS Connector. El plugin envia los eventos a
  * /modules/crm/extensions/wordpress/{empresa}/hook y se descarga de /modules/crm/extensions/wordpress/bms-connector.zip.
  * Tambien es la fuente de importacion "leadspro" (CT Leads Pro, que se lee por el mismo plugin y el mismo secreto): ver [WordPressImport].
  */
-object CrmWordPressExtension : ServerExtension, WordPressProvider, CrmImportSource by WordPressImport {
+object CrmWordPressExtension :
+    ServerExtension, CrmScreenProvider, CrmIntegrationProvider, CrmLeadProvider, CrmListingProvider, CrmImportSource by WordPressImport {
     const val ExtensionPath = "/modules/crm/extensions/wordpress"
     const val PluginPath = "$ExtensionPath/bms-connector.zip"
 
@@ -56,12 +77,12 @@ object CrmWordPressExtension : ServerExtension, WordPressProvider, CrmImportSour
 
     // Debe coincidir con extension.json (el cargador compara id, modulo y version).
     override val manifest = ExtensionManifest(
-        id = CrmExtensionIds.WordPress,
+        id = WordPressExtensionId,
         module = "crm",
         displayName = "WordPress (Real Estate 7)",
         description = "Conecta el sitio WordPress (Real Estate 7) con el plugin BMS Connector: formularios y consultas crean leads, y las propiedades se buscan y se vinculan a ellos.",
-        version = "1.3.0",
-        minModuleVersion = "0.31.0", // the CRM with the company activity log (minCoreVersion 0.12.0)
+        version = "2.0.0",
+        minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/wordpress",
@@ -124,38 +145,147 @@ object CrmWordPressExtension : ServerExtension, WordPressProvider, CrmImportSour
         }
     }
 
-    // ---- WordPressProvider: lo que el CRM invoca sin depender del código de WordPress ----
+    override val extensionId: String get() = WordPressExtensionId
 
-    override fun active(host: CrmHost, tenant: Connection): Boolean =
-        WordPressSettingsStore.load(host, tenant).ready && host.wordpressEnabled(tenant)
+    // Las herramientas de la fuente de importacion (import_leadspro) y las de los ajustes y las propiedades; el CRM coloca cada una donde estaba.
+    override val mcpTools: List<McpTool> get() = WordPressImport.mcpTools + WordPressMcpTools.tools
 
-    override fun settings(host: CrmHost, tenant: Connection): CrmWordPressSettings = WordPressSettingsStore.load(host, tenant)
+    // ---- CrmScreenProvider: la busqueda de propiedades (pantalla "properties" de siempre, con su alias) ----
 
-    override fun saveForm(host: CrmHost, tenant: Connection, values: Map<String, String>, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = WordPressSettingsStore.saveForm(host, tenant, values, actor)
+    private const val PropertiesScreen = "wordpress_properties"
 
-    override fun newSecret(host: CrmHost, tenant: Connection, actor: com.ideasdeveloper.bms.server.activity.ActivityActor): String = WordPressSettingsStore.newSecret(host, tenant, actor)
+    override val sections = listOf(CrmExtensionSection(PropertiesScreen, msg("Propiedades"), CrmPermissionIds.Manage, inMenu = false))
 
-    override fun ping(host: CrmHost, tenant: Connection): String = CrmWordPress.ping(tenant)
+    override val screenAliases = mapOf("properties" to PropertiesScreen)
 
-    override fun search(host: CrmHost, tenant: Connection, text: String, filters: Map<String, String>, minPrice: String, maxPrice: String, page: Int): WpSearchResult =
-        CrmWordPress.search(tenant, text, filters, minPrice, maxPrice, page)
+    private fun visibleLead(context: CrmScreenContext, raw: String?): CrmLead? = raw?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        ?.let { CrmHost.lead(context.tenant, it) }?.takeIf { context.scope.canSee(it.interestId, it.ownerUserIds) }
 
-    override fun listing(host: CrmHost, tenant: Connection, id: Long): WpListing = CrmWordPress.listing(tenant, id)
+    override fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
+        val lead = visibleLead(context, params["lead"]) ?: return emptyList()
+        return WordPressScreens.properties(context, lead, params)
+    }
 
-    override fun taxonomies(host: CrmHost, tenant: Connection): Map<String, List<String>> = CrmWordPress.taxonomies(tenant)
+    override fun action(context: CrmScreenContext, actor: CrmActor, screen: String, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+        if (op != "link") return CrmExtensionActionResult(screen, UiNotice(tr("Accion desconocida."), UiTone.Danger))
+        val tenant = context.tenant
+        val lead = visibleLead(context, params["lead"]) ?: return CrmExtensionActionResult("leads", UiNotice(tr("Ese lead ya no esta disponible."), UiTone.Warning), emptyMap())
+        val back = params - setOf("op", "listing")
+        val listingId = params["listing"]?.toLongOrNull() ?: return CrmExtensionActionResult("properties", UiNotice(tr("Propiedad invalida."), UiTone.Danger), back)
+        val notice = try {
+            val listing = CrmWordPress.listing(tenant, listingId)
+            CrmWordPress.linkListing(tenant, lead.id, listing, "Propiedad vinculada por ${actor.name}: ${listing.title}.", actor)
+            UiNotice(tr("{0} vinculada a {1}.", listing.title, lead.name), UiTone.Success)
+        } catch (failure: CrmWordPressException) {
+            UiNotice(failure.message.orEmpty(), UiTone.Danger)
+        }
+        return CrmExtensionActionResult("properties", notice, back)
+    }
 
-    override fun markSold(host: CrmHost, tenant: Connection, id: Long, price: BigDecimal?, date: LocalDate, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = CrmWordPress.markSold(tenant, id, price, date, actor)
+    // ---- CrmIntegrationProvider: la tarjeta y las operaciones de Configuracion > Integraciones ----
 
-    override fun syncAgents(host: CrmHost, tenant: Connection, users: List<CrmUser>, userEmails: Map<UUID, String>, actor: com.ideasdeveloper.bms.server.activity.ActivityActor): Int = CrmWordPress.syncAgents(tenant, users, userEmails, actor)
+    override val integrationOps: Set<String> get() = setOf("wpSave", "wpSecret", "wpPing", "wpAgentsSync", "wpAgentsSave")
 
-    override fun agents(host: CrmHost, tenant: Connection): List<WpAgent> = WordPressSettingsStore.agents(tenant)
+    override fun integrationCards(context: CrmScreenContext, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
+        WordPressScreens.settings(context, params["secret"])
 
-    override fun mapAgent(host: CrmHost, tenant: Connection, wpUserId: Long, userId: UUID?, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = WordPressSettingsStore.mapAgent(tenant, wpUserId, userId, actor)
+    override fun integrationAction(context: CrmScreenContext, actor: CrmActor, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+        val tenant = context.tenant
+        fun done(notice: UiNotice, targetParams: Map<String, String> = params - "op", submitted: Map<String, String>? = null) =
+            CrmExtensionActionResult("integrations", notice, targetParams, submitted)
+        return when (op) {
+            "wpSave" -> {
+                try {
+                    WordPressSettingsStore.saveForm(CrmHost, tenant, values, actor.activity)
+                } catch (failure: CrmValidationException) {
+                    return done(UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap())
+                }
+                done(UiNotice(tr("WordPress guardado."), UiTone.Success), emptyMap())
+            }
+            "wpSecret" -> {
+                val secret = try {
+                    WordPressSettingsStore.newSecret(CrmHost, tenant, actor.activity)
+                } catch (failure: CrmValidationException) {
+                    return done(UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap())
+                }
+                done(UiNotice(tr("Secreto nuevo generado; pegalo en el plugin."), UiTone.Success), mapOf("secret" to secret))
+            }
+            "wpPing" -> {
+                val notice = try {
+                    UiNotice(tr("Conexion correcta: {0}.", CrmWordPress.ping(tenant)), UiTone.Success)
+                } catch (failure: CrmWordPressException) {
+                    WordPressSettingsStore.recordError(tenant, failure.message.orEmpty())
+                    UiNotice(failure.message.orEmpty(), UiTone.Danger)
+                }
+                done(notice, emptyMap())
+            }
+            "wpAgentsSync" -> {
+                val notice = try {
+                    UiNotice(tr("{0} agente(s) del sitio sincronizados.", CrmWordPress.syncAgents(tenant, context.users, CrmHost.userNotifyEmails(tenant), actor.activity)), UiTone.Success)
+                } catch (failure: CrmWordPressException) {
+                    UiNotice(failure.message.orEmpty(), UiTone.Danger)
+                }
+                done(notice, emptyMap())
+            }
+            "wpAgentsSave" -> {
+                WordPressSettingsStore.agents(tenant).forEach { agent ->
+                    val chosen = values["agent_${agent.wpUserId}"] ?: return@forEach
+                    WordPressSettingsStore.mapAgent(tenant, agent.wpUserId, context.users.firstOrNull { it.name == chosen }?.id, actor.activity)
+                }
+                done(UiNotice(tr("Agentes guardados."), UiTone.Success), emptyMap())
+            }
+            else -> done(UiNotice(tr("Accion desconocida."), UiTone.Danger))
+        }
+    }
 
-    override fun linkListing(host: CrmHost, tenant: Connection, leadId: UUID, listing: WpListing, activity: String?, actor: CrmActor) =
-        CrmWordPress.linkListing(tenant, leadId, listing, activity, actor)
+    override fun describeIntegration(tenant: Connection, into: JsonObjectBuilder) {
+        val wordPress = WordPressSettingsStore.load(CrmHost, tenant)
+        val users = CrmHost.users(tenant)
+        into.put("wordpress", buildJsonObject {
+            put("enabled", wordPress.enabled)
+            put("siteUrl", wordPress.siteUrl?.let(::JsonPrimitive) ?: JsonNull)
+            put("secretConfigured", !wordPress.secret.isNullOrBlank())
+            put("siteName", wordPress.siteName)
+            put("ready", wordPress.ready)
+            put("lastEventAt", wordPress.lastEventAt?.toString()?.let(::JsonPrimitive) ?: JsonNull)
+            if (wordPress.lastError.isNotEmpty()) put("lastError", wordPress.lastError)
+            putJsonArray("agents") {
+                WordPressSettingsStore.agents(tenant).forEach { agent ->
+                    add(buildJsonObject {
+                        put("wpUserId", agent.wpUserId)
+                        put("name", agent.name)
+                        put("email", agent.email)
+                        put("user", agent.userId?.let { id -> users.firstOrNull { it.id == id }?.name ?: "Usuario sin acceso al CRM" }?.let(::JsonPrimitive) ?: JsonNull)
+                    })
+                }
+            }
+        })
+    }
 
-    override fun recordError(host: CrmHost, tenant: Connection, error: String) = WordPressSettingsStore.recordError(tenant, error)
+    // ---- CrmLeadProvider: el bloque de intereses de la ficha, la venta y las propiedades de una importacion ----
+
+    override val leadBlockSlot: String get() = "items"
+
+    override fun leadBlock(context: CrmScreenContext, lead: CrmLead, canEdit: Boolean): UiNode? = WordPressScreens.items(context, lead, canEdit)
+
+    override val itemSource: String get() = WordPressPluginInfo.Source
+
+    override fun itemSold(tenant: Connection, item: CrmItem, price: BigDecimal?, date: LocalDate, actor: CrmActor) {
+        CrmWordPress.markSold(tenant, item.externalId.toLong(), price, date, actor.activity)
+    }
+
+    override fun importListing(tenant: Connection, leadId: UUID, element: JsonElement, actor: CrmActor) {
+        WpListings.parse(element)?.let { CrmWordPress.linkListing(tenant, leadId, it, null, actor) }
+    }
+
+    // ---- CrmListingProvider: el catalogo de propiedades del sitio, para quien lo consuma (inmobiliaria) ----
+
+    override fun listingsActive(tenant: Connection): Boolean = WordPressSettingsStore.load(CrmHost, tenant).ready && CrmHost.extensionEnabled(tenant, WordPressExtensionId)
+
+    override fun listing(tenant: Connection, id: Long): CrmListing = CrmWordPress.listing(tenant, id)
+
+    override fun markListingSold(tenant: Connection, id: Long, price: BigDecimal?, date: LocalDate, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) =
+        CrmWordPress.markSold(tenant, id, price, date, actor)
 
     // ---- Desinstalación ----
 

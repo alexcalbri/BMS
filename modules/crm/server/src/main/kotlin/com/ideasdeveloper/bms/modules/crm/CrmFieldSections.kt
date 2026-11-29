@@ -4,6 +4,9 @@ import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 /**
  * A section of the lead form (table crm_field_sections). The built-in sections have a [systemKey] (V020) and a fixed name; the

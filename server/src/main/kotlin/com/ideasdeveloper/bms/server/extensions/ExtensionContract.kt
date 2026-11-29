@@ -124,18 +124,29 @@ object ExtensionPermissions {
     const val WebhookPublic = "webhook.public"
     const val NetworkOutboundPrefix = "network.outbound:"
 
-    /** Conexion compartida por empresa con un servicio (IntegrationConnections), p. ej. "connections.monday". */
+    /** Conexion compartida por empresa con un servicio (IntegrationConnections), p. ej. "connections.<servicio>". */
     const val ConnectionsPrefix = "connections."
+    private val servicePattern = Regex("[a-z][a-z0-9_]{0,62}")
 
     private val hostPattern = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
-    /** Servicios con conexion compartida por empresa (IntegrationConnections). */
-    val SharedConnectionServices = setOf("monday")
+
+    /**
+     * Whether the extension [extensionId] may declare "connections.[service]": the service belongs to the extension that is named like it or
+     * to the ones whose id starts with "<service>_" (monday, monday_x), never to another one. Without this a package could declare
+     * the service of another and read its token of the whole company, or take a new service before its owner is installed.
+     */
+    fun ownsConnection(extensionId: String, service: String): Boolean = extensionId == service || extensionId.startsWith("${service}_")
+
+    /** Like [isAllowed], and a "connections.<service>" permission is accepted only for the extension that owns the service ([ownsConnection]). */
+    fun isAllowed(permission: String, modulePermissions: Collection<String>, extensionId: String): Boolean =
+        isAllowed(permission, modulePermissions) &&
+            (!permission.startsWith(ConnectionsPrefix) || ownsConnection(extensionId, permission.removePrefix(ConnectionsPrefix)))
 
     fun isAllowed(permission: String, modulePermissions: Collection<String>): Boolean = when {
         permission == SecretsRead || permission == SecretsWrite || permission == WebhookPublic -> true
         permission.startsWith(NetworkOutboundPrefix) -> hostPattern.matches(permission.removePrefix(NetworkOutboundPrefix))
-        // Lista cerrada: declarar "connections.<servicio>" equivale a usar el token de ese servicio de toda la empresa.
-        permission.startsWith(ConnectionsPrefix) -> permission.removePrefix(ConnectionsPrefix) in SharedConnectionServices
+        // Declarar "connections.<servicio>" equivale a usar el token de ese servicio de toda la empresa; el servicio lo nombra el manifiesto.
+        permission.startsWith(ConnectionsPrefix) -> servicePattern.matches(permission.removePrefix(ConnectionsPrefix))
         else -> permission in modulePermissions
     }
 }

@@ -28,6 +28,10 @@ import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 /**
  * Pantallas nativas del modulo: GET y POST de cada pantalla bajo /modules/propietarios/ui. Las rutas literales (/files,
@@ -136,7 +140,7 @@ object PropietariosRoutes {
             body = body,
         )
         if (sources.isEmpty()) {
-            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Propietarios (por ejemplo Monday) y vuelve aquí."))))
+            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Propietarios y vuelve aquí."))))
         }
         val chosen = sources.firstOrNull { it.sourceId == params["source"] } ?: sources.singleOrNull()
         val picker = if (sources.size > 1) {
@@ -146,7 +150,7 @@ object PropietariosRoutes {
         }
         if (chosen == null) return screen(picker + UiText(tr("Elige desde dónde quieres importar."), UiTextStyle.Caption))
         val body = try {
-            localizedFor(chosen, chosen.screen(importContext(tenant, access, permissions), params))
+            localizedFor(chosen, PropietariosImportSources.guarded(chosen, "screen", emptyList()) { chosen.screen(importContext(tenant, access, permissions), params) })
         } catch (failure: PropietariosValidationException) {
             errorBody(failure.message.orEmpty())
         } catch (failure: CancellationException) {
@@ -162,7 +166,9 @@ object PropietariosRoutes {
         val source = PropietariosImportSources.enabled(tenant, permissions.companyCode).firstOrNull { it.sourceId == params["source"] }
             ?: return importScreen(tenant, access, permissions, emptyMap(), UiNotice(tr("Esa fuente de importación no está disponible."), UiTone.Danger))
         val reply = try {
-            source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            PropietariosImportSources.guarded(source, "action", PropietariosImportReply(tr("No se pudo completar la operación."), error = true)) {
+                source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            }
         } catch (failure: PropietariosValidationException) {
             PropietariosImportReply(failure.message.orEmpty(), error = true)
         } catch (failure: CancellationException) {

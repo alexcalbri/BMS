@@ -1,19 +1,13 @@
 package com.ideasdeveloper.bms.extensions.meta
 
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmInbound
-import com.ideasdeveloper.bms.modules.crm.CrmIntakeResult
-import com.ideasdeveloper.bms.modules.crm.CrmMetaException
-import com.ideasdeveloper.bms.modules.crm.CrmMetaSettings
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
-import com.ideasdeveloper.bms.modules.crm.MetaEvent
-import com.ideasdeveloper.bms.modules.crm.MetaLogEntry
-import com.ideasdeveloper.bms.modules.crm.MetaNameFill
-import com.ideasdeveloper.bms.modules.crm.MetaSetup
-import com.ideasdeveloper.bms.modules.crm.WhatsAppNumber
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmInbound
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.activity.ActivityActor
+import com.ideasdeveloper.bms.server.extensions.ExtensionStatus
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -40,7 +34,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * Cliente y logica de Meta (WhatsApp, Messenger e Instagram): ajustes y registro en las tablas ext_meta__*, webhook, Graph API y envios.
- * Los modelos viven en el CRM (CrmMetaModels.kt); los secretos se abren y sellan siempre por [CrmHost].
+ * Los modelos estan en MetaModels.kt; los secretos se abren y sellan siempre por [CrmHost].
  */
 object CrmMeta {
     internal const val GraphVersion = "v23.0"
@@ -86,6 +80,16 @@ object CrmMeta {
         "phoneNumberId" to "Numero de WhatsApp", "recordEchoes" to "Registrar los mensajes enviados desde el telefono", "sharedTokens" to "Mismo acceso para Messenger e Instagram",
         "messengerToken" to "Token de Messenger", "instagramToken" to "Token de Instagram", "oauthToken" to "Token del inicio de sesion", "metaUserId" to "Usuario de Meta",
     )
+
+    // Las tablas ext_meta__ solo existen donde se instalo la extension (la migracion corre por empresa); sin instalar se ve apagado y no se
+    // consulta la tabla (tenant_extensions, del core, siempre existe), para no lanzar SQLException.
+    private fun installed(tenant: Connection): Boolean = CrmExtensions.status(tenant, MetaExtensionId).let { it != null && it != ExtensionStatus.Removed }
+
+    /** [load], o los ajustes apagados si la extension no esta instalada en la empresa. */
+    fun loadIfInstalled(tenant: Connection): CrmMetaSettings = if (installed(tenant)) load(tenant) else Disabled
+
+    /** [recent], o nada si la extension no esta instalada en la empresa. */
+    fun recentIfInstalled(tenant: Connection): List<MetaLogEntry> = if (installed(tenant)) recent(tenant) else emptyList()
 
     private fun values(s: CrmMetaSettings) = mapOf(
         "enabled" to s.enabled, "connectionMode" to s.connectionMode, "appSecret" to s.appSecret, "verifyToken" to s.verifyToken, "systemToken" to s.systemToken,
@@ -512,7 +516,7 @@ object CrmMeta {
      * stop the others.
      */
     fun setup(tenant: Connection, start: CrmMetaSettings, actor: ActivityActor, page: Boolean = true, whatsApp: Boolean = true): MetaSetup {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.Meta)?.let { throw CrmMetaException(it) }
+        CrmHost.extensionInactiveReason(tenant, MetaExtensionId)?.let { throw CrmMetaException(it) }
         var settings = start
         val done = mutableListOf<String>()
         val problems = mutableListOf<String>()
@@ -620,7 +624,7 @@ object CrmMeta {
      * per platform). Names already set are never replaced.
      */
     fun fillNames(tenant: Connection, settings: CrmMetaSettings, actor: ActivityActor, limit: Int = 100): MetaNameFill {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.Meta)?.let { throw CrmMetaException(it) }
+        CrmHost.extensionInactiveReason(tenant, MetaExtensionId)?.let { throw CrmMetaException(it) }
         var reviewed = 0
         var filled = 0
         listOf("messenger", "instagram").filter { settings.channelToken(it) != null }.forEach { platform ->

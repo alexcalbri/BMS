@@ -64,7 +64,7 @@ class ServerAdminService(
     fun update(by: ServerActor, id: String, displayName: String, email: String, allCompanies: Boolean?, companies: List<String>?): ServerAdminResponse {
         by.requireOwner()
         val admin = require(id)
-        profileProblem(displayName, email)
+        profileProblem(displayName, email, admin.displayName)
         store.updateProfile(admin.userId, displayName.trim(), email.trim())
         if (allCompanies != null || companies != null) setScope(by, admin, allCompanies ?: admin.allCompanies, companies ?: admin.companies.toList())
         audit(by.audit, "server_admin.updated", details(admin.userId, admin.login, "emailChanged" to (!email.trim().equals(admin.email.orEmpty(), ignoreCase = true)).toString()))
@@ -170,8 +170,8 @@ class ServerAdminService(
         return store.find(userId) ?: throw ServerAdminException("NOT_FOUND", tr("Administrador no encontrado."), 404)
     }
 
-    private fun profileProblem(displayName: String, email: String) {
-        UserProfileRules.problem(displayName, email)?.let { throw ServerAdminException("INVALID_PROFILE", it.replaceFirstChar(Char::uppercase)) }
+    private fun profileProblem(displayName: String, email: String, currentName: String? = null) {
+        UserProfileRules.problem(displayName, email, currentName)?.let { throw ServerAdminException("INVALID_PROFILE", it.replaceFirstChar(Char::uppercase)) }
     }
 
     private fun permissionsOf(ids: List<String>): Set<ServerPermission> = ids.map { it.trim() }.toSet().map { id ->

@@ -1,21 +1,14 @@
 package com.ideasdeveloper.bms.extensions.wordpress
 
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmInbound
-import com.ideasdeveloper.bms.modules.crm.CrmIntakeResult
-import com.ideasdeveloper.bms.modules.crm.CrmUser
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressException
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressSettings
-import com.ideasdeveloper.bms.modules.crm.WordPressPluginInfo
-import com.ideasdeveloper.bms.modules.crm.WpAgent
-import com.ideasdeveloper.bms.modules.crm.WpListing
-import com.ideasdeveloper.bms.modules.crm.WpSearchResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmInbound
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -101,7 +94,7 @@ object CrmWordPress {
     // ---- API del plugin (BMS -> sitio) ----
 
     /** True for addresses a site must never resolve to: loopback, link-local, private (RFC1918), CGNAT 100.64/10, IPv6 ULA fc00::/7, multicast and "this network". */
-    fun blockedAddress(address: java.net.InetAddress): Boolean = com.ideasdeveloper.bms.server.modules.MailHostGuard.blockedAddress(address)
+    fun blockedAddress(address: java.net.InetAddress): Boolean = com.ideasdeveloper.bms.server.mail.MailHostGuard.blockedAddress(address)
 
     /**
      * The site must be a public host: with a dot, and every address it resolves to public. Checked when saving and before each call
@@ -175,12 +168,12 @@ object CrmWordPress {
 
     /** Settings for a call to the website; fails when the extension is not active in the company. */
     internal fun checked(tenant: Connection): CrmWordPressSettings {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.WordPress)?.let { throw CrmWordPressException(it) }
+        CrmHost.extensionInactiveReason(tenant, WordPressExtensionId)?.let { throw CrmWordPressException(it) }
         return load(tenant)
     }
 
     fun ping(tenant: Connection): String {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.WordPress)?.let { throw CrmWordPressException(it) }
+        CrmHost.extensionInactiveReason(tenant, WordPressExtensionId)?.let { throw CrmWordPressException(it) }
         val result = rpc(load(tenant), "ping").obj()
         val name = result?.get("site").str()
         WordPressSettingsStore.record(tenant, name, "")
@@ -188,7 +181,7 @@ object CrmWordPress {
     }
 
     fun search(tenant: Connection, text: String, filters: Map<String, String>, minPrice: String, maxPrice: String, page: Int): WpSearchResult {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.WordPress)?.let { throw CrmWordPressException(it) }
+        CrmHost.extensionInactiveReason(tenant, WordPressExtensionId)?.let { throw CrmWordPressException(it) }
         val payload = buildJsonObject {
             put("search", text.take(100))
             put("page", page)
@@ -238,8 +231,8 @@ object CrmWordPress {
     private fun JsonElement?.arr() = (this as? JsonArray).orEmpty()
     private fun JsonElement?.str() = (this as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
 
-    /** La propiedad tal como la envia el plugin (ver [WpListing.parse]). */
-    fun listing(element: JsonElement?): WpListing? = WpListing.parse(element)
+    /** La propiedad tal como la envia el plugin (ver [WpListings.parse]). */
+    fun listing(element: JsonElement?): WpListing? = WpListings.parse(element)
 
     private val formLabels = mapOf("form" to "Formulario", "inquiry" to "Consulta de propiedad", "showing" to "Solicitud de visita")
 

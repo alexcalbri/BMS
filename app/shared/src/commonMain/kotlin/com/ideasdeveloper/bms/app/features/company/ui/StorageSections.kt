@@ -25,10 +25,12 @@ import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
 import com.ideasdeveloper.bms.app.features.company.data.CompanyException
 import com.ideasdeveloper.bms.app.features.company.data.CompanyStorageResponse
-import com.ideasdeveloper.bms.app.features.company.data.ServerStorageResponse
 import com.ideasdeveloper.bms.app.features.shell.ui.CollapsibleSection
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
+import com.ideasdeveloper.bms.app.features.server.data.ServerStorageResponse
+import com.ideasdeveloper.bms.app.features.server.data.serverStorage
+import com.ideasdeveloper.bms.app.features.server.data.updateDefaultStorageQuota
 
 // Cuotas de almacenamiento de archivos por empresa (STORAGE_QUOTA.md): solo las ve y cambia el dueno del servidor.
 

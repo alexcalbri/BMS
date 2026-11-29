@@ -9,6 +9,7 @@ import java.sql.SQLException
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /**
  * Operaciones del negocio que comparten las pantallas y las herramientas del agente, para que las reglas vivan en un solo

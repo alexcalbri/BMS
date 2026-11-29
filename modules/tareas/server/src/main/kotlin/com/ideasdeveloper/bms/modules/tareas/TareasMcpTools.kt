@@ -16,6 +16,11 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasUser
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TaskPriority
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 
 /**
  * Agent tools of Tareas. Every write goes through [TareasService] (the same rules as the screens) and every read through
@@ -177,7 +182,7 @@ object TareasMcpTools {
     )
 
     // A getter: the tools of the import extensions are read on every request of the bridge (extensions are linked after this object loads).
-    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + TareasImportSources.all.flatMap { it.mcpTools })
+    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + TareasImportSources.all.flatMap { source -> TareasImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } })
 
     // ---- helpers (public and free of the database so they can be tested) ----
 

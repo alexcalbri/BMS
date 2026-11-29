@@ -9,6 +9,11 @@ import kotlinx.serialization.json.contentOrNull
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 /**
  * Keys of the date fields that count as the check-in ([startKey]) and the check-out ([endKey]) of a stay.
@@ -25,7 +30,7 @@ data class CrmStayMapping(val startKey: String = "", val endKey: String = "") {
 /**
  * "Fechas de estadia": which custom date fields are the arrival and the departure of the lead (crm_settings.stay_start_field
  * and stay_end_field). The columns crm_leads.target_start and target_end are an internal copy filled from those fields on
- * every save (empty without mapping), so the hotspot, the exit automation, Cloudbeds and the mail templates keep reading them.
+ * every save (empty without mapping), so the hotspot, the exit automation, the reservations extension and the mail templates keep reading them.
  */
 object CrmStay {
     // Names the agents (MCP) and old clients used for the two dates: still accepted, they write in the mapped fields.
@@ -218,14 +223,14 @@ object CrmStay {
         return if (changed > 0) resync(tenant) else 0
     }
 
-    /** Whether [key] is one of the two mapped fields (changing or removing it can clear dates the hotspot and Cloudbeds read). */
+    /** Whether [key] is one of the two mapped fields (changing or removing it can clear dates the hotspot and the reservations extension read). */
     fun isMapped(mapping: CrmStayMapping, key: String) = key.isNotEmpty() && (key == mapping.startKey || key == mapping.endKey)
 
     /** The sentence the notices add when a change cleared the stay dates of [leads] leads ("" for none). */
     fun lostNote(leads: Int): String =
-        if (leads <= 0) "" else tr(" {0} lead(s) perdieron sus fechas de estadia (Cloudbeds, el hotspot y la salida automatica ya no las ven).", leads)
+        if (leads <= 0) "" else tr(" {0} lead(s) perdieron sus fechas de estadia ({1}, el hotspot y la salida automatica ya no las ven).", leads, CrmReservationNames.system())
 
-    val ConfirmClear = msg("Cambiar el mapeo puede borrar las fechas de estadia que usan Cloudbeds, el hotspot y la salida automatica. Continuar?")
+    fun confirmClear(): String = tr("Cambiar el mapeo puede borrar las fechas de estadia que usan {0}, el hotspot y la salida automatica. Continuar?", CrmReservationNames.system())
 
     // ---- Imports ----
 

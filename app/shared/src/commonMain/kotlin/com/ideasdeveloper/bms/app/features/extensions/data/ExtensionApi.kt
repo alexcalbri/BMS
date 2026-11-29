@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.session.SessionExpiry
 import com.ideasdeveloper.bms.app.core.version.installAppVersionHeader
 import com.ideasdeveloper.bms.app.features.company.data.CompanyException
+import com.ideasdeveloper.bms.app.features.server.data.PackageHealthResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
@@ -191,6 +192,14 @@ class ExtensionApi(serverUrl: String) {
     suspend fun installPackage(token: String, id: String): ExtensionPackageStatus = call {
         val response = client.post("$baseUrl/server/extensions/${id.encodeURLPathPart()}/install") { bearerAuth(token) }
         // El servidor responde 202 mientras compila el paquete.
+        response.ensureOk()
+        response.body<ExtensionPackageStatus>()
+    }
+
+    // Recompila un paquete instalado desde su commit fijado contra el Core del servidor (sale de "Incompatible").
+    suspend fun rebuildPackage(token: String, id: String): ExtensionPackageStatus = call {
+        val response = client.post("$baseUrl/server/extensions/${id.encodeURLPathPart()}/rebuild") { bearerAuth(token) }
+        // El servidor responde 202 mientras compila el paquete; 409 si el paquete vino de un ZIP o una URL.
         response.ensureOk()
         response.body<ExtensionPackageStatus>()
     }
@@ -412,6 +421,8 @@ data class ExtensionPackageEntry(
     val installedVersion: String? = null,
     val message: String? = null,
     val restartRequired: Boolean = false,
+    /** Salud del paquete instalado (servidor >= 0.16.0; antes, null). */
+    val health: PackageHealthResponse? = null,
 )
 
 @Serializable

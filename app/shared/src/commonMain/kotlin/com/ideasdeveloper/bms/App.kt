@@ -59,10 +59,10 @@ import com.ideasdeveloper.bms.app.features.auth.data.LoginException
 import com.ideasdeveloper.bms.app.features.auth.data.use
 import com.ideasdeveloper.bms.app.features.company.ui.CompanyManagementScreen
 import com.ideasdeveloper.bms.app.features.company.ui.CompanyProvisioningScreen
-import com.ideasdeveloper.bms.app.features.company.ui.ServerModuleManagementScreen
-import com.ideasdeveloper.bms.app.features.company.ui.ServerStaffScreen
-import com.ideasdeveloper.bms.app.features.company.ui.ServerLogsScreen
-import com.ideasdeveloper.bms.app.features.company.ui.ServerUpdateScreen
+import com.ideasdeveloper.bms.app.features.server.ui.ServerModuleManagementScreen
+import com.ideasdeveloper.bms.app.features.server.ui.ServerStaffScreen
+import com.ideasdeveloper.bms.app.features.server.ui.ServerLogsScreen
+import com.ideasdeveloper.bms.app.features.server.ui.ServerUpdateScreen
 import com.ideasdeveloper.bms.app.features.dashboard.ui.DashboardScreen
 import com.ideasdeveloper.bms.app.features.extensions.data.ExtensionTarget
 import com.ideasdeveloper.bms.app.features.extensions.ui.ExtensionsScreen

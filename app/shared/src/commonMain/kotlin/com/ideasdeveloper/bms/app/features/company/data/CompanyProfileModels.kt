@@ -124,55 +124,6 @@ data class UpdateCompanyUserPermissionsRequest(
     val permissions: List<String>,
 )
 
-// Empresa del servidor que administra el server_owner sin crear una empresa.
-@Serializable
-data class ServerWorkspaceResponse(
-    val code: String,
-)
-
-@Serializable
-data class ServerErrorLogEntry(
-    val timestamp: String,
-    val logger: String,
-    val message: String,
-    val details: String = "",
-)
-
-@Serializable
-data class ServerLogsResponse(val errors: List<ServerErrorLogEntry>)
-
-// Solicitud de actualizacion del Core (la procesa el ayudante root del servidor).
-@Serializable
-data class CoreUpdateRequestDto(
-    val id: Long,
-    val targetVersion: String,
-    val fromVersion: String,
-    val status: String,
-    val requestedAt: String,
-    val startedAt: String? = null,
-    val finishedAt: String? = null,
-    val message: String? = null,
-    val logTail: String? = null,
-    val stalePending: Boolean = false,
-    // Commit exacto (40 hex) que se instala y resultado de la firma ("verified" o "unsigned"); null en servidores anteriores.
-    val targetCommit: String? = null,
-    val signatureStatus: String? = null,
-)
-
-@Serializable
-data class CoreUpdateStatusResponse(
-    val currentVersion: String,
-    val latestVersion: String? = null,
-    val updateAvailable: Boolean,
-    val request: CoreUpdateRequestDto? = null,
-    // Commit (40 hex) de latestVersion en la rama [ref]: es el que se muestra y se devuelve al pedir la actualizacion.
-    // Null en servidores anteriores (entonces no se puede fijar el commit).
-    val latestCommit: String? = null,
-    val ref: String? = null,
-    // Hay una llave de firma instalada en el servidor: sin firma valida no se instala. Falso = "sin firma".
-    val signatureRequired: Boolean = false,
-)
-
 // Cuerpo de POST /server/core-update: el commit que el dueno reviso.
 @Serializable
 data class CoreUpdateTargetRequest(val targetCommit: String)
@@ -187,16 +138,6 @@ data class CompanyStorageResponse(
     val quotaBytes: Long = 0,
     // Cuota propia; null = sigue a la cuota por defecto.
     val customQuotaBytes: Long? = null,
-)
-
-@Serializable
-data class ServerStorageResponse(
-    val defaultQuotaBytes: Long = 0,
-    // Espacio libre minimo del volumen de archivos (lo fija el servidor: company.minFreeDiskBytes).
-    val minFreeDiskBytes: Long = 0,
-    val freeDiskBytes: Long? = null,
-    val totalDiskBytes: Long? = null,
-    val companies: List<CompanyStorageResponse> = emptyList(),
 )
 
 @Serializable

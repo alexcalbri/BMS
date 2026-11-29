@@ -27,6 +27,11 @@ interface ServerModule {
     // (see ModuleMcp). Override it with a getter (`get() = ...`) so it is built when first read.
     val mcp: ModuleMcp?
         get() = null
+    // Names (without the module prefix) of tools in [mcp] that only make sense for an MCP agent, never offered to the in-app
+    // assistant: they feed arguments only the agents' bridge implements (acting_company). The assistant leaves out the
+    // sentences that name them too. Override it with a getter.
+    val mcpAgentOnlyTools: Set<String>
+        get() = emptySet()
     // What the module adds to a customer's history (see CustomerTimeline); override it with a getter.
     val customerTimeline: CustomerTimeline?
         get() = null
@@ -140,6 +145,8 @@ class ModuleRegistry(
     private val packagedModuleIds: Set<String> = emptySet(),
     // Minimos leidos del module.json de cada paquete instalado; sobreescriben los de la definicion en codigo.
     private val packageRequirements: Map<String, ModuleRequirements> = emptyMap(),
+    // Parts of packages that no longer link with this Core, and the Core each jar was built with (C0.2).
+    val health: com.ideasdeveloper.bms.server.platform.health.PackageHealth = com.ideasdeveloper.bms.server.platform.health.PackageHealth(),
 ) {
     private val modulesById = modules.associateBy { it.definition.id }.toMutableMap()
 
@@ -198,6 +205,9 @@ class ModuleRegistry(
 
     fun loadedVersion(moduleId: String): String? = modulesById[moduleId]?.definition?.version
 
+    /** module.json's extensionApiSince of an installed package: its extensions must declare a minModuleVersion at least that high. */
+    fun extensionApiSince(moduleId: String): String? = packageRequirements[moduleId]?.extensionApiSince
+
     fun installedModuleIds(): Set<String> = installedIds.toSet()
 
     /**
@@ -220,11 +230,22 @@ class ModuleRegistry(
      * offered as it is now. A package built for an older server has no mcp and offers nothing; a
      * module whose mcp fails to build is skipped, so it never breaks the others.
      */
+    // What a module declares as for MCP agents only, kept to the names of its own tools; a module that fails to answer declares none.
+    private fun agentOnlyTools(module: ServerModule, own: Set<String>): Set<String> = try {
+        module.mcpAgentOnlyTools.filter { it in own }.toSet()
+    } catch (failure: LinkageError) {
+        linkageFailed(module.definition.id, "mcpAgentOnlyTools", failure)
+        emptySet()
+    } catch (failure: Exception) {
+        emptySet()
+    }
+
     fun mcp(): List<RegisteredModuleMcp> = installedIds.sorted().mapNotNull { moduleId ->
         val module = modulesById[moduleId] ?: return@mapNotNull null
         val mcp = try {
             module.mcp
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "mcp", e)
             null
         } catch (failure: Exception) {
             if (ignoredMcpTools.add("$moduleId/*")) {
@@ -243,6 +264,7 @@ class ModuleRegistry(
             }
             .map { RegisteredMcpTool(moduleId, module.definition.displayName, it) }
         RegisteredModuleMcp(moduleId, module.definition.displayName, mcp.instructions.trim(), tools).takeIf { tools.isNotEmpty() }
+            ?.also { registered -> registered.agentOnlyTools = agentOnlyTools(module, registered.tools.map { it.tool.name }.toSet()) }
     }
 
     // Customer history providers of installed modules whose permission the module declares.
@@ -250,7 +272,8 @@ class ModuleRegistry(
         val module = modulesById[moduleId] ?: return@mapNotNull null
         val timeline = try {
             module.customerTimeline
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "timeline", e)
             null
         } catch (failure: Exception) {
             if (ignoredMcpTools.add("$moduleId/timeline")) {
@@ -271,7 +294,8 @@ class ModuleRegistry(
     fun customerNotesReader(): CustomerNotesReader? = installedIds.sorted().firstNotNullOfOrNull { moduleId ->
         try {
             modulesById[moduleId]?.customerNotesReader
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "notes", e)
             null
         }
     }
@@ -280,7 +304,8 @@ class ModuleRegistry(
     fun customerChangeListener(): CustomerChangeListener? = installedIds.sorted().firstNotNullOfOrNull { moduleId ->
         try {
             modulesById[moduleId]?.customerChangeListener
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "changes", e)
             null
         }
     }
@@ -289,7 +314,8 @@ class ModuleRegistry(
     fun customerHistoryWriter(): CustomerHistoryWriter? = installedIds.sorted().firstNotNullOfOrNull { moduleId ->
         try {
             modulesById[moduleId]?.customerHistoryWriter
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "history", e)
             null
         }
     }
@@ -298,7 +324,8 @@ class ModuleRegistry(
     fun customerReferenceSources(): List<CustomerReferenceSource> = installedIds.sorted().mapNotNull { moduleId ->
         val references = try {
             modulesById[moduleId]?.customerReferences
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "references", e)
             null
         } catch (failure: Exception) {
             if (ignoredMcpTools.add("$moduleId/customer-references")) {
@@ -314,9 +341,25 @@ class ModuleRegistry(
 
     // Valid themes of installed modules, with ids prefixed by the module id.
     fun themes(): List<UiAppTheme> = installedIds.sorted().flatMap { moduleId ->
-        modulesById[moduleId]?.themes.orEmpty()
+        val themes = try {
+            modulesById[moduleId]?.themes
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "themes", e)
+            null
+        }
+        themes.orEmpty()
             .filter { it.id.isNotBlank() && it.name.isNotBlank() && it.colors.isValid() }
             .map { it.copy(id = "$moduleId.${it.id}") }
+    }
+
+    // A part of an installed package that no longer links with this Core: it is skipped, remembered for the panel and logged once.
+    internal fun linkageFailed(moduleId: String, part: String, failure: LinkageError) {
+        val version = modulesById[moduleId]?.definition?.version
+        if (health.linkage("module", moduleId, version, part, failure)) {
+            LoggerFactory.getLogger("ModuleRegistry").error(
+                "Modulo '{}' {}: {} no enlaza con este Core ({}). Reinstalalo.", moduleId, version, part, failure.toString(),
+            )
+        }
     }
 
     private fun definitionOrExternal(moduleId: String): ModuleDefinition? {

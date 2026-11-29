@@ -1,9 +1,7 @@
 package com.ideasdeveloper.bms.extensions.monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImportMcpTools
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
@@ -23,14 +21,14 @@ object MondayMcpTools {
             name = "list_monday_boards",
             title = "Tableros de monday",
             description = "Lista los tableros de monday.com de la cuenta, con el token guardado en la app.",
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             readOnly = true,
         ) { call -> mondayBoards(call) },
         McpTool(
             name = "import_monday",
             title = "Importar tableros de monday",
             description = "Lee en segundo plano los tableros elegidos de monday.com (puede tardar minutos) y crea una importacion; consulta su avance con get_import.",
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf("boards" to buildJsonObject {
                     put("type", "array")
@@ -43,9 +41,9 @@ object MondayMcpTools {
     )
 
     private fun mondayBoards(call: McpToolCall): JsonElement {
-        CrmHost.extensionInactiveReason(call.tenant, CrmExtensionIds.MondayImport)?.let { throw McpToolException(it) }
+        CrmHost.extensionInactiveReason(call.tenant, MondayExtensionId)?.let { throw McpToolException(it) }
         val token = MondayImport.mondayToken(call.tenant) ?: throw McpToolException("Guarda primero el token de la API de monday en la app (Importar).")
-        val boards = CrmImportMcpTools.checked { MondayImport.mondayBoards(token) }
+        val boards = CrmHost.checked { MondayImport.mondayBoards(token) }
         return buildJsonObject {
             putJsonArray("boards") {
                 boards.forEach { board ->
@@ -61,9 +59,9 @@ object MondayMcpTools {
     }
 
     private fun importMonday(call: McpToolCall): JsonElement {
-        CrmHost.extensionInactiveReason(call.tenant, CrmExtensionIds.MondayImport)?.let { throw McpToolException(it) }
+        CrmHost.extensionInactiveReason(call.tenant, MondayExtensionId)?.let { throw McpToolException(it) }
         if (MondayImport.mondayToken(call.tenant) == null) throw McpToolException("Guarda primero el token de la API de monday en la app (Importar).")
-        val id = CrmImportMcpTools.checked { MondayImport.queueMonday(call.tenant, CrmImportMcpTools.strings(call, "boards"), CrmImportMcpTools.actor(call).userId, call.activityActor) }
+        val id = CrmHost.checked { MondayImport.queueMonday(call.tenant, CrmHost.strings(call, "boards"), CrmHost.actorFor(call).userId, call.activityActor) }
         return buildJsonObject {
             put("job", id.toString())
             put("result", "Se estan leyendo los tableros de monday; consulta get_import en unos minutos.")

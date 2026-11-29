@@ -1,5 +1,8 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.providers.CrmEncuentra24Ads
+import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
+import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -8,45 +11,32 @@ import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.outbound.OutboundOrigin
-import com.ideasdeveloper.bms.server.modules.MailException
-import com.ideasdeveloper.bms.server.modules.MailSender
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.MailException
+import com.ideasdeveloper.bms.server.mail.MailSender
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import java.sql.Connection
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
-
-/**
- * A contact or message arriving from a channel (form, email, WhatsApp, Messenger, Instagram,
- * Encuentra24, import). [identity] is the id the channel uses for the person (PSID, IGSID...);
- * email and phone are identities of their own.
- */
-data class CrmInbound(
-    val channel: String,
-    val name: String,
-    val email: String = "",
-    val phone: String = "",
-    val identity: String? = null,
-    val message: String = "",
-    val subject: String = "",
-    // Id of the message in the channel, so a retried delivery is not stored twice.
-    val messageId: String? = null,
-    // Origin shown on the lead, e.g. "WhatsApp" or "Formulario - Casa Las Colinas".
-    val source: String = "",
-    val interestName: String? = null,
-    val suggestedOwnerUserId: UUID? = null,
-    val language: String = "",
-    val details: String = "",
-    val sentAt: Instant? = null,
-)
-
-sealed interface CrmIntakeResult {
-    data class Created(val leadId: UUID) : CrmIntakeResult
-    data class Updated(val leadId: UUID) : CrmIntakeResult
-    data object Duplicate : CrmIntakeResult
-    data class Blocked(val reason: String) : CrmIntakeResult
-    data class Ignored(val reason: String) : CrmIntakeResult
-}
+import com.ideasdeveloper.bms.modules.crm.automation.CrmAutomationEvents
+import com.ideasdeveloper.bms.modules.crm.customers.CrmCustomerEvents
+import com.ideasdeveloper.bms.modules.crm.customers.CrmLeadEvents
+import com.ideasdeveloper.bms.modules.crm.mail.CrmSpam
+import com.ideasdeveloper.bms.modules.crm.people.CrmContacts
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmEmail
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmInbound
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.StageKind
+import com.ideasdeveloper.bms.modules.crm.api.CrmChannel
+import com.ideasdeveloper.bms.modules.crm.api.CrmChannelContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmChannelException
+import com.ideasdeveloper.bms.modules.crm.leads.CrmAuditRules
 
 data class CrmMessage(
     val direction: String,
@@ -61,20 +51,16 @@ data class CrmMessage(
 
 /** Turns inbound contacts into leads and keeps the conversation of each lead. */
 object CrmInbox {
-    val channelLabels = linkedMapOf(
-        "form" to msg("Formulario"),
-        "email" to msg("Correo"),
-        "whatsapp" to "WhatsApp",
-        "messenger" to "Messenger",
-        "instagram" to "Instagram",
-        "encuentra24" to "Encuentra24",
-        "import" to msg("Importacion"),
-    )
+    // Los canales de siempre de las extensiones (CrmLegacyIds.storedChannelLabels) van entre el correo y la importacion.
+    val channelLabels: Map<String, String> = linkedMapOf("form" to msg("Formulario"), "email" to msg("Correo")).apply {
+        putAll(CrmLegacyIds.storedChannelLabels)
+        put("import", msg("Importacion"))
+    }
 
     /** The name stored with the lead (activity, source): always Spanish. */
     fun label(channel: String) = channelLabels[channel] ?: channel
 
-    /** Who the activity log shows for what a channel brings in: the integration ("Sitio web", "WhatsApp", "Encuentra24"...). */
+    /** Who the activity log shows for what a channel brings in: the integration ("Sitio web", "WhatsApp"...). */
     fun inboundActor(channel: String): ActivityActor = ActivityActor.integration(if (channel == "form") "Sitio web" else label(channel))
 
     /** The name of the channel in the language of who reads it. */
@@ -124,12 +110,10 @@ object CrmInbox {
             if (inbound.message.isNotBlank()) {
                 addMessage(tenant, leadId, "in", inbound.channel, inbound.subject, inbound.message, inbound.messageId, "received", "", null, inbound.name, activity, inbound.sentAt)
             }
-            // The listing button of Encuentra24 adds its link to the message: the listing joins the lead.
-            // (Encuentra24 leads link their listing by id; their text only carries the chat link.)
-            // Sin la extension instalada no se detecta (degradado).
-            if (inbound.channel != CrmEncuentra24Ads.Source) {
-                CrmModuleExtensions.encuentra24()?.detectAd(CrmHost, tenant, leadId, inbound.message)
-            }
+            // A provider reads the message of the lead (the listing button of a listing portal adds its link: the listing joins the lead).
+            // A provider that fails is left out (what it wrote is undone with its own SAVEPOINT, so an SQL error of the extension
+            // does not abort the transaction); the lead and its message are saved anyway.
+            CrmModuleExtensions.leadProviders().forEach { provider -> CrmProviderGuard.attemptIn(tenant, provider.extensionId, "onInbound") { provider.onInbound(tenant, leadId, inbound) } }
             if (created) CrmIntakeResult.Created(leadId) else CrmIntakeResult.Updated(leadId)
         }.also { result ->
             if (result is CrmIntakeResult.Created) {
@@ -177,7 +161,7 @@ object CrmInbox {
             tenant, id, "created", "Lead creado en ${stage.name}. Origen: $source.", CrmActor(null, label(inbound.channel), activity), toStage = stage.id,
             audit = CrmLeadAudit.Row(
                 ActivityActions.Created, "Creo el lead $name desde ${label(inbound.channel)}.",
-                CrmAudit.leadCreated(
+                CrmAuditRules.leadCreated(
                     mapOf(
                         "name" to name, "stage" to stage.name, "source" to source, "language" to inbound.language.take(40),
                         "message" to inbound.message, "details" to inbound.details, "interest" to interest?.let { id -> CrmRepository.interests(tenant).firstOrNull { it.id == id }?.name },
@@ -190,11 +174,10 @@ object CrmInbox {
         return id
     }
 
-    /** Origin of a new lead; one that writes with the link of an Encuentra24 listing comes from Encuentra24. */
+    /** Origin of a new lead; one that writes with the link of a listing portal ad comes from that portal. */
     fun leadSource(inbound: CrmInbound): String {
         val source = inbound.source.ifBlank { label(inbound.channel) }
-        val fromListing = inbound.channel != CrmEncuentra24Ads.Source && !source.startsWith("Encuentra24") && CrmEncuentra24Ads.fromText(inbound.message) != null
-        return (if (fromListing) "Encuentra24 ($source)" else source).take(120)
+        return CrmEncuentra24Ads.leadSource(inbound.channel, source, inbound.message).take(120)
     }
 
     private fun customerName(tenant: Connection, customer: UUID): String =
@@ -234,7 +217,7 @@ object CrmInbox {
             update.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getObject(1, UUID::class.java)) } }
         }.also { ids ->
             ids.forEach { id ->
-                CrmAudit.customer(
+                CrmAuditRules.customer(
                     tenant, actor, id, clean, ActivityActions.Updated, "Dio nombre al cliente $clean desde ${label(channel)}.",
                     listOf(ActivityChange.of("name", "Nombre", placeholder, clean)),
                 )
@@ -270,9 +253,9 @@ object CrmInbox {
             insert.setString(4, phone)
             insert.executeUpdate()
         }
-        CrmAudit.customer(
+        CrmAuditRules.customer(
             tenant, actor, id, display, ActivityActions.Created, "Creo el cliente $display desde ${label(channel)}.",
-            ActivityChanges.created(CrmAudit.customerValues(display, email, phone), CrmAudit.CustomerLabels),
+            ActivityChanges.created(CrmAuditRules.customerValues(display, email, phone), CrmAudit.CustomerLabels),
         )
         return id
     }
@@ -297,9 +280,9 @@ object CrmInbox {
             update.setString(5, phone)
             if (update.executeUpdate() > 0) {
                 if (before != null) {
-                    val after = CrmAudit.customerValues(before.first, before.second.ifEmpty { email }, before.third.ifEmpty { phone })
-                    ActivityChanges.diff(CrmAudit.customerValues(before.first, before.second, before.third), after, CrmAudit.CustomerLabels).takeIf { it.isNotEmpty() }?.let { changes ->
-                        CrmAudit.customer(tenant, actor, customer, before.first, ActivityActions.Updated, "Completo los datos de contacto del cliente ${before.first}.", changes)
+                    val after = CrmAuditRules.customerValues(before.first, before.second.ifEmpty { email }, before.third.ifEmpty { phone })
+                    ActivityChanges.diff(CrmAuditRules.customerValues(before.first, before.second, before.third), after, CrmAudit.CustomerLabels).takeIf { it.isNotEmpty() }?.let { changes ->
+                        CrmAuditRules.customer(tenant, actor, customer, before.first, ActivityActions.Updated, "Completo los datos de contacto del cliente ${before.first}.", changes)
                     }
                 }
                 CrmCustomerEvents.changed(tenant, customer)
@@ -499,22 +482,6 @@ object CrmInbox {
     }
 }
 
-class CrmChannelException(message: String) : Exception(message)
-
-/** A channel the CRM can reply through. Channel integrations register themselves in [CrmChannels]. */
-interface CrmChannel {
-    val id: String
-    val label: String
-
-    // Why the lead cannot be reached on this channel, or null when it can.
-    fun unavailable(context: CrmChannelContext, lead: CrmLead): String?
-
-    // Sends the message and returns the channel's message id when it gives one.
-    fun send(context: CrmChannelContext, lead: CrmLead, email: CrmEmail): String?
-}
-
-class CrmChannelContext(val tenant: Connection, val serverMail: SmtpSettings?)
-
 object CrmEmailChannel : CrmChannel {
     override val id = "email"
     override val label = "Correo"
@@ -540,8 +507,11 @@ object CrmEmailChannel : CrmChannel {
 }
 
 object CrmChannels {
-    // Channels in the order offered to users; channel integrations are added to this list.
-    val all: List<CrmChannel> = listOf(CrmEmailChannel, CrmWhatsAppChannel, CrmPageChannel("messenger", "Messenger"), CrmPageChannel("instagram", "Instagram"))
+    // Channels in the order offered to users: the email one and then the ones the extensions bring (CrmChannelProvider).
+    val all: List<CrmChannel>
+        get() = listOf<CrmChannel>(CrmEmailChannel) + CrmModuleExtensions.channelProviders().flatMap { provider ->
+            CrmProviderGuard.call(provider.extensionId, "channels", emptyList()) { provider.channels }
+        }
 
     fun find(id: String) = all.firstOrNull { it.id == id }
 }

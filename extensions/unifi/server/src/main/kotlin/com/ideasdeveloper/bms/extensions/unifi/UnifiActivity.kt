@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.unifi
 
-import com.ideasdeveloper.bms.modules.hotspot.HotspotModule
-import com.ideasdeveloper.bms.modules.hotspot.HotspotSettings
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings
+import com.ideasdeveloper.bms.modules.hotspot.api.HotspotModuleId
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -27,22 +27,22 @@ object UnifiActivity {
     )
 
     /** The UniFi fields that changed between [before] and [after]; the API key only as "changed". */
-    fun changes(before: HotspotSettings, after: HotspotSettings): List<ActivityChange> =
+    fun changes(before: ControllerSettings, after: ControllerSettings): List<ActivityChange> =
         ActivityChanges.diff(values(before), values(after), Labels, secrets = setOf("unifiApiKey"))
 
     /** Writes one row for the UniFi change, if any, for [actor] on [connection]. */
-    fun record(connection: Connection, actor: ActivityActor, before: HotspotSettings, after: HotspotSettings) {
+    fun record(connection: Connection, actor: ActivityActor, before: ControllerSettings, after: ControllerSettings) {
         val changes = changes(before, after)
         if (changes.isEmpty()) return
         ActivityLog.record(
             connection, actor,
-            ActivityEntry(HotspotModule.id, "controlador", ControllerId, "UniFi", ActivityActions.SettingsChanged, "Cambio la configuracion de UniFi.", changes),
+            ActivityEntry(HotspotModuleId, "controlador", ControllerId, "UniFi", ActivityActions.SettingsChanged, "Cambio la configuracion de UniFi.", changes),
         )
     }
 
-    private fun values(settings: HotspotSettings): Map<String, Any?> = mapOf(
-        "unifiConsoleId" to settings.unifiConsoleId,
-        "unifiSiteId" to settings.unifiSiteId,
-        "unifiApiKey" to settings.unifiApiKey,
+    private fun values(settings: ControllerSettings): Map<String, Any?> = mapOf(
+        "unifiConsoleId" to settings.values["unifiConsoleId"],
+        "unifiSiteId" to settings.values["unifiSiteId"],
+        "unifiApiKey" to settings.values["unifiApiKey"],
     )
 }

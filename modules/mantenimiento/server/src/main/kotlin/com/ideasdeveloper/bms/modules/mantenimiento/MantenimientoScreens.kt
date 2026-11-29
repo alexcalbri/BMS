@@ -34,11 +34,10 @@ import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTimeline
 import com.ideasdeveloper.bms.ui.UiTimelineEntry
 import com.ideasdeveloper.bms.ui.UiTone
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.mantenimiento.api.*
 
 /** Un botón que pasa la orden a [status]; [confirm] se pregunta antes cuando existe. */
 data class StatusAction(val label: String, val status: OrderStatus, val style: String = "primary", val confirm: String? = null)

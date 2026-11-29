@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.tareas_monday
 
-import com.ideasdeveloper.bms.modules.tareas.TareasImportContext
-import com.ideasdeveloper.bms.modules.tareas.TareasImportJobContext
-import com.ideasdeveloper.bms.modules.tareas.TareasImportReply
-import com.ideasdeveloper.bms.modules.tareas.TareasImportSource
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -38,8 +38,8 @@ object TareasMondayServerExtension : ServerExtension, TareasImportSource {
         module = "tareas",
         displayName = "Importacion de tareas desde monday",
         description = "Importa tableros de monday como tableros de Tareas: lee el tablero con el token de la empresa, mapea sus columnas y trae grupos, tareas, subelementos, comentarios y archivos.",
-        version = "1.2.0",
-        minModuleVersion = "0.5.0", // the activity log release (minCoreVersion 0.12.0)
+        version = "1.3.0",
+        minModuleVersion = "0.7.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/tareas_monday",

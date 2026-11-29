@@ -1,17 +1,24 @@
 package com.ideasdeveloper.bms.extensions.meta
 
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionPermissions
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmMetaException
-import com.ideasdeveloper.bms.modules.crm.CrmMetaServerApp
-import com.ideasdeveloper.bms.modules.crm.CrmMetaSettings
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
-import com.ideasdeveloper.bms.modules.crm.MetaLogEntry
-import com.ideasdeveloper.bms.modules.crm.MetaNameFill
-import com.ideasdeveloper.bms.modules.crm.MetaProvider
-import com.ideasdeveloper.bms.modules.crm.MetaSetup
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmChannel
+import com.ideasdeveloper.bms.modules.crm.api.CrmChannelProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider
+import com.ideasdeveloper.bms.server.modules.McpTool
+import com.ideasdeveloper.bms.ui.UiNode
+import com.ideasdeveloper.bms.ui.UiNotice
+import com.ideasdeveloper.bms.ui.UiTone
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.extensions.ExtensionAccess
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
@@ -45,21 +52,24 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+/** Id de esta extension (manifiesto, tablas ext_meta__*, estado en la empresa). */
+internal const val MetaExtensionId = "meta"
+
 /**
  * Extension "meta": WhatsApp, Messenger e Instagram (app propia de la empresa o app del servidor). Sus rutas cuelgan de
  * /modules/crm/extensions/meta: el webhook de la app del servidor (una sola URL para todas las empresas, que reparte cada evento
  * a la empresa que conecto la pagina o el numero), el webhook de la app propia de una empresa y la pagina de conexion.
  * Sus datos viven en las tablas ext_meta__* de cada empresa.
  */
-object CrmMetaExtension : ServerExtension, MetaProvider {
+object CrmMetaExtension : ServerExtension, CrmScreenProvider, CrmIntegrationProvider, CrmChannelProvider {
     // Debe coincidir con extension.json (el cargador compara id, modulo y version).
     override val manifest = ExtensionManifest(
-        id = CrmExtensionIds.Meta,
+        id = MetaExtensionId,
         module = "crm",
         displayName = "Meta (WhatsApp, Messenger e Instagram)",
         description = "Recibe y responde mensajes de WhatsApp, Messenger e Instagram en el CRM, con la app de Meta de la empresa o la del servidor.",
-        version = "1.3.0",
-        minModuleVersion = "0.31.0", // the CRM with the company activity log (minCoreVersion 0.12.0)
+        version = "2.0.0",
+        minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/meta",
@@ -222,48 +232,154 @@ object CrmMetaExtension : ServerExtension, MetaProvider {
         }
     }
 
-    // ---- MetaProvider: lo que el CRM invoca sin depender del codigo de Meta ----
+    // ---- CrmScreenProvider: solo para aportar las herramientas MCP; no tiene pantallas propias ----
 
-    // La extension activa primero (tabla tenant_extensions del core): recien ahi se lee ext_meta__settings, que solo existe si se instalo.
-    override fun active(host: CrmHost, tenant: Connection): Boolean = host.metaEnabled(tenant) && CrmMeta.load(tenant).enabled
+    override val extensionId: String get() = MetaExtensionId
 
-    override fun settings(host: CrmHost, tenant: Connection): CrmMetaSettings = CrmMeta.load(tenant)
+    override val sections: List<CrmExtensionSection> get() = emptyList()
 
-    override fun save(host: CrmHost, tenant: Connection, settings: CrmMetaSettings, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = CrmMeta.save(tenant, settings, actor)
+    override val mcpTools: List<McpTool> get() = MetaMcpTools.tools
 
-    override fun merge(current: CrmMetaSettings, values: Map<String, String>): CrmMetaSettings = CrmMeta.merge(current, values)
+    override fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> = emptyList()
 
-    override fun toFormValues(settings: CrmMetaSettings): Map<String, String> = CrmMeta.toFormValues(settings)
+    override fun action(context: CrmScreenContext, actor: CrmActor, screen: String, op: String, params: Map<String, String>, values: Map<String, String>) =
+        CrmExtensionActionResult("integrations", UiNotice(tr("Accion desconocida."), UiTone.Danger))
 
-    override fun setup(host: CrmHost, tenant: Connection, settings: CrmMetaSettings, page: Boolean, whatsApp: Boolean, actor: com.ideasdeveloper.bms.server.activity.ActivityActor): MetaSetup =
-        CrmMeta.setup(tenant, settings, actor, page, whatsApp)
+    // ---- CrmChannelProvider: WhatsApp, Messenger e Instagram ----
 
-    override fun log(host: CrmHost, tenant: Connection, event: String, detail: String) = CrmMeta.log(tenant, event, detail)
+    override val channels: List<CrmChannel> get() = listOf(CrmWhatsAppChannel, CrmPageChannel("messenger", "Messenger"), CrmPageChannel("instagram", "Instagram"))
 
-    override fun recent(host: CrmHost, tenant: Connection): List<MetaLogEntry> = CrmMeta.recent(tenant)
+    // ---- CrmIntegrationProvider: la tarjeta y las operaciones de Configuracion > Integraciones ----
 
-    override fun fillNames(host: CrmHost, tenant: Connection, settings: CrmMetaSettings, limit: Int, actor: com.ideasdeveloper.bms.server.activity.ActivityActor): MetaNameFill = CrmMeta.fillNames(tenant, settings, actor, limit)
+    private fun cardData(context: CrmScreenContext) = MetaCardData(
+        settings = CrmMeta.loadIfInstalled(context.tenant),
+        serverApp = CrmMetaServer.app(),
+        isServerWorkspace = context.permissions.serverOwner && CrmMetaServer.serverWorkspace() == context.permissions.companyCode,
+        publicBase = context.publicBase,
+        companyCode = context.permissions.companyCode,
+        recent = CrmMeta.recentIfInstalled(context.tenant),
+        formValues = CrmMeta::toFormValues,
+        appFormValues = CrmMetaServer::appFormValues,
+    )
 
-    override fun sendWhatsApp(host: CrmHost, settings: CrmMetaSettings, toDigits: String, text: String): String = CrmMeta.sendWhatsApp(settings, toDigits, text)
+    override val integrationOps: Set<String> get() = setOf("metaSave", "metaServerApp", "metaMode", "metaLink", "metaDisconnect", "metaServerOptions", "metaNumber")
 
-    override fun sendPage(host: CrmHost, settings: CrmMetaSettings, recipient: String, text: String, platform: String): String =
-        CrmMeta.sendPage(settings, recipient, text, platform)
+    override fun integrationCards(context: CrmScreenContext, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
+        MetaScreens.card(cardData(context), submitted, pickers = params["numbers"], link = params["link"])
 
-    override fun disconnect(host: CrmHost, tenant: Connection, company: String, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = CrmMetaServer.disconnect(tenant, company, actor)
+    // Numbers of the WhatsApp account for the screen (id|number|name|platform;...), so the CRM number can be chosen.
+    private fun metaNumbers(setup: MetaSetup): Map<String, String> =
+        if (setup.numbers.isEmpty()) emptyMap()
+        else mapOf("numbers" to setup.numbers.joinToString(";") { listOf(it.id, it.number, it.name, it.platform).joinToString("|") { part -> part.replace(";", ",").replace("|", "/") } })
 
-    override fun serverApp(host: CrmHost): CrmMetaServerApp? = CrmMetaServer.app()
+    override fun integrationAction(context: CrmScreenContext, actor: CrmActor, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+        val tenant = context.tenant
+        val permissions = context.permissions
+        val publicBase = context.publicBase
+        fun done(notice: UiNotice, targetParams: Map<String, String> = params - "op", submitted: Map<String, String>? = null) =
+            CrmExtensionActionResult("integrations", notice, targetParams, submitted)
+        return when (op) {
+            "metaSave" -> {
+                val merged = try {
+                    CrmMeta.merge(CrmMeta.loadIfInstalled(tenant), values)
+                } catch (failure: CrmValidationException) {
+                    return done(UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap(), values)
+                }
+                CrmMeta.save(tenant, merged, actor.activity)
+                // Saving connects everything at once: page token and Instagram, and the WhatsApp account.
+                if (!merged.enabled || merged.systemToken == null) return done(UiNotice(tr("Meta guardado."), UiTone.Success), emptyMap())
+                val setup = CrmMeta.setup(tenant, merged, actor.activity)
+                done(UiNotice(tr("Meta guardado. {0}", setup.notice).trim(), if (setup.problems.isEmpty()) UiTone.Success else UiTone.Warning),
+                    metaNumbers(setup),
+                )
+            }
+            "metaServerApp" -> {
+                // Only the server owner, from the server workspace, configures the server app.
+                if (!permissions.serverOwner || CrmMetaServer.serverWorkspace() != permissions.companyCode) {
+                    return done(UiNotice(tr("Solo el dueno del servidor configura la app de Meta del servidor, desde el espacio del servidor."), UiTone.Danger), emptyMap())
+                }
+                val app = try {
+                    CrmMetaServer.mergeApp(CrmMetaServer.loadApp(tenant), values)
+                } catch (failure: CrmValidationException) {
+                    return done(UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap(), values)
+                }
+                CrmMetaServer.saveApp(tenant, app, actor.activity)
+                done(UiNotice(if (app.enabled) tr("App de Meta del servidor guardada: las empresas ya pueden conectarse.") else tr("App de Meta del servidor guardada (desactivada)."), UiTone.Success), emptyMap())
+            }
+            "metaMode" -> {
+                val mode = params["mode"].takeIf { it == OwnMode || it == ServerMode }
+                    ?: return done(UiNotice(tr("Modo invalido."), UiTone.Danger), emptyMap())
+                val current = CrmMeta.loadIfInstalled(tenant)
+                if (mode == ServerMode && CrmMetaServer.app()?.ready != true) {
+                    return done(UiNotice(tr("El servidor no tiene una app de Meta activa."), UiTone.Warning), emptyMap())
+                }
+                if (mode != current.connectionMode) {
+                    // Tokens of one mode are useless in the other: the company connects again.
+                    if (current.serverMode) CrmMetaServer.disconnect(tenant, permissions.companyCode, actor.activity)
+                    CrmMeta.save(
+                        tenant,
+                        CrmMeta.loadIfInstalled(tenant).copy(
+                            connectionMode = mode, enabled = false, appSecret = null, verifyToken = null, systemToken = null,
+                            pageId = null, pageName = null, pageToken = null, instagramAccountId = null, instagramUsername = null,
+                            wabaId = null, phoneNumberId = null, messengerToken = null, instagramToken = null, sharedTokens = true,
+                            oauthToken = null, metaUserId = null,
+                        ),
+                        actor.activity,
+                    )
+                    CrmMeta.log(tenant, "modo", if (mode == ServerMode) "app del servidor" else "app propia")
+                }
+                done(UiNotice(if (mode == ServerMode) tr("Ahora conecta la empresa con Meta.") else tr("Configura la app propia de la empresa."), UiTone.Success), emptyMap())
+            }
+            "metaLink" -> {
+                if (CrmMetaServer.app()?.ready != true) return done(UiNotice(tr("El servidor no tiene una app de Meta activa."), UiTone.Warning), emptyMap())
+                val ticket = CrmMetaServer.newTicket(tenant, actor.name)
+                done(UiNotice(tr("Abre la ventana de Meta, inicia sesion y elige la pagina y el numero. El enlace vence en 30 minutos."), UiTone.Info),
+                    mapOf("link" to MetaPaths.connectUrl(publicBase, permissions.companyCode, ticket)),
+                )
+            }
+            "metaDisconnect" -> {
+                CrmMetaServer.disconnect(tenant, permissions.companyCode, actor.activity)
+                done(UiNotice(tr("Meta desconectado: ya no se reciben ni se envian mensajes por WhatsApp, Messenger ni Instagram."), UiTone.Success), emptyMap())
+            }
+            "metaServerOptions" -> {
+                CrmMeta.save(tenant, CrmMeta.loadIfInstalled(tenant).copy(recordEchoes = values["recordEchoes"] == "true"), actor.activity)
+                done(UiNotice(tr("Opciones de Meta guardadas."), UiTone.Success), emptyMap())
+            }
+            "metaNumber" -> {
+                val id = params["id"].orEmpty().takeIf { it.matches(Regex("^[0-9]{1,64}$")) }
+                    ?: return done(UiNotice(tr("Numero invalido."), UiTone.Danger), emptyMap())
+                CrmMeta.save(tenant, CrmMeta.loadIfInstalled(tenant).copy(phoneNumberId = id), actor.activity)
+                done(UiNotice(tr("Numero de WhatsApp guardado."), UiTone.Success), emptyMap())
+            }
+            else -> done(UiNotice(tr("Accion desconocida."), UiTone.Danger))
+        }
+    }
 
-    override fun serverWorkspace(host: CrmHost): String? = CrmMetaServer.serverWorkspace()
-
-    override fun loadApp(host: CrmHost, tenant: Connection): CrmMetaServerApp = CrmMetaServer.loadApp(tenant)
-
-    override fun saveApp(host: CrmHost, tenant: Connection, app: CrmMetaServerApp, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = CrmMetaServer.saveApp(tenant, app, actor)
-
-    override fun mergeApp(current: CrmMetaServerApp, values: Map<String, String>): CrmMetaServerApp = CrmMetaServer.mergeApp(current, values)
-
-    override fun appFormValues(app: CrmMetaServerApp): Map<String, String> = CrmMetaServer.appFormValues(app)
-
-    override fun newTicket(host: CrmHost, tenant: Connection, createdBy: String): String = CrmMetaServer.newTicket(tenant, createdBy)
+    override fun describeIntegration(tenant: Connection, into: JsonObjectBuilder) {
+        val meta = CrmMeta.loadIfInstalled(tenant)
+        into.put("meta", buildJsonObject {
+            put("enabled", meta.enabled)
+            put("appSecretConfigured", !meta.appSecret.isNullOrBlank())
+            put("verifyTokenConfigured", !meta.verifyToken.isNullOrBlank())
+            put("systemTokenConfigured", !meta.systemToken.isNullOrBlank())
+            put("pageId", meta.pageId?.let(::JsonPrimitive) ?: JsonNull)
+            put("pageName", meta.pageName?.let(::JsonPrimitive) ?: JsonNull)
+            put("sharedPageAccess", meta.sharedTokens)
+            if (!meta.sharedTokens) {
+                put("messengerTokenConfigured", !meta.messengerToken.isNullOrBlank())
+                put("instagramTokenConfigured", !meta.instagramToken.isNullOrBlank())
+            }
+            put("pageConnected", meta.sharedTokens && meta.pageToken != null)
+            put("messengerReady", meta.ready("messenger"))
+            put("instagramAccountId", meta.instagramAccountId?.let(::JsonPrimitive) ?: JsonNull)
+            put("instagramUsername", meta.instagramUsername?.let(::JsonPrimitive) ?: JsonNull)
+            put("instagramReady", meta.ready("instagram") && meta.instagramAccountId != null)
+            put("wabaId", meta.wabaId?.let(::JsonPrimitive) ?: JsonNull)
+            put("phoneNumberId", meta.phoneNumberId?.let(::JsonPrimitive) ?: JsonNull)
+            put("whatsAppReady", meta.whatsAppReady)
+            put("recordEchoes", meta.recordEchoes)
+        })
+    }
 
     // Tenant de una empresa para la pagina de conexion, tras revisar su enlace y la app del servidor.
     private suspend fun <T> ApplicationCall.connectTenant(

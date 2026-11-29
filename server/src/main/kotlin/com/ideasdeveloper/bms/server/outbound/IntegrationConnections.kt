@@ -5,23 +5,31 @@ import java.sql.Connection
 
 /**
  * Conexion con un servicio externo compartida por las extensiones de una empresa (tabla integration_connections, tenant
- * V009). Sirve para que quien instala varias extensiones de monday (una por modulo) escriba el token una sola vez:
+ * V009). Sirve para que quien instala varias extensiones de un mismo servicio (una por modulo) escriba el token una sola vez:
  * cada extension usa primero su propio token y, si no tiene, el compartido.
  *
  * Solo guarda el valor YA SELLADO (enc:v1:..., con la llave de datos de la empresa): sellar y abrir lo hace la extension
- * con su host, igual que su propio token. Solo debe leerla una extension que declare el permiso
- * [ExtensionConnectionPermission] del servicio en su manifiesto (lo revisa el validador de paquetes al instalarla, y
- * la pantalla de instalacion lo muestra). El control es declarativo, como el resto de permisos de extension: declarar
- * "connections.monday" equivale a poder usar el token de monday de toda la empresa. Los servicios validos son una lista
- * cerrada ([ExtensionPermissions.SharedConnectionServices]). Compartirla es una decision explicita en la pantalla de
- * la extension ("usar este token en todas las extensiones de monday").
+ * con su host, igual que su propio token. Solo debe leerla una extension que declare el permiso [permission] del servicio
+ * en su manifiesto (lo revisa el validador de paquetes al instalarla, y la pantalla de instalacion lo muestra). El control
+ * es declarativo, como el resto de permisos de extension: declarar "connections.<servicio>" equivale a poder usar el token
+ * de ese servicio de toda la empresa. El Core no conoce los servicios: es valido el que declare algun paquete cargado
+ * (un paquete quitado ya no lo declara, y sus filas siguen en la tabla). Compartirla es una decision explicita en la
+ * pantalla de la extension.
  */
 object IntegrationConnections {
     const val Table = "integration_connections"
     private val servicePattern = Regex("^[a-z][a-z0-9_]{0,62}$")
 
-    /** Permiso de extension para leer y escribir la conexion compartida de [service], p. ej. "connections.monday". */
-    fun permission(service: String): String = "connections.${requireService(service)}"
+    // Services some loaded package declares as "connections.<service>"; set by the registry when it links the extensions.
+    @Volatile private var declared: Set<String> = emptySet()
+
+    /** Set by the extension registry at startup. Not for modules. */
+    internal fun receiveDeclared(services: Set<String>) {
+        declared = services.filter { servicePattern.matches(it) }.toSet()
+    }
+
+    /** Permiso de extension para leer y escribir la conexion compartida de [service], p. ej. "connections.<servicio>". */
+    fun permission(service: String): String = "${ExtensionPermissions.ConnectionsPrefix}${requirePattern(service)}"
 
     /** El valor sellado de la conexion compartida, o null si no hay. */
     fun sealed(tenant: Connection, service: String): String? =
@@ -53,11 +61,13 @@ object IntegrationConnections {
         }
     }
 
+    private fun requirePattern(service: String): String {
+        require(servicePattern.matches(service)) { "Servicio invalido." }
+        return service
+    }
+
     private fun requireService(service: String): String {
-        require(servicePattern.matches(service) && service in ExtensionPermissions.SharedConnectionServices) { "Servicio invalido." }
+        require(servicePattern.matches(service) && service in declared) { "Servicio invalido." }
         return service
     }
 }
-
-/** Permiso de extension de la conexion compartida con monday. */
-const val ExtensionConnectionPermission = "connections.monday"

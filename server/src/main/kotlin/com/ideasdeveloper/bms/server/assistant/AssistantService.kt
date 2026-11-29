@@ -8,8 +8,8 @@ import com.ideasdeveloper.bms.server.admins.ServerActorKind
 import com.ideasdeveloper.bms.server.admins.ServerActorLookup
 import com.ideasdeveloper.bms.server.admins.ServerActorResolver
 import com.ideasdeveloper.bms.server.admins.ServerPermission
-import com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener
-import com.ideasdeveloper.bms.server.company.application.ServerWorkspace
+import com.ideasdeveloper.bms.server.auth.application.SessionOpener
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -276,14 +276,18 @@ class AssistantService(
             ownHosts = serverHosts + ownDomains(ServerWorkspace.Code),
             serverRole = if (actor.isOwner) "owner" else "admin",
         )
-        val mayUse = actor.isOwner || actor.has(ServerPermission.AssistantUse)
+        val mayUse = serverMayUse(actor)
         // The workspace has no switch of its own: it is the server's, which an administrator changes with every company in scope.
-        val mayManage = actor.isOwner || (actor.has(ServerPermission.AssistantManage) && actor.companyScope == null)
+        val mayManage = serverMayManage(actor)
         return AssistantContext(
             caller, mayUse, { access.serverPersonActor(actor.userId, ServerWorkspace.Code) }, store(ServerWorkspace.Code),
             mayUse = mayUse, mayManage = mayManage, serverPerson = actor, workspace = true,
         )
     }
+
+    fun serverMayUse(actor: ServerActor): Boolean = actor.isOwner || actor.has(ServerPermission.AssistantUse)
+
+    fun serverMayManage(actor: ServerActor): Boolean = actor.isOwner || (actor.has(ServerPermission.AssistantManage) && actor.companyScope == null)
 
     /** The server person behind [token] now (owner, or administrator without a pending password change), or null. */
     fun serverPerson(token: String): ServerActor? =

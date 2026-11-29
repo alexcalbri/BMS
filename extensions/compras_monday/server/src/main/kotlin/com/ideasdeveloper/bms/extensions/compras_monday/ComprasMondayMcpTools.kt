@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.compras_monday
 
-import com.ideasdeveloper.bms.modules.compras.Actor
-import com.ideasdeveloper.bms.modules.compras.ComprasImportContext
-import com.ideasdeveloper.bms.modules.compras.ComprasModule
-import com.ideasdeveloper.bms.modules.compras.ComprasValidationException
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall

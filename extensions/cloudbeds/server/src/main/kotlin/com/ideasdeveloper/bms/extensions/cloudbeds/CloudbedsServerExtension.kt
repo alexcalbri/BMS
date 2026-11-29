@@ -1,34 +1,29 @@
 package com.ideasdeveloper.bms.extensions.cloudbeds
 
-import com.ideasdeveloper.bms.server.activity.ActivityChange
+import com.ideasdeveloper.bms.modules.crm.api.CrmActionContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntegrationProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmReservationProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmReservationSettings
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.activity.ActivityActions
-import com.ideasdeveloper.bms.modules.crm.CrmReservations
-import com.ideasdeveloper.bms.modules.crm.CrmLeadAudit
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CbGuest
-import com.ideasdeveloper.bms.modules.crm.CbReservationResult
-import com.ideasdeveloper.bms.modules.crm.CbRoom
-import com.ideasdeveloper.bms.modules.crm.CbRoomRequest
-import com.ideasdeveloper.bms.modules.crm.CloudbedsProvider
-import com.ideasdeveloper.bms.modules.crm.CrmActionContext
-import com.ideasdeveloper.bms.modules.crm.CrmActionKind
-import com.ideasdeveloper.bms.modules.crm.CrmActionNotice
-import com.ideasdeveloper.bms.modules.crm.CrmActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmActionSpec
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsException
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsScreens
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsSettings
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsStore
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionPermissions
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmItem
-import com.ideasdeveloper.bms.modules.crm.CrmLead
-import com.ideasdeveloper.bms.modules.crm.CrmLeadItemActions
-import com.ideasdeveloper.bms.modules.crm.CrmTemplate
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
+import com.ideasdeveloper.bms.server.activity.ActivityActor
+import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -40,29 +35,45 @@ import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.extensions.ServerExtensionProvider
 import com.ideasdeveloper.bms.server.extensions.UninstallDefault
 import com.ideasdeveloper.bms.server.extensions.UninstallItem
+import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.modules.McpTool
+import com.ideasdeveloper.bms.server.modules.ModuleJob
+import com.ideasdeveloper.bms.ui.UiNode
+import com.ideasdeveloper.bms.ui.UiNotice
+import com.ideasdeveloper.bms.ui.UiTone
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.sql.Connection
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
+/** Id de esta extension (manifiesto, tablas ext_cloudbeds__*, estado en la empresa). */
+internal const val CloudbedsExtensionId = "cloudbeds"
+
 /**
  * Extension "cloudbeds": habitaciones libres, reservas y check-in en el PMS, correo de bienvenida y archivo tras el check-out.
- * No tiene rutas publicas: todo lo hacen acciones y trabajos que comprueban que la extension siga activa.
+ * No tiene rutas publicas: todo lo hacen la pantalla de habitaciones, el bloque de reserva, la tarjeta de Integraciones, las acciones de
+ * automatizacion y los trabajos, que comprueban que la extension siga activa.
  */
-object CrmCloudbedsExtension : ServerExtension, CloudbedsProvider {
+object CrmCloudbedsExtension : ServerExtension, CrmActionProvider, CrmScreenProvider, CrmIntegrationProvider, CrmLeadProvider, CrmReservationProvider {
     const val ReservationsOption = "reservations"
     const val RoomsOption = "rooms"
     const val CountryOption = "default_country"
 
     // Debe coincidir con extension.json (el cargador compara id, modulo y version).
     override val manifest = ExtensionManifest(
-        id = CrmExtensionIds.Cloudbeds,
+        id = CloudbedsExtensionId,
         module = "crm",
         displayName = "Cloudbeds",
         description = "Busca habitaciones libres, crea reservas y hace el check-in en Cloudbeds desde el lead; envia la bienvenida y archiva al salir el huesped.",
-        version = "1.2.0",
-        minModuleVersion = "0.31.0", // the CRM with the company activity log (minCoreVersion 0.12.0)
+        version = "2.0.0",
+        minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/cloudbeds",
@@ -91,56 +102,168 @@ object CrmCloudbedsExtension : ServerExtension, CloudbedsProvider {
 
     override val runtimeTables = listOf(CloudbedsSettingsStore.Table)
 
+    // ---- Acciones de automatizacion (CrmActionProvider): los ids se guardan en las reglas del CRM y no cambian ----
+
+    const val ReserveAction = "cloudbeds_reserve"
+    const val CheckInAction = "cloudbeds_checkin"
+
     override fun actionSpecs(): List<CrmActionSpec> = listOf(
-        CrmActionSpec(CrmActionKind.CloudbedsReserve.id, CrmActionKind.CloudbedsReserve.label),
-        CrmActionSpec(CrmActionKind.CloudbedsCheckIn.id, CrmActionKind.CloudbedsCheckIn.label),
+        CrmActionSpec(ReserveAction, msg("Cloudbeds: crear la reserva")),
+        CrmActionSpec(CheckInAction, msg("Cloudbeds: hacer el check-in")),
     )
 
     override fun execute(kind: String, context: CrmActionContext): CrmActionResult {
         val tenant = context.tenant
         val lead = context.lead
         val host = CrmHost
-        return when (kind) {
-            CrmActionKind.CloudbedsReserve.id -> {
-                val values = buildMap<String, String> {
-                    host.chosenRooms(tenant, lead.id).forEach { room ->
-                        put("adults_${room.id}", room.data["adults"].orEmpty().ifEmpty { "1" })
-                        put("children_${room.id}", room.data["children"].orEmpty().ifEmpty { "0" })
+        // Lo que el usuario debe corregir sale como el mensaje de la ejecucion (el CRM lo muestra tal cual).
+        return try {
+            when (kind) {
+                ReserveAction -> {
+                    val values = buildMap<String, String> {
+                        host.chosenRooms(tenant, lead.id).forEach { room ->
+                            put("adults_${room.id}", room.data["adults"].orEmpty().ifEmpty { "1" })
+                            put("children_${room.id}", room.data["children"].orEmpty().ifEmpty { "0" })
+                        }
+                        // Sin pais: reserveForLead usa el pais por defecto de Integraciones > Cloudbeds.
                     }
-                    // Sin pais: reserveForLead usa el pais por defecto de Integraciones > Cloudbeds.
+                    CrmActionResult(CloudbedsItemActions.reserve(host, tenant, context.stages, lead, values, context.actor).message)
                 }
-                val reservation = reserveForLead(host, tenant, lead, values, context.actor)
-                host.winLead(tenant, lead, context.stages, context.actor)
-                CrmActionResult(reservation.message)
+                CheckInAction -> CrmActionResult(checkInForLead(host, tenant, lead.id, context.actor))
+                else -> throw CrmValidationException(tr("Accion desconocida: {0}.", kind))
             }
-            CrmActionKind.CloudbedsCheckIn.id -> CrmActionResult(checkInForLead(host, tenant, lead.id, context.actor))
-            else -> throw CrmValidationException(tr("Accion desconocida: {0}.", kind))
+        } catch (failure: CloudbedsNotice) {
+            throw CrmValidationException(failure.message.orEmpty())
+        } catch (failure: CrmCloudbedsException) {
+            throw CrmValidationException(failure.message.orEmpty())
         }
     }
 
-    // ---- CloudbedsProvider: lo que el CRM invoca sin depender del código de Cloudbeds ----
+    // ---- Los trabajos periodicos (los ids de siempre) ----
 
-    override fun active(host: CrmHost, tenant: Connection): Boolean = CrmCloudbeds.active(host, tenant)
+    override val jobs = listOf(
+        // Correos de bienvenida antes del check-in y estados de las reservas (archivar tras el check-out).
+        ModuleJob("cloudbeds-welcome", Duration.ofMinutes(15)) { context -> CrmCloudbeds.sendWelcomes(CrmHost, context.tenant, LocalDateTime.now()) },
+        ModuleJob("cloudbeds-sync", Duration.ofMinutes(30)) { context -> CrmCloudbeds.syncStatuses(CrmHost, context.tenant, LocalDate.now()) },
+    )
 
-    override fun test(host: CrmHost, tenant: Connection): String = CrmCloudbeds.test(host, tenant)
+    // ---- CrmScreenProvider: la pantalla de habitaciones (id antiguo "rooms") y las herramientas MCP ----
 
-    override fun availability(host: CrmHost, tenant: Connection, start: LocalDate, end: LocalDate, adults: Int, children: Int): List<CbRoom> =
-        CrmCloudbeds.availability(host, tenant, start, end, adults, children)
+    override val extensionId: String get() = CloudbedsExtensionId
 
-    override fun saveSettings(host: CrmHost, tenant: Connection, values: Map<String, String>, templates: List<CrmTemplate>, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) =
-        CloudbedsSettingsStore.saveForm(host, tenant, values, templates, actor)
+    override val sections: List<CrmExtensionSection> get() = listOf(CrmExtensionSection(RoomsScreen, msg("Habitaciones"), CrmPermissionIds.Manage, inMenu = false))
 
-    override fun settings(host: CrmHost, tenant: Connection): CrmCloudbedsSettings = CloudbedsSettingsStore.load(host, tenant)
+    override val screenAliases: Map<String, String> get() = mapOf("rooms" to RoomsScreen)
 
-    override fun recordError(host: CrmHost, tenant: Connection, error: String) = CloudbedsSettingsStore.recordError(host, tenant, error)
+    override val mcpTools: List<McpTool> get() = CloudbedsMcpTools.tools
 
-    override fun setWelcomeEnabled(host: CrmHost, tenant: Connection, enabled: Boolean, actor: com.ideasdeveloper.bms.server.activity.ActivityActor) = CloudbedsSettingsStore.setWelcomeEnabled(host, tenant, enabled, actor)
+    private const val RoomsScreen = "cloudbeds_rooms"
 
-    override fun sendWelcomes(host: CrmHost, tenant: Connection, now: LocalDateTime): Int = CrmCloudbeds.sendWelcomes(host, tenant, now)
+    private fun visibleLead(context: CrmScreenContext, raw: String?) = raw?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        ?.let { CrmHost.lead(context.tenant, it) }?.takeIf { context.scope.canSee(it.interestId, it.ownerUserIds) }
 
-    override fun syncStatuses(host: CrmHost, tenant: Connection, today: LocalDate): Int = CrmCloudbeds.syncStatuses(host, tenant, today)
+    override fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
+        val lead = visibleLead(context, params["lead"]) ?: return emptyList()
+        return CrmCloudbedsScreens.rooms(context, lead, params)
+    }
 
-    override fun checkInForLead(host: CrmHost, tenant: Connection, leadId: UUID, actor: CrmActor): String {
+    override fun action(context: CrmScreenContext, actor: CrmActor, screen: String, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+        if (op != "assign") return CrmExtensionActionResult(screen, UiNotice(tr("Accion desconocida."), UiTone.Danger))
+        val lead = visibleLead(context, params["lead"]) ?: return CrmExtensionActionResult("leads", UiNotice(tr("Ese lead ya no esta disponible."), UiTone.Warning), emptyMap())
+        val keep = params - setOf("op", "room", "type", "roomName", "typeName", "total", "max")
+        return try {
+            CrmExtensionActionResult("rooms", UiNotice(CloudbedsItemActions.assignRoom(CrmHost, context.tenant, lead, params, actor, context.today).message, UiTone.Success), keep)
+        } catch (notice: CloudbedsNotice) {
+            CrmExtensionActionResult("rooms", UiNotice(notice.message.orEmpty(), if (notice.warning) UiTone.Warning else UiTone.Danger), keep)
+        }
+    }
+
+    // ---- CrmIntegrationProvider: la tarjeta y las operaciones de Configuracion > Integraciones ----
+
+    override val integrationOps: Set<String> get() = setOf("cbSave", "cbTest")
+
+    override fun integrationCards(context: CrmScreenContext, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> = CrmCloudbedsScreens.settings(context)
+
+    override fun integrationAction(context: CrmScreenContext, actor: CrmActor, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+        val tenant = context.tenant
+        fun done(notice: UiNotice, targetParams: Map<String, String> = params - "op", submitted: Map<String, String>? = null) =
+            CrmExtensionActionResult("integrations", notice, targetParams, submitted)
+        return when (op) {
+            "cbSave" -> {
+                try {
+                    CloudbedsSettingsStore.saveForm(CrmHost, tenant, values, CrmHost.templates(tenant), actor.activity)
+                } catch (failure: CrmValidationException) {
+                    return done(UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap())
+                }
+                done(UiNotice(tr("Cloudbeds guardado."), UiTone.Success), emptyMap())
+            }
+            "cbTest" -> {
+                val notice = try {
+                    UiNotice(tr("Conexion correcta con Cloudbeds: {0}.", CrmCloudbeds.test(CrmHost, tenant)), UiTone.Success)
+                } catch (failure: CrmCloudbedsException) {
+                    UiNotice(failure.message.orEmpty(), UiTone.Danger)
+                }
+                done(notice, emptyMap())
+            }
+            else -> done(UiNotice(tr("Accion desconocida."), UiTone.Danger))
+        }
+    }
+
+    override fun describeIntegration(tenant: Connection, into: JsonObjectBuilder) {
+        val cloudbeds = CloudbedsSettingsStore.load(CrmHost, tenant)
+        val templates = CrmHost.templates(tenant)
+        into.put("cloudbeds", buildJsonObject {
+            put("enabled", cloudbeds.enabled)
+            put("apiKeyConfigured", !cloudbeds.apiKey.isNullOrBlank())
+            put("propertyId", cloudbeds.propertyId?.let(::JsonPrimitive) ?: JsonNull)
+            put("paymentMethod", cloudbeds.paymentMethod)
+            put("welcomeEnabled", cloudbeds.welcomeEnabled)
+            put("welcomeTemplate", templates.firstOrNull { it.id == cloudbeds.welcomeTemplateId }?.name?.let(::JsonPrimitive) ?: JsonNull)
+            put("welcomeDaysBefore", cloudbeds.welcomeDaysBefore)
+            put("welcomeHour", cloudbeds.welcomeHour)
+            put("archiveOnCheckout", cloudbeds.archiveOnCheckout)
+            put("defaultCountry", cloudbeds.defaultCountry)
+            put("ready", cloudbeds.ready)
+            if (cloudbeds.lastError.isNotEmpty()) put("lastError", cloudbeds.lastError)
+        })
+    }
+
+    // ---- CrmLeadProvider: el bloque de reserva de la ficha del lead y su operacion "reserve" ----
+
+    override val leadBlockSlot: String get() = "reservation"
+
+    override fun leadBlock(context: CrmScreenContext, lead: CrmLead, canEdit: Boolean): UiNode? = CrmCloudbedsScreens.reservation(context, lead, canEdit)
+
+    override val leadOps: Set<String> get() = setOf("reserve")
+
+    override fun leadAction(
+        context: CrmScreenContext, actor: CrmActor, lead: CrmLead, op: String, params: Map<String, String>, values: Map<String, String>,
+    ): CrmExtensionActionResult? {
+        if (op != "reserve") return null
+        val back = mapOf("id" to lead.id.toString())
+        return try {
+            val reservation = CloudbedsItemActions.reserve(CrmHost, context.tenant, context.stages, lead, values, actor)
+            CrmExtensionActionResult("lead", UiNotice(reservation.message, if (reservation.warning) UiTone.Warning else UiTone.Success), back)
+        } catch (notice: CloudbedsNotice) {
+            // Rules (no rooms, mixed dates) reopen the lead; bad input keeps what the user typed.
+            if (notice.warning) CrmExtensionActionResult("lead", UiNotice(notice.message.orEmpty(), UiTone.Warning), back)
+            else CrmExtensionActionResult("lead", UiNotice(notice.message.orEmpty(), UiTone.Danger), back, values)
+        }
+    }
+
+    // ---- CrmReservationProvider: lo que el CRM lee para la salida, las automatizaciones y la bienvenida ----
+
+    override val reservationSystemName: String get() = "Cloudbeds"
+
+    override fun reservationSettings(tenant: Connection): CrmReservationSettings? =
+        CloudbedsSettingsStore.load(CrmHost, tenant).let { CrmReservationSettings(it.ready, it.archiveOnCheckout, it.defaultCountry.isNotEmpty(), it.welcomeEnabled) }
+
+    override fun setWelcomeEnabled(tenant: Connection, enabled: Boolean, actor: ActivityActor) {
+        CloudbedsSettingsStore.setWelcomeEnabled(CrmHost, tenant, enabled, actor)
+    }
+
+    /** Check-in de la primera reserva pendiente del lead; devuelve el texto del resultado. */
+    fun checkInForLead(host: CrmHost, tenant: Connection, leadId: UUID, actor: CrmActor): String {
         val reservation = host.reservationsForLead(tenant, leadId).firstOrNull { it.status in host.CheckInStatuses }
             ?: throw CrmValidationException(tr("El lead no tiene una reserva de Cloudbeds pendiente de check-in."))
         // The new status and its rows are saved together (the call to Cloudbeds goes first and is the only thing outside).
@@ -149,109 +272,10 @@ object CrmCloudbedsExtension : ServerExtension, CloudbedsProvider {
             CrmAudit.record(
                 tenant, actor.activity, "reservation", reservation.id.toString(), "Reserva ${reservation.reservationId}", ActivityActions.StatusChanged,
                 "Hizo el check-in de la reserva ${reservation.reservationId} en Cloudbeds.",
-                listOf(ActivityChange("status", "Estado", CrmReservations.statusLabels[reservation.status] ?: reservation.status, CrmReservations.statusLabels["checked_in"])),
+                listOf(ActivityChange("status", "Estado", host.reservationStatusLabels[reservation.status] ?: reservation.status, host.reservationStatusLabels["checked_in"])),
             )
         }
         return tr("Check-in hecho en la reserva {0}.", reservation.reservationId)
-    }
-
-    /**
-     * Asigna una habitación libre al lead como elegida para una estadía. [params]: start, end, adults,
-     * children (ver [CrmCloudbedsScreens.stay]), room, type, roomName, typeName, total, max.
-     */
-    override fun assignRoom(host: CrmHost, tenant: Connection, lead: CrmLead, params: Map<String, String>, actor: CrmActor, today: LocalDate): CrmLeadItemActions.Reservation {
-        host.cloudbedsInactiveReason(tenant)?.let { throw CrmActionNotice(it, warning = true) }
-        val stay = try {
-            CrmCloudbedsScreens.stay(lead, params, today)
-        } catch (failure: CrmValidationException) {
-            throw CrmActionNotice(failure.message.orEmpty())
-        }
-        val room = params["room"].orEmpty().takeIf { it.isNotBlank() && it.length <= 60 } ?: throw CrmActionNotice(tr("Habitacion invalida."))
-        val chosenDates = host.chosenRooms(tenant, lead.id).map { it.startsOn to it.endsOn }.toSet()
-        if (chosenDates.isNotEmpty() && chosenDates != setOf(stay.start to stay.end)) {
-            throw CrmActionNotice(tr("Las habitaciones de una reserva comparten fechas: quita las otras o busca con sus fechas."), warning = true)
-        }
-        val title = "${params["roomName"].orEmpty()} - ${params["typeName"].orEmpty()}".trim(' ', '-').ifEmpty { "Habitacion $room" }
-        CrmAudit.atomically(tenant) {
-            host.linkItem(
-                tenant, lead.id, CrmCloudbedsStore.Source, room, title,
-                subtitle = params["max"]?.toIntOrNull()?.takeIf { it > 0 }?.let { "Hasta $it personas" }.orEmpty(),
-                price = params["total"]?.toBigDecimalOrNull(), status = "chosen", startsOn = stay.start, endsOn = stay.end,
-                data = mapOf("roomTypeId" to params["type"].orEmpty(), "max" to params["max"].orEmpty(), "adults" to stay.adults.toString(), "children" to stay.children.toString()),
-            )
-            host.addActivity(
-                tenant, lead.id, "item", "Habitacion asignada: $title, del ${stay.start} al ${stay.end}.", actor,
-                CrmLeadAudit.Row(
-                    ActivityActions.Updated, "Asigno la habitacion $title al lead {lead}.",
-                    listOf(ActivityChange("room", "Habitacion", null, title), ActivityChange("stay", "Estadia", null, "${stay.start} al ${stay.end}")),
-                ),
-            )
-        }
-        return CrmLeadItemActions.Reservation(tr("{0} asignada a {1}.", title, lead.name), warning = false)
-    }
-
-    /**
-     * Crea en Cloudbeds la reserva de las habitaciones elegidas del lead. [values]:
-     * adults_<itemId>, children_<itemId>, country, zip, payment (etiqueta de [CrmCloudbedsStore.paymentLabels]).
-     * Lanza [CrmActionNotice]; mover el lead a ganado lo hace quien llama.
-     */
-    override fun reserveForLead(host: CrmHost, tenant: Connection, lead: CrmLead, values: Map<String, String>, actor: CrmActor): CrmLeadItemActions.Reservation {
-        val rooms = host.chosenRooms(tenant, lead.id)
-        val start = rooms.firstOrNull()?.startsOn
-        val end = rooms.firstOrNull()?.endsOn
-        if (rooms.isEmpty() || start == null || end == null) throw CrmActionNotice(tr("Asigna al menos una habitacion."), warning = true)
-        if (rooms.any { it.startsOn != start || it.endsOn != end }) throw CrmActionNotice(tr("Las habitaciones tienen fechas distintas; deja solo las de una estadia."), warning = true)
-        val requests = rooms.map { room ->
-            val adults = values["adults_${room.id}"]?.trim()?.toIntOrNull()?.takeIf { it in 1..50 } ?: throw CrmActionNotice(tr("Cada habitacion necesita al menos un adulto ({0}).", room.title))
-            val children = values["children_${room.id}"]?.trim()?.ifEmpty { "0" }?.toIntOrNull()?.takeIf { it in 0..50 } ?: 0
-            val max = room.data["max"]?.toIntOrNull() ?: 0
-            if (max > 0 && adults + children > max) throw CrmActionNotice(tr("{0} admite hasta {1} personas.", room.title, max))
-            CbRoomRequest(room.externalId, room.data["roomTypeId"].orEmpty().ifEmpty { throw CrmActionNotice(tr("Vuelve a asignar {0}.", room.title)) }, adults, children)
-        }
-        // Cloudbeds rejects a reservation without the guest's country; the automations rely on the default of Integraciones.
-        val country = values["country"].orEmpty().trim().uppercase().ifEmpty { host.cloudbedsSettings(tenant).defaultCountry }
-        if (country.isEmpty()) throw CrmActionNotice(tr("Falta el pais del huesped: escribelo o pon un pais por defecto en Integraciones > Cloudbeds."), warning = true)
-        if (!country.matches(CrmCloudbedsStore.CountryCode)) throw CrmActionNotice(tr("El pais es un codigo de 2 letras, por ejemplo NI o US."))
-        val (first, last) = host.splitName(lead.name)
-        val guest = CbGuest(first, last, lead.email, host.normalizePhone(lead.phone), country, values["zip"].orEmpty().trim().take(20))
-        val result = try {
-            val payment = CrmCloudbedsStore.paymentLabels.entries.firstOrNull { it.value == values["payment"] }?.key
-            CrmCloudbeds.reserve(host, tenant, lead.id, start, end, guest, requests, payment, lead.estimatedValue)
-        } catch (failure: CrmCloudbedsException) {
-            throw CrmActionNotice(tr("La reserva no se creo: {0}", failure.message))
-        } catch (failure: CrmValidationException) {
-            throw CrmActionNotice(failure.message.orEmpty())
-        }
-        saveReserved(host, tenant, lead, result, start, end, rooms, requests, actor)
-        return if (result.unassigned > 0) {
-            CrmLeadItemActions.Reservation(tr("Reserva {0} creada, pero Cloudbeds dejo {1} habitacion(es) sin asignar (puede que se ocupara o que la propiedad no permita elegir habitacion). Revisala en Cloudbeds.", result.reservationId, result.unassigned), warning = true)
-        } else {
-            CrmLeadItemActions.Reservation(tr("Reserva {0} creada en Cloudbeds.", result.reservationId), warning = false)
-        }
-    }
-
-    /** The reservation Cloudbeds created, its rooms and its rows, saved together (the call to Cloudbeds already happened). */
-    fun saveReserved(
-        host: CrmHost, tenant: Connection, lead: CrmLead, result: CbReservationResult, start: LocalDate, end: LocalDate,
-        rooms: List<CrmItem>, requests: List<CbRoomRequest>, actor: CrmActor,
-    ) {
-        val roomNames = rooms.joinToString { it.title }
-        CrmAudit.atomically(tenant) {
-            host.saveReservation(tenant, lead.id, result, start, end, roomNames, lead.email)
-            rooms.zip(requests).forEach { (room, request) ->
-                host.setItemStatus(tenant, room, "booked")
-                host.setItemData(tenant, room, room.data + mapOf("adults" to request.adults.toString(), "children" to request.children.toString(), "reservation" to result.reservationId))
-            }
-            host.addActivity(tenant, lead.id, "item", "Reserva ${result.reservationId} creada en Cloudbeds: $roomNames, del $start al $end${result.total?.let { " - total ${it.toPlainString()}" }.orEmpty()}.", actor, CrmLeadAudit.None)
-            CrmAudit.record(
-                tenant, actor.activity, "reservation", result.reservationId, "Reserva ${result.reservationId}", ActivityActions.Created,
-                "Creo la reserva ${result.reservationId} en Cloudbeds para el lead ${lead.name}.",
-                listOfNotNull(
-                    ActivityChange("lead", "Lead", null, lead.name), ActivityChange("rooms", "Habitaciones", null, roomNames), ActivityChange("stay", "Estadia", null, "$start al $end"),
-                    result.total?.let { ActivityChange("total", "Total", null, it.toPlainString()) },
-                ),
-            )
-        }
     }
 
     override fun uninstallPreview(context: ExtensionContext): List<UninstallItem> {

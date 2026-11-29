@@ -78,7 +78,7 @@ fun Route.passwordResetRoutes(service: AccountService) {
             val agents = service.confirmPasswordReset(request.username, request.companyCode?.trim()?.takeIf { it.isNotEmpty() }, request.code, request.newPassword, request.twoFactorCode)
             AccountMessageResponse(
                 tr("Contrasena actualizada. Ya puedes iniciar sesion.") + " " +
-                    if (agents) tr("Se desconectaron tus agentes de IA: vuelve a conectarlos.") else tr("No se pudieron desconectar tus agentes de IA: revocalos a mano en Agentes IA."),
+                    if (agents) tr("Se desconectaron tus agentes de IA: vuelve a conectarlos.") else tr("No se pudieron desconectar tus agentes de IA: revocalos a mano desde la app."),
             )
         }
     }

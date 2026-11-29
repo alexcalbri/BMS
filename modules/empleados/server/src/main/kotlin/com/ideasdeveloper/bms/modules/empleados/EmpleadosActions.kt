@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /**
  * Lectura pura de lo que envian las pantallas (etiquetas que el usuario eligio, fechas, valores JSON) hacia los tipos del

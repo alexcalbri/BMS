@@ -26,9 +26,6 @@ data class SwitchTargetsResponse(val serverName: String? = null, val current: St
 @Serializable
 data class ServerNameRequest(val name: String)
 
-@Serializable
-data class ServerNameResponse(val name: String)
-
 // Sin newOwner la copia mantiene el business owner de la empresa original.
 @Serializable
 data class DuplicateCompanyRequest(val code: String, val newOwner: DuplicateOwnerRequest? = null)

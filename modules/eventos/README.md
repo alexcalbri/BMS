@@ -194,3 +194,8 @@ Spanish (source) and English: the code writes `tr("Texto en espanol")` and the E
 categories, hosts), notes, payments and the rows already stored (history, import origin, default categories and spaces, the
 "Sistema"-style authors) are not translated. Values the app sends back (`op`, ids, filter and option values such as "Todos",
 "Miembro" or "Público") never change with the language. Notices to staff are written in each recipient's language.
+
+## 0.4.2 (needs Core 0.15.0)
+
+The body of the screens' POST is read with the Core's bounded reader (`server.http`): same 1 MB cap and same `413 payload_too_large` answer; a body that
+declares more than the cap is refused before it is read. `minCoreVersion` is now 0.15.0.

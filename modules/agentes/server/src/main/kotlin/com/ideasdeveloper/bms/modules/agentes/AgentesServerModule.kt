@@ -1,6 +1,8 @@
 package com.ideasdeveloper.bms.modules.agentes
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
+import com.ideasdeveloper.bms.server.http.PublicOrigin
+import com.ideasdeveloper.bms.server.http.receiveBoundedText
 import com.ideasdeveloper.bms.server.i18n.localizedPayload
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
@@ -8,8 +10,8 @@ import com.ideasdeveloper.bms.server.modules.McpToolCall
 import com.ideasdeveloper.bms.server.modules.McpToolException
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModuleDefinition
-import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import com.ideasdeveloper.bms.server.modules.ModuleJob
+import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import com.ideasdeveloper.bms.server.modules.ModulePermissionDefinition
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.ServerMcpModuleId
@@ -85,12 +87,16 @@ object AgentesServerModule : ServerModule {
     override val mcp: ModuleMcp
         get() = AgentesMcpTools.mcp
 
+    // Feeds acting_company, which only the agents' bridge implements: the in-app assistant never gets it.
+    override val mcpAgentOnlyTools: Set<String>
+        get() = setOf("list_group_companies")
+
     override val definition = ModuleDefinition(
         id = AgentesModule.id,
         displayName = AgentesModule.displayName,
         description = "Cada usuario conecta su propio modelo o agente de IA por MCP, limitado a las funciones que ese usuario tiene permitidas.",
-        version = "0.7.3",
-        minCoreVersion = "0.14.0",
+        version = "0.9.0",
+        minCoreVersion = "0.17.0",
         permissions = listOf(
             ModulePermissionDefinition(
                 AgentesScreens.Connect,
@@ -198,7 +204,7 @@ object AgentesServerModule : ServerModule {
             response.header(HttpHeaders.RetryAfter, "60")
             return respond(HttpStatusCode.TooManyRequests, AgentesErrorResponse("rate_limited", "Demasiadas solicitudes; espera un minuto."))
         }
-        val body = readBoundedText(MaxBodyBytes) ?: return respond(HttpStatusCode.PayloadTooLarge)
+        val body = receiveBoundedText(MaxBodyBytes) ?: return respond(HttpStatusCode.PayloadTooLarge)
         val message = runCatching { Json.parseToJsonElement(body) }.getOrNull()
             ?: return respondJson(HttpStatusCode.BadRequest, AgentesMcp.error(JsonNull, AgentesMcp.ParseError, "JSON invalido."))
 
@@ -242,7 +248,7 @@ object AgentesServerModule : ServerModule {
     private fun adminProtocol(tenant: Connection, access: ModuleAccessService, companyCode: String, value: String): Result<AgentesMcp>? {
         if (!AgentTokens.moduleEnabled(tenant)) return null
         val token = AgentTokens.resolve(tenant, value)?.takeIf { it.serverAdmin } ?: return null
-        val agent = (if (companyCode == com.ideasdeveloper.bms.server.company.application.ServerWorkspace.Code) access.serverAuditAgent(token.userId) else null)
+        val agent = (if (companyCode == com.ideasdeveloper.bms.server.platform.ServerWorkspace.Code) access.serverAuditAgent(token.userId) else null)
             ?: return Result.failure(AdminAgentRevoked(revokeAdminAgent(tenant, access, token, "lost_access")))
         AgentTokens.touch(tenant, token.id)
         val visible = agent.tools.map { VisibleTool(it, agent.permissions) }
@@ -494,14 +500,13 @@ object AgentesServerModule : ServerModule {
     private fun ApplicationCall.sameOrigin(): Boolean {
         val origin = request.header(HttpHeaders.Origin)?.takeIf { it.isNotBlank() && it != "null" } ?: return true
         val originHost = runCatching { URI(origin).host }.getOrNull() ?: return false
-        val host = (request.header("X-Forwarded-Host") ?: request.header(HttpHeaders.Host) ?: request.origin.serverHost)
-            .substringBefore(',').trim().substringBefore(':')
+        val host = (PublicOrigin.requestHost(this) ?: request.origin.serverHost).substringBefore(':')
         return originHost.equals(host, ignoreCase = true)
     }
 
     // Points OAuth clients (claude.ai) to the metadata that tells them how to get a token.
     private suspend fun ApplicationCall.unauthorized(message: String) {
-        val metadata = publicBase() + AgentOAuth.ProtectedResourcePath + AgentesScreens.McpRoute
+        val metadata = PublicOrigin.forRequest(this) + AgentOAuth.ProtectedResourcePath + AgentesScreens.McpRoute
         response.header(HttpHeaders.WWWAuthenticate, "Bearer realm=\"BMS\", resource_metadata=\"$metadata\"")
         respond(HttpStatusCode.Unauthorized, AgentesErrorResponse("invalid_token", message))
     }
@@ -524,7 +529,7 @@ object AgentesServerModule : ServerModule {
     }
 
     private suspend fun ApplicationCall.respondScreen(access: ModuleAccessService, permissions: ModulePermissions, block: (AgentesScreens.Context) -> UiScreen) {
-        val endpoint = publicBase() + AgentesScreens.McpRoute
+        val endpoint = PublicOrigin.forRequest(this) + AgentesScreens.McpRoute
         val connection = withContext(Dispatchers.IO) { access.tenantConnectionForCompany(permissions.companyCode) }
             ?: return respond(HttpStatusCode.Forbidden, AgentesErrorResponse("TENANT_UNAVAILABLE", tr("No se pudo abrir la empresa.")))
         try {
@@ -569,15 +574,15 @@ class OpenerChecks(private val ttlMillis: Long = 30_000, private val clock: () -
     private class Entry(val allowed: Boolean, val at: Long)
     private val entries = java.util.concurrent.ConcurrentHashMap<String, Entry>()
 
-    fun allowed(token: AgentToken, companyCode: String, check: (com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener) -> Boolean): Boolean {
+    fun allowed(token: AgentToken, companyCode: String, check: (com.ideasdeveloper.bms.server.auth.application.SessionOpener) -> Boolean): Boolean {
         val user = token.openerUser ?: return false
-        val kind = if (token.openerKind == TokenOpener.Server) com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener.Server
-            else com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener.Company
+        val kind = if (token.openerKind == TokenOpener.Server) com.ideasdeveloper.bms.server.auth.application.SessionOpener.Server
+            else com.ideasdeveloper.bms.server.auth.application.SessionOpener.Company
         val key = "${token.id}/$companyCode"
         val now = clock()
         entries[key]?.takeIf { now - it.at < ttlMillis }?.let { return it.allowed }
         if (entries.size > 10_000) entries.entries.removeIf { now - it.value.at >= ttlMillis }
-        val allowed = runCatching { check(com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener(kind, user, token.openerCompany)) }.getOrDefault(false)
+        val allowed = runCatching { check(com.ideasdeveloper.bms.server.auth.application.SessionOpener(kind, user, token.openerCompany)) }.getOrDefault(false)
         entries[key] = Entry(allowed, now)
         return allowed
     }

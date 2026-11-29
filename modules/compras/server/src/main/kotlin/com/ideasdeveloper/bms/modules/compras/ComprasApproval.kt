@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.modules.compras
 import java.math.BigDecimal
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
 
 /**
  * Regla de aprobacion: basta UNA aprobacion de alguien cuyo limite cubra el monto. El dueno del negocio

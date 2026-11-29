@@ -152,3 +152,8 @@ and results) are not translated. Values the app sends back (`op`, ids, filters, 
 - `POST /files` consulta el espacio de la empresa (`ModuleFiles.checkRoom`, STORAGE_QUOTA.md) antes de leer el cuerpo y responde
   `413 STORAGE_QUOTA_EXCEEDED`, `507 STORAGE_DISK_FULL` o `429 STORAGE_BUSY` con `{code, message}`. Si el limite se alcanza
   mientras llega el archivo, la subida se corta, no queda archivo y la respuesta es la misma. El maximo por archivo no cambia.
+
+## 0.5.2 (needs Core 0.15.0)
+
+The body of the screens' POST is read with the Core's bounded reader (`server.http`): same 256 KB cap and same `413 too_large` answer; a body that
+declares more than the cap is refused before it is read. `minCoreVersion` is now 0.15.0.

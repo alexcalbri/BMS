@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.mantenimiento_monday
 
-import com.ideasdeveloper.bms.modules.mantenimiento.MantenimientoImportContext
-import com.ideasdeveloper.bms.modules.mantenimiento.MantenimientoImportReply
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr

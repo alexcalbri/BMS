@@ -4,9 +4,9 @@ import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.ModuleNotifier
-import com.ideasdeveloper.bms.server.modules.NotificationTarget
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
+import com.ideasdeveloper.bms.server.notifications.NotificationTarget
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.time.LocalDate

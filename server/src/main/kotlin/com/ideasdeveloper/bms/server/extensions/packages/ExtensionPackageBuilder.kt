@@ -46,6 +46,8 @@ data class BuiltExtension(
     val status: String = "pending_restart",
     /** Origen del paquete: github (catalogo), zip (subido) o url. Se guarda en server_extensions.source_type. */
     val sourceType: String = ExtensionSourceType.GitHub,
+    /** activityActorNames of extension.json: kept in the stored manifest so the Core reserves them even if the package is removed. */
+    val actorNames: List<String> = emptyList(),
 )
 
 /**
@@ -124,6 +126,10 @@ class ExtensionPackageBuilder(
     private val authorizations: UnsignedAuthorizationStore,
     private val moduleJar: (moduleId: String) -> Path?,
     private val githubToken: String? = null,
+    // Core instalado: una extension que pide un Core mayor (minCoreVersion de extension.json) no se compila.
+    private val coreVersion: String = com.ideasdeveloper.bms.server.app.BMSVersion,
+    // Heap of the Kotlin compiler child (the package rebuild tool uses less than the running server).
+    private val compilerHeap: String = "-Xmx1g",
 ) : ExtensionPackageBuilding {
     private val log = LoggerFactory.getLogger(ExtensionPackageBuilder::class.java)
     private val json = Json { ignoreUnknownKeys = true }
@@ -270,7 +276,10 @@ class ExtensionPackageBuilder(
         // El jar anterior lo borra el servicio cuando el registro nuevo ya se guardo.
         val target = folder.resolve("$extensionId-${verified.manifest.version}-${verified.packageSha256.take(12)}.jar")
         Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
-        return BuiltExtension(target, verified.manifest, verified.packageSha256, verified.signed, verified.keyId, sourceUrl, sha256(target))
+        // The names the package declares for the activity log are stored with the manifest (ExtensionPackageStore) and reserved when the
+        // package is installed (ExtensionPackageService), never when it is only compiled: a build that is not installed reserves nothing.
+        val actorNames = runCatching { com.ideasdeveloper.bms.server.activity.ActivityActorDeclarations.names(packageDir.resolve("extension.json").readText()) }.getOrDefault(emptyList())
+        return BuiltExtension(target, verified.manifest, verified.packageSha256, verified.signed, verified.keyId, sourceUrl, sha256(target), actorNames = actorNames)
     }
 
     /**
@@ -281,6 +290,8 @@ class ExtensionPackageBuilder(
         val manifestFile = packageDir.resolve("extension.json")
         val manifest = runCatching { json.decodeFromString(ExtensionManifest.serializer(), manifestFile.readText()) }.getOrNull()
             ?: throw ExtensionPackageException("La extension no tiene un extension.json valido.")
+        ExtensionRequirementGate.coreProblem(ExtensionPackageRequirements.parse(manifestFile.readText()).minCoreVersion, coreVersion)
+            ?.let { throw ExtensionPackageException(it.message) }
         val actual = ExtensionTreeHash.compute(packageDir)
         val signatureFile = packageDir.resolve(ExtensionTreeHash.SignatureFileName).takeIf { Files.isRegularFile(it) }
             ?.let { runCatching { json.decodeFromString(ExtensionSignatureFile.serializer(), it.readText()) }.getOrNull() ?: throw ExtensionPackageException("extension.sig.json no es valido.") }
@@ -357,7 +368,7 @@ class ExtensionPackageBuilder(
         )
         val output = work.resolve("kotlinc.log").toFile()
         // A minimal environment: the code being compiled comes from the catalog (no service secrets in the child).
-        val process = com.ideasdeveloper.bms.server.security.ChildProcesses.startKotlinCompiler(javaExecutable, compilerJars, arguments, work, output)
+        val process = com.ideasdeveloper.bms.server.security.ChildProcesses.startKotlinCompiler(javaExecutable, compilerJars, arguments, work, output, maxHeap = compilerHeap)
         if (!process.waitFor(10, TimeUnit.MINUTES)) {
             process.destroyForcibly()
             throw ExtensionPackageException("La compilacion tardo demasiado.")
@@ -385,6 +396,9 @@ class ExtensionPackageBuilder(
             // Solo las migraciones que el manifiesto declara y el validador reviso.
             manifest.migrations.forEach { path -> add("extensions/${manifest.id}/$path", packageDir.resolve(path)) }
             add("extensions/${manifest.id}/extension.json", packageDir.resolve("extension.json"))
+            jar.putNextEntry(JarEntry(com.ideasdeveloper.bms.server.platform.health.PackageBuildMetadata.EntryName))
+            jar.write(com.ideasdeveloper.bms.server.platform.health.PackageBuildMetadata.render(coreVersion, com.ideasdeveloper.bms.server.platform.health.CoreApiSince))
+            jar.closeEntry()
             jar.putNextEntry(JarEntry("META-INF/services/${ServerExtensionProvider::class.java.name}"))
             jar.write((providerClassName(manifest.id) + "\n").toByteArray())
             jar.closeEntry()

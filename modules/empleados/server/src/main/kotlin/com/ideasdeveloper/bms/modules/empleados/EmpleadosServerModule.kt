@@ -27,6 +27,8 @@ import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 object EmpleadosServerModule : ServerModule {
     private val log = LoggerFactory.getLogger(EmpleadosServerModule::class.java)
@@ -83,8 +85,8 @@ object EmpleadosServerModule : ServerModule {
         id = EmpleadosModule.id,
         displayName = EmpleadosModule.displayName,
         description = "Fichas de empleados, sedes y departamentos, horario habitual con turnos concretos, vista semanal por sede, solicitudes de ausencia con aprobacion y avisos de cambios de turno.",
-        version = "0.4.0",
-        minCoreVersion = "0.14.0",
+        version = "0.5.0",
+        minCoreVersion = "0.17.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(
@@ -105,7 +107,7 @@ object EmpleadosServerModule : ServerModule {
             ModulePermissionDefinition(
                 EmpleadosModule.Import,
                 "Importar datos",
-                "Permite importar empleados, sedes y horarios desde otros sistemas (por ejemplo Monday) con las extensiones de importacion instaladas.",
+                "Permite importar empleados, sedes y horarios desde otros sistemas con las extensiones de importacion instaladas.",
             ),
         ),
         supportsExtensions = true,

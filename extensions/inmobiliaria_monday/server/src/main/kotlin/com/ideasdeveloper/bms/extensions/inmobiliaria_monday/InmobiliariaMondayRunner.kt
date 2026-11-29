@@ -3,12 +3,11 @@ package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityActions
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImportKind
-import com.ideasdeveloper.bms.modules.crm.CrmImportTarget
-import com.ideasdeveloper.bms.modules.crm.CrmModuleExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportKind
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportTarget
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import org.slf4j.LoggerFactory
@@ -17,7 +16,7 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Trabajo en segundo plano de la extension (ModuleJob "import", una vez por minuto y por empresa): lee los tableros en cola
+ * Trabajo en segundo plano de la extension (ModuleJob "inmobiliaria-monday-import", una vez por minuto y por empresa): lee los tableros en cola
  * (por paginas, con el cursor guardado en la importacion) y aplica las importaciones en curso en lotes de 100 a la extension
  * inmobiliaria. Cada corrida se acota con un presupuesto de tiempo: lo que no alcanza sigue en la siguiente.
  */
@@ -29,7 +28,7 @@ object InmobiliariaMondayRunner {
     /** La extension destino (Inmobiliaria) y su contrato de importacion; null si no esta instalada o no esta activa en la empresa. */
     fun target(tenant: Connection): CrmImportTarget? =
         if (!CrmHost.extensionEnabled(tenant, InmobiliariaMondayServerExtension.TargetId)) null
-        else CrmModuleExtensions.importTargets().firstOrNull { it.extensionId == InmobiliariaMondayServerExtension.TargetId }
+        else CrmHost.importTargets().firstOrNull { it.extensionId == InmobiliariaMondayServerExtension.TargetId }
 
     fun kindOf(target: CrmImportTarget, kind: String): CrmImportKind? = target.importKinds.firstOrNull { it.id == kind }
 

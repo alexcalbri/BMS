@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.membresia_monday
 
-import com.ideasdeveloper.bms.modules.membresia.MembresiaImportContext
-import com.ideasdeveloper.bms.modules.membresia.MembresiaImportReply
-import com.ideasdeveloper.bms.modules.membresia.MembresiaImportSource
-import com.ideasdeveloper.bms.modules.membresia.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -37,8 +37,8 @@ object MembresiaMondayServerExtension : ServerExtension, MembresiaImportSource {
         module = "membresia",
         displayName = "Importacion de membresias desde monday",
         description = "Importa un tablero de monday como membresias: lee el tablero con el token de la empresa, mapea sus columnas y trae planes, clientes, membresias y visitas.",
-        version = "1.2.0",
-        minModuleVersion = "0.5.0", // the activity log release (minCoreVersion 0.12.0)
+        version = "1.3.0",
+        minModuleVersion = "0.6.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/membresia_monday",

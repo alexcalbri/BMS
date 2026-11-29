@@ -10,26 +10,7 @@ import java.math.BigDecimal
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
-
-/**
- * Something a lead is interested in or bought: a property of the website (source "wordpress"), a
- * room of a PMS ("cloudbeds") or an item typed by hand ("manual").
- */
-data class CrmItem(
-    val id: UUID,
-    val leadId: UUID,
-    val source: String,
-    val externalId: String,
-    val title: String,
-    val subtitle: String,
-    val url: String,
-    val price: BigDecimal?,
-    val status: String,
-    val startsOn: LocalDate?,
-    val endsOn: LocalDate?,
-    // Source details, e.g. the room type and guests of a PMS room.
-    val data: Map<String, String> = emptyMap(),
-)
+import com.ideasdeveloper.bms.modules.crm.api.CrmItem
 
 object CrmItems {
     fun statusLabel(status: String): String = statusLabels[status]?.let { tr(it) } ?: status

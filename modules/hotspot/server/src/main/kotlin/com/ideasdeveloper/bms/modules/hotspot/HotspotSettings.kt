@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings
+import com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.JsonObject
@@ -23,9 +25,6 @@ data class HotspotSettings(
     val privacyUrl: String?,
     val footerText: String,
     val successUrl: String?,
-    val unifiConsoleId: String?,
-    val unifiSiteId: String?,
-    val unifiApiKey: String?,
     val accessMinutes: Int,
     val dataLimitMb: Int,
     val rxKbps: Int,
@@ -46,35 +45,47 @@ data class HotspotSettings(
     val brand: PortalBrand = PortalBrand.Bms,
     // Custom HTML of the entry views by view id (hotspot_portal_templates), loaded by the portal.
     val templates: Map<String, String> = emptyMap(),
+    // Values of the fields the network controller extensions declare (form key -> value, secrets included), read from their columns.
+    // Only the columns that exist are here; nothing outside these keys is ever written for a controller.
+    val controllerValues: Map<String, String?> = emptyMap(),
 ) {
     // Pages opened after connecting; the setting holds them separated by commas.
     val successUrls: List<String>
         get() = successUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
-    val unifiConfigured: Boolean
-        get() = !unifiConsoleId.isNullOrBlank() && !unifiSiteId.isNullOrBlank() && !unifiApiKey.isNullOrBlank()
+    /** What controller [controller] receives: its own values and the guest limits, nothing else. */
+    fun forController(controller: LinkedController) = ControllerSettings(
+        controller.fields.associate { it.key to controllerValues[it.key] },
+        GuestLimits(accessMinutes, dataLimitMb, rxKbps, txKbps),
+    )
+
+    // Never prints the controller's values: they can be secrets (API keys).
+    override fun toString(): String = "HotspotSettings(domain=$domain, networkName=$networkName)"
 }
 
 const val DefaultNewCustomersPerHour = 300
 
 object HotspotSettingsRepository {
     private val domainPattern = Regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
-    private val unifiIdPattern = Regex("^[A-Za-z0-9:._-]{1,200}$")
 
     fun load(connection: Connection): HotspotSettings = connection.prepareStatement(
         "SELECT * FROM hotspot_settings WHERE id = 1"
     ).use { query ->
         query.executeQuery().use { rows ->
             if (!rows.next()) throw IllegalStateException("hotspot_settings is empty")
-            rows.toSettings()
+            val columns = (1..rows.metaData.columnCount).map { rows.metaData.getColumnName(it) }.toSet()
+            // The controllers' columns that exist (a declared column that is missing is ignored, so it is never written).
+            val own = HotspotModuleExtensions.fields().filter { it.column in columns && it.column !in ReservedSettingsColumns }.associate { it.key to rows.getString(it.column) }
+            rows.toSettings().copy(controllerValues = own)
         }
     }
 
     /**
      * Applies the editable fields present in [values] over [current] and validates the result.
-     * Blank secret fields keep the stored secret so the client never needs to read it back.
+     * Blank secret fields keep the stored secret so the client never needs to read it back. Of the network controllers' fields
+     * only those of [activeController] are applied: a key of another controller (or of none) is ignored.
      */
-    fun merge(current: HotspotSettings, values: JsonObject): HotspotSettings {
+    fun merge(current: HotspotSettings, values: JsonObject, activeController: String? = null): HotspotSettings {
         fun text(key: String): String? = values[key]?.jsonPrimitive?.contentOrNull?.trim()
         fun optional(key: String, fallback: String?): String? = if (values.containsKey(key)) text(key)?.takeIf { it.isNotBlank() } else fallback
         fun required(key: String, fallback: String, label: String): String {
@@ -107,9 +118,6 @@ object HotspotSettingsRepository {
             privacyUrl = optional("privacyUrl", current.privacyUrl),
             footerText = if (values.containsKey("footerText")) text("footerText").orEmpty() else current.footerText,
             successUrl = optional("successUrl", current.successUrl)?.let(::normalizeUrlList),
-            unifiConsoleId = optional("unifiConsoleId", current.unifiConsoleId),
-            unifiSiteId = optional("unifiSiteId", current.unifiSiteId),
-            unifiApiKey = secret("unifiApiKey", current.unifiApiKey),
             accessMinutes = number("accessMinutes", current.accessMinutes, 1..10080, msg("El tiempo de acceso")),
             dataLimitMb = number("dataLimitMb", current.dataLimitMb, 0..1048576, msg("El limite de datos")),
             rxKbps = number("rxKbps", current.rxKbps, 0..10000000, msg("La velocidad de descarga")),
@@ -135,6 +143,7 @@ object HotspotSettingsRepository {
             } else current.crmCheckTime,
             newCustomersPerHour = number("newCustomersPerHour", current.newCustomersPerHour, 10..100000, msg("El maximo de clientes nuevos por hora")),
             portalColors = current.portalColors,
+            controllerValues = controllerValues(current, activeController, ::optional, ::secret),
         )
         if (merged.crmAccessEnabled && merged.crmStageId == null) {
             throw HotspotValidationException(tr("Selecciona el estado del embudo del CRM que permite el acceso."))
@@ -143,7 +152,23 @@ object HotspotSettingsRepository {
             throw HotspotValidationException(tr("Elige una programacion del CRM valida."))
         }
         validate(merged)
+        val controller = activeController?.let(HotspotModuleExtensions::providerFor)
+        controller?.validate(controller.fields.associate { it.key to merged.controllerValues[it.key] })?.let { throw HotspotValidationException(it) }
         return merged
+    }
+
+    // The values of the active controller's declared fields over what is stored; a secret keeps the stored value when blank or masked.
+    private fun controllerValues(
+        current: HotspotSettings,
+        activeController: String?,
+        optional: (String, String?) -> String?,
+        secret: (String, String?) -> String?,
+    ): Map<String, String?> {
+        val fields = activeController?.let(HotspotModuleExtensions::providerFor)?.fields.orEmpty()
+        return current.controllerValues + fields.filter { it.key in current.controllerValues }.associate { field ->
+            val stored = current.controllerValues[field.key]
+            field.key to if (field.secret) secret(field.key, stored) else optional(field.key, stored)
+        }
     }
 
     private fun normalizeUrlList(value: String): String? =
@@ -159,18 +184,18 @@ object HotspotSettingsRepository {
             }
         }
         if (settings.successUrl.orEmpty().length > 4000) throw HotspotValidationException(tr("La lista de direcciones al conectarse es demasiado larga."))
-        listOf(settings.unifiConsoleId, settings.unifiSiteId).forEach { id ->
-            if (id != null && !unifiIdPattern.matches(id)) throw HotspotValidationException(tr("El identificador de consola o sitio de UniFi no es valido."))
-        }
     }
 
     fun save(connection: Connection, settings: HotspotSettings) {
+        // The controllers' own columns: names come from validated declarations (HotspotModuleExtensions), never from a request.
+        val controllerColumns = HotspotModuleExtensions.fields().filter { it.key in settings.controllerValues && it.column !in ReservedSettingsColumns }
+            .distinctBy { it.column }
         connection.prepareStatement(
             """
             UPDATE hotspot_settings SET
-                domain = ?, network_name = ?, portal_title = ?, portal_subtitle = ?, logo_url = ?,
+                ${controllerColumns.joinToString("") { "${it.column} = ?, " }}domain = ?, network_name = ?, portal_title = ?, portal_subtitle = ?, logo_url = ?,
                 consent_text = ?, terms_url = ?, privacy_url = ?,
-                footer_text = ?, success_url = ?, unifi_console_id = ?, unifi_site_id = ?, unifi_api_key = ?,
+                footer_text = ?, success_url = ?,
                 access_minutes = ?, data_limit_mb = ?, rx_kbps = ?, tx_kbps = ?, reconnect_minutes = ?,
                 code_ttl_minutes = ?, email_subject = ?,
                 crm_access_enabled = ?, crm_stage_id = ?, crm_schedule_mode = ?, crm_check_interval_minutes = ?,
@@ -179,15 +204,15 @@ object HotspotSettingsRepository {
             WHERE id = 1
             """.trimIndent()
         ).use { update ->
-            listOf<Any?>(
+            (controllerColumns.map { settings.controllerValues[it.key] } + listOf<Any?>(
                 settings.domain, settings.networkName, settings.portalTitle, settings.portalSubtitle, settings.logoUrl,
                 settings.consentText, settings.termsUrl, settings.privacyUrl,
-                settings.footerText, settings.successUrl, settings.unifiConsoleId, settings.unifiSiteId, settings.unifiApiKey,
+                settings.footerText, settings.successUrl,
                 settings.accessMinutes, settings.dataLimitMb, settings.rxKbps, settings.txKbps, settings.reconnectMinutes,
                 settings.codeTtlMinutes, settings.emailSubject,
                 settings.crmAccessEnabled, settings.crmStageId, settings.crmScheduleMode, settings.crmCheckIntervalMinutes,
                 settings.crmCheckTime, settings.newCustomersPerHour,
-            ).forEachIndexed { index, value -> update.setObject(index + 1, value) }
+            )).forEachIndexed { index, value -> update.setObject(index + 1, value) }
             update.executeUpdate()
         }
     }
@@ -203,14 +228,15 @@ object HotspotSettingsRepository {
         domainStatus: String,
         sendingAvailable: Boolean,
         crmStageName: String = "",
+        // The enabled network controller: only its own fields are part of the form values.
+        activeController: String? = null,
     ): Map<String, String> {
+        val own = activeController?.let(HotspotModuleExtensions::providerFor)?.fields.orEmpty().filter { it.key in settings.controllerValues }
         val values = mapOf(
             "domain" to settings.domain.orEmpty(),
             "portalUrl" to settings.domain?.let { "$it/guest/s/default/" }.orEmpty(),
             "domainStatus" to domainStatus,
-            "unifiConsoleId" to settings.unifiConsoleId.orEmpty(),
-            "unifiSiteId" to settings.unifiSiteId.orEmpty(),
-            "unifiApiKey" to masked(settings.unifiApiKey),
+        ) + own.associate { it.key to if (it.secret) masked(settings.controllerValues[it.key]) else settings.controllerValues[it.key].orEmpty() } + mapOf(
             "accessMinutes" to settings.accessMinutes.toString(),
             "dataLimitMb" to settings.dataLimitMb.toString(),
             "rxKbps" to settings.rxKbps.toString(),
@@ -250,9 +276,6 @@ object HotspotSettingsRepository {
         privacyUrl = getString("privacy_url"),
         footerText = getString("footer_text"),
         successUrl = getString("success_url"),
-        unifiConsoleId = getString("unifi_console_id"),
-        unifiSiteId = getString("unifi_site_id"),
-        unifiApiKey = getString("unifi_api_key"),
         accessMinutes = getInt("access_minutes"),
         dataLimitMb = getInt("data_limit_mb"),
         rxKbps = getInt("rx_kbps"),

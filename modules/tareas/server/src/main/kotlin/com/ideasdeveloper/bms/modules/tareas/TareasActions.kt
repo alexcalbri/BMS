@@ -12,6 +12,11 @@ import kotlinx.serialization.json.jsonObject
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasUser
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TaskPriority
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 
 /** Result of comparing the files of a form with the ones already linked to the task. */
 data class FileChanges(val added: List<UiFileRef>, val removed: List<UUID>)

@@ -12,6 +12,8 @@ import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
 
 /**
  * Integración opcional con Tareas (apagada por defecto): cada orden con responsable se refleja en una tarea del tablero que el

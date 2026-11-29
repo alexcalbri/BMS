@@ -1,21 +1,18 @@
 package com.ideasdeveloper.bms.extensions.compras_monday
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.compras.Actor
-import com.ideasdeveloper.bms.modules.compras.ComprasImportContext
-import com.ideasdeveloper.bms.modules.compras.ComprasImportEngine
-import com.ideasdeveloper.bms.modules.compras.ComprasImportSource
-import com.ideasdeveloper.bms.modules.compras.ComprasModule
-import com.ideasdeveloper.bms.modules.compras.ComprasMoney
-import com.ideasdeveloper.bms.modules.compras.ComprasRepository
-import com.ideasdeveloper.bms.modules.compras.ComprasScreens
-import com.ideasdeveloper.bms.modules.compras.ComprasValidationException
-import com.ideasdeveloper.bms.modules.compras.ImportOutcome
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
+import com.ideasdeveloper.bms.modules.compras.api.ImportOutcome
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiField
 import com.ideasdeveloper.bms.ui.UiFieldValues
@@ -49,7 +46,7 @@ object ComprasMondayImport : ComprasImportSource {
 
     /** Permiso del modulo que habilita importar (el mismo de la pantalla Importar y de las herramientas MCP). */
     const val ImportPermission = "compras.import"
-    private const val ImportRoute = ComprasScreens.UiRoute + "/import"
+    private const val ImportRoute = ComprasImportHost.UiRoute + "/import"
     private const val PreviewRows = 10
     private val NoColumn = msg("(ninguna)")
     private const val ApplyBatch = 25
@@ -131,8 +128,8 @@ object ComprasMondayImport : ComprasImportSource {
         if (chosen.any { id -> info.groups.none { it.id == id } }) throw ComprasValidationException(tr("Uno de los grupos no existe en el tablero."))
         val columns = MondayFields.All.associateWith { field -> mapping[field].orEmpty().trim() }.filterValues { it.isNotEmpty() }
         if (columns.values.any { id -> info.columns.none { it.id == id } }) throw ComprasValidationException(tr("Una de las columnas elegidas no existe en el tablero."))
-        val money = currency.trim().ifEmpty { ComprasRepository.settings(ctx.tenant).defaultCurrency }
-        val stored = columns + (MondayFields.Currency to ComprasMoney.currency(money))
+        val money = currency.trim().ifEmpty { ComprasImportHost.defaultCurrency(ctx.tenant) }
+        val stored = columns + (MondayFields.Currency to ComprasImportHost.currency(money))
         ComprasMondayStore.activeJob(ctx.tenant)?.let {
             throw ComprasValidationException(tr("Ya hay una importacion de monday en curso ({0}). Cancelala o espera a que termine.", tr(statusLabel(it.status))))
         }
@@ -317,7 +314,7 @@ object ComprasMondayImport : ComprasImportSource {
         val values = buildMap<String, String> {
             put("board_id", info.id)
             put("board_name", info.name)
-            put("currency", ComprasRepository.settings(ctx.tenant).defaultCurrency)
+            put("currency", ComprasImportHost.defaultCurrency(ctx.tenant))
             MondayFields.All.forEach { field -> put("map_$field", suggestion[field]?.let { byId[it] }?.let { optionLabel(it.title, it.id) } ?: NoColumn) }
         }
         return listOf(
@@ -346,7 +343,7 @@ object ComprasMondayImport : ComprasImportSource {
                 mapOf(
                     "title" to item.name,
                     "status" to (request?.status?.label ?: tr("Sin importar")),
-                    "amount" to ((request?.estimatedAmount ?: request?.quotes?.firstOrNull()?.amount)?.let { ComprasMoney.format(it, request?.currency ?: "") } ?: ""),
+                    "amount" to ((request?.estimatedAmount ?: request?.quotes?.firstOrNull()?.amount)?.let { ComprasImportHost.formatAmount(it, request?.currency ?: "") } ?: ""),
                     "result" to rowResult(row.status),
                 )
             }
@@ -546,7 +543,7 @@ object ComprasMondayImport : ComprasImportSource {
             return
         }
         try {
-            val result = ComprasImportEngine.apply(ctx, importer, request)
+            val result = ComprasImportHost.apply(ctx, importer, request)
             val problems = (conversion.problems + result.problems).joinToString("; ")
             val status = when (result.outcome) {
                 ImportOutcome.Created, ImportOutcome.Partial -> "applied"

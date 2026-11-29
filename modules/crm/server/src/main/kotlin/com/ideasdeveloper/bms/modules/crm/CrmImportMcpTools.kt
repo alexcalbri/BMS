@@ -15,6 +15,17 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.actions.CrmBulkActions
+import com.ideasdeveloper.bms.modules.crm.mcp.CrmMcpTools
+import com.ideasdeveloper.bms.modules.crm.screens.CrmImportScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportException
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportJob
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping
+import com.ideasdeveloper.bms.modules.crm.api.CrmTable
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportParse
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportSources
 
 /**
  * Agent tools of the CRM imports (crm.settings, like the Importar screens) and bulk actions

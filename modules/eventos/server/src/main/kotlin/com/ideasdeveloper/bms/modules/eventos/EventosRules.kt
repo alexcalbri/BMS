@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
 
 /** Pure rules of Eventos (no database): capacity, waiting list, prices, balance, state changes and validation. */
 object EventosRules {

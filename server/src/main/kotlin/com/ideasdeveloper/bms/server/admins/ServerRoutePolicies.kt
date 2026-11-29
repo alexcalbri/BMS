@@ -90,6 +90,7 @@ object ServerRoutePolicies {
         put("PUT /server/modules/catalog", owner)
         put("POST /server/modules/{moduleId}/install", needs(ServerPermission.ModulesInstall))
         put("GET /server/modules/{moduleId}/inspect", needs(ServerPermission.ModulesInstall))
+        put("POST /server/modules/{moduleId}/rebuild", needs(ServerPermission.ModulesInstall))
         put("POST /server/modules/{moduleId}/authorize-unsigned", needs(ServerPermission.ModulesAuthorizeUnsigned))
         put("DELETE /server/modules/{moduleId}", needs(ServerPermission.ModulesRemove))
         // Server workspace
@@ -100,6 +101,7 @@ object ServerRoutePolicies {
         put("GET /server/extensions/{id}/status", needs(ServerPermission.ExtensionsInstall))
         put("GET /server/extensions/{id}/inspect", needs(ServerPermission.ExtensionsInstall))
         put("POST /server/extensions/{id}/install", needs(ServerPermission.ExtensionsInstall))
+        put("POST /server/extensions/{id}/rebuild", needs(ServerPermission.ExtensionsInstall))
         put("DELETE /server/extensions/{id}", needs(ServerPermission.ExtensionsInstall))
         put("POST /server/extensions/{id}/authorize-unsigned", needs(ServerPermission.ExtensionsAuthorizeUnsigned))
         put("POST /server/extensions/upload", owner)

@@ -7,6 +7,9 @@ import com.ideasdeveloper.bms.ModuleVersion
 data class ModuleRequirements(
     val minCoreVersion: String? = null,
     val minAppVersion: String? = null,
+    // First module version whose extension API the extensions of this module must have been written for (module.json,
+    // CRM_EXTENSION_API.md C0.6). An extension whose minModuleVersion is lower becomes incompatible. Null: no baseline.
+    val extensionApiSince: String? = null,
 )
 
 /** Un minimo no cumplido: [code] es MODULE_NEEDS_CORE o MODULE_NEEDS_APP. */

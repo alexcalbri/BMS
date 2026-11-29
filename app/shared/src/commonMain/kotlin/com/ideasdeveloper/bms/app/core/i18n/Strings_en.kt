@@ -268,7 +268,7 @@ private fun englishPart1(): Map<String, String> = mapOf(
 private fun englishPart2(): Map<String, String> = mapOf(
     "La empresa queda con su propio dueno, sin vincular a {0}." to "The company has its own owner, not linked to {0}.",
     "Mantener el de {0}" to "Keep the one from {0}",
-    "Se crea una empresa nueva con los mismos modulos y su configuracion (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones (correo, WhatsApp, UniFi, WordPress...) se conectan de nuevo." to "A new company is created with the same modules and its settings (stages, fields, templates, WiFi networks...). Customers, leads and staff users are not copied, and integrations (email, WhatsApp, UniFi, WordPress...) are connected again.",
+    "Se crea una empresa nueva con los mismos modulos y su configuracion (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones con otros servicios se conectan de nuevo." to "A new company is created with the same modules and its settings (stages, fields, templates, WiFi networks...). Customers, leads and staff users are not copied, and integrations with other services are connected again.",
     "Abrir en el navegador" to "Open in the browser",
     "Descargando navegador integrado (solo la primera vez)" to "Downloading the built-in browser (first time only)",
     "Iniciando navegador integrado" to "Starting the built-in browser",
@@ -756,4 +756,14 @@ private fun englishPart6(): Map<String, String> = mapOf(
     "No se pudo eliminar el administrador." to "Could not delete the administrator.",
     "No se pudo cargar el registro de auditoria." to "Could not load the audit log.",
     "No tienes permiso para esta accion." to "You do not have permission for this action.",
+    "Incompatible con este Core" to "Incompatible with this Core",
+    "No logra ofrecer sus herramientas. Reinstalalo." to "It cannot offer its tools. Reinstall it.",
+    "Compilado con el Core {0}" to "Built with Core {0}",
+    "Reinstalar" to "Reinstall",
+    "Herramientas para agentes: {0}" to "Tools for agents: {0}",
+    "Recompilando {0}: el servidor compila el modulo contra su Core y luego se reinicia unos segundos." to "Rebuilding {0}: the server compiles the module against its Core and then restarts for a few seconds.",
+    "Recompilando {0}: el servidor compila el paquete contra su Core y luego se reinicia." to "Rebuilding {0}: the server compiles the package against its Core and then restarts.",
+    "El servidor no pudo recompilar el modulo." to "The server could not rebuild the module.",
+    "Esta extension estaba suspendida, pero el paquete instalado ya es compatible con el modulo. Puedes reactivarla." to "This extension was suspended, but the installed package is now compatible with the module. You can reactivate it.",
+    "Reactivar" to "Reactivate",
 )

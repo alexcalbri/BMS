@@ -302,7 +302,7 @@ fun CompanyManagementScreen(
                         ) {
                             Text(tr("Volver al panel"))
                         }
-                        // Integraciones de los modulos de la empresa (Meta, WordPress, etc.).
+                        // Integraciones de los modulos de la empresa (las que aportan sus extensiones).
                         Button(
                             onClick = { showExtensions = true },
                             enabled = !isLoading && session?.companyCode != null,

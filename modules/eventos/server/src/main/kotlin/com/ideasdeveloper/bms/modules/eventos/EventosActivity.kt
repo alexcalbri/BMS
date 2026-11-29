@@ -13,6 +13,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
 
 /**
  * Lo que Eventos escribe en el registro de actividad de la empresa (ACTIVITY_LOG.md §4): eventos, inscripciones, lista de

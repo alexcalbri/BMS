@@ -1,0 +1,139 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.hotspot.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. HotspotApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest final
+class com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext final
+class com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField final
+class com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings final
+class com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult final
+class com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization final
+class com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits final
+class com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost$DefaultImpls final
+class com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerValidation final extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllersKt final
+class com.ideasdeveloper.bms.modules.hotspot.api.HotspotPermissionIds final
+class com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerException final extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls final
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#<init>(Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#component3()Z
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#copy$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/ConnectedGuest;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ConnectedGuest;
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#copy(Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/hotspot/api/ConnectedGuest;
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#getAuthorized()Z
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#getMac()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#getSsid()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#hashCode()I
+com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#<init>(Ljava/sql/Connection;ZLjava/util/Map;Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;)V
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#component1()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#component2()Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#component4()Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#copy$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;Ljava/sql/Connection;ZLjava/util/Map;Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#copy(Ljava/sql/Connection;ZLjava/util/Map;Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#getCanManage()Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#getHost()Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#getValues()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#hashCode()I
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#<init>(Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#<init>(Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#component3()Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#copy$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettingField;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettingField;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#copy(Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettingField;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#getColumn()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#getSecret()Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#hashCode()I
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings#<init>(Ljava/util/Map;Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestLimits;)V
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings#getLimits()Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestLimits;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings#getValues()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings#value(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#<init>(Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNode;)V
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#<init>(Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#component3()Lcom/ideasdeveloper/bms/ui/UiNode;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#copy$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerStepResult;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNode;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerStepResult;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#copy(Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/ui/UiNode;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerStepResult;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#getPanel()Lcom/ideasdeveloper/bms/ui/UiNode;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#getTone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#hashCode()I
+com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#<init>(ZLjava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#<init>(ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#component1()Z
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#component3()Z
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#copy$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestAuthorization;ZLjava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestAuthorization;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#copy(ZLjava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestAuthorization;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#getAuthorized()Z
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#getMessage()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#getWrongNetwork()Z
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#hashCode()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#<init>(IIII)V
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#component1()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#component2()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#component3()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#component4()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#copy$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestLimits;IIIIILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestLimits;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#copy(IIII)Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestLimits;
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#getAccessMinutes()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#getDataLimitMb()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#getRxKbps()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#getTxKbps()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#hashCode()I
+com.ideasdeveloper.bms.modules.hotspot.api.GuestLimits#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost#isActive(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost#settings(Ljava/sql/Connection;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost#settingsForm(Ljava/lang/String;Ljava/util/List;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/ui/UiForm; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost#stepRequest$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/ui/UiRequest;
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost#stepRequest(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/ui/UiRequest; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost#store(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost$DefaultImpls#stepRequest$default(Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/ui/UiRequest;
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerValidation#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllersKt#HotspotModuleId:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotPermissionIds#INSTANCE:Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotPermissionIds;
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotPermissionIds#SettingsManage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.HotspotPermissionIds#SettingsView:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#authorizeGuest(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestAuthorization; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#connectedGuests(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#disconnectGuest(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/hotspot/api/GuestAuthorization; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#getDescription()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#getId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#getName()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#isConfigured(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;)Z abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkController#wifiNetworks(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#controller()Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkController; abstract
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#getMcpInstructions()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#getSettingFields()Ljava/util/List;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#mcpTools(Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#recordConfiguration(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;)V
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#settingsCards(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;Ljava/util/List;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#setupStep(Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerStepResult;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider#validate(Ljava/util/Map;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#getMcpInstructions(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#getSettingFields(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#mcpTools(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;Lcom/ideasdeveloper/bms/modules/hotspot/api/HotspotControllerHost;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#recordConfiguration(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerSettings;)V
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#settingsCards(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;Ljava/util/List;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#setupStep(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerScreenContext;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/hotspot/api/ControllerStepResult;
+com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider$DefaultImpls#validate(Lcom/ideasdeveloper/bms/modules/hotspot/api/NetworkControllerProvider;Ljava/util/Map;)Ljava/lang/String;
+interface com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost
+interface com.ideasdeveloper.bms.modules.hotspot.api.NetworkController
+interface com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider

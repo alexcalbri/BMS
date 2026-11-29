@@ -3,9 +3,9 @@ package com.ideasdeveloper.bms.modules.compras
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.FileTooLargeException
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
-import com.ideasdeveloper.bms.server.modules.StoredFileRef
+import com.ideasdeveloper.bms.server.storage.FileTooLargeException
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.StoredFileRef
 import com.ideasdeveloper.bms.ui.UiFileRef
 import org.slf4j.LoggerFactory
 import java.io.InputStream
@@ -13,6 +13,9 @@ import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Instant
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
 
 /**
  * Respaldos de una solicitud (facturas, proformas, cotizaciones...). El contenido vive en el almacen de

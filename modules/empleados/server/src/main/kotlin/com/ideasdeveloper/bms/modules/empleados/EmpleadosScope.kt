@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.empleados
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /**
  * Lo que el usuario puede hacer y ver, calculado una vez por peticion. [canShifts] incluye a quien administra fichas y a

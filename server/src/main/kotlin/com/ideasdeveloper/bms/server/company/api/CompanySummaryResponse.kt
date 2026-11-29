@@ -55,6 +55,19 @@ data class ServerModuleResponse(
     val installBlockedReason: String? = null,
     // Aviso al instalar: p. ej. no se pudo comprobar la version de la app.
     val warning: String? = null,
+    // Salud del paquete cargado (C0.7): null si el modulo no tiene codigo cargado.
+    val health: PackageHealthDto? = null,
+    // Herramientas MCP que el modulo ofrece ahora (las de sus extensiones incluidas); null si no esta instalado.
+    val mcpToolCount: Int? = null,
+)
+
+/** Estado de un paquete (modulo o extension) para el panel: "ok", o "incompatible" si alguna parte ya no enlaza con este Core. */
+@Serializable
+data class PackageHealthDto(
+    val status: String = "ok",
+    val parts: List<String> = emptyList(),
+    val error: String? = null,
+    val builtWithCore: String? = null,
 )
 
 @Serializable

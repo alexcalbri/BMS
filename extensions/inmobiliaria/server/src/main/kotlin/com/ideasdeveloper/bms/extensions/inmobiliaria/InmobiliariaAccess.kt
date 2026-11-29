@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmScope
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmScope
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import java.sql.Connection
 import java.util.UUID
@@ -22,10 +22,10 @@ class InmobiliariaAccess(private val permissions: ModulePermissions, val scope: 
     /** El usuario que actua; nulo para el dueno del servidor, que no es un usuario de la empresa. */
     val userId: UUID? get() = scope.userId
 
-    val canView: Boolean get() = permissions.has(CrmScreens.View)
-    val canCreate: Boolean get() = permissions.has(CrmScreens.Manage)
-    val seesAll: Boolean get() = permissions.has(CrmScreens.SeeAll)
-    val canEditStages: Boolean get() = permissions.has(CrmScreens.Settings)
+    val canView: Boolean get() = permissions.has(CrmPermissionIds.View)
+    val canCreate: Boolean get() = permissions.has(CrmPermissionIds.Manage)
+    val seesAll: Boolean get() = permissions.has(CrmPermissionIds.SeeAll)
+    val canEditStages: Boolean get() = permissions.has(CrmPermissionIds.Settings)
 
     fun canEditProperty(property: Property): Boolean = canEditProperty(property.listingAgentId, property.createdBy)
 

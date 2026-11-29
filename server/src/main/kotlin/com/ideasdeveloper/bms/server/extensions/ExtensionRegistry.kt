@@ -39,6 +39,15 @@ class ExtensionRegistry(extensions: List<ServerExtension>) {
             }
         }
         byId = accepted
+        // The services of the shared connections are the ones the loaded packages declare ("connections.<service>"), and only the
+        // extension that owns the service may declare it (ExtensionPermissions.ownsConnection): another one declaring it is ignored here.
+        com.ideasdeveloper.bms.server.outbound.IntegrationConnections.receiveDeclared(
+            accepted.values.flatMap { extension ->
+                extension.manifest.permissions.filter { it.startsWith(ExtensionPermissions.ConnectionsPrefix) }
+                    .map { it.removePrefix(ExtensionPermissions.ConnectionsPrefix) }
+                    .filter { ExtensionPermissions.ownsConnection(extension.manifest.id, it) }
+            }.toSet(),
+        )
         // Texts of each extension in other languages (extensions/<id>/i18n, I18N.md §3).
         accepted.values.forEach { com.ideasdeveloper.bms.server.i18n.loadExtensionCatalog(it) }
     }

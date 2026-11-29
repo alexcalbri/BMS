@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.membresia_monday
 
-import com.ideasdeveloper.bms.modules.membresia.ImportPlanProposal
-import com.ideasdeveloper.bms.modules.membresia.ImportSummary
-import com.ideasdeveloper.bms.modules.membresia.ImportedMember
+import com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal
+import com.ideasdeveloper.bms.modules.membresia.api.ImportSummary
+import com.ideasdeveloper.bms.modules.membresia.api.ImportedMember
 import com.ideasdeveloper.bms.server.i18n.msg
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

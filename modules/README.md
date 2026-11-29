@@ -31,6 +31,7 @@ modules/<id>/
 ├── README.md                     required: purpose, data, routes, permissions, setup
 ├── .development                  optional: module still in development (not released)
 ├── module.json                   required: catalog entry (id, displayName, description, version, bundled)
+├── api-surface.txt               optional: the frozen signatures of the module's `api` package (modules with extensions that use it: crm, hotspot)
 ├── migrations/                   optional: tenant database migrations
 │   ├── README.md                 optional
 │   └── VNNN__description.sql     e.g. V001__create_orders.sql
@@ -50,7 +51,7 @@ Rules:
 
 - `<id>` is the folder name, the module id and the last part of the Kotlin
   package. It must match `[a-z][a-z0-9_]{0,62}`.
-- Only `README.md`, `module.json`, `migrations/` and `server/` are allowed at the
+- Only `README.md`, `module.json`, `api-surface.txt`, `migrations/` and `server/` are allowed at the
   module root (hidden files are ignored). There is no `shared/` or client folder:
   **modules never contain app code**. The app draws modules from the server
   (native pieces) or shows their web pages (see *Module user interface*).

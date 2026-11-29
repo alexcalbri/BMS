@@ -1,11 +1,11 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmItems
-import com.ideasdeveloper.bms.modules.crm.CrmLead
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
-import com.ideasdeveloper.bms.modules.crm.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiBadge
@@ -126,7 +126,7 @@ internal object InmobiliariaDealScreens {
 
     // ---- Lista de cierres ----
 
-    fun deals(context: CrmScreens.Context, params: Map<String, String>): List<UiNode> {
+    fun deals(context: CrmScreenContext, params: Map<String, String>): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         val stages = InmobiliariaService.stages(s)
         val filter = InmobiliariaFilters.deal(params, stages, context.users, context.scope.userId)
@@ -221,7 +221,7 @@ internal object InmobiliariaDealScreens {
         add(
             UiField(
                 "name", tr("Cliente comprador"), section = tr("Comprador"), placeholder = tr("Escribe para buscar un cliente"),
-                suggest = UiSuggest(CrmScreens.CustomerSuggestRoute), help = tr("Opcional: sin cliente se usa el del lead."),
+                suggest = UiSuggest(CrmRoutes.CustomerSuggestRoute), help = tr("Opcional: sin cliente se usa el del lead."),
             ),
         )
         if (creating && stageNames.isNotEmpty()) add(UiField("stage", tr("Etapa"), type = "dropdown", options = stageNames, section = tr("Transaccion")))
@@ -252,7 +252,7 @@ internal object InmobiliariaDealScreens {
     )
 
     private fun dealForm(
-        context: CrmScreens.Context,
+        context: CrmScreenContext,
         stageNames: List<String>,
         settings: Settings,
         deal: Deal?,
@@ -280,7 +280,7 @@ internal object InmobiliariaDealScreens {
 
     // ---- Alta y ficha ----
 
-    fun deal(context: CrmScreens.Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
+    fun deal(context: CrmScreenContext, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         val back = InmobiliariaUi.back(InmobiliariaScreenIds.Deals, tr("Volver a Cierres"))
         val id = params["id"]?.takeIf { it.isNotBlank() }
@@ -294,7 +294,7 @@ internal object InmobiliariaDealScreens {
         return sheet(context, s, deal, submitted, back)
     }
 
-    private fun creation(context: CrmScreens.Context, s: InmobiliariaSession, params: Map<String, String>, submitted: Map<String, String>?, back: UiButton): List<UiNode> {
+    private fun creation(context: CrmScreenContext, s: InmobiliariaSession, params: Map<String, String>, submitted: Map<String, String>?, back: UiButton): List<UiNode> {
         if (!s.access.canCreate) return InmobiliariaUi.message(tr("No tienes permiso para abrir transacciones.")) + back
         val ref = params["property"].orEmpty()
         if (ref.isBlank()) {
@@ -327,7 +327,7 @@ internal object InmobiliariaDealScreens {
         )
     }
 
-    private fun sheet(context: CrmScreens.Context, s: InmobiliariaSession, deal: Deal, submitted: Map<String, String>?, back: UiButton): List<UiNode> {
+    private fun sheet(context: CrmScreenContext, s: InmobiliariaSession, deal: Deal, submitted: Map<String, String>?, back: UiButton): List<UiNode> {
         val canEdit = s.access.canEditDeal(deal)
         val idParams = mapOf("id" to deal.id.toString())
         val customerIds = (deal.parties.mapNotNull { it.customerId } + listOfNotNull(deal.buyerCustomerId)).distinct()
@@ -445,7 +445,7 @@ internal object InmobiliariaDealScreens {
 
     // ---- Etapas y ajustes ----
 
-    fun stages(context: CrmScreens.Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
+    fun stages(context: CrmScreenContext, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         if (!s.access.canEditStages) return InmobiliariaUi.message(tr("No tienes permiso para editar las etapas.")) + InmobiliariaUi.back(InmobiliariaScreenIds.Deals, tr("Volver a Cierres"))
         val stages = InmobiliariaService.stages(s)
@@ -505,7 +505,7 @@ internal object InmobiliariaDealScreens {
     private fun buyerCustomer(values: Map<String, String>, current: Pair<UUID, String>? = null): UUID? =
         InmobiliariaDealForms.pickCustomer(values["name"], values["customerId"], current, msg("El cliente comprador"))
 
-    fun dealAction(context: CrmScreens.Context, s: InmobiliariaSession, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+    fun dealAction(context: CrmScreenContext, s: InmobiliariaSession, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
         val screen = InmobiliariaScreenIds.Deal
         val clean = params - "op"
         return when (op) {
@@ -582,7 +582,7 @@ internal object InmobiliariaDealScreens {
 
     // ---- Panel de la ficha del lead ----
 
-    fun leadPanel(context: CrmScreens.Context, lead: CrmLead): List<UiNode> {
+    fun leadPanel(context: CrmScreenContext, lead: CrmLead): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         val deals = try {
             InmobiliariaService.listDeals(s, DealFilter(buyerLeadId = lead.id), 20, 0).items
@@ -608,7 +608,7 @@ internal object InmobiliariaDealScreens {
                     title = item.title,
                     subtitle = item.subtitle,
                     trailing = item.price?.let { InmobiliariaFormat.amount(it) }.orEmpty(),
-                    badges = listOf(UiBadge(CrmItems.statusLabels[item.status] ?: item.status)),
+                    badges = listOf(UiBadge(CrmHost.itemStatusLabels[item.status] ?: item.status)),
                     action = InmobiliariaUi.uuid(item.externalId)?.let { UiNavigate(InmobiliariaScreenIds.Property, mapOf("id" to it.toString())) },
                 )
             },

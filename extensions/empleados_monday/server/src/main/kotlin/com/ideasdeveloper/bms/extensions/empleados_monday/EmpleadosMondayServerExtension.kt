@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.empleados_monday
 
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportContext
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportJobContext
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportReply
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportSource
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -38,8 +38,8 @@ object EmpleadosMondayServerExtension : ServerExtension, EmpleadosImportSource {
         module = "empleados",
         displayName = "Importacion de empleados desde monday",
         description = "Importa tableros de monday (por ejemplo un horario del equipo) como empleados, sedes y horarios habituales del modulo Empleados: lee el tablero con el token de la empresa y mapea sus columnas.",
-        version = "1.2.0",
-        minModuleVersion = "0.3.0", // the activity log release (minCoreVersion 0.12.0)
+        version = "1.3.0",
+        minModuleVersion = "0.5.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/empleados_monday",
@@ -73,6 +73,8 @@ object EmpleadosMondayServerExtension : ServerExtension, EmpleadosImportSource {
 
     override val sourceId: String = EmpleadosMondayId
     override val title: String = "Monday"
+    // The keys of its employees are "monday:<itemId>", and so are the keys of the sites it creates ("monday:site:<name>").
+    override val catalogKeyPrefix: String? = "monday"
 
     override fun enabled(tenant: Connection, companyCode: String): Boolean = EmpleadosMondaySettings.extensionEnabled(tenant)
 

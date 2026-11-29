@@ -12,6 +12,8 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.ZoneId
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
 
 /**
  * Agent tools of Eventos. Every write goes through [EventosService] (the same rules and permission checks as the screens) and
@@ -141,7 +143,7 @@ object EventosMcpTools {
     )
 
     // A getter: the tools of the import extensions are read on every request of the bridge (extensions are linked after this object loads).
-    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + EventosImportSources.all.flatMap { it.mcpTools })
+    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + EventosImportSources.all.flatMap { source -> EventosImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } })
 
     /** Runs a handler turning the module's validation errors into the agent's tool errors. */
     private fun guarded(block: () -> JsonElement): JsonElement = try {

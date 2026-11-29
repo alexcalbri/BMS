@@ -41,15 +41,13 @@ import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTimeline
 import com.ideasdeveloper.bms.ui.UiTimelineEntry
 import com.ideasdeveloper.bms.ui.UiTone
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.*
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.*
 
 /** A button that moves a task to [status]; [confirm] is asked first when set. */
 data class StatusAction(val label: String, val status: TaskStatus, val style: String = "primary", val confirm: String? = null)

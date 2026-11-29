@@ -1,15 +1,17 @@
 package com.ideasdeveloper.bms.modules.crm
 
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.FileTooLargeException
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
-import com.ideasdeveloper.bms.server.modules.StoredFileRef
+import com.ideasdeveloper.bms.server.storage.FileTooLargeException
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.StoredFileRef
 import com.ideasdeveloper.bms.ui.UiFileRef
 import org.slf4j.LoggerFactory
 import java.io.InputStream
 import java.sql.Connection
 import java.sql.ResultSet
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 /**
  * Files attached to leads. The content lives in the server file storage of the company

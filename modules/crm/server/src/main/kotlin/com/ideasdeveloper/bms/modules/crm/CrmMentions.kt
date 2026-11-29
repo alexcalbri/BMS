@@ -6,6 +6,10 @@ import com.ideasdeveloper.bms.ui.UiSuggestions
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmScope
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 
 /**
  * Mentions in the notes of a lead (table crm_lead_mentions, V018). Any user with access to the CRM can be mentioned,

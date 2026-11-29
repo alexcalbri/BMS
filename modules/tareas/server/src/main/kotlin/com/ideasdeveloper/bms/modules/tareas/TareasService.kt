@@ -10,6 +10,9 @@ import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.ui.UiFileRef
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 
 data class CreateResult(val id: UUID, val created: Boolean)
 

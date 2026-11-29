@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ideasdeveloper.bms"
-version = "0.14.1"
+version = "0.17.0"
 application {
     mainClass = "com.ideasdeveloper.bms.server.app.ApplicationKt"
 }
@@ -140,7 +140,7 @@ val validateModules = tasks.register("validateModules") {
     doLast {
         val idPattern = Regex("[a-z][a-z0-9_]{0,62}")
         val migrationPattern = Regex("V[0-9]{3}__[a-z0-9_]+\\.sql")
-        val allowedTopLevel = setOf("README.md", "module.json", "migrations", "server")
+        val allowedTopLevel = setOf("README.md", "module.json", "api-surface.txt", "migrations", "server")
         val allowedSourceRoots = setOf("src/main/kotlin", "src/main/resources", "src/test/kotlin")
         val problems = mutableListOf<String>()
 
@@ -243,6 +243,18 @@ tasks.withType<Test>().configureEach {
     val compilerFiles = moduleCompilerFiles
     inputs.files(compilerFiles).withPropertyName("moduleCompiler").optional()
     jvmArgumentProviders.add(ModuleCompilerArgument(compilerFiles))
+    // SourceLayoutTest ratchet: ./gradlew :server:test -Dbms.layout.strict=true (ARCHITECTURE.md 16.1).
+    System.getProperty("bms.layout.strict")?.let { systemProperty("bms.layout.strict", it) }
+    // SdkSignatureTest: ./gradlew :server:test --tests "*SdkSignatureTest*" -Dbms.sdk.writeSignatures=true rewrites sdk/released-signatures.txt.
+    System.getProperty("bms.sdk.writeSignatures")?.let { systemProperty("bms.sdk.writeSignatures", it) }
+    // CrmApiSurfaceTest / HotspotApiSurfaceTest: -Dbms.api.writeSurface=true rewrites modules/<id>/api-surface.txt.
+    System.getProperty("bms.api.writeSurface")?.let { systemProperty("bms.api.writeSurface", it) }
+    // The test reads every Kotlin source of the repository, so a change anywhere (even a file that compiles to no class) must rerun it.
+    inputs.files(
+        rootProject.fileTree(rootProject.layout.projectDirectory) {
+            include("server/src/**/*.kt", "core/src/**/*.kt", "app/*/src/**/*.kt", "modules/*/server/src/**/*.kt", "extensions/*/server/src/**/*.kt")
+        },
+    ).withPropertyName("repositorySources")
 }
 
 class ModuleCompilerArgument(@get:org.gradle.api.tasks.Classpath val files: FileCollection) : CommandLineArgumentProvider {

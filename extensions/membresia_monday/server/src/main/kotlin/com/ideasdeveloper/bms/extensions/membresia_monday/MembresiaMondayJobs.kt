@@ -1,10 +1,9 @@
 package com.ideasdeveloper.bms.extensions.membresia_monday
 
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.membresia.ImportOutcome
-import com.ideasdeveloper.bms.modules.membresia.ImportedMember
-import com.ideasdeveloper.bms.modules.membresia.MembresiaImportApply
-import com.ideasdeveloper.bms.modules.membresia.MembresiaRepository
+import com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome
+import com.ideasdeveloper.bms.modules.membresia.api.ImportedMember
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleJobContext
@@ -438,13 +437,13 @@ object MembresiaMondayJobs {
                 runCatching { MondayRowDto.decode(payload) }.onSuccess { members += it }.onFailure { unreadable++ }
                 after = rowNo
             }
-            val part = MembresiaImportApply.summary(members, emptyList())
+            val part = MembresiaImportHost.summary(members, emptyList())
             visits += part.visits
             fields += part.customerFields
             members.mapTo(slim) { slimOf(it) }
         }
         val summary = MondaySummaryDto.from(
-            MembresiaImportApply.summary(slim, MembresiaRepository.plans(tenant, true)).copy(visits = visits, customerFields = fields.toList()),
+            MembresiaImportHost.summary(slim, MembresiaImportHost.plans(tenant, true)).copy(visits = visits, customerFields = fields.toList()),
             MondayReading.problemCodes(slim, unreadable), unreadable,
         )
         tenant.prepareStatement(
@@ -479,9 +478,9 @@ object MembresiaMondayJobs {
         val summary = job.summary ?: throw MembresiaMondayException(tr("La importacion no tiene resumen; vuelve a leer el tablero."))
         // Los planes y campos de Clientes que faltan se crean con lo que dijo el resumen (idempotente: lo que ya existe se reutiliza).
         // Quien empezo la importacion: es el actor de cada fila del registro de actividad.
-        val activity = MembresiaImportApply.importActor(tenant, job.createdByUser, job.startedActor)
-        val plans = MembresiaImportApply.ensurePlans(tenant, summary.newPlans.map { it.toProposal() }, activity)
-        val fields = MembresiaImportApply.ensureCustomerFields(tenant, summary.customerFields, activity)
+        val activity = MembresiaImportHost.importActor(tenant, job.createdByUser, job.startedActor)
+        val plans = MembresiaImportHost.ensurePlans(tenant, summary.newPlans.map { it.toProposal() }, activity)
+        val fields = MembresiaImportHost.ensureCustomerFields(tenant, summary.customerFields, activity)
         if (fields.skipped.isNotEmpty() && job.message.isBlank()) {
             val note = fields.skipped.joinToString(" ") { "Campo de Clientes $it no compatible: no se importa." }.take(500)
             tenant.prepareStatement("UPDATE $Jobs SET message = ? WHERE id = ? AND status = 'applying'").use { update ->
@@ -504,7 +503,7 @@ object MembresiaMondayJobs {
                     if (statusOf(tenant, job.id) != MondayJobStatus.Applying) return
                     val (outcome, message) = try {
                         val member = MondayRowDto.decode(payload)
-                        when (val result = MembresiaImportApply.apply(context.access, tenant, member, plans, fields.keys, job.createdBy, today, activity)) {
+                        when (val result = MembresiaImportHost.apply(context.access, tenant, member, plans, fields.keys, job.createdBy, today, activity)) {
                             is ImportOutcome.Created -> "created" to ""
                             is ImportOutcome.Updated -> "updated" to ""
                             is ImportOutcome.Skipped -> "skipped" to result.reason
@@ -559,8 +558,8 @@ object MembresiaMondayJobs {
     }
 
     private fun recordTotal(tenant: Connection, job: MondayJob, outcome: String) {
-        val activity = MembresiaImportApply.importActor(tenant, job.createdByUser, job.startedActor)
-        MembresiaImportApply.recordImportTotal(tenant, activity, job.id, "Monday", job.boardName, job.created, job.updated, job.skipped, job.failed, outcome)
+        val activity = MembresiaImportHost.importActor(tenant, job.createdByUser, job.startedActor)
+        MembresiaImportHost.recordImportTotal(tenant, activity, job.id, "Monday", job.boardName, job.created, job.updated, job.skipped, job.failed, outcome)
     }
 
     /** Si ya hay una transaccion abierta el bloque corre dentro de ella; si no, abre una, confirma al terminar y deshace si falla. */

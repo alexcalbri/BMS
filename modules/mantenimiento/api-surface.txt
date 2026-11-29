@@ -1,0 +1,306 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.mantenimiento.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. MantenimientoApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome abstract
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created final extends com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped final extends com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated final extends com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind$Companion final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority$Companion final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus$Companion final
+class com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency$Companion final
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Created;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Skipped;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Skipped#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Updated;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#<init>(IILjava/util/List;Ljava/util/List;IIILjava/util/List;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component1()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component10()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component2()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component3()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component4()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component5()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component6()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component7()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component8()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#component9()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;IILjava/util/List;Ljava/util/List;IIILjava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#copy(IILjava/util/List;Ljava/util/List;IIILjava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getAssets()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getChecklistItems()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getFiles()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getMatchedPeople()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getNotes()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getOrders()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getPlans()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getProperties()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#getUnmatchedPeople()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#<init>(Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#<init>(Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#component3()Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedCheck;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedCheck;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#copy(Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedCheck;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#getDone()Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#getText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#component3()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedNote;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedNote;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#copy(Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedNote;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#getAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#getBody()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#<init>(Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#<init>(Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component10()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component13()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component14()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component15()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component16()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component17()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component18()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component19()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component2()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component3()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component7()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component8()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#component9()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedOrder;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedOrder;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#copy(Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/time/LocalDate;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedOrder;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getAssetName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getAssigneeEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getAssigneeName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getChecklist()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getCostAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getDepartment()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getDescription()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getDueDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getKind()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getNotes()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getPriority()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getPropertyName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getQuoteAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getQuoteCurrency()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getQuotedBy()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getRequestedByName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getStatus()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;Ljava/lang/Integer;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;Ljava/lang/Integer;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component12()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component6()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component7()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component8()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#component9()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedPlan;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;Ljava/lang/Integer;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedPlan;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;Ljava/lang/Integer;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedPlan;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getAssetName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getAssigneeEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getAssigneeName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getChecklist()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getDescription()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getFrequency()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getIntervalDays()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getNextDue()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getPriority()Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getPropertyName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportHost;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#applyOrder$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedOrder;Ljava/util/List;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#applyOrder(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedOrder;Ljava/util/List;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#applyPlan$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedPlan;Ljava/util/List;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#applyPlan(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportedPlan;Ljava/util/List;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#assignableUsers(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#attachFile$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#attachFile(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#summarizeOrders$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportHost;Ljava/util/List;Ljava/util/List;IILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#summarizeOrders(Ljava/util/List;Ljava/util/List;I)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#summarizePlans$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportHost;Ljava/util/List;Ljava/util/List;IILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost#summarizePlans(Ljava/util/List;Ljava/util/List;I)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/ImportSummary;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext#getFiles()Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#component2()Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportReply;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportReply;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#copy(Ljava/lang/String;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportReply;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#getError()Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportReply#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#action(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportReply; abstract
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#enabled(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#getSourceId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#getTitle()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#runPending(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportJobContext;Ljava/time/Duration;)I abstract
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource#screen(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#Execute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoModule;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#ImportWrite:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#displayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule#id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#copy$default(Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoUser;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoUser;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/MantenimientoUser;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#hashCode()I
+com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#Companion:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind$Companion;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#Corrective:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#Preventive:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#Project:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind#values()[Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderKind;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#Companion:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority$Companion;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#High:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#Low:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#Medium:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#Urgent:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority#values()[Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderPriority;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Cancelled:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Companion:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus$Companion;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Done:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#InProgress:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#OnHold:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Open:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Quoting:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Rejected:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#Requested:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#isActive()Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#isWorking()Z
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus#values()[Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/OrderStatus;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#Companion:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency$Companion;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#EveryNDays:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#Monthly:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#Quarterly:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#Yearly:Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency#values()[Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/mantenimiento/api/PlanFrequency;
+enum com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency final extends java.lang.Enum
+interface com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource

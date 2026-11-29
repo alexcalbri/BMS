@@ -2,6 +2,7 @@ package com.ideasdeveloper.bms.modules.hotspot
 
 import com.ideasdeveloper.bms.modules.hotspot.HotspotPortalPages.FormValues
 import com.ideasdeveloper.bms.modules.hotspot.HotspotPortalPages.GuestContext
+import com.ideasdeveloper.bms.server.http.receiveBoundedBytesOr413
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.decodeURLQueryComponent
@@ -426,16 +427,8 @@ object HotspotGuestCodes {
     }
 
     /** The submitted form (at most [MaxFormBytes], read in a bounded way), or null after answering 413. */
-    suspend fun readForm(call: ApplicationCall): Parameters? {
-        val declared = call.request.headers[io.ktor.http.HttpHeaders.ContentLength]?.toLongOrNull()
-        val bytes = if (declared != null && declared > MaxFormBytes) null
-        else withContext(Dispatchers.IO) { call.receiveChannel().toInputStream().use { it.readNBytes(MaxFormBytes + 1) } }
-        if (bytes == null || bytes.size > MaxFormBytes) {
-            call.respond(HttpStatusCode.PayloadTooLarge)
-            return null
-        }
-        return formOf(String(bytes, Charsets.UTF_8), 200)
-    }
+    suspend fun readForm(call: ApplicationCall): Parameters? =
+        call.receiveBoundedBytesOr413(MaxFormBytes)?.let { formOf(String(it, Charsets.UTF_8), 200) }
 }
 
 /** Pares clave=valor de un formulario application/x-www-form-urlencoded (el "+" es un espacio), a lo sumo [limit]. */

@@ -64,10 +64,10 @@ class TwoFactorAccountService(
     // Shared with /auth/profile: failures of the current password add up in one counter.
     private val passwordAttempts: PasswordAttemptLimiter = PasswordAttemptLimiter(),
     // Notices of a replaced authenticator (TWO_FACTOR.md §9): email and in-app.
-    private val mail: () -> com.ideasdeveloper.bms.server.modules.SmtpSettings? = { null },
+    private val mail: () -> com.ideasdeveloper.bms.server.mail.SmtpSettings? = { null },
     private val notify: (companyCode: String?, userId: java.util.UUID, title: String, text: String) -> Unit = { _, _, _, _ -> },
-    private val sendMail: (com.ideasdeveloper.bms.server.modules.SmtpSettings, String, String, String) -> Unit = { settings, to, subject, body ->
-        com.ideasdeveloper.bms.server.modules.MailSender.sendText(settings, to, subject, body)
+    private val sendMail: (com.ideasdeveloper.bms.server.mail.SmtpSettings, String, String, String) -> Unit = { settings, to, subject, body ->
+        com.ideasdeveloper.bms.server.mail.MailSender.sendText(settings, to, subject, body)
     },
     private val clock: () -> java.time.Instant = java.time.Instant::now,
 ) {
@@ -147,7 +147,7 @@ class TwoFactorAccountService(
         val agents = com.ideasdeveloper.bms.server.auth.application.AccountSecurityEvents.credentialsChanged(event)
         if (!agents.complete) {
             com.ideasdeveloper.bms.server.auth.application.recordGrantsNotEnded(loginDatabases.centralSource, event, account.username, agents)
-            return RecoveryCodesResponse(codes, agents.ended, tr("Se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revocalos a mano en Agentes IA."), agentsDisconnectFailed = true)
+            return RecoveryCodesResponse(codes, agents.ended, tr("Se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revocalos a mano desde la app."), agentsDisconnectFailed = true)
         }
         return RecoveryCodesResponse(codes, agents.ended, tr("Se cerraron tus otras sesiones y se desconectaron tus agentes de IA: vuelve a conectarlos."))
     }
@@ -209,7 +209,7 @@ class TwoFactorAccountService(
         return if (agents.complete) {
             RecoveryCodesResponse(codes, agents.ended, tr("Se cambio el autenticador. Se cerraron tus otras sesiones y se desconectaron tus agentes de IA: vuelve a conectarlos."))
         } else {
-            RecoveryCodesResponse(codes, agents.ended, tr("Se cambio el autenticador y se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revocalos a mano en Agentes IA."), agentsDisconnectFailed = true)
+            RecoveryCodesResponse(codes, agents.ended, tr("Se cambio el autenticador y se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revocalos a mano desde la app."), agentsDisconnectFailed = true)
         }
     }
 

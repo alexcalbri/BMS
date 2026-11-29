@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.eventos_monday
 
-import com.ideasdeveloper.bms.modules.eventos.EventosImportContext
-import com.ideasdeveloper.bms.modules.eventos.EventosImportReply
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr

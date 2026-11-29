@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.eventos_monday
 
-import com.ideasdeveloper.bms.modules.eventos.EventStatus
-import com.ideasdeveloper.bms.modules.eventos.ImportSummary
-import com.ideasdeveloper.bms.modules.eventos.ImportedEvent
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.ImportSummary
+import com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent
 import com.ideasdeveloper.bms.server.i18n.msg
 import java.math.BigDecimal
 import java.text.Normalizer

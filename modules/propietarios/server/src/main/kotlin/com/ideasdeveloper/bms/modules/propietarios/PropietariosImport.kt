@@ -7,13 +7,10 @@ import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
-import com.ideasdeveloper.bms.server.modules.FileTooLargeException
+import com.ideasdeveloper.bms.server.storage.FileTooLargeException
 import com.ideasdeveloper.bms.server.modules.JobBackoff
-import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
-import com.ideasdeveloper.bms.server.modules.ModulePermissions
-import com.ideasdeveloper.bms.ui.UiNode
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -25,52 +22,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import org.slf4j.LoggerFactory
-
-/**
- * Un lugar desde donde se pueden importar datos (por ejemplo Monday). Las extensiones del modulo lo implementan: Propietarios lista
- * las activas en la pantalla "Importar", corre su trabajo pendiente en el trabajo `import-runner` y ofrece sus herramientas a los agentes.
- */
-interface PropietariosImportSource {
-    /** El id de la extension, por ejemplo "propietarios_monday". */
-    val sourceId: String
-
-    /** Lo que ve el usuario, por ejemplo "Monday". */
-    val title: String
-
-    fun enabled(tenant: Connection, companyCode: String): Boolean
-
-    /** El cuerpo de la pantalla de importacion de esta fuente ([params] son los parametros de la pantalla). */
-    fun screen(context: PropietariosImportContext, params: Map<String, String>): List<UiNode>
-
-    /** Una operacion de la pantalla (POST); [values] es lo que envio el formulario. */
-    fun action(context: PropietariosImportContext, op: String, values: Map<String, String>): PropietariosImportReply
-
-    /** Herramientas para agentes (permiso propietarios.import); Propietarios las suma a las suyas. */
-    val mcpTools: List<McpTool> get() = emptyList()
-
-    /** Adelanta la lectura y la aplicacion y devuelve las filas procesadas. Corto, idempotente, errores al registro. */
-    fun runPending(context: PropietariosImportJobContext, budget: Duration): Int
-}
-
-class PropietariosImportContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val permissions: ModulePermissions,
-    val author: String,
-    val today: LocalDate,
-)
-
-class PropietariosImportJobContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val files: ModuleFiles,
-    val today: LocalDate,
-)
-
-/** La respuesta a una accion: el aviso que se muestra, si es un error y los parametros de la pantalla que sigue. */
-data class PropietariosImportReply(val notice: String, val error: Boolean = false, val params: Map<String, String> = emptyMap())
+import com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot
+import com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner
+import com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome
+import com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary
+import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 object PropietariosImportSources {
     private val log = LoggerFactory.getLogger(PropietariosImportSources::class.java)
@@ -97,7 +56,22 @@ object PropietariosImportSources {
         } catch (failure: Exception) {
             log.warn("No se pudo comprobar la fuente de importación {} ({}).", source.sourceId, failure.javaClass.simpleName)
             false
+        } catch (failure: LinkageError) {
+            com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.sourceId, "enabled", failure)
+            false
         }
+    }
+
+    /**
+     * [block] of [source]. Its import extensions are compiled against `propietarios.api`: one compiled against another version of the module (or
+     * of the Core) fails with a LinkageError (NoSuchMethodError...). It is reported to the Core (the panel marks that extension) and
+     * answers [fallback]; the module and its other sources keep working.
+     */
+    inline fun <T> guarded(source: PropietariosImportSource, part: String, fallback: T, block: () -> T): T = try {
+        block()
+    } catch (failure: LinkageError) {
+        com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.sourceId, part, failure)
+        fallback
     }
 
     fun find(id: String): PropietariosImportSource? = all.firstOrNull { it.sourceId == id }
@@ -113,54 +87,11 @@ object PropietariosImportSources {
             val share = remaining.dividedBy((sources.size - index).toLong())
             // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
             processed += JobBackoff.imports.run(log, "propietarios/${context.companyCode}/${source.sourceId}", "Falló la importación de ${source.sourceId} en ${context.companyCode}") {
-                source.runPending(context, share)
+                guarded(source, "runPending", 0) { source.runPending(context, share) }
             } ?: 0
         }
         return processed
     }
-}
-
-/** Un propietario de una fila importada. El correo, el telefono, el porcentaje y la fecha de inicio son opcionales. */
-data class ImportedOwner(
-    val name: String,
-    val email: String = "",
-    val phone: String = "",
-    val sharePercent: BigDecimal? = null,
-    val startsOn: LocalDate? = null,
-)
-
-/** Un lote de la fuente. [key] es el id del elemento en la fuente: es la import_key del lote. */
-data class ImportedLot(
-    val key: String,
-    val lotNumber: String,
-    val developmentName: String? = null,
-    val registerNumber: String = "",
-    val propertyName: String = "",
-    val propertyType: String = "",
-    val status: LotStatus? = null,
-    val areaM2: BigDecimal? = null,
-    val latitude: BigDecimal? = null,
-    val longitude: BigDecimal? = null,
-    val mapUrl: String = "",
-    val notes: String = "",
-    val owners: List<ImportedOwner> = emptyList(),
-)
-
-/** Lo que haria una importacion, para la vista previa. */
-data class LotImportSummary(
-    val lots: Int,
-    val developments: List<String>,
-    val owners: Int,
-    val ownersWithoutEmail: List<String>,
-    val totalAreaM2: BigDecimal,
-    val duplicateLots: List<String>,
-    val problems: List<String>,
-)
-
-sealed class LotImportOutcome {
-    data class Created(val lotId: UUID) : LotImportOutcome()
-    data class Updated(val lotId: UUID) : LotImportOutcome()
-    data class Skipped(val reason: String) : LotImportOutcome()
 }
 
 /** Escribe en Propietarios las filas importadas. Cada fila es su propia transaccion, idempotente por import_key. */

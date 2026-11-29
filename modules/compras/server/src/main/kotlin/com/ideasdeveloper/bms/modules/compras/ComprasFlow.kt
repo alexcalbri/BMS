@@ -3,6 +3,10 @@ package com.ideasdeveloper.bms.modules.compras
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.math.BigDecimal
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
+import com.ideasdeveloper.bms.modules.compras.api.RequestStatus
 
 /**
  * Lo que la regla de transicion necesita saber de una solicitud: quien la pidio, quien decidio, la fila

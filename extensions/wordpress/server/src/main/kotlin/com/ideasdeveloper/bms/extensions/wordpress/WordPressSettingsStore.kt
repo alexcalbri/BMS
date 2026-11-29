@@ -1,13 +1,9 @@
 package com.ideasdeveloper.bms.extensions.wordpress
 
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmUser
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressException
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressSettings
-import com.ideasdeveloper.bms.modules.crm.WpAgent
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -48,7 +44,7 @@ object WordPressSettingsStore {
         if (url != null && !url.matches(Regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^\\s]*)?$"))) {
             throw CrmValidationException(tr("Escribe la direccion del sitio con https://, por ejemplo https://mi-inmobiliaria.com."))
         }
-        host.extensionInactiveReason(tenant, CrmExtensionIds.WordPress)?.let { throw CrmValidationException(it) }
+        host.extensionInactiveReason(tenant, WordPressExtensionId)?.let { throw CrmValidationException(it) }
         if (url != null) {
             try {
                 CrmWordPress.checkSite(url)

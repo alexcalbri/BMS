@@ -1,14 +1,13 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImportField
-import com.ideasdeveloper.bms.modules.crm.CrmImportKind
-import com.ideasdeveloper.bms.modules.crm.CrmImportOutcome
-import com.ideasdeveloper.bms.modules.crm.CrmImportRecord
-import com.ideasdeveloper.bms.modules.crm.CrmRepository
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
-import com.ideasdeveloper.bms.modules.crm.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportField
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportKind
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
@@ -284,7 +283,7 @@ object InmobiliariaImport {
 
     private class Context(val session: InmobiliariaSession) {
         val tenant: Connection get() = session.tenant
-        val users: List<CrmUser> = CrmRepository.users(session.tenant)
+        val users: List<CrmUser> = CrmHost.users(session.tenant)
 
         /** Codigos reservados para el tramo en curso (ver [InmobiliariaStore.reserveCodes]); nulo si ningun registro del tramo los necesita. */
         var codes: InmobiliariaStore.CodeReservation? = null
@@ -300,11 +299,11 @@ object InmobiliariaImport {
             companyCode = "",
             accessToken = "",
             businessOwner = false,
-            granted = setOf(CrmScreens.View, CrmScreens.Manage, CrmScreens.SeeAll, CrmScreens.Settings),
+            granted = setOf(CrmPermissionIds.View, CrmPermissionIds.Manage, CrmPermissionIds.SeeAll, CrmPermissionIds.Settings),
             userId = actor.userId,
             serverOwner = false,
         )
-        return InmobiliariaSession.of(tenant, permissions, CrmRepository.scope(tenant, permissions), actor)
+        return InmobiliariaSession.of(tenant, permissions, CrmHost.scope(tenant, permissions), actor)
     }
 
 
@@ -422,7 +421,7 @@ object InmobiliariaImport {
         val name = text("owner_name")
         val email = text("owner_email")
         val phone = text("owner_phone")
-        val owner = if (email.isNotEmpty() || phone.isNotEmpty()) CrmRepository.matchCustomer(c.tenant, email, phone) else null
+        val owner = if (email.isNotEmpty() || phone.isNotEmpty()) CrmHost.matchCustomer(c.tenant, email, phone) else null
         if (owner == null) {
             val contact = listOf(name, email, phone).filter { it.isNotEmpty() }
             if (contact.isNotEmpty()) extraNotes += "Vendedor: " + contact.joinToString(" - ")
@@ -568,7 +567,7 @@ object InmobiliariaImport {
         val leadId = email.takeIf { it.isNotEmpty() }?.let { CrmHost.openLeadIdByEmail(c.tenant, it) }?.takeIf { id ->
             CrmHost.lead(c.tenant, id)?.let { lead -> c.session.scope.canSee(lead.interestId, lead.ownerUserIds) } == true
         }
-        val customer = if (leadId == null && email.isNotEmpty()) CrmRepository.matchCustomer(c.tenant, email, "") else null
+        val customer = if (leadId == null && email.isNotEmpty()) CrmHost.matchCustomer(c.tenant, email, "") else null
         val named = if (leadId == null && customer == null && name.isNotEmpty()) listOf(PartyInput(PartyRole.Buyer, name = name)) else emptyList()
         val parties = (partiesFrom(c, values) + named).distinctBy { Triple(it.role, it.userId, it.name.lowercase()) }
         return Buyer(leadId, customer, parties)

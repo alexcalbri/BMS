@@ -8,6 +8,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityEntry
 import com.ideasdeveloper.bms.server.activity.ActivityLog
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
 
 /**
  * Registro de actividad de la empresa (ACTIVITY_LOG.md) para compras: cada escritura deja una fila con quien la

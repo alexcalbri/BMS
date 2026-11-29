@@ -368,7 +368,7 @@ bms_rehearse_snapshot() {
 # checks (empty: those are skipped). Uses [work] for its files.
 bms_rehearse_run_in() {
     local control_db=$1 runtime=$2 provisioner=$3 work=$4 host=${5:-} port=${6:-} owners owners_text classified tenants kind name rest
-    local assessment layout pending done_count attempted attempts_seen=0 touched=0 mixed=0 database owner n
+    local assessment layout pending done_count attempted attempts_seen=0 touched=0 mixed=0 pending_total=0 database owner n
     BMS_REHEARSE_FAILS=0
     BMS_REHEARSE_WARNS=0
     BMS_REHEARSE_UNTESTED=0
@@ -427,6 +427,7 @@ SQL
         while read -r database owner pending done_count attempted; do
             [[ -n $database ]] || continue
             (( attempted == 0 )) || attempts_seen=$((attempts_seen + 1))
+            pending_total=$((pending_total + pending))
             if (( pending > 0 && done_count > 0 )); then
                 mixed=$((mixed + 1))
                 bms_rehearse_say INFO "empresa $database" "a medio mover: $pending objetos siguen de postgres o del runtime y $done_count relaciones ya son de $owner (un intento anterior o tablas creadas por el servidor); update.sh termina el trabajo"
@@ -436,8 +437,12 @@ SQL
                 bms_rehearse_say INFO "empresa $database" "sin objetos pendientes ($done_count relaciones de $owner)"
             fi
         done <<< "$layout"
-        if (( attempts_seen > 0 || touched == 1 || mixed > 0 )); then
+        # The marks of a finished move (CONNECT of the provisioning login, its SET memberships) stay after every successful update:
+        # the state is partial only when something is still pending somewhere AND there are marks of an attempt.
+        if (( pending_total > 0 && (attempts_seen > 0 || touched == 1 || mixed > 0) )); then
             bms_rehearse_say WARN 'estado parcial' "huellas de un intento anterior: $attempts_seen base(s) con CONNECT de $provisioner, $mixed a medio mover, rol de aprovisionamiento $( (( touched == 1 )) && echo 'con pertenencias' || echo 'sin pertenencias'); update.sh es idempotente y continua donde quedo"
+        elif (( attempts_seen > 0 || touched == 1 )); then
+            bms_rehearse_say INFO 'roles' "marcas de una actualizacion anterior ya terminada ($attempts_seen base(s) con CONNECT de $provisioner, rol de aprovisionamiento $( (( touched == 1 )) && echo 'con pertenencias' || echo 'sin pertenencias')); no queda nada por mover"
         fi
     else
         bms_rehearse_say WARN 'estado de la organizacion' "no se pudo leer: $(head -n 2 "$work/err" | paste -sd ' ' -)"

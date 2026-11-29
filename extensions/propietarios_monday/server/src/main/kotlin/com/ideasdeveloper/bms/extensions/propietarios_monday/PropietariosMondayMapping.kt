@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.propietarios_monday
 
-import com.ideasdeveloper.bms.modules.propietarios.ImportedLot
-import com.ideasdeveloper.bms.modules.propietarios.ImportedOwner
-import com.ideasdeveloper.bms.modules.propietarios.LotImportSummary
-import com.ideasdeveloper.bms.modules.propietarios.LotStatus
+import com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot
+import com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner
+import com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary
+import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
 import com.ideasdeveloper.bms.server.i18n.msg
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

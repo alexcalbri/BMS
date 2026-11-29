@@ -37,6 +37,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
+import com.ideasdeveloper.bms.modules.eventos.api.EventosUser
 
 /** A button that moves an event to [target]; [confirm] is asked first when set. */
 data class EventAction(val label: String, val target: EventStatus, val style: String = "primary", val confirm: String? = null)

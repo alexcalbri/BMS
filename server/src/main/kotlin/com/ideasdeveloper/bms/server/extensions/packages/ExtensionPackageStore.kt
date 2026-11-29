@@ -1,6 +1,7 @@
 package com.ideasdeveloper.bms.server.extensions.packages
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -19,6 +20,8 @@ data class StoredExtensionPackage(
     val signed: Boolean,
     /** SHA-256 del jar compilado (manifest->>'jarSha256'); el arranque lo comprueba antes de cargarlo. */
     val jarSha256: String? = null,
+    /** server_extensions.source_url: for github, the folder pinned to a commit (what a rebuild compiles). */
+    val sourceUrl: String? = null,
 )
 
 /** Acceso a server_extensions (control V011). */
@@ -41,7 +44,7 @@ interface ExtensionPackageStore {
 
 class JdbcExtensionPackageStore(private val connection: () -> Connection) : ExtensionPackageStore {
     private val json = Json { encodeDefaults = true }
-    private val columns = "id, module_id, version, source_type, status, installed_package_path, package_sha256, signed, manifest->>'jarSha256' AS jar_sha256"
+    private val columns = "id, module_id, version, source_type, status, installed_package_path, package_sha256, signed, manifest->>'jarSha256' AS jar_sha256, source_url"
 
     private fun read(rows: java.sql.ResultSet) = StoredExtensionPackage(
         id = rows.getString("id"),
@@ -53,6 +56,7 @@ class JdbcExtensionPackageStore(private val connection: () -> Connection) : Exte
         packageSha256 = rows.getString("package_sha256"),
         signed = rows.getBoolean("signed"),
         jarSha256 = rows.getString("jar_sha256"),
+        sourceUrl = rows.getString("source_url"),
     )
 
     override fun find(id: String): StoredExtensionPackage? = connection().use { conn ->
@@ -105,6 +109,7 @@ class JdbcExtensionPackageStore(private val connection: () -> Connection) : Exte
                     json.encodeToJsonElement(com.ideasdeveloper.bms.server.extensions.ExtensionManifest.serializer(), built.manifest).jsonObject
                         .forEach { (key, value) -> put(key, value) }
                     put("jarSha256", built.jarSha256)
+                    if (built.actorNames.isNotEmpty()) put("activityActorNames", kotlinx.serialization.json.JsonArray(built.actorNames.map(::JsonPrimitive)))
                 }
                 statement.setString(11, manifest.toString())
                 statement.executeUpdate()

@@ -6,6 +6,19 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.people.CrmContacts
+import com.ideasdeveloper.bms.modules.crm.people.CrmNotify
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmTemplate
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.RenderedMail
+
+data class SentMail(val to: String, val mail: RenderedMail)
 
 /**
  * ENTRY POINT to send or render a template for a lead (CRM 0.24.0). Keep these signatures stable: the automations use them.
@@ -25,12 +38,6 @@ import java.util.UUID
  *   translated = true when the text was translated
  *   note       = "No se pudo traducir: <motivo>" when the translation failed (the original is used), else null
  */
-data class RenderedMail(val subject: String, val html: String, val text: String, val language: String, val translated: Boolean, val note: String?) {
-    fun toEmail() = CrmEmail(subject, html, text)
-}
-
-data class SentMail(val to: String, val mail: RenderedMail)
-
 object CrmTemplateMailer {
     const val OutboxKind = "template"
 

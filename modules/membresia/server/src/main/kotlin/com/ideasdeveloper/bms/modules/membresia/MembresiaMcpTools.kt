@@ -11,6 +11,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.DateTimeException
 import java.time.LocalDate
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.Plan
 
 /**
  * Herramientas de agentes del modulo Membresias: los mismos permisos y reglas que las pantallas.
@@ -126,7 +128,7 @@ object MembresiaMcpTools {
 
     // Las extensiones se enlazan despues de construir este objeto: se leen en cada consulta, no se congelan.
     val tools: List<McpTool>
-        get() = baseTools + MembresiaImportSources.all.flatMap { it.mcpTools }
+        get() = baseTools + MembresiaImportSources.all.flatMap { source -> MembresiaImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } }
 
     val mcp: ModuleMcp
         get() = ModuleMcp(Instructions, tools)

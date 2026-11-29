@@ -1,0 +1,206 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.compras.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. ComprasApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.compras.api.Actor final
+class com.ideasdeveloper.bms.modules.compras.api.ComprasExtensionPermissions final
+class com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext final
+class com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost final
+class com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.compras.api.ComprasModule final
+class com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException final extends java.lang.RuntimeException
+class com.ideasdeveloper.bms.modules.compras.api.ImportResult final
+class com.ideasdeveloper.bms.modules.compras.api.ImportedFile final
+class com.ideasdeveloper.bms.modules.compras.api.ImportedQuote final
+class com.ideasdeveloper.bms.modules.compras.api.ImportedRequest final
+class com.ideasdeveloper.bms.modules.compras.api.Priority$Companion final
+class com.ideasdeveloper.bms.modules.compras.api.RequestStatus$Companion final
+com.ideasdeveloper.bms.modules.compras.api.Actor#<init>(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)V
+com.ideasdeveloper.bms.modules.compras.api.Actor#can(Ljava/lang/String;)Z
+com.ideasdeveloper.bms.modules.compras.api.Actor#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.compras.api.Actor#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.Actor#component3()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.compras.api.Actor#component4()Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.compras.api.Actor#copy$default(Lcom/ideasdeveloper/bms/modules/compras/api/Actor;Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/compras/api/Actor;
+com.ideasdeveloper.bms.modules.compras.api.Actor#copy(Ljava/util/UUID;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/compras/api/Actor;
+com.ideasdeveloper.bms.modules.compras.api.Actor#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.compras.api.Actor#getActivity()Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.compras.api.Actor#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.Actor#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.compras.api.Actor#getUserId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.compras.api.Actor#hashCode()I
+com.ideasdeveloper.bms.modules.compras.api.Actor#isOwner()Z
+com.ideasdeveloper.bms.modules.compras.api.Actor#isUser(Ljava/util/UUID;)Z
+com.ideasdeveloper.bms.modules.compras.api.Actor#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasExtensionPermissions#INSTANCE:Lcom/ideasdeveloper/bms/modules/compras/api/ComprasExtensionPermissions;
+com.ideasdeveloper.bms.modules.compras.api.ComprasExtensionPermissions#RequestsImport:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#<init>(Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/compras/api/Actor;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Lcom/ideasdeveloper/bms/server/notifications/ModuleNotifier;Lcom/ideasdeveloper/bms/server/security/SecretBox;)V
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#getActor()Lcom/ideasdeveloper/bms/modules/compras/api/Actor;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#getFiles()Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#getNotifier()Lcom/ideasdeveloper/bms/server/notifications/ModuleNotifier;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#open(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext#seal(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportHost;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#MaxDescription:I
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#MaxFileBytes:J
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#MaxTitle:I
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#apply(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportContext;Lcom/ideasdeveloper/bms/modules/compras/api/Actor;Lcom/ideasdeveloper/bms/modules/compras/api/ImportedRequest;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportResult;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#currency(Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#defaultCurrency(Ljava/sql/Connection;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#formatAmount(Ljava/math/BigDecimal;Ljava/lang/String;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost#parseAmount(Ljava/lang/String;)Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#action(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/ui/UiNotice; abstract
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#getExtensionId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#getId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#getLabel()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#isEnabled(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportContext;)Z
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#runPending(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportContext;I)V abstract
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource#screen(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource$DefaultImpls#isEnabled(Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportSource;Lcom/ideasdeveloper/bms/modules/compras/api/ComprasImportContext;)Z
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#Approve:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#Create:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/compras/api/ComprasModule;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#ViewAll:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#displayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasModule#id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#Created:Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#Existing:Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#Failed:Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#Partial:Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportOutcome#values()[Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#<init>(Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;Ljava/util/UUID;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#component1()Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#component2()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#component3()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#copy$default(Lcom/ideasdeveloper/bms/modules/compras/api/ImportResult;Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;Ljava/util/UUID;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportResult;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#copy(Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;Ljava/util/UUID;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportResult;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#getOutcome()Lcom/ideasdeveloper/bms/modules/compras/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#getRequestId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#hashCode()I
+com.ideasdeveloper.bms.modules.compras.api.ImportResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#component5()Lkotlin/jvm/functions/Function0;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#copy$default(Lcom/ideasdeveloper/bms/modules/compras/api/ImportedFile;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportedFile;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportedFile;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#getContentType()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#getKind()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#getOpen()Lkotlin/jvm/functions/Function0;
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#hashCode()I
+com.ideasdeveloper.bms.modules.compras.api.ImportedFile#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component3()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component5()Z
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component7()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#component8()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#copy$default(Lcom/ideasdeveloper/bms/modules/compras/api/ImportedQuote;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportedQuote;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#copy(Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportedQuote;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getCurrency()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getFiles()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getNotes()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getQuotedByName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getSelected()Z
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#getSupplier()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#hashCode()I
+com.ideasdeveloper.bms.modules.compras.api.ImportedQuote#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/compras/api/Priority;Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/compras/api/Priority;Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component13()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component14()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component15()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component5()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component7()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component8()Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#component9()Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#copy$default(Lcom/ideasdeveloper/bms/modules/compras/api/ImportedRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/compras/api/Priority;Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportedRequest;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/modules/compras/api/Priority;Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/compras/api/ImportedRequest;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getCreatedAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getCurrency()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getDecisionReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getDepartment()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getDescription()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getEstimatedAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getFiles()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getPriority()Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getQuotes()Ljava/util/List;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getRequesterEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getRequesterName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getRequiredDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getStatus()Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#hashCode()I
+com.ideasdeveloper.bms.modules.compras.api.ImportedRequest#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.Priority#Companion:Lcom/ideasdeveloper/bms/modules/compras/api/Priority$Companion;
+com.ideasdeveloper.bms.modules.compras.api.Priority#Critical:Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.Priority#High:Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.Priority#Low:Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.Priority#Medium:Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.Priority#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.compras.api.Priority#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.Priority#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.Priority#getRank()I
+com.ideasdeveloper.bms.modules.compras.api.Priority#getTone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.Priority#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.Priority#values()[Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.Priority$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.compras.api.Priority$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/compras/api/Priority;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Approved:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Cancelled:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Companion:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus$Companion;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Completed:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Draft:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#InProgress:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#PendingApproval:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Quoting:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#Rejected:Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#getId()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#getOpen()Z
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#getTerminal()Z
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#getTone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus#values()[Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus$Companion#fromId(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/compras/api/RequestStatus;
+com.ideasdeveloper.bms.modules.compras.api.RequestStatus$Companion#getApprovals()Ljava/util/Set;
+enum com.ideasdeveloper.bms.modules.compras.api.ImportOutcome final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.compras.api.Priority final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.compras.api.RequestStatus final extends java.lang.Enum
+interface com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource

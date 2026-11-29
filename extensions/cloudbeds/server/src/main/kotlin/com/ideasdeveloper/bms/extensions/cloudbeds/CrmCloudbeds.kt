@@ -3,20 +3,13 @@ package com.ideasdeveloper.bms.extensions.cloudbeds
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityActions
-import com.ideasdeveloper.bms.modules.crm.CrmLeadAudit
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CbGuest
-import com.ideasdeveloper.bms.modules.crm.CbReservationResult
-import com.ideasdeveloper.bms.modules.crm.CbRoom
-import com.ideasdeveloper.bms.modules.crm.CbRoomRequest
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsException
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsSettings
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsStore
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmReservation
-import com.ideasdeveloper.bms.modules.crm.CrmReservations
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmReservationResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmReservation
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -96,7 +89,7 @@ object CrmCloudbeds {
     private fun JsonElement?.bool() = (this as? JsonPrimitive)?.let { it.booleanOrNull ?: it.contentOrNull?.let { text -> text == "1" || text == "true" } }
 
     /** Cloudbeds configurado y con su extension activa en la empresa. */
-    fun active(host: CrmHost, tenant: Connection): Boolean = host.cloudbedsSettings(tenant).ready && host.cloudbedsEnabled(tenant)
+    fun active(host: CrmHost, tenant: Connection): Boolean = CloudbedsSettingsStore.load(host, tenant).ready && host.extensionEnabled(tenant, CloudbedsExtensionId)
 
     /** Igual que [active] con el facade del CRM (para quien aún no recibe el host). */
     fun active(tenant: Connection): Boolean = active(CrmHost, tenant)
@@ -104,10 +97,10 @@ object CrmCloudbeds {
     fun test(tenant: Connection): String = test(CrmHost, tenant)
 
     fun test(host: CrmHost, tenant: Connection): String {
-        host.cloudbedsInactiveReason(tenant)?.let { throw CrmCloudbedsException(it) }
-        val settings = host.cloudbedsSettings(tenant)
+        host.extensionInactiveReason(tenant, CloudbedsExtensionId)?.let { throw CrmCloudbedsException(it) }
+        val settings = CloudbedsSettingsStore.load(host, tenant)
         val types = get(settings, "getRoomTypes", emptyMap())["data"].arr().size
-        host.recordCloudbedsError(tenant, "")
+        CloudbedsSettingsStore.recordError(host, tenant, "")
         return "$types tipo(s) de habitacion"
     }
 
@@ -144,9 +137,9 @@ object CrmCloudbeds {
         availability(CrmHost, tenant, start, end, adults, children)
 
     fun availability(host: CrmHost, tenant: Connection, start: LocalDate, end: LocalDate, adults: Int, children: Int): List<CbRoom> {
-        host.cloudbedsInactiveReason(tenant)?.let { throw CrmCloudbedsException(it) }
+        host.extensionInactiveReason(tenant, CloudbedsExtensionId)?.let { throw CrmCloudbedsException(it) }
         if (!end.isAfter(start)) throw CrmValidationException(tr("La salida debe ser despues de la entrada."))
-        val settings = host.cloudbedsSettings(tenant)
+        val settings = CloudbedsSettingsStore.load(host, tenant)
         val dates = mapOf("startDate" to start.toString(), "endDate" to end.toString())
         val rooms = parseRooms(get(settings, "getRooms", dates + ("pageSize" to "100")))
         val rates = parseRates(get(settings, "getRatePlans", dates + mapOf("adults" to adults.toString(), "children" to children.toString())))
@@ -199,9 +192,9 @@ object CrmCloudbeds {
         // Precio: si el lead trae valor estimado, se fija la tarifa por noche para que el total de la reserva sea ese valor.
         if (estimatedValue != null && estimatedValue.signum() > 0 && rooms.isNotEmpty()) {
             val nights = (end.toEpochDay() - start.toEpochDay()).toInt().coerceAtLeast(1)
-            val perRoom = CrmReservations.splitEvenly(estimatedValue, rooms.size)
+            val perRoom = CrmHost.splitEvenly(estimatedValue, rooms.size)
             rooms.forEachIndexed { index, _ ->
-                val perNight = CrmReservations.splitEvenly(perRoom[index], nights)
+                val perNight = CrmHost.splitEvenly(perRoom[index], nights)
                 val detailed = buildJsonObject {
                     for (n in 0 until nights) put(start.plusDays(n.toLong()).toString(), perNight[n])
                 }
@@ -211,13 +204,13 @@ object CrmCloudbeds {
         return form
     }
 
-    fun parseReservation(body: JsonObject): CbReservationResult {
+    fun parseReservation(body: JsonObject): CrmReservationResult {
         val id = body["reservationID"].str().ifEmpty { throw CrmCloudbedsException(tr("Cloudbeds no devolvio el numero de reserva.")) }
-        return CbReservationResult(id, body["status"].str().ifEmpty { "confirmed" }, body["grandTotal"].str().toBigDecimalOrNull(), body["unassigned"].arr().size)
+        return CrmReservationResult(id, body["status"].str().ifEmpty { "confirmed" }, body["grandTotal"].str().toBigDecimalOrNull(), body["unassigned"].arr().size)
     }
 
-    fun reserve(host: CrmHost, tenant: Connection, leadId: UUID, start: LocalDate, end: LocalDate, guest: CbGuest, rooms: List<CbRoomRequest>, payment: String? = null, estimatedValue: BigDecimal? = null): CbReservationResult {
-        host.cloudbedsInactiveReason(tenant)?.let { throw CrmCloudbedsException(it) }
+    fun reserve(host: CrmHost, tenant: Connection, leadId: UUID, start: LocalDate, end: LocalDate, guest: CbGuest, rooms: List<CbRoomRequest>, payment: String? = null, estimatedValue: BigDecimal? = null): CrmReservationResult {
+        host.extensionInactiveReason(tenant, CloudbedsExtensionId)?.let { throw CrmCloudbedsException(it) }
         if (rooms.isEmpty()) throw CrmValidationException(tr("Elige al menos una habitacion."))
         if (!host.isEmail(guest.email)) throw CrmValidationException(tr("Cloudbeds exige el correo del huesped: agregalo al lead."))
         // Check again: a room may have been taken since it was chosen.
@@ -225,14 +218,14 @@ object CrmCloudbeds {
         rooms.filter { it.roomId !in free }.takeIf { it.isNotEmpty() }?.let { taken ->
             throw CrmValidationException(tr("Ya no estan libres: {0}. Busca de nuevo las habitaciones.", taken.joinToString { it.roomId }))
         }
-        val settings = host.cloudbedsSettings(tenant)
+        val settings = CloudbedsSettingsStore.load(host, tenant)
         return parseReservation(post(settings, "postReservation", reservationForm(settings, leadId, start, end, guest, rooms, payment ?: settings.paymentMethod, estimatedValue)))
     }
 
-    fun reserve(tenant: Connection, leadId: UUID, start: LocalDate, end: LocalDate, guest: CbGuest, rooms: List<CbRoomRequest>, payment: String? = null, estimatedValue: BigDecimal? = null): CbReservationResult =
+    fun reserve(tenant: Connection, leadId: UUID, start: LocalDate, end: LocalDate, guest: CbGuest, rooms: List<CbRoomRequest>, payment: String? = null, estimatedValue: BigDecimal? = null): CrmReservationResult =
         reserve(CrmHost, tenant, leadId, start, end, guest, rooms, payment, estimatedValue)
 
-    fun saveReservation(tenant: Connection, leadId: UUID, result: CbReservationResult, start: LocalDate, end: LocalDate, rooms: String, email: String) =
+    fun saveReservation(tenant: Connection, leadId: UUID, result: CrmReservationResult, start: LocalDate, end: LocalDate, rooms: String, email: String) =
         CrmHost.saveReservation(tenant, leadId, result, start, end, rooms, email)
 
     /** Form fields of putReservation that mark a reservation as checked in (Cloudbeds API: reservationID and status). */
@@ -250,11 +243,11 @@ object CrmCloudbeds {
 
     /** [alongside] runs in the same transaction as the new status, so its rows (history, activity log) are saved or refused with it. */
     fun checkIn(host: CrmHost, tenant: Connection, reservation: CrmReservation, alongside: () -> Unit = {}) {
-        host.cloudbedsInactiveReason(tenant)?.let { throw CrmCloudbedsException(it) }
-        val settings = host.cloudbedsSettings(tenant)
+        host.extensionInactiveReason(tenant, CloudbedsExtensionId)?.let { throw CrmCloudbedsException(it) }
+        val settings = CloudbedsSettingsStore.load(host, tenant)
         if (!settings.ready) throw CrmCloudbedsException(tr("Cloudbeds no esta activo: configuralo en Integraciones."))
         if (reservation.status !in host.CheckInStatuses) {
-            throw CrmValidationException(tr("La reserva {0} esta {1}: no se puede hacer el check-in.", reservation.reservationId, CrmReservations.statusLabel(reservation.status).lowercase()))
+            throw CrmValidationException(tr("La reserva {0} esta {1}: no se puede hacer el check-in.", reservation.reservationId, CrmHost.reservationStatusLabel(reservation.status).lowercase()))
         }
         put(settings, "putReservation", checkInForm(settings, reservation.reservationId))
         markCheckedIn(host, tenant, reservation, alongside)
@@ -266,7 +259,7 @@ object CrmCloudbeds {
         alongside()
     }
 
-    fun forLead(tenant: Connection, leadId: UUID) = CrmReservations.forLead(tenant, leadId)
+    fun forLead(tenant: Connection, leadId: UUID) = CrmHost.reservationsForLead(tenant, leadId)
 
     /**
      * Welcome emails: reservations not canceled whose check-in is [CrmCloudbedsSettings.welcomeDaysBefore]
@@ -275,8 +268,8 @@ object CrmCloudbeds {
     fun sendWelcomes(tenant: Connection, now: LocalDateTime): Int = sendWelcomes(CrmHost, tenant, now)
 
     fun sendWelcomes(host: CrmHost, tenant: Connection, now: LocalDateTime): Int {
-        if (!host.cloudbedsEnabled(tenant)) return 0
-        val settings = host.cloudbedsSettings(tenant)
+        if (!host.extensionEnabled(tenant, CloudbedsExtensionId)) return 0
+        val settings = CloudbedsSettingsStore.load(host, tenant)
         if (!settings.welcomeEnabled || now.hour < settings.welcomeHour) return 0
         val template = host.templates(tenant).firstOrNull { it.id == settings.welcomeTemplateId } ?: return 0
         val today = now.toLocalDate()
@@ -316,11 +309,11 @@ object CrmCloudbeds {
     /** The new status of [reservation] with its history and its activity row, saved together. */
     fun applyStatus(host: CrmHost, tenant: Connection, reservation: CrmReservation, status: String, actor: CrmActor) = CrmAudit.atomically(tenant) {
         host.updateReservationStatus(tenant, reservation.id, status)
-        host.addActivity(tenant, reservation.leadId, "item", "Reserva ${reservation.reservationId}: ${CrmReservations.statusLabels[status]}.", actor, CrmLeadAudit.None)
+        host.addActivity(tenant, reservation.leadId, "item", "Reserva ${reservation.reservationId}: ${CrmHost.reservationStatusLabels[status]}.", actor, CrmLeadAudit.None)
         CrmAudit.record(
             tenant, actor.activity, "reservation", reservation.id.toString(), "Reserva ${reservation.reservationId}", ActivityActions.StatusChanged,
-            "La reserva ${reservation.reservationId} paso a ${CrmReservations.statusLabels[status]} en Cloudbeds.",
-            listOf(ActivityChange("status", "Estado", CrmReservations.statusLabels[reservation.status] ?: reservation.status, CrmReservations.statusLabels[status] ?: status)),
+            "La reserva ${reservation.reservationId} paso a ${CrmHost.reservationStatusLabels[status]} en Cloudbeds.",
+            listOf(ActivityChange("status", "Estado", CrmHost.reservationStatusLabels[reservation.status] ?: reservation.status, CrmHost.reservationStatusLabels[status] ?: status)),
         )
     }
 
@@ -331,8 +324,8 @@ object CrmCloudbeds {
     fun syncStatuses(tenant: Connection, today: LocalDate): Int = syncStatuses(CrmHost, tenant, today)
 
     fun syncStatuses(host: CrmHost, tenant: Connection, today: LocalDate): Int {
-        if (!host.cloudbedsEnabled(tenant)) return 0
-        val settings = host.cloudbedsSettings(tenant)
+        if (!host.extensionEnabled(tenant, CloudbedsExtensionId)) return 0
+        val settings = CloudbedsSettingsStore.load(host, tenant)
         if (!settings.ready) return 0
         val open = host.queryReservations(tenant, "status IN ('not_confirmed', 'confirmed', 'checked_in') AND start_date <= ?") { it.setObject(1, today.plusDays(60)) }
         var changed = 0
@@ -340,7 +333,7 @@ object CrmCloudbeds {
         try {
             open.forEach { reservation ->
                 val status = get(settings, "getReservation", mapOf("reservationID" to reservation.reservationId))["data"].obj()?.get("status").str()
-                if (status.isEmpty() || status == reservation.status || status !in CrmReservations.statusLabels) return@forEach
+                if (status.isEmpty() || status == reservation.status || status !in CrmHost.reservationStatusLabels) return@forEach
                 val actor = CrmActor(null, "Cloudbeds", ActivityActor.integration("Cloudbeds"))
                 applyStatus(host, tenant, reservation, status, actor)
                 // With the exit automation on, only leads in its chosen stages are archived (see CrmExit).
@@ -355,9 +348,9 @@ object CrmCloudbeds {
                 }
                 changed++
             }
-            host.recordCloudbedsError(tenant, "")
+            CloudbedsSettingsStore.recordError(host, tenant, "")
         } catch (failure: CrmCloudbedsException) {
-            host.recordCloudbedsError(tenant, failure.message.orEmpty())
+            CloudbedsSettingsStore.recordError(host, tenant, failure.message.orEmpty())
         }
         return changed
     }

@@ -3,8 +3,10 @@
   "module": "crm",
   "displayName": "Cloudbeds",
   "description": "Busca habitaciones libres, crea reservas y hace el check-in en Cloudbeds desde el lead; envia la bienvenida y archiva al salir el huesped.",
-  "version": "1.2.0",
-  "minModuleVersion": "0.31.0",
+  "activityActorNames": ["Cloudbeds"],
+  "version": "2.0.0",
+  "minModuleVersion": "0.40.0",
+  "minCoreVersion": "0.17.0",
   "source": { "type": "github", "url": "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/cloudbeds" },
   "permissions": [
     "network.outbound:api.cloudbeds.com",

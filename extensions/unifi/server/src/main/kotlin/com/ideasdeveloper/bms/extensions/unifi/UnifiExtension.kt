@@ -1,12 +1,17 @@
 package com.ideasdeveloper.bms.extensions.unifi
 
-import com.ideasdeveloper.bms.modules.hotspot.ConnectedGuest
-import com.ideasdeveloper.bms.modules.hotspot.ControllerOption
-import com.ideasdeveloper.bms.modules.hotspot.HotspotSettings
-import com.ideasdeveloper.bms.modules.hotspot.NetworkController
-import com.ideasdeveloper.bms.modules.hotspot.NetworkControllerException
-import com.ideasdeveloper.bms.modules.hotspot.NetworkControllerProvider
+import com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettingField
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult
+import com.ideasdeveloper.bms.modules.hotspot.api.HotspotControllerHost
+import com.ideasdeveloper.bms.modules.hotspot.api.NetworkController
+import com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerException
+import com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerProvider
 import com.ideasdeveloper.bms.server.activity.ActivityActor
+import com.ideasdeveloper.bms.server.modules.McpTool
+import com.ideasdeveloper.bms.ui.UiNode
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
 import com.ideasdeveloper.bms.server.extensions.ExtensionSource
@@ -20,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Extension "unifi": el controlador de red UniFi del hotspot. Autoriza/desconecta visitantes y lista
  * las redes WiFi en una consola UniFi via UniFi Site Manager (api.ui.com). No tiene rutas ni tablas
- * propias: los ajustes (consola/sitio/api key) viven en hotspot_settings y llegan en [HotspotSettings].
+ * propias: los ajustes (consola/sitio/api key) viven en hotspot_settings, en las columnas que declara
+ * [settingFields], y llegan en [ControllerSettings]. Dibuja su tarjeta de conexion, sus pasos y sus herramientas MCP.
  */
 object UnifiExtension : ServerExtension, NetworkControllerProvider {
     // Debe coincidir con extension.json (el cargador compara id, modulo y version).
@@ -29,8 +35,8 @@ object UnifiExtension : ServerExtension, NetworkControllerProvider {
         module = "hotspot",
         displayName = "UniFi",
         description = "Controlador de red UniFi: autoriza y desconecta a los visitantes del portal en una consola UniFi a traves de UniFi Site Manager (api.ui.com) y lista sus redes WiFi.",
-        version = "1.2.0",
-        minModuleVersion = "0.14.0", // activity log of the controller configuration (minCoreVersion 0.12.0)
+        version = "2.0.0",
+        minModuleVersion = "0.17.0", // the hotspot with its hotspot.api (BOUNDARY_CLEANUP.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/unifi",
@@ -40,25 +46,22 @@ object UnifiExtension : ServerExtension, NetworkControllerProvider {
 
     override fun controller(): NetworkController = UnifiController
 
-    override fun consoles(settings: HotspotSettings): List<ControllerOption> = try {
-        UnifiClient.consoles(settings.unifiApiKey.orEmpty()).map { console ->
-            ControllerOption(console.id, console.name, listOf(console.model, console.state).filter { it.isNotBlank() }.joinToString(" - "))
-        }
-    } catch (failure: UnifiException) {
-        throw NetworkControllerException(failure.message.orEmpty())
-    }
+    override val settingFields: List<ControllerSettingField> get() = UnifiSettings.fields
+
+    override fun validate(values: Map<String, String?>): String? = UnifiSettings.validate(values)
+
+    override fun settingsCards(context: ControllerScreenContext, panels: List<UiNode>): List<UiNode> = UnifiSettingsUi.cards(context, panels)
+
+    override fun setupStep(context: ControllerScreenContext, actor: ActivityActor, step: String, id: String?, posted: Map<String, String>): ControllerStepResult =
+        UnifiSettingsUi.step(context, actor, step, id, posted)
+
+    override fun mcpTools(host: HotspotControllerHost): List<McpTool> = UnifiMcpTools.tools(host)
+
+    override val mcpInstructions: String get() = "La API key de UniFi y la consola se configuran en la app."
 
     // The console, site and API key change in the hotspot's settings; this records them (secrets masked).
-    override fun recordConfiguration(connection: Connection, actor: ActivityActor, before: HotspotSettings, after: HotspotSettings) =
+    override fun recordConfiguration(connection: Connection, actor: ActivityActor, before: ControllerSettings, after: ControllerSettings) =
         UnifiActivity.record(connection, actor, before, after)
-
-    override fun sites(settings: HotspotSettings, consoleId: String): List<ControllerOption> = try {
-        UnifiClient.sites(settings.unifiApiKey.orEmpty(), consoleId).map { site ->
-            ControllerOption(site.id, site.name, site.reference.takeIf { it.isNotBlank() }?.let { tr("Referencia: {0}", it) }.orEmpty())
-        }
-    } catch (failure: UnifiException) {
-        throw NetworkControllerException(failure.message.orEmpty())
-    }
 }
 
 /** El [NetworkController] de UniFi; delega en [UnifiClient] (movido del modulo hotspot). */
@@ -67,13 +70,13 @@ object UnifiController : NetworkController {
     override val name = "UniFi"
     override val description: String get() = tr("Autoriza a los visitantes en una consola UniFi a traves de UniFi Site Manager (api.ui.com).")
 
-    override fun isConfigured(settings: HotspotSettings) = settings.unifiConfigured
+    override fun isConfigured(settings: ControllerSettings) = settings.configured
 
-    override fun authorizeGuest(settings: HotspotSettings, mac: String, ssid: String) = UnifiClient.authorizeGuest(settings, mac, ssid)
+    override fun authorizeGuest(settings: ControllerSettings, mac: String, ssid: String) = UnifiClient.authorizeGuest(settings, mac, ssid)
 
-    override fun disconnectGuest(settings: HotspotSettings, mac: String) = UnifiClient.unauthorizeGuest(settings, mac)
+    override fun disconnectGuest(settings: ControllerSettings, mac: String) = UnifiClient.unauthorizeGuest(settings, mac)
 
-    override fun connectedGuests(settings: HotspotSettings): List<ConnectedGuest> = try {
+    override fun connectedGuests(settings: ControllerSettings): List<ConnectedGuest> = try {
         UnifiClient.connectedGuests(settings)
     } catch (failure: Exception) {
         throw NetworkControllerException(failure.message.orEmpty())
@@ -83,18 +86,14 @@ object UnifiController : NetworkController {
     private const val SsidCacheMillis = 60_000L
     private val ssidCache = ConcurrentHashMap<List<String>, Pair<Long, List<String>>>()
 
-    override fun wifiNetworks(settings: HotspotSettings): List<String> {
-        if (!settings.unifiConfigured) throw NetworkControllerException(tr("Configura la consola y el sitio de UniFi primero."))
-        val key = listOf(settings.unifiApiKey!!, settings.unifiConsoleId!!, settings.unifiSiteId!!)
+    override fun wifiNetworks(settings: ControllerSettings): List<String> {
+        if (!settings.configured) throw NetworkControllerException(tr("Configura la consola y el sitio de UniFi primero."))
+        val key = listOf(settings.apiKey!!, settings.consoleId!!, settings.siteId!!)
         val now = System.currentTimeMillis()
         ssidCache[key]?.let { (readAt, ssids) -> if (now - readAt < SsidCacheMillis) return ssids }
-        return try {
-            UnifiClient.wifiNetworks(key[0], key[1], key[2]).also { ssids ->
-                ssidCache.entries.removeIf { now - it.value.first >= SsidCacheMillis }
-                ssidCache[key] = now to ssids
-            }
-        } catch (failure: UnifiException) {
-            throw NetworkControllerException(failure.message.orEmpty())
+        return UnifiOptions.source.wifiNetworks(key[0], key[1], key[2]).also { ssids ->
+            ssidCache.entries.removeIf { now - it.value.first >= SsidCacheMillis }
+            ssidCache[key] = now to ssids
         }
     }
 }

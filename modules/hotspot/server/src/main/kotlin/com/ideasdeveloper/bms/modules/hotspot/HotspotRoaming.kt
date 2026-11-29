@@ -31,7 +31,7 @@ data class RoamingAccess(
  * on (after [HotspotNetworkGuard] removed it for visiting another network) gets the time it has left.
  *
  * Shared networks: the same SSID on the gateways of linked companies (same owner group), for
- * example through a UniFi Fabric. Each gateway counts guest time from its own authorization, so a
+ * example through the controller's fabric. Each gateway counts guest time from its own authorization, so a
  * device that moves would get a fresh period at every gateway. Instead, the portal of the second
  * company looks up the device's live access on that SSID and authorizes it for the time left only.
  *

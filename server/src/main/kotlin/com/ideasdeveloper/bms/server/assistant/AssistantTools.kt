@@ -5,8 +5,8 @@ import com.ideasdeveloper.bms.server.activity.ServerAuditMcpTools
 import com.ideasdeveloper.bms.server.admins.ServerActorKind
 import com.ideasdeveloper.bms.server.admins.ServerActorLookup
 import com.ideasdeveloper.bms.server.admins.ServerPermission
-import com.ideasdeveloper.bms.server.company.application.ServerMcpTools
-import com.ideasdeveloper.bms.server.company.application.ServerWorkspace
+import com.ideasdeveloper.bms.server.platform.mcp.ServerMcpTools
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.McpToolCall
@@ -84,24 +84,23 @@ object AssistantTools {
      * Sorted by name, so the request prefix stays byte-identical.
      */
     fun visible(modules: List<RegisteredModuleMcp>, user: UserModuleAccess): List<AssistantTool> =
-        registered(modules, user, includeServer = false).map(::of).sortedBy { it.name }
+        agentOnlyOf(modules).let { agentOnly -> registered(modules, user, includeServer = false).map { of(it, agentOnly) }.sortedBy { it.name } }
 
     /**
      * The registered tools [user] may use now. The server's own tools ("servidor_*") only with [includeServer], which only
      * the server workspace asks for, and then [UserModuleAccess.permissions] still gives them to a server owner alone.
      */
     fun registered(modules: List<RegisteredModuleMcp>, user: UserModuleAccess, includeServer: Boolean): List<RegisteredMcpTool> =
-        modules.filter { includeServer || it.moduleId != ServerMcpModuleId }.flatMap { it.tools }
-            .filter { it.qualifiedName !in OnlyForMcpAgents }
+        modules.filter { includeServer || it.moduleId != ServerMcpModuleId }.flatMap { module -> module.tools.filter { it.tool.name !in module.agentOnlyTools } }
             .filter { registered -> user.permissions(registered.moduleId)?.has(registered.tool.permission) == true }
             .sortedBy { it.qualifiedName }
 
-    fun of(registered: RegisteredMcpTool) = AssistantTool(
+    fun of(registered: RegisteredMcpTool, agentOnly: Set<String> = emptySet()) = AssistantTool(
         name = registered.qualifiedName,
         moduleId = registered.moduleId,
         moduleName = registered.moduleName,
         title = registered.tool.title,
-        description = forAssistant(registered.tool.description),
+        description = forAssistant(registered.tool.description, agentOnly),
         inputSchema = registered.tool.inputSchema,
         readOnly = registered.tool.readOnly,
         destructive = registered.tool.destructive,
@@ -118,8 +117,8 @@ object AssistantTools {
     /** Whether [arguments] try to act in another company (the key, in any case). */
     fun actsInAnotherCompany(arguments: JsonObject): Boolean = arguments.keys.any { it.trim().equals(ActingCompany, ignoreCase = true) }
 
-    /** Tool names that only make sense for an MCP agent (they feed acting_company), never offered to the assistant. */
-    val OnlyForMcpAgents: Set<String> = setOf("agentes_list_group_companies")
+    /** Names (without the module prefix) of the tools that only make sense for an MCP agent, as the installed modules declare them. */
+    fun agentOnlyOf(modules: List<RegisteredModuleMcp>): Set<String> = modules.flatMapTo(mutableSetOf()) { it.agentOnlyTools }
 
     /**
      * Server tools the assistant is NEVER offered, whoever the server owner is: they cannot be undone (the company and its whole
@@ -128,15 +127,15 @@ object AssistantTools {
      */
     val ServerDenyList: Set<String> = setOf("servidor_delete_company", "servidor_remove_module")
 
-    private val ActingHints = listOf(ActingCompany, "list_group_companies")
-
     /**
-     * A tool description or a module's guidance as the assistant gets it: the sentences about [ActingCompany] (and about
-     * list_group_companies, which feeds it) are left out; the MCP agents keep the module's own text.
+     * A tool description or a module's guidance as the assistant gets it: the sentences about [ActingCompany] (and about the
+     * tools in [agentOnly], which feed it) are left out; the MCP agents keep the module's own text.
      */
-    fun forAssistant(text: String): String =
-        if (ActingHints.none { text.contains(it, ignoreCase = true) }) text
-        else text.split(Regex("(?<=\\.)\\s+")).filterNot { sentence -> ActingHints.any { sentence.contains(it, ignoreCase = true) } }.joinToString(" ")
+    fun forAssistant(text: String, agentOnly: Set<String> = emptySet()): String {
+        val hints = listOf(ActingCompany) + agentOnly
+        return if (hints.none { text.contains(it, ignoreCase = true) }) text
+        else text.split(Regex("(?<=\\.)\\s+")).filterNot { sentence -> hints.any { sentence.contains(it, ignoreCase = true) } }.joinToString(" ")
+    }
 
     /** The tool output as tool_result text, cut to [MaxResultChars]. */
     fun resultText(result: JsonElement): String {
@@ -296,9 +295,10 @@ fun interface AssistantGrantSource {
 /** Guidance of the modules that have a tool in [tools]. */
 private fun guidanceOf(modules: List<RegisteredModuleMcp>, tools: List<RegisteredMcpTool>): List<Pair<String, String>> {
     val usable = tools.map { it.moduleId }.toSet()
+    val agentOnly = AssistantTools.agentOnlyOf(modules)
     return modules.filter { it.moduleId in usable && it.instructions.isNotBlank() }.sortedBy { it.moduleId }.map { module ->
         // The server's own guidance is rewritten for the assistant (no acting_company); the MCP agents keep theirs.
-        module.moduleName to AssistantTools.forAssistant(if (module.moduleId == ServerMcpModuleId) ServerMcpTools.forAssistant(module.instructions) else module.instructions)
+        module.moduleName to AssistantTools.forAssistant(if (module.moduleId == ServerMcpModuleId) ServerMcpTools.forAssistant(module.instructions) else module.instructions, agentOnly)
     }
 }
 
@@ -341,7 +341,7 @@ class SwitcherGrants(
     private val delegate: AssistantGrantSource,
     private val access: ModuleAccessService,
     private val companyCode: String,
-    private val opener: com.ideasdeveloper.bms.server.auth.infrastructure.database.SessionOpener,
+    private val opener: com.ideasdeveloper.bms.server.auth.application.SessionOpener,
     private val live: (UUID) -> ServerActorLookup,
 ) : AssistantGrantSource {
     override fun grants(tenant: Connection): AssistantGrants? {

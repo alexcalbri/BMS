@@ -14,9 +14,10 @@ import com.ideasdeveloper.bms.AssistantSendMessageRequest
 import com.ideasdeveloper.bms.AssistantStatusResponse
 import com.ideasdeveloper.bms.AssistantUpdateConversationRequest
 import com.ideasdeveloper.bms.AssistantUserUsage
+import com.ideasdeveloper.bms.server.admins.ServerActor
 import com.ideasdeveloper.bms.server.admins.ServerPermission
 import com.ideasdeveloper.bms.server.company.api.CompanyErrorResponse
-import com.ideasdeveloper.bms.server.company.application.ServerWorkspace
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessDecision
@@ -358,7 +359,7 @@ private fun resolve(assistant: AssistantService, call: ApplicationCall, statusRo
         val person = assistant.serverPerson(call.sessionToken())
         if (person != null) {
             val tenant = assistant.access.tenantConnectionForCompany(ServerWorkspace.Code)
-                ?: return refused(403, "company_not_found", tr("La empresa no esta activa."))
+                ?: return serverWorkspaceMissing(assistant, person, statusRoute)
             return tenant.use { connection ->
                 val context = assistant.serverContext(connection, person) ?: return@use unsupportedWorkspace(statusRoute)
                 block(assistant, context, connection)
@@ -416,6 +417,23 @@ private fun leanAttention(assistant: AssistantService, call: ApplicationCall): A
         return refused(refusal.status, refusal.code, refusal.message.orEmpty())
     }
     return found(assistant.attention(companyCode, userId, assistant.ownerKey(opener), opener))
+}
+
+/**
+ * The server's people asked for the workspace before it exists (it is created from the app, never by a read): the status says so
+ * (visible only to who could use or manage the assistant), the other routes answer 409.
+ */
+private fun serverWorkspaceMissing(assistant: AssistantService, person: ServerActor, statusRoute: Boolean): Answer {
+    val message = tr("Crea primero la empresa del servidor para usar el asistente.")
+    if (!statusRoute) return refused(409, AssistantIds.ReasonServerWorkspaceMissing, message)
+    if (!assistant.serverMayUse(person) && !assistant.serverMayManage(person)) return refused(403, "company_not_found", tr("La empresa no esta activa."))
+    return Answer.Ok(
+        HttpStatusCode.OK,
+        AssistantStatusResponse(
+            visible = true, available = false, reason = AssistantIds.ReasonServerWorkspaceMissing, message = message,
+            canManage = assistant.serverMayManage(person), workspace = true, serverPerson = true, disclosure = serverAssistantDisclosure(),
+        ),
+    )
 }
 
 /** What is left out: the workspace's staff accounts (company users that sign in with its code). */

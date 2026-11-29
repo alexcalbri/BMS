@@ -267,14 +267,16 @@ sent by job `outbox` every minute with up to 5 attempts.
 
 The integrations are **extensions** (EXTENSIONS.md) that each company installs and enables in **Empresa > Extensiones**.
 All of them are standalone packages under `extensions/` (none ships inside the module: `CrmServerModule.bundledExtensions` is empty); each keeps
-its data in its own `ext_<id>__*` tables and the CRM reaches it through a provider interface (`CrmActions.kt`) and the `CrmHost` facade. Permissions the CRM lets
+its data in its own `ext_<id>__*` tables and the CRM reaches it only through the hooks of `crm.api` (`CrmIntegrationProvider`, `CrmLeadProvider`,
+`CrmChannelProvider`, `CrmReservationProvider`, `CrmListingProvider`, `CrmScreenProvider`, `CrmImportSource`, `CrmImportTarget`, `CrmActionProvider`);
+the extensions reach the CRM only through the `CrmHost` / `CrmImportHost` / `CrmOutboundHost` facades of the same package (CRM_EXTENSION_API.md). Permissions the CRM lets
 them declare are in `ModuleDefinition.extensionPermissions` (`crm.leads.create`, `crm.leads.update`, `crm.fields.create`,
 `crm.messages.write`, `crm.items.write`, `crm.reservations.write`, `crm.leads.export`).
 
 | Id | File | What it covers | Uninstall options |
 | --- | --- | --- | --- |
-| `meta` | `extensions/meta/` (standalone package, not bundled) | WhatsApp, Messenger, Instagram (own app or server app); tables `ext_meta__settings`, `ext_meta__log`, `ext_meta__server_app`, `ext_meta__routes`, `ext_meta__tickets`; the CRM reaches it through `MetaProvider` and the `CrmHost.meta*` methods; the reply channels (`CrmMetaChannels.kt`) and the models (`CrmMetaModels.kt`) stay in the CRM | none: connections, tokens and the event log are always deleted; messages and conversations of leads are always kept |
-| `wordpress` | `extensions/wordpress/` (standalone package, not bundled) | BMS Connector plugin, property search; also the `leadspro` `CrmImportSource` (CT Leads Pro; settings and agents in `ext_wordpress__settings` / `ext_wordpress__agents`; the CRM reaches it through `WordPressProvider` and the `CrmHost.wordpress*` methods) | `linked_properties` (keep) |
+| `meta` | `extensions/meta/` (standalone package, not bundled) | WhatsApp, Messenger, Instagram (own app or server app); tables `ext_meta__settings`, `ext_meta__log`, `ext_meta__server_app`, `ext_meta__routes`, `ext_meta__tickets`; the extension implements `CrmIntegrationProvider`, `CrmScreenProvider` and `CrmChannelProvider` (the reply channels `whatsapp`, `messenger` and `instagram`); the CRM only keeps the labels of the channels of already stored messages (`CrmLegacyIds.storedChannelLabels`) | none: connections, tokens and the event log are always deleted; messages and conversations of leads are always kept |
+| `wordpress` | `extensions/wordpress/` (standalone package, not bundled) | BMS Connector plugin, property search; also the `leadspro` `CrmImportSource` (CT Leads Pro; settings and agents in `ext_wordpress__settings` / `ext_wordpress__agents`; the extension implements `CrmIntegrationProvider`, `CrmScreenProvider`, `CrmLeadProvider` and `CrmListingProvider`) | `linked_properties` (keep) |
 | `monday` | `extensions/monday/` (standalone package, not bundled) | Reading monday boards and importing them; it is a `CrmImportSource` (token in `ext_monday__settings`) | `created_fields` (ask: CRM fields created by the import), `import_history` (delete) |
 | `encuentra24` | `extensions/encuentra24/` (standalone package, not bundled) | Leads API import (settings in `ext_encuentra24__settings`) | `ads` (keep) |
 | `cloudbeds` | `extensions/cloudbeds/` (standalone package, not bundled) | Rooms, reservations, check-in, welcome email | `reservations` (keep), `rooms` (keep), `default_country` (ask) |
@@ -312,8 +314,8 @@ Without `BMS_MASTER_KEY` nothing is sealed and saving a secret is refused ("falt
 
 **Startup migration:** job `extensions-migration` (10 min, every company with the CRM) seals the plain-text secrets of the CRM tables
 (`crm_settings`, `crm_mail_settings`) with `SecretMigration.sealColumns` (idempotent) and sets `crm_settings.extensions_migrated_at`; without the master
-key it tries again later. Since every integration is a package with its own tables, it no longer registers integrations as extensions
-(`CrmExtensions.configuredIntegrations` is empty): install and enable them from **Empresa > Extensiones**. Secrets of the extensions are sealed by each extension when it saves them.
+key it tries again later. Since every integration is a package with its own tables, nothing is registered as an extension any more: install and enable them
+from **Empresa > Extensiones**. Secrets of the extensions are sealed by each extension when it saves them.
 
 ## Jobs
 
@@ -325,7 +327,7 @@ key it tries again later. Since every integration is a package with its own tabl
 | `followups` | 15 min | Follow-up due notices (in-app and email) to the assigned users, once the digest hour has passed in the company zone (0.24.0). |
 | `imap` | 5 min | Read the company mailbox. |
 | `encuentra24` | 5 min | Import Encuentra24 leads (only where the `encuentra24` extension is enabled). |
-| `extensions-migration` | 10 min | Registers configured integrations as enabled extensions and seals plain-text secrets (0.25.0, see above). |
+| `extensions-migration` | 10 min | Seals the plain-text secrets of the CRM tables once per company (0.25.0, see above). |
 | `automations` | 5 min | Date automations (0.24.0): runs each rule once per lead and value of its date once the hour arrives (within one day of catch-up) and sends the early warning of missing data. |
 | `automation-events` | 1 min | Runs the queued event automations (up to 50 per pass, `FOR UPDATE SKIP LOCKED`) and marks runs stuck in `running` for 15 min as failed ("Interrumpida"). |
 | `automations-purge` | 24 h | Deletes automation runs older than 90 days, except `date:` / `warn:` keys (kept a year). |
@@ -444,8 +446,9 @@ unavailable people (551), expired tokens (190) and missing permissions (10, 200,
 
 ## Encuentra24 (extension package `extensions/encuentra24`)
 
-The settings live in the extension table `ext_encuentra24__settings` (V004 of the CRM no longer creates `crm_encuentra24_settings`); the CRM keeps
-the screens, the MCP tools, the job shell and the listing-link detection, and reaches the code through `Encuentra24Provider` / `CrmHost`.
+The settings live in the extension table `ext_encuentra24__settings` (V004 of the CRM no longer creates `crm_encuentra24_settings`); the extension
+owns the card, the operations, the MCP tools (`update_encuentra24`, `encuentra24_sync`) and the job. The CRM only keeps the recognition of a listing link in a
+message (`CrmEncuentra24Ads`, internal to the CRM and outside `crm.api`; the extension keeps its own copy of the link recognition: the origin "Encuentra24 (<channel>)" of a new lead does not depend on the extension being installed).
 
 **Integraciones > Encuentra24**: API key and company slug. Job `encuentra24`
 every 5 minutes calls the Leads API (`/api.php/v1/crm/index`, `x-api-key`) from
@@ -553,7 +556,7 @@ recently archived first. V015 adds the partial indexes `crm_leads_exit_due_idx` 
 
 The settings now live in the Cloudbeds extension, in its own table `ext_cloudbeds__settings`
 (`extensions/cloudbeds/migrations/V001__settings.sql`); the CRM reads and writes them only through
-`CrmHost` and the `CloudbedsProvider` of the extension (without the extension they read as disabled).
+the `CrmReservationProvider` of the extension (without the extension they read as disabled: no listing and archive on check-out the old way).
 The CRM no longer creates a settings table for Cloudbeds (V006 only creates `crm_reservations`; V023 was removed),
 and the extension seals the API key itself when it saves. `crm_reservations` stays core.
 
@@ -1064,3 +1067,42 @@ Review fixes of the Core's in-app assistant (GLOBAL_AGENT.md, "Approval is bound
   `close_property_sale`, `create_reservation`; and `preview` added to the ones already marked: `run_automation`,
   `press_lead_button`, `import_from_url`, `meta_fill_names`, `wordpress_test`, `wordpress_sync_agents`, `cloudbeds_test`.
   Destructive `bulk_update_leads` and `apply_pipeline_template` have a preview too. No preview makes a request of any kind.
+
+## 0.34.0 (needs Core 0.15.0)
+
+Internal restructuring and isolation of extension failures (CRM_EXTENSION_API.md, C1). No screen, route, permission, tool name,
+JSON contract or database table changes, and the extensions are not touched.
+
+- A provider of an extension that does not link with this CRM (`NoSuchMethodError` or any other `LinkageError`, or an exception
+  while the CRM reads its sections or tools) is left out ALONE and logged once: the CRM keeps its own tools and the tools, sections
+  and panels of the other extensions. Before, one extension compiled against another CRM could take down every tool.
+- `CrmExtensions.readBody` and `CrmExtensions.publicBase` keep their signature (extensions use them) with one-line bodies over the
+  Core helpers `receiveBoundedBytesOr413` and `PublicOrigin.forRequest`: the base configured in `BMS_PUBLIC_BASE_URL` wins over request
+  headers and `X-Forwarded-Host` is no longer read. The private copy used for the webhook URLs of Integraciones is gone.
+- Internal classes that no extension uses moved to sub-packages (`screens`, `mcp`, `automation`, `actions`, `people`, `customers`,
+  `mail`) and the big files delegate to internal objects (`routes`, `leads`, `importing`, `screens`, `mcp`); every public member
+  stays where it was. Frozen for the extensions: `CrmExit`, `CrmTemplateMailer`, `CrmSecrets` and everything they use.
+- Characterization tests (`CrmContractSnapshotTest`) pin the JSON of the screens integrations, lead, rooms and properties, the
+  names of the MCP tools and the result of `get_integrations`.
+
+## 0.40.0 (needs Core 0.17.0): the integrations leave the CRM
+
+Coordinated release (CRM_EXTENSION_API.md, BOUNDARY_CLEANUP.md). No screen, route, permission, tool name, setting key, table or visible text of the
+CRM changes; the JSON of the screens and the MCP tool names are pinned by `CrmContractSnapshotTest`. What changes is who owns what:
+
+- **`crm.api` is the whole contract of the extensions** (`CrmApiBoundaryTest`: no extension imports anything else of the CRM; `CrmApiSurfaceTest` freezes its signatures in `api-surface.txt`). It holds the hooks, the `CrmHost`, `CrmImportHost` and `CrmOutboundHost` facades, the models and the
+  permission and route ids. Extensions are 2.0.0 and need CRM 0.40.0 (`minModuleVersion`); the 1.x ones are refused.
+- **Meta, WordPress, Encuentra24 and Cloudbeds** no longer have code, tables, MCP tools or screens in the CRM: each one is in its package and plugs into
+  the CRM through hooks. `monday`, `inmobiliaria` and `inmobiliaria_monday` use only `crm.api`.
+- **What stays here on purpose**, because stored data or a visible contract depends on it. The list is closed (`BoundaryExceptions`, checked by `PackageBoundaryTest`, which also fails on an entry that no longer matches):
+  - `CrmLegacyIds` (internal, outside `crm.api`): the screen aliases `rooms` / `properties`, the MCP tool names the extensions keep without prefix, the order of the cards,
+    of `get_integrations` and of the integration tools, the ids of the persisted automation actions (`cloudbeds_reserve`, `cloudbeds_checkin`), the source
+    of the rooms in `crm_lead_items` and the labels of the channels of stored messages.
+  - `CrmEncuentra24Ads` (internal, outside `crm.api`): the listing link recognition and the trusted domain of the spam filter.
+  - The visible texts of the automation, check-out, stay-date and spam screens and the MCP descriptions of the automation tools that say "Cloudbeds"
+    (changing a text is a visible change), the names of the historic migrations in `CrmServerModule.migrationPaths`, and the `inmobiliaria` pipeline
+    template id (a business type, not the extension).
+- **Cleaned in 0.40.0:** `CrmExtensionIds` and the fixed table of extension names are gone (the name comes from the manifest of the linked extension; without
+  it the id is shown); `CrmExtensions.configuredIntegrations` / `registerEnabled`, unused helpers of the integration tools and the comments and help of the MCP
+  tools that listed the extensions. `get_integrations` and `get_lead_items` describe themselves without naming them.
+- Files that were in the root package moved to sub-packages (`importing`, `leads`); the package no longer needs an entry in the layout allow-list.

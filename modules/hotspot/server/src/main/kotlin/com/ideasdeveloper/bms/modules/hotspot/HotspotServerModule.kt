@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerScreenContext
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerStepResult
 import com.ideasdeveloper.bms.server.i18n.localizedPayload
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessErrorResponse
@@ -90,19 +92,21 @@ object HotspotServerModule : ServerModule {
         "hotspot_portal_templates",
     )
 
+    // The columns of hotspot_settings that belong to the hotspot itself (a network controller's columns, "<id>_...", are not listed).
+    private val OwnSettingsColumns = HotspotOwnSettingsColumns
+
     /**
      * A duplicated company gets the same portal, times, networks and integrations between modules.
-     * Visitors, codes and accesses stay behind; the UniFi connection and the
-     * portal domain are cleared, so the copy never controls or answers for the original's WiFi.
+     * Visitors, codes and accesses stay behind. Of hotspot_settings only the hotspot's own columns are copied
+     * ([OwnSettingsColumns]): the columns of a network controller (its connection and API key) are never handed over, with or without
+     * its extension installed, and the portal domain is cleared, so the copy never controls or answers for the original's WiFi.
      */
     override val duplicatedSettings = listOf(
         SettingsTable(
             "hotspot_settings",
+            copyOnly = OwnSettingsColumns,
             reset = mapOf(
                 "domain" to null,
-                "unifi_console_id" to null,
-                "unifi_site_id" to null,
-                "unifi_api_key" to null,
                 // Columnas de SMTP en desuso desde 0.10.0 (el SMTP es el de la empresa): la copia nunca hereda lo que aun quede ahi.
                 // Quitarlas junto con la migracion SQL que las borre.
                 "smtp_mode" to "servidor",
@@ -122,20 +126,20 @@ object HotspotServerModule : ServerModule {
         id = HotspotModule.id,
         displayName = HotspotModule.displayName,
         description = "Portal cautivo WiFi con acceso por formulario, codigo de cliente validado por etapa CRM y codigo de usuario revocable.",
-        version = "0.15.2",
-        minCoreVersion = "0.14.0",
+        version = "0.17.0",
+        minCoreVersion = "0.17.0",
         supportsExtensions = true,
         permissions = listOf(
             ModulePermissionDefinition(HotspotScreens.View, "Usar el hotspot", "Permite abrir el modulo y ver el propio codigo de acceso WiFi."),
             ModulePermissionDefinition(HotspotScreens.SettingsView, "Ver configuracion del hotspot", "Permite consultar la configuracion del portal WiFi."),
-            ModulePermissionDefinition(HotspotScreens.SettingsManage, "Configurar hotspot", "Permite cambiar dominio, UniFi, correo, tiempos y apariencia del portal."),
+            ModulePermissionDefinition(HotspotScreens.SettingsManage, "Configurar hotspot", "Permite cambiar dominio, controlador de red, correo, tiempos y apariencia del portal."),
             ModulePermissionDefinition(HotspotScreens.ReportsView, "Ver reportes del hotspot", "Permite consultar el dashboard, visitantes y reportes del portal WiFi."),
             ModulePermissionDefinition(HotspotScreens.ReportsExport, "Exportar reportes del hotspot", "Permite descargar los registros en CSV."),
         ),
         ui = ModuleUiEntry(type = "native", entry = HotspotScreens.UiRoute, home = "dashboard"),
     )
 
-    // Los controladores de red (UniFi hoy) llegan como extensiones instaladas por empresa (EXTENSIONS.md).
+    // Los controladores de red llegan como extensiones instaladas por empresa (EXTENSIONS.md).
     override fun linkExtensions(extensions: List<ServerExtension>) {
         HotspotModuleExtensions.link(extensions)
     }
@@ -177,7 +181,7 @@ object HotspotServerModule : ServerModule {
             HotspotCrmPipeline.enforceAccess(context.tenant, settings, LocalDate.now(), now, HotspotActivity.crmCheckActor())
             HotspotCodeSessions.expire(context.tenant, settings, HotspotIntegrations.controller(context.tenant), now)
         },
-        // UniFi authorizes guests for every SSID of the site; a device that changes network must log in there.
+        // A controller may authorize guests for every SSID of the site; a device that changes network must log in there.
         ModuleJob(id = "network-guard", interval = Duration.ofMinutes(1)) { context ->
             val settings = HotspotSettingsRepository.load(context.tenant)
             HotspotNetworkGuard.run(context.tenant, context.companyCode, settings, HotspotIntegrations.controller(context.tenant))
@@ -264,12 +268,10 @@ object HotspotServerModule : ServerModule {
                 }
                 val values = runCatching { UiJson.parseToJsonElement(body).jsonObject }.getOrNull()
                     ?: return@post call.respond(HttpStatusCode.BadRequest, HotspotErrorResponse("INVALID_BODY", tr("Datos invalidos.")))
-                val unifiStep = call.request.queryParameters["unifi"]
-                if (screen == "settings" && unifiStep != null) {
-                    val id = call.request.queryParameters["id"]
-                    return@post call.respondScreen(access) { tenant -> unifiPicker(access, tenant, permissions, unifiStep, id, values) }
+                val query = call.request.queryParameters.entries().associate { it.key to it.value.firstOrNull().orEmpty() }
+                call.respondScreen(access) { tenant ->
+                    if (screen == "settings") settingsPost(access, tenant, permissions, query, values) else save(access, tenant, permissions, screen, values)
                 }
-                call.respondScreen(access) { tenant -> save(access, tenant, permissions, screen, values) }
             }
         }
 
@@ -397,11 +399,25 @@ object HotspotServerModule : ServerModule {
         }
     }
 
-    private fun save(access: ModuleAccessService, tenant: Connection, permissions: ModulePermissions, screen: String, posted: JsonObject): UiScreen {
+    /**
+     * The POST of the settings screen: a setup step of a network controller (?<controller id>=<step>, for example its console picker)
+     * or the save of a form. Without the controller's extension its parameter is not recognized and the form is saved as usual.
+     */
+    fun settingsPost(access: ModuleAccessService, tenant: Connection, permissions: ModulePermissions, query: Map<String, String>, values: JsonObject): UiScreen {
+        val step = controllerStepFor(query)
+        return if (step != null) controllerStep(access, tenant, permissions, step.first, step.second, query["id"], values)
+        else save(access, tenant, permissions, "settings", values)
+    }
+
+    /** The installed controller whose id is a parameter of the request, with the step it asks for; null when none (so the form is saved). */
+    fun controllerStepFor(query: Map<String, String>): Pair<LinkedController, String>? =
+        HotspotModuleExtensions.controllers().firstNotNullOfOrNull { controller -> query[controller.id]?.let { controller to it } }
+
+    // Only the active controller's own settings are applied (merge ignores the keys of any other controller).
+    fun save(access: ModuleAccessService, tenant: Connection, permissions: ModulePermissions, screen: String, posted: JsonObject): UiScreen {
         val current = HotspotSettingsRepository.load(tenant)
-        // The UniFi settings are only editable while UniFi is the enabled network controller.
-        val unifiKeys = HotspotScreens.unifiFields().map { it.key }.toSet()
-        var values = if (HotspotIntegrations.controller(tenant)?.id == HotspotIntegrations.NetworkUnifi) posted else JsonObject(posted.filterKeys { it !in unifiKeys })
+        val active = HotspotIntegrations.controller(tenant)?.id
+        var values = posted
         if ("crmStage" in values) {
             val name = values["crmStage"]?.jsonPrimitive?.contentOrNull.orEmpty()
             if (name.isNotBlank() && !HotspotCrmPipeline.isInstalled(tenant)) {
@@ -423,11 +439,11 @@ object HotspotServerModule : ServerModule {
         fun failed(message: String): UiScreen {
             // Keep what the user typed so the error can be corrected without retyping.
             val (status, _) = domainState(access, permissions.companyCode, current.domain)
-            val shown = HotspotSettingsRepository.toFormValues(current, status, HotspotMail.smtp(tenant, access.serverMail, access.secrets) != null) + submitted
+            val shown = HotspotSettingsRepository.toFormValues(current, status, HotspotMail.smtp(tenant, access.serverMail, access.secrets) != null, activeController = active) + submitted
             return render(access, tenant, permissions, screen, emptyMap(), UiNotice(message, UiTone.Danger), shown)
         }
         val updated = try {
-            HotspotSettingsRepository.merge(current, values)
+            HotspotSettingsRepository.merge(current, values, active)
         } catch (failure: HotspotValidationException) {
             return failed(failure.message.orEmpty())
         }
@@ -447,70 +463,33 @@ object HotspotServerModule : ServerModule {
     }
 
     /**
-     * Picks the UniFi console and site by name: "consoles" saves a typed API key and lists its
-     * consoles, "console" saves one and lists its sites (a single site is chosen right away) and
-     * "site" saves the site. Other typed values stay in the form without being saved.
+     * One setup step of the network controller [controller] (its extension does the work: see NetworkControllerProvider.setupStep) and
+     * the settings screen again with its notice and panel. A controller that is installed but not the enabled one gets a warning.
      */
-    private fun unifiPicker(
+    private fun controllerStep(
         access: ModuleAccessService,
         tenant: Connection,
         permissions: ModulePermissions,
+        controller: LinkedController,
         step: String,
         id: String?,
         values: JsonObject,
     ): UiScreen {
-        var settings = HotspotSettingsRepository.load(tenant)
-        if (HotspotIntegrations.controller(tenant)?.id != HotspotIntegrations.NetworkUnifi) {
-            return render(access, tenant, permissions, "settings", emptyMap(), UiNotice(tr("Activa la integracion UniFi en Integraciones."), UiTone.Warning))
+        if (HotspotIntegrations.controller(tenant)?.id != controller.id) {
+            return render(access, tenant, permissions, "settings", emptyMap(), UiNotice(tr("Activa la integracion {0} en Integraciones.", controller.name), UiTone.Warning))
         }
-        val provider = HotspotModuleExtensions.providerFor(HotspotIntegrations.NetworkUnifi)
-            ?: return render(access, tenant, permissions, "settings", emptyMap(), UiNotice(tr("Instala la extension UniFi para configurar la conexion."), UiTone.Warning))
-        val submitted = values.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() } - "unifiApiKey"
-        fun screen(notice: UiNotice, picker: UiNode? = null): UiScreen {
-            val (status, active) = domainState(access, permissions.companyCode, settings.domain)
-            val sending = HotspotMail.smtp(tenant, access.serverMail, access.secrets) != null
-            val saved = HotspotSettingsRepository.toFormValues(settings, status, sending)
-            // The ids just chosen win over what the form had; the API key always shows the saved mask.
-            val shown = saved + submitted + mapOf("unifiConsoleId" to saved.getValue("unifiConsoleId"), "unifiSiteId" to saved.getValue("unifiSiteId"))
-            return HotspotScreens.build("settings", tenant, permissions, emptyMap(), status, active, sending, notice, shown, listOfNotNull(picker))
-        }
-        fun store(vararg changes: Pair<String, String>) {
-            val updated = HotspotSettingsRepository.merge(settings, JsonObject(changes.associate { it.first to JsonPrimitive(it.second) }))
-            HotspotActivity.saveSettings(tenant, permissions.activityActor, settings, updated)
-            settings = updated
-        }
-        return try {
-            when (step) {
-                "consoles" -> {
-                    values["unifiApiKey"]?.jsonPrimitive?.contentOrNull?.let { store("unifiApiKey" to it) }
-                    settings.unifiApiKey ?: return screen(UiNotice(tr("Escribe la API key de UniFi y vuelve a buscar."), UiTone.Warning))
-                    val consoles = provider.consoles(settings)
-                    screen(UiNotice(tr("{0} consola(s) encontradas. Elige la del hotspot.", consoles.size), UiTone.Success), HotspotScreens.consolePicker(consoles, settings.unifiConsoleId))
-                }
-                "console" -> {
-                    val consoleId = id?.takeIf { it.isNotBlank() } ?: return screen(UiNotice(tr("Elige una consola de la lista."), UiTone.Warning))
-                    if (consoleId != settings.unifiConsoleId) store("unifiConsoleId" to consoleId, "unifiSiteId" to "") else store("unifiConsoleId" to consoleId)
-                    settings.unifiApiKey ?: return screen(UiNotice(tr("Escribe la API key de UniFi y vuelve a buscar."), UiTone.Warning))
-                    val sites = provider.sites(settings, consoleId)
-                    if (sites.size == 1) {
-                        store("unifiSiteId" to sites.single().id)
-                        screen(UiNotice(tr("Consola guardada y sitio \"{0}\" seleccionado.", sites.single().name), UiTone.Success))
-                    } else {
-                        screen(UiNotice(tr("Consola guardada. Ahora elige el sitio."), UiTone.Success), HotspotScreens.sitePicker(sites, settings.unifiSiteId))
-                    }
-                }
-                "site" -> {
-                    val siteId = id?.takeIf { it.isNotBlank() } ?: return screen(UiNotice(tr("Elige un sitio de la lista."), UiTone.Warning))
-                    store("unifiSiteId" to siteId)
-                    screen(UiNotice(tr("Sitio guardado. UniFi quedo configurado."), UiTone.Success))
-                }
-                else -> screen(UiNotice(tr("Paso de UniFi desconocido."), UiTone.Danger))
-            }
-        } catch (failure: HotspotValidationException) {
-            screen(UiNotice(failure.message.orEmpty(), UiTone.Danger))
-        } catch (failure: NetworkControllerException) {
-            screen(UiNotice(failure.message.orEmpty(), UiTone.Danger))
-        }
+        val posted = values.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }
+        val context = ControllerScreenContext(tenant, permissions.has(HotspotScreens.SettingsManage), posted, HotspotModuleExtensions.hostFor(controller.id))
+        val result = controller.setupStep(context, permissions.activityActor, step, id, posted)
+            ?: ControllerStepResult(tr("Paso de configuracion desconocido."), UiTone.Danger)
+        val settings = HotspotSettingsRepository.load(tenant)
+        val (status, active) = domainState(access, permissions.companyCode, settings.domain)
+        val sending = HotspotMail.smtp(tenant, access.serverMail, access.secrets) != null
+        val saved = HotspotSettingsRepository.toFormValues(settings, status, sending, activeController = controller.id)
+        // The values just chosen win over what the form had; the controller's secrets always show the saved mask.
+        val own = controller.fields.map { it.key }.toSet()
+        val shown = saved + posted.filterKeys { it !in own } + saved.filterKeys { it in own }
+        return HotspotScreens.build("settings", tenant, permissions, emptyMap(), status, active, sending, UiNotice(result.notice, result.tone), shown, listOfNotNull(result.panel))
     }
 
     /**

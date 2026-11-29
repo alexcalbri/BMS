@@ -460,7 +460,12 @@ are taken without it. The real update repeats the login (with the new password) 
 starts; if it fails, only that role's password and its `CONNECT` grants changed, and `server.env` is restored.
 Limits: `ALTER ... OWNER` takes `ACCESS EXCLUSIVE` locks on the tables that would change owner, held until the rollback
 (well under a second for the catalog work, and only on objects of an old layout; a company already moved takes none);
-passwords, `pg_hba`/real TCP login, the new release's own startup and anything outside PostgreSQL are not rehearsed;
+passwords, `pg_hba`/real TCP login, the new release's own startup and anything outside PostgreSQL (the smoke check
+included) are not rehearsed. What it does compile: the Core of the commit in a temporary tree (`/opt/bms/rehearse-tree`)
+and every installed package with `PackageRebuildCli`, whose `result.json` goes through the same checks as step 1b. That
+takes 15 to 40 minutes, creates the temporary swap if the host needs it (the one write it makes besides the mirror, removed
+on exit) and is never a PASS when it could not run: a swap that does not come up, a missing tool or a stand-in used in tests
+(`BMS_REHEARSE_PACKAGES_CLI`, only by `--rehearse`, reported as a WARN) are a FAIL or a WARN, never a clean result;
 a statement that cannot run in a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`) would also fail the real run (every
 migration already runs inside `BEGIN`/`COMMIT`); somebody else changing permissions while it runs shows up as a
 difference (the output says so). The only thing it writes outside PostgreSQL is the root mirror of the repository.
@@ -542,7 +547,7 @@ Document verified variables in a table here as they are implemented:
 | `MODULE_PACKAGES_ROOT` | No | Server-side directory where downloaded module packages are stored; defaults to `build/server-modules`. |
 | `VERSION_CATALOG_URL` | No | URL of the remote JSON version catalog used by `/version`. Official URL: `https://raw.githubusercontent.com/alexcalbri/BMS/master/version.json`. |
 | `DB_PROVISIONING_USER`, `DB_PROVISIONING_PASSWORD` | Yes (installer and `update.sh` write them) | Login used only to create, migrate, duplicate and delete companies, on short-lived connections that `SET ROLE` to the server owner's role (section 5, Roles de PostgreSQL). Must differ from `DB_USER`; the password is at least 16 printable ASCII characters without `:` or `\`. Without it (development, tests) provisioning connects as `DB_USER`. |
-| `MAX_REQUEST_BODY_BYTES` | No | Core's default limit of a request body, behind Nginx's 2 MB; `4194304` (4 MB). Upload routes keep their own limits (module files: quota and per-module maximum; backup import 512 MB; extension ZIP 50 MB) and `POST /modules/crm/ui/import` allows 25 MB (`RequestBodyLimits.kt`); `scripts/ubuntu/nginx-site.sh` gives each of them at least as much. |
+| `MAX_REQUEST_BODY_BYTES` | No | Core's default limit of a request body, behind Nginx's 2 MB; `4194304` (4 MB). Upload routes keep their own limits (module files: quota and per-module maximum; backup import 512 MB; extension ZIP 50 MB) and `POST /modules/<module>/ui/import` allows 25 MB (`RequestBodyLimits.kt`); `scripts/ubuntu/nginx-site.sh` gives each of them at least as much. |
 | `COMPANY_FILES_MIN_FREE_BYTES` | No | Free-disk floor of `COMPANY_FILES_ROOT`: uploads are refused (507 `STORAGE_DISK_FULL`) under it; `2147483648` (2 GiB). STORAGE_QUOTA.md. |
 | `COMPANY_FILES_MAX_CONCURRENT_UPLOADS` | No | Uploads in progress at the same time per company (429 `STORAGE_BUSY` above it); `4`. The storage quota per company is set by the server owner in the app (default 100 GiB). |
 | `BMS_PUBLIC_BASE_URL` | No (installer and `update.sh` write it) | Public origin (`https://bms.example.com`, no path) used for links in emails (cancel link of the delayed two-step recovery, TWO_FACTOR.md §7) and for the OAuth metadata of Agentes. Written from the domain of the BMS Nginx site when absent; without it the request's validated `Host` is used. Change it if the public name changes. |
@@ -841,8 +846,8 @@ apply the new site.
 - **Request bodies:** 2 MB everywhere (`client_max_body_size 2m`), so nobody can fill memory or disk before signing in.
   Larger only on the authenticated upload routes found in the code: `POST /modules/<module>/ui/files` (module
   attachments of CRM, Compras, Tareas, Propietarios, Mantenimiento and any module with that route) without an Nginx
-  limit and with `proxy_request_buffering off` (streamed to the module, no temporary copy); `POST /modules/crm/ui/import`
-  25 MB (CRM import of pasted CSV text; the Core allows the same on that path); `POST /companies/me/backups/import`
+  limit and with `proxy_request_buffering off` (streamed to the module, no temporary copy); `POST /modules/<module>/ui/import`
+  25 MB (import of pasted CSV text of any module; the Core allows the same on that path); `POST /companies/me/backups/import`
   520 MB, streamed (512 MB ZIP in the Core); `POST /server/extensions/upload` 60 MB, streamed (50 MB ZIP). Each is at
   least the Core's limit for that route (a test compares `nginx-site.sh` with `RequestBodyLimits.kt`). Module domains of `bms-domains-sync` (hotspot portals) take 2 MB.
 - **Limits per client address** (`/etc/nginx/conf.d/bms-limits.conf`): 50 requests/s (burst 400), `/auth/` also 10/s
@@ -1047,7 +1052,8 @@ set and versions.
    failed.
 
 `BMS_BUILD_USER=bms` in `server.env` goes back to building as the service user, only as a way out if the separate
-build user ever fails on a server. `/opt/bms/build-home` starts empty (nothing is taken from the service user's home,
+build user ever fails on a server; with installed packages to recompile it is refused (the running service would own what root checks and
+copies). `/opt/bms/build-home` starts empty (nothing is taken from the service user's home,
 where a planted Gradle or npm setting, init script, cache entry or JDK would run in every build; the build-only caches
 there are deleted), so the first update downloads Gradle and the dependencies again. `BMS_UPDATE_SKIP_DB_DUMP=true` in the environment of a manual run skips the
 pre-update dump (only when the disk cannot hold it and a daily backup is recent). `--harden-host` runs
@@ -1093,9 +1099,21 @@ a test company from the app works (then delete it); `sudo -u postgres psql -c "\
 (`bms_app`) with no `Member of` and `bms_provisioner` with `No inheritance`.
 
 The updater runs Gradle with one worker, disables configuration cache for the deployment build and sets Kotlin
-compiler execution through `-Pkotlin.compiler.execution.strategy=in-process`. If the host has less than 2 GiB
-available memory and less than 1 GiB swap, it creates a temporary 4 GiB swap file at `/var/lib/bms/update.swap` for
-the build and removes it afterward.
+compiler execution through `-Pkotlin.compiler.execution.strategy=in-process`. The swap follows the owner's rule,
+**swap = 2 x RAM**: when the host has less, `update.sh` creates a temporary swap file of the missing size at
+`/var/lib/bms/update.swap` and removes it when the script ends. It first checks the free space (the missing swap plus 2 GiB of
+margin, added to the database copy by step 0 and by `preflight.sh`), then checks every step of the creation and that the
+file shows in `/proc/swaps`; without room, or if it cannot be activated, the update stops in step 0 with nothing changed.
+
+**Installed packages.** Before the service is stopped (step 1b), every installed module and extension is recompiled
+against the new Core with `PackageRebuildCli` (one after another, as the build user, `BMS_PACKAGE_CLI_TIMEOUT` seconds at most,
+5400 by default) and its `result.json` is checked as root; a package that does not compile, or a Core without that tool,
+stops the update with the service still running. The jars and their `server_modules` / `server_extensions` rows are
+installed after the new binaries are in place, in one transaction, and come back (folders and rows) if the update is rolled
+back; the rollback lists by name any package that could not be left consistent. `--packages-from-release` compiles them from
+the release tree (their new versions); update.sh turns it on by itself (and says so, before anything is stopped) when the installed Core is older
+than the CoreApiSince of the commit, because the pinned code of the packages does not compile against it, and `bms-core-update` (the app) refuses such an update. After the start, a smoke check compares `package-health.json` with the previous
+deployment's and writes `/var/lib/bms/last-update-smoke.txt`: it only informs, and never rolls anything back.
 
 ### Webapp compilada por el CI (opcional)
 

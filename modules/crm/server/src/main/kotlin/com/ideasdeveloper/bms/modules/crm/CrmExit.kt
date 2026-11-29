@@ -9,17 +9,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
-
-/**
- * Archive after check-out, per company. [timeZone] is an IANA zone; empty uses the server's, like
- * the daily digest (the project has no time zone per company).
- */
-data class CrmExitAutomation(
-    val enabled: Boolean = false,
-    val hour: Int = CrmExit.DefaultHour,
-    val timeZone: String = "",
-    val stageIds: Set<UUID> = emptySet(),
-)
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmExitAutomation
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 /** What the automation does to one lead: the rules are pure so they can be tested without a database. */
 object CrmExit {
@@ -48,9 +44,9 @@ object CrmExit {
         checkOut != null && (checkOut.isBefore(gate.today) || checkOut == gate.today && gate.hourPassed)
 
     /**
-     * Without Cloudbeds: whether a lead is archived at [now]. It must be open, in one of the chosen stages,
+     * Without the reservations extension: whether a lead is archived at [now]. It must be open, in one of the chosen stages,
      * and its end date (the check-out) must be before today, or today with the configured hour already
-     * passed, in the company's zone. With Cloudbeds active the hour never archives: see [archivesOnCheckout].
+     * passed, in the company's zone. With the reservations extension active the hour never archives: see [archivesOnCheckout].
      */
     fun dueByHour(
         config: CrmExitAutomation,
@@ -67,7 +63,7 @@ object CrmExit {
     }
 
     /**
-     * With Cloudbeds: whether a checked-out reservation archives its lead. The existing option decides;
+     * With the reservations extension: whether a checked-out reservation archives its lead. The existing option decides;
      * with the automation on only leads in the chosen stages are archived.
      */
     fun archivesOnCheckout(config: CrmExitAutomation, archiveOnCheckout: Boolean, stageId: UUID, archived: Boolean, restored: Boolean = false): Boolean =
@@ -80,8 +76,8 @@ object CrmExit {
     private const val OpenReservations = "('not_confirmed', 'confirmed', 'checked_in')"
 
     /**
-     * SQL over crm_leads "l" for "this lead is due": by date without Cloudbeds (3 parameters: today, today,
-     * hour passed), by a checked-out reservation with Cloudbeds and its archive option on (none), never otherwise.
+     * SQL over crm_leads "l" for "this lead is due": by date without the reservations extension (3 parameters: today, today,
+     * hour passed), by a checked-out reservation with the reservations extension and its archive option on (none), never otherwise.
      */
     private fun dueSql(cloudbedsActive: Boolean, archiveOnCheckout: Boolean): String? = when {
         !cloudbedsActive -> "l.target_end IS NOT NULL AND (l.target_end < ? OR (l.target_end = ? AND ?))"
@@ -163,14 +159,14 @@ object CrmExit {
     /** Open leads per stage that the automation would archive now (to warn before activating it). */
     fun dueByStage(tenant: Connection, config: CrmExitAutomation, stageIds: Collection<UUID>, now: Instant): Map<UUID, Int> {
         if (stageIds.isEmpty()) return emptyMap()
-        val cloudbeds = CrmHost.cloudbedsSettings(tenant)
-        val condition = dueSql(cloudbeds.ready, cloudbeds.archiveOnCheckout) ?: return emptyMap()
+        val reservations = CrmModuleExtensions.reservationSettings(tenant)
+        val condition = dueSql(reservations.ready, reservations.archiveOnCheckout) ?: return emptyMap()
         val gate = gate(config, now)
         return tenant.prepareStatement(
             "SELECT l.stage_id, count(*) FROM crm_leads l WHERE l.archived_at IS NULL AND l.restored_at IS NULL AND l.stage_id = ANY(?) AND $condition GROUP BY l.stage_id"
         ).use { query ->
             query.setArray(1, tenant.createArrayOf("uuid", stageIds.toTypedArray()))
-            query.bindDue(2, cloudbeds.ready, gate)
+            query.bindDue(2, reservations.ready, gate)
             query.executeQuery().use { rows -> buildMap { while (rows.next()) put(rows.getObject(1, UUID::class.java), rows.getInt(2)) } }
         }
     }
@@ -185,16 +181,16 @@ object CrmExit {
     /**
      * Job: archives the open leads of the chosen stages that are due, in one atomic UPDATE that repeats the
      * conditions (a lead moved or archived meanwhile is not touched) and leaves the activity of each archived
-     * lead in the same transaction. Without Cloudbeds the due ones are those whose check-out arrived (see
-     * [checkOutDue]); with Cloudbeds (and its archive option on) those whose reservation is checked out, which
+     * lead in the same transaction. Without the reservations extension the due ones are those whose check-out arrived (see
+     * [checkOutDue]); with the reservations extension (and its archive option on) those whose reservation is checked out, which
      * also covers leads that reached a chosen stage after the check-out. Archived leads are never selected
      * again. The configuration is read on every run. Returns the number of leads archived.
      */
     fun archiveDue(tenant: Connection, now: Instant): Int {
         val config = load(tenant)
         if (!config.enabled || config.stageIds.isEmpty()) return 0
-        val cloudbeds = CrmHost.cloudbedsSettings(tenant)
-        val condition = dueSql(cloudbeds.ready, cloudbeds.archiveOnCheckout) ?: return 0
+        val reservations = CrmModuleExtensions.reservationSettings(tenant)
+        val condition = dueSql(reservations.ready, reservations.archiveOnCheckout) ?: return 0
         val gate = gate(config, now)
         return CrmRepository.transaction(tenant) {
             val ids = tenant.prepareStatement(
@@ -205,7 +201,7 @@ object CrmExit {
                 """.trimIndent()
             ).use { update ->
                 update.setArray(1, tenant.createArrayOf("uuid", config.stageIds.sortedBy { it.toString() }.toTypedArray()))
-                update.bindDue(2, cloudbeds.ready, gate)
+                update.bindDue(2, reservations.ready, gate)
                 update.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getObject(1, UUID::class.java)) } }
             }
             ids.forEach {

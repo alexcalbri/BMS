@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.crm
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 
 /**
  * People assigned to a lead (table crm_lead_owners, V017). They are all equal: there is no main person.

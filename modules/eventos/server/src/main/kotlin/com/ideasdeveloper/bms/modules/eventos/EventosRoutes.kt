@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.eventos
 
+import com.ideasdeveloper.bms.server.http.receiveBoundedBytes
 import com.ideasdeveloper.bms.server.i18n.localizedFor
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -16,7 +17,6 @@ import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveStream
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -26,9 +26,11 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
 
 /**
  * Native screens of the module: GET /{screen} and POST /{screen}?op=... under /modules/eventos/ui. The literal route
@@ -68,11 +70,9 @@ object EventosRoutes {
             val params = call.request.queryParameters.entries().associate { it.key to it.value.firstOrNull().orEmpty() }
             // The minimum permission is checked before the connection opens; the service applies the fine rules after.
             if (!permissions.has(EventosActions.requiredPermission(screen, params["op"]))) return@post call.forbidden()
-            // Hard 1 MB cap: the body is read up to the cap + 1 byte, so a chunked body without Content-Length cannot get past it.
-            val bytes = withContext(Dispatchers.IO) { call.receiveStream().use { it.readNBytes(MaxBodyBytes + 1) } }
-            if (bytes.size > MaxBodyBytes) {
-                return@post call.respond(HttpStatusCode.PayloadTooLarge, EventosErrorResponse("payload_too_large", tr(EventosActions.InvalidForm)))
-            }
+            // Hard 1 MB cap (server.http): the body is read up to the cap + 1 byte, so a chunked body without Content-Length cannot get past it.
+            val bytes = call.receiveBoundedBytes(MaxBodyBytes)
+                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, EventosErrorResponse("payload_too_large", tr(EventosActions.InvalidForm)))
             val values = try {
                 EventosActions.formValues(String(bytes, Charsets.UTF_8))
             } catch (failure: EventosValidationException) {
@@ -215,7 +215,7 @@ object EventosRoutes {
             body = body,
         )
         if (sources.isEmpty()) {
-            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Eventos (por ejemplo Monday) y vuelve aquí."))))
+            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Eventos y vuelve aquí."))))
         }
         val chosen = sources.firstOrNull { it.sourceId == params["source"] } ?: sources.singleOrNull()
         val picker = if (sources.size > 1) {
@@ -225,7 +225,7 @@ object EventosRoutes {
         }
         if (chosen == null) return screen(picker + UiText(tr("Elige desde dónde quieres importar."), UiTextStyle.Caption))
         val body = try {
-            localizedFor(chosen, chosen.screen(importContext(tenant, access, permissions), params))
+            localizedFor(chosen, EventosImportSources.guarded(chosen, "screen", emptyList()) { chosen.screen(importContext(tenant, access, permissions), params) })
         } catch (failure: EventosValidationException) {
             errorBody(failure.message.orEmpty())
         } catch (failure: CancellationException) {
@@ -241,7 +241,9 @@ object EventosRoutes {
         val source = EventosImportSources.enabled(tenant, permissions.companyCode).firstOrNull { it.sourceId == params["source"] }
             ?: return importScreen(tenant, access, permissions, emptyMap(), UiNotice(tr("Esa fuente de importación no está disponible."), UiTone.Danger))
         val reply = try {
-            source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            EventosImportSources.guarded(source, "action", EventosImportReply(tr("No se pudo completar la operación."), error = true)) {
+                source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            }
         } catch (failure: EventosValidationException) {
             EventosImportReply(failure.message.orEmpty(), error = true)
         } catch (failure: CancellationException) {

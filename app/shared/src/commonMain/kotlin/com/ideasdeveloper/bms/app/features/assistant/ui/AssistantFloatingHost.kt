@@ -72,11 +72,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.platform.PlatformBackHandler
+import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.PersistentPreferences
 import com.ideasdeveloper.bms.app.features.assistant.data.assistantCompanyCode
 import com.ideasdeveloper.bms.app.features.assistant.data.assistantInServerWorkspace
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
+import com.ideasdeveloper.bms.app.features.auth.data.isServerOwner
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -173,6 +175,15 @@ private fun AssistantFloatingContent(
             settingsOpen = true
         }
     }
+    // Solo el dueno del servidor crea la empresa del servidor (el endpoint que usa la pantalla del personal del servidor).
+    val onCreateWorkspace: (() -> Unit)? = if (session.isServerOwner) {
+        val create: () -> Unit = {
+            controller.createServerWorkspace { code -> SessionStore.update { current -> current.copy(workspaceCompanyCode = code) } }
+        }
+        create
+    } else {
+        null
+    }
     // Ya se puede usar: el dialogo de ajustes cumplio su funcion.
     LaunchedEffect(controller.status?.available) { if (controller.status?.available == true) settingsOpen = false }
 
@@ -238,6 +249,7 @@ private fun AssistantFloatingContent(
                             twoPane = false,
                             onActivate = onActivate,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
+                            onCreateWorkspace = onCreateWorkspace,
                         )
                     }
                 }

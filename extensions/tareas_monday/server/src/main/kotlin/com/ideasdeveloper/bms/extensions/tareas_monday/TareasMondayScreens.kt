@@ -1,11 +1,10 @@
 package com.ideasdeveloper.bms.extensions.tareas_monday
 
-import com.ideasdeveloper.bms.modules.tareas.Board
-import com.ideasdeveloper.bms.modules.tareas.TareasImportContext
-import com.ideasdeveloper.bms.modules.tareas.TareasImportReply
-import com.ideasdeveloper.bms.modules.tareas.TareasModule
-import com.ideasdeveloper.bms.modules.tareas.TareasRepository
-import com.ideasdeveloper.bms.modules.tareas.TareasService
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -55,15 +54,14 @@ object TareasMondayFlow {
     fun columnIdOf(option: String): String? =
         option.takeIf { it.contains(OptionSeparator) }?.substringAfterLast(OptionSeparator)?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun boardOption(board: Board): String = "${board.name}$OptionSeparator${board.id}"
+    fun boardOption(board: TareasImportBoard): String = "${board.name}$OptionSeparator${board.id}"
 
     /** Id del tablero de Tareas elegido como destino; null con "Nuevo tablero" o un valor que no es un id. */
     fun targetOf(option: String?): UUID? =
         option?.substringAfterLast(OptionSeparator, "")?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
     /** Tableros de Tareas que quien importa ve (los mismos que ve en la app). */
-    fun visibleBoards(tenant: Connection, permissions: ModulePermissions): List<Board> =
-        TareasRepository.listBoards(tenant, TareasService.scope(tenant, permissions)).filter { !it.archived }
+    fun visibleBoards(tenant: Connection, permissions: ModulePermissions): List<TareasImportBoard> = TareasImportHost.visibleBoards(tenant, permissions)
 
     /** Quien queda como autor de lo importado: el usuario; un dueno del servidor no es usuario de la empresa. */
     fun actorOf(permissions: ModulePermissions): UUID? = permissions.userId?.takeUnless { permissions.serverOwner }
@@ -75,11 +73,7 @@ object TareasMondayFlow {
      * Opciones de destino de quien importa: tablero nuevo solo si administra tableros; uno existente solo si puede
      * editar tareas y lo ve (los mismos permisos que tendria al crear las tareas a mano).
      */
-    fun destinations(tenant: Connection, permissions: ModulePermissions): Pair<Boolean, List<Board>> {
-        val scope = TareasService.scope(tenant, permissions)
-        val boards = if (scope.canManage) TareasRepository.listBoards(tenant, scope).filter { !it.archived && scope.seesBoard(it) } else emptyList()
-        return scope.admin to boards
-    }
+    fun destinations(tenant: Connection, permissions: ModulePermissions): Pair<Boolean, List<TareasImportBoard>> = TareasImportHost.destinations(tenant, permissions)
 
     /** Revisa el destino elegido contra los permisos vivos; lanza con un mensaje claro si falta alguno. */
     fun requireDestination(tenant: Connection, permissions: ModulePermissions, targetBoardId: UUID?) {
@@ -95,7 +89,7 @@ object TareasMondayFlow {
     fun requireJobControl(tenant: Connection, permissions: ModulePermissions, job: MondayJob) {
         val actor = actorOf(permissions)
         if (actor != null && job.createdBy == actor) return
-        if (TareasService.scope(tenant, permissions).admin) return
+        if (TareasImportHost.canAdministerBoards(tenant, permissions)) return
         throw TareasMondayException(tr("Solo quien inicio la importacion o un administrador de tableros puede aplicarla o cancelarla."))
     }
 

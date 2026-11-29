@@ -1,12 +1,10 @@
 package com.ideasdeveloper.bms.extensions.tareas_monday
 
-import com.ideasdeveloper.bms.modules.tareas.ImportOutcome
-import com.ideasdeveloper.bms.modules.tareas.TareasImportApply
-import com.ideasdeveloper.bms.modules.tareas.TareasLog
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost
+import com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.tareas.TareasImportJobContext
-import com.ideasdeveloper.bms.modules.tareas.TareasRepository
-import com.ideasdeveloper.bms.modules.tareas.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.time.Duration
@@ -94,11 +92,11 @@ object TareasMondayRunner {
     private fun fail(tenant: Connection, id: UUID, message: String) {
         runCatching {
             if (!tenant.autoCommit) tenant.rollback()
-            TareasRepository.transaction(tenant) {
+            TareasImportHost.transaction(tenant) {
                 val job = TareasMondayJobs.find(tenant, id)
                 if (TareasMondayJobs.changeStatus(tenant, id, MondayJobStatus.Failed, message, from = listOf(MondayJobStatus.Reading, MondayJobStatus.Applying)) && job != null) {
-                    TareasImportApply.recordImport(
-                        tenant, TareasLog.importer(tenant, job.createdBy, job.startedActor), "monday", job.boardName, job.id, job.created, job.updated, job.skipped, job.failed,
+                    TareasImportHost.recordImport(
+                        tenant, TareasImportHost.importer(tenant, job.createdBy, job.startedActor), "monday", job.boardName, job.id, job.created, job.updated, job.skipped, job.failed,
                         job.filesDone, job.filesFailed, ok = false,
                     )
                 }
@@ -199,13 +197,13 @@ object TareasMondayRunner {
 
     /** Calcula el resumen de la vista previa una sola vez, por lotes, y pasa el trabajo a revision. */
     private fun finishReading(tenant: Connection, job: MondayJob) {
-        val users = TareasRepository.users(tenant)
+        val users = TareasImportHost.users(tenant)
         val parts = mutableListOf<MondaySummaryDto>()
         var after = 0
         while (true) {
             val last = TareasMondayJobs.lastRowOfBatch(tenant, job.id, after, SummaryBatch) ?: break
             val tasks = TareasMondayJobs.taskBatch(tenant, job.id, after, SummaryBatch).map { it.second }
-            parts += MondaySummaryDto.of(TareasImportApply.summary(tasks, users, 0))
+            parts += MondaySummaryDto.of(TareasImportHost.summary(tasks, users, 0))
             after = last
         }
         if (parts.isEmpty()) throw TareasMondayException(tr("El tablero no tiene elementos."))
@@ -217,11 +215,11 @@ object TareasMondayRunner {
 
     private fun applyBatch(context: TareasImportJobContext, job: MondayJob, deadline: Long): Int {
         val tenant = context.tenant
-        val users = TareasRepository.users(tenant)
+        val users = TareasImportHost.users(tenant)
         // Idempotente: el tablero se busca por su clave (o es el elegido), asi cada corrida llega al mismo.
         // What this import writes is attributed to it and to the person who started it ("Importacion (Ana Ruiz)").
-        val importer = TareasLog.importer(tenant, job.createdBy, job.startedActor)
-        val boardId = TareasImportApply.ensureBoard(
+        val importer = TareasImportHost.importer(tenant, job.createdBy, job.startedActor)
+        val boardId = TareasImportHost.ensureBoard(
             tenant, BoardKeyPrefix + job.boardId, job.boardName.ifBlank { "Monday ${job.boardId}" }, job.targetBoardId, job.createdBy, importer,
         )
         var processed = 0
@@ -245,7 +243,7 @@ object TareasMondayRunner {
                     taskId = null
                     try {
                         val task = MondayRowDto.decode(row.payload)
-                        when (val result = TareasImportApply.apply(tenant, "monday", boardId, task, users, job.createdBy, context.today, importer)) {
+                        when (val result = TareasImportHost.apply(tenant, "monday", boardId, task, users, job.createdBy, context.today, importer)) {
                             is ImportOutcome.Created -> { outcome = "created"; taskId = result.taskId }
                             is ImportOutcome.Updated -> { outcome = "updated"; taskId = result.taskId }
                             is ImportOutcome.Skipped -> { outcome = "skipped"; message = result.reason }
@@ -339,7 +337,7 @@ object TareasMondayRunner {
             }
             try {
                 TareasMondayClient.download(link.url, deadline) { contentType, body ->
-                    val stored = TareasImportApply.attachFile(
+                    val stored = TareasImportHost.attachFile(
                         context.tenant, context.files, taskId, TareasMondayMapping.AssetPrefix + file.asset, name, contentType, body, job.createdBy, importer,
                     )
                     if (stored) done++
@@ -364,10 +362,10 @@ object TareasMondayRunner {
         val message = "Importacion terminada: ${job.created} creadas, ${job.updated} actualizadas, ${job.skipped} omitidas y ${job.failed} con error. " +
             "Archivos: ${job.filesDone} importados y ${job.filesFailed} con error."
         // The status and the row of the whole import (totals and who started it) in one transaction.
-        TareasRepository.transaction(tenant) {
+        TareasImportHost.transaction(tenant) {
             if (TareasMondayJobs.changeStatus(tenant, jobId, MondayJobStatus.Done, message, from = listOf(MondayJobStatus.Applying))) {
-                TareasImportApply.recordImport(
-                    tenant, TareasLog.importer(tenant, job.createdBy, job.startedActor), "monday", job.boardName, job.id, job.created, job.updated, job.skipped, job.failed,
+                TareasImportHost.recordImport(
+                    tenant, TareasImportHost.importer(tenant, job.createdBy, job.startedActor), "monday", job.boardName, job.id, job.created, job.updated, job.skipped, job.failed,
                     job.filesDone, job.filesFailed,
                 )
             }

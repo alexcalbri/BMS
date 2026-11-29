@@ -1,12 +1,13 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmLead
-import com.ideasdeveloper.bms.modules.crm.CrmLeadFilter
-import com.ideasdeveloper.bms.modules.crm.CrmRepository
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
-import com.ideasdeveloper.bms.modules.crm.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiButton
@@ -135,9 +136,9 @@ internal object InmobiliariaLookups {
     }
 
     /** Nombres de los clientes que el usuario ve (los de su alcance); los demas no aparecen en el resultado. */
-    fun customerNames(context: CrmScreens.Context, ids: Collection<UUID>): Map<UUID, String> {
+    fun customerNames(context: CrmScreenContext, ids: Collection<UUID>): Map<UUID, String> {
         if (ids.isEmpty()) return emptyMap()
-        val (condition, scopeParams) = CrmRepository.customerScopeSql(context.scope) ?: ("TRUE" to emptyList())
+        val (condition, scopeParams) = CrmHost.customerScopeSql(context.scope) ?: ("TRUE" to emptyList())
         val sql = "SELECT c.id, c.display_name FROM customers c WHERE c.id = ANY(?) AND $condition"
         return context.tenant.prepareStatement(sql).use { query ->
             bind(context.tenant, query, listOf<Any>(ids.toSet()) + scopeParams)
@@ -146,7 +147,7 @@ internal object InmobiliariaLookups {
     }
 
     /** Nombres de los leads que el usuario ve segun su alcance. */
-    fun leadNames(context: CrmScreens.Context, ids: Collection<UUID>): Map<UUID, String> {
+    fun leadNames(context: CrmScreenContext, ids: Collection<UUID>): Map<UUID, String> {
         if (ids.isEmpty()) return emptyMap()
         val (condition, scopeParams) = context.scope.sqlCondition()
         val sql = "SELECT l.id, c.display_name FROM crm_leads l JOIN customers c ON c.id = l.customer_id WHERE l.id = ANY(?) AND $condition"
@@ -161,12 +162,12 @@ internal object InmobiliariaLookups {
      * [current] es el lead que el formulario ya traia (con el texto con que se mostro): si el texto no cambio, se conserva.
      * Vacio = nulo. El servicio vuelve a comprobar la visibilidad del lead.
      */
-    fun resolveLead(context: CrmScreens.Context, raw: String, current: Pair<UUID, String>? = null): UUID? {
+    fun resolveLead(context: CrmScreenContext, raw: String, current: Pair<UUID, String>? = null): UUID? {
         val text = raw.trim()
         if (text.isEmpty()) return null
         if (current != null && text == current.second) return current.first
         runCatching { UUID.fromString(text) }.getOrNull()?.let { return it }
-        val found = CrmRepository.leads(context.tenant, context.scope, CrmLeadFilter(search = text.take(100)), 6, 0)
+        val found = CrmHost.leads(context.tenant, context.scope, CrmLeadFilter(search = text.take(100)), 6, 0)
         return pickLead(text, found).id
     }
 
@@ -182,9 +183,9 @@ internal object InmobiliariaLookups {
 
 /** Piezas y resultados que comparten las pantallas. */
 internal object InmobiliariaUi {
-    const val Route = CrmScreens.UiRoute
+    const val Route = CrmRoutes.UiRoute
 
-    fun session(context: CrmScreens.Context, actor: CrmActor? = null): InmobiliariaSession =
+    fun session(context: CrmScreenContext, actor: CrmActor? = null): InmobiliariaSession =
         InmobiliariaSession.of(context.tenant, context.permissions, context.scope, actor ?: CrmActor(context.scope.userId, "", context.permissions.activityActor))
 
     fun request(screen: String, op: String, params: Map<String, String> = emptyMap(), formId: String? = null, confirm: String? = null) =

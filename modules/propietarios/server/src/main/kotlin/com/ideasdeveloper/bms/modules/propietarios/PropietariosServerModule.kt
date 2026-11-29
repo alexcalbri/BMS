@@ -13,7 +13,7 @@ import com.ideasdeveloper.bms.server.modules.ModulePermissionLookup
 import com.ideasdeveloper.bms.server.modules.ServerModule
 import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
-import com.ideasdeveloper.bms.server.modules.StorageQuotaException
+import com.ideasdeveloper.bms.server.storage.StorageQuotaException
 import com.ideasdeveloper.bms.ui.ModuleUiEntry
 import com.ideasdeveloper.bms.ui.UiFileRef
 import com.ideasdeveloper.bms.ui.UiJson
@@ -46,6 +46,9 @@ import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 object PropietariosServerModule : ServerModule {
     private val log = LoggerFactory.getLogger(PropietariosServerModule::class.java)
@@ -106,8 +109,8 @@ object PropietariosServerModule : ServerModule {
         id = PropietariosModule.id,
         displayName = PropietariosModule.displayName,
         description = "Registro de desarrollos, lotes y propietarios: area, numero de registro y estado de cada lote, titulares vigentes con su porcentaje, historial de cambios de titularidad y adjuntos como escrituras y planos.",
-        version = "0.5.1",
-        minCoreVersion = "0.13.1",
+        version = "0.6.0",
+        minCoreVersion = "0.17.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(
@@ -128,7 +131,7 @@ object PropietariosServerModule : ServerModule {
             ModulePermissionDefinition(
                 PropietariosModule.Import,
                 "Importar datos",
-                "Permite importar desarrollos, lotes y propietarios desde otros sistemas (por ejemplo Monday) con las extensiones de importacion instaladas.",
+                "Permite importar desarrollos, lotes y propietarios desde otros sistemas con las extensiones de importacion instaladas.",
             ),
         ),
         supportsExtensions = true,

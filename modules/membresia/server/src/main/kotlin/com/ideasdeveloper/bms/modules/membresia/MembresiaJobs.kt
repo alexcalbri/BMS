@@ -5,8 +5,8 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.JobBackoff
 import com.ideasdeveloper.bms.server.modules.ModuleJob
 import com.ideasdeveloper.bms.server.modules.ModuleJobContext
-import com.ideasdeveloper.bms.server.modules.NotificationTarget
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.NotificationTarget
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import com.ideasdeveloper.bms.server.modules.runGuarded
 import java.time.Duration
 import java.time.LocalDate
@@ -29,7 +29,7 @@ object MembresiaJobs {
         for (source in MembresiaImportSources.enabled(ctx.tenant, ctx.companyCode)) {
             // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
             JobBackoff.imports.run(log, "membresia/${ctx.companyCode}/${source.sourceId}", "Membresías ${ctx.companyCode}: la fuente de importación ${source.sourceId} falló") {
-                source.runPending(ctx, Duration.ofSeconds(20))
+                MembresiaImportSources.guarded(source, "runPending", Unit) { source.runPending(ctx, Duration.ofSeconds(20)) }
             }
         }
     }

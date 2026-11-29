@@ -28,6 +28,11 @@ import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 
 /**
  * Native screens of the module: GET and POST of each screen under /modules/tareas/ui. The literal routes (/files,
@@ -132,7 +137,7 @@ object TareasRoutes {
             body = body,
         )
         if (sources.isEmpty()) {
-            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Tareas (por ejemplo Monday) y vuelve aquí."))))
+            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Tareas y vuelve aquí."))))
         }
         val chosen = sources.firstOrNull { it.sourceId == params["source"] } ?: sources.singleOrNull()
         val picker = if (sources.size > 1) {
@@ -142,7 +147,7 @@ object TareasRoutes {
         }
         if (chosen == null) return screen(picker + UiText(tr("Elige desde dónde quieres importar."), UiTextStyle.Caption))
         val body = try {
-            localizedFor(chosen, chosen.screen(importContext(tenant, access, permissions), params))
+            localizedFor(chosen, TareasImportSources.guarded(chosen, "screen", emptyList()) { chosen.screen(importContext(tenant, access, permissions), params) })
         } catch (failure: TareasValidationException) {
             errorBody(failure.message.orEmpty())
         } catch (failure: CancellationException) {
@@ -158,7 +163,9 @@ object TareasRoutes {
         val source = TareasImportSources.enabled(tenant, permissions.companyCode).firstOrNull { it.sourceId == params["source"] }
             ?: return importScreen(tenant, access, permissions, emptyMap(), UiNotice(tr("Esa fuente de importación no está disponible."), UiTone.Danger))
         val reply = try {
-            source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            TareasImportSources.guarded(source, "action", TareasImportReply(tr("No se pudo completar la operación."), error = true)) {
+                source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            }
         } catch (failure: TareasValidationException) {
             TareasImportReply(failure.message.orEmpty(), error = true)
         } catch (failure: CancellationException) {

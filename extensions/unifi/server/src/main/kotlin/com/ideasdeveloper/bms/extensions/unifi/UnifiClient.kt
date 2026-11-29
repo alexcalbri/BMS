@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.unifi
 
-import com.ideasdeveloper.bms.modules.hotspot.ConnectedGuest
-import com.ideasdeveloper.bms.modules.hotspot.GuestAuthorization
-import com.ideasdeveloper.bms.modules.hotspot.HotspotSettings
+import com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest
+import com.ideasdeveloper.bms.modules.hotspot.api.ControllerSettings
+import com.ideasdeveloper.bms.modules.hotspot.api.GuestAuthorization
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.Json
@@ -52,14 +52,14 @@ object UnifiClient {
      * against the one UniFi reports before letting the device in.
      */
     // The result message is stored (hotspot_accesses.unifi_message), so it is always built in Spanish.
-    fun authorizeGuest(settings: HotspotSettings, mac: String, ssid: String): GuestAuthorization =
+    fun authorizeGuest(settings: ControllerSettings, mac: String, ssid: String): GuestAuthorization =
         I18n.withLanguage(I18n.Source) { authorize(settings, mac, ssid) }
 
-    private fun authorize(settings: HotspotSettings, mac: String, ssid: String): GuestAuthorization {
-        if (!settings.unifiConfigured) return GuestAuthorization(false, "UniFi no esta configurado.")
+    private fun authorize(settings: ControllerSettings, mac: String, ssid: String): GuestAuthorization {
+        if (!settings.configured) return GuestAuthorization(false, "UniFi no esta configurado.")
         // Both ids were validated against [A-Za-z0-9:._-]; the console id keeps its ':' as UniFi shows it.
-        val base = "$CloudApi/v1/connector/consoles/${settings.unifiConsoleId}" +
-            "/proxy/network/integration/v1/sites/${settings.unifiSiteId}"
+        val base = "$CloudApi/v1/connector/consoles/${settings.consoleId}" +
+            "/proxy/network/integration/v1/sites/${settings.siteId}"
         return try {
             val station = station(settings, mac)
                 ?: return GuestAuthorization(false, "El dispositivo $mac no aparece conectado en UniFi.")
@@ -70,21 +70,21 @@ object UnifiClient {
                     wrongNetwork = true,
                 )
             }
-            val clientId = findClientId(base, settings.unifiApiKey!!, mac)
+            val clientId = findClientId(base, settings.apiKey!!, mac)
                 ?: return GuestAuthorization(false, "El dispositivo $mac no aparece conectado en UniFi.")
             val payload = buildMap<String, JsonPrimitive> {
                 put("action", JsonPrimitive("AUTHORIZE_GUEST_ACCESS"))
-                if (settings.accessMinutes > 0) put("timeLimitMinutes", JsonPrimitive(settings.accessMinutes))
+                if (settings.limits.accessMinutes > 0) put("timeLimitMinutes", JsonPrimitive(settings.limits.accessMinutes))
                 // UniFi treats an omitted time limit as unlimited.
-                if (settings.dataLimitMb > 0) put("dataUsageLimitMBytes", JsonPrimitive(settings.dataLimitMb))
-                if (settings.rxKbps > 0) put("rxRateLimitKbps", JsonPrimitive(settings.rxKbps))
-                if (settings.txKbps > 0) put("txRateLimitKbps", JsonPrimitive(settings.txKbps))
+                if (settings.limits.dataLimitMb > 0) put("dataUsageLimitMBytes", JsonPrimitive(settings.limits.dataLimitMb))
+                if (settings.limits.rxKbps > 0) put("rxRateLimitKbps", JsonPrimitive(settings.limits.rxKbps))
+                if (settings.limits.txKbps > 0) put("txRateLimitKbps", JsonPrimitive(settings.limits.txKbps))
             }
             val response = send(
                 HttpRequest.newBuilder(URI.create("$base/clients/${encode(clientId)}/actions"))
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
-                    .header("X-API-Key", settings.unifiApiKey)
+                    .header("X-API-Key", settings.apiKey!!)
                     .POST(HttpRequest.BodyPublishers.ofString(JsonObject(payload).toString())),
             )
             if (response.statusCode() in 200..299) {
@@ -99,21 +99,21 @@ object UnifiClient {
 
     /** Removes the guest access of [mac]; a device that is no longer connected has nothing to remove. */
     // Stored like [authorizeGuest] (unifi_message): Spanish whatever the viewer's language.
-    fun unauthorizeGuest(settings: HotspotSettings, mac: String): GuestAuthorization =
+    fun unauthorizeGuest(settings: ControllerSettings, mac: String): GuestAuthorization =
         I18n.withLanguage(I18n.Source) { unauthorize(settings, mac) }
 
-    private fun unauthorize(settings: HotspotSettings, mac: String): GuestAuthorization {
-        if (!settings.unifiConfigured) return GuestAuthorization(false, "UniFi no esta configurado.")
-        val base = "$CloudApi/v1/connector/consoles/${settings.unifiConsoleId}" +
-            "/proxy/network/integration/v1/sites/${settings.unifiSiteId}"
+    private fun unauthorize(settings: ControllerSettings, mac: String): GuestAuthorization {
+        if (!settings.configured) return GuestAuthorization(false, "UniFi no esta configurado.")
+        val base = "$CloudApi/v1/connector/consoles/${settings.consoleId}" +
+            "/proxy/network/integration/v1/sites/${settings.siteId}"
         return try {
-            val clientId = findClientId(base, settings.unifiApiKey!!, mac)
+            val clientId = findClientId(base, settings.apiKey!!, mac)
                 ?: return GuestAuthorization(true, "El dispositivo ya no esta conectado.")
             val response = send(
                 HttpRequest.newBuilder(URI.create("$base/clients/${encode(clientId)}/actions"))
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
-                    .header("X-API-Key", settings.unifiApiKey)
+                    .header("X-API-Key", settings.apiKey!!)
                     .POST(HttpRequest.BodyPublishers.ofString(JsonObject(mapOf("action" to JsonPrimitive("UNAUTHORIZE_GUEST_ACCESS"))).toString())),
             )
             if (response.statusCode() in 200..299) {
@@ -207,15 +207,15 @@ object UnifiClient {
      * Network application's own station API ("stat/sta"), the only one that tells the SSID; the
      * Integration API does not. Throws when UniFi cannot be asked, so callers fail closed.
      */
-    private fun station(settings: HotspotSettings, mac: String): UnifiStation? {
+    private fun station(settings: ControllerSettings, mac: String): UnifiStation? {
         if (!stationMacPattern.matches(mac)) return null
-        val reference = siteReference(settings.unifiApiKey!!, settings.unifiConsoleId!!, settings.unifiSiteId!!)
+        val reference = siteReference(settings.apiKey!!, settings.consoleId!!, settings.siteId!!)
         val response = send(
             HttpRequest.newBuilder(
-                URI.create("$CloudApi/v1/connector/consoles/${settings.unifiConsoleId}/proxy/network/api/s/${encode(reference)}/stat/sta/$mac")
+                URI.create("$CloudApi/v1/connector/consoles/${settings.consoleId}/proxy/network/api/s/${encode(reference)}/stat/sta/$mac")
             )
                 .header("Accept", "application/json")
-                .header("X-API-Key", settings.unifiApiKey)
+                .header("X-API-Key", settings.apiKey!!)
                 .GET(),
         )
         val page = runCatching { Json.parseToJsonElement(response.body()).jsonObject }.getOrNull()
@@ -235,13 +235,13 @@ object UnifiClient {
             ).also { siteReferences["$consoleId/$siteId"] = it }
 
     /** Guest devices connected to the site now. Throws [UnifiException] when UniFi cannot be asked. */
-    fun connectedGuests(settings: HotspotSettings): List<ConnectedGuest> {
-        if (!settings.unifiConfigured) throw UnifiException(tr("UniFi no esta configurado."))
-        // Copia local: HotspotSettings es de otro modulo y el compilador no puede afinar el tipo de su propiedad.
-        val apiKey = settings.unifiApiKey!!
-        val reference = siteReference(apiKey, settings.unifiConsoleId!!, settings.unifiSiteId!!)
+    fun connectedGuests(settings: ControllerSettings): List<ConnectedGuest> {
+        if (!settings.configured) throw UnifiException(tr("UniFi no esta configurado."))
+        // Copia local: el compilador no puede afinar el tipo de una propiedad calculada.
+        val apiKey = settings.apiKey!!
+        val reference = siteReference(apiKey, settings.consoleId!!, settings.siteId!!)
         val page = getJson(
-            "$CloudApi/v1/connector/consoles/${settings.unifiConsoleId}/proxy/network/api/s/${encode(reference)}/stat/sta",
+            "$CloudApi/v1/connector/consoles/${settings.consoleId}/proxy/network/api/s/${encode(reference)}/stat/sta",
             apiKey,
         )
         if ((page["meta"] as? JsonObject)?.string("rc") != "ok") throw UnifiException(tr("UniFi no devolvio los dispositivos conectados."))

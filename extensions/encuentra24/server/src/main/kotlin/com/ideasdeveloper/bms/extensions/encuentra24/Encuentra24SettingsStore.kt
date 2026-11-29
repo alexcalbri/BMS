@@ -1,11 +1,8 @@
 package com.ideasdeveloper.bms.extensions.encuentra24
 
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmEncuentra24Ads
-import com.ideasdeveloper.bms.modules.crm.CrmEncuentra24Settings
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
@@ -21,7 +18,7 @@ object Encuentra24SettingsStore {
         "SELECT enabled, api_key, slug, last_sync, last_result, last_error FROM $Table WHERE id = 1"
     ).use { query ->
         query.executeQuery().use { rows ->
-            if (!rows.next()) return@use CrmEncuentra24Ads.Disabled
+            if (!rows.next()) return@use CrmEncuentra24Settings.Disabled
             CrmEncuentra24Settings(
                 rows.getBoolean(1), host.openSecret(tenant, rows.getString(2)), rows.getString(3),
                 rows.getTimestamp(4)?.toInstant(), rows.getString(5), rows.getString(6),
@@ -32,7 +29,7 @@ object Encuentra24SettingsStore {
     private val FormLabels = linkedMapOf("enabled" to "Encuentra24 activado", "slug" to "Slug de la empresa", "apiKey" to "API key")
 
     fun saveForm(host: CrmHost, tenant: Connection, values: Map<String, String>, actor: ActivityActor) = CrmAudit.atomically(tenant) {
-        host.extensionInactiveReason(tenant, CrmExtensionIds.Encuentra24)?.let { throw CrmValidationException(it) }
+        host.extensionInactiveReason(tenant, Encuentra24ExtensionId)?.let { throw CrmValidationException(it) }
         val current = load(host, tenant)
         val key = values["apiKey"]?.trim()?.takeIf { it.isNotEmpty() && !host.isSecretPlaceholder(it) } ?: current.apiKey
         val slug = values["slug"].orEmpty().trim().lowercase().ifEmpty { null }

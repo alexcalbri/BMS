@@ -6,13 +6,9 @@ import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.FileTooLargeException
+import com.ideasdeveloper.bms.server.storage.FileTooLargeException
 import com.ideasdeveloper.bms.server.modules.JobBackoff
-import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
-import com.ideasdeveloper.bms.server.modules.ModulePermissions
-import com.ideasdeveloper.bms.ui.UiNode
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -27,52 +23,18 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import org.slf4j.LoggerFactory
-
-/**
- * Un lugar desde donde importar datos (por ejemplo Monday). Las extensiones del módulo lo implementan: Mantenimiento lista las activas
- * en la pantalla "Importar", ejecuta su trabajo pendiente en `import-runner` y ofrece sus herramientas a los agentes.
- */
-interface MantenimientoImportSource {
-    /** El id de la extensión, por ejemplo "mantenimiento_monday". */
-    val sourceId: String
-
-    /** Lo que ve el usuario, por ejemplo "Monday". */
-    val title: String
-
-    fun enabled(tenant: Connection, companyCode: String): Boolean
-
-    /** El cuerpo de la pantalla de importación de esta fuente ([params] son los parámetros de la pantalla). */
-    fun screen(context: MantenimientoImportContext, params: Map<String, String>): List<UiNode>
-
-    /** Una operación de la pantalla (POST); [values] es lo que envió el formulario. */
-    fun action(context: MantenimientoImportContext, op: String, values: Map<String, String>): MantenimientoImportReply
-
-    /** Herramientas para agentes (permiso mantenimiento.import); Mantenimiento las suma a las suyas. */
-    val mcpTools: List<McpTool> get() = emptyList()
-
-    /** Avanza la lectura y la aplicación y devuelve las filas procesadas. Corto, idempotente, errores registrados. */
-    fun runPending(context: MantenimientoImportJobContext, budget: Duration): Int
-}
-
-class MantenimientoImportContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val permissions: ModulePermissions,
-    val author: String,
-    val today: LocalDate,
-)
-
-class MantenimientoImportJobContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val files: ModuleFiles,
-    val today: LocalDate,
-)
-
-/** La respuesta a una acción: el aviso que se muestra, si es un error y los parámetros de la pantalla siguiente. */
-data class MantenimientoImportReply(val notice: String, val error: Boolean = false, val params: Map<String, String> = emptyMap())
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportSummary
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedCheck
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedNote
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedOrder
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportedPlan
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportSource
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
+import com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency
 
 object MantenimientoImportSources {
     private val log = LoggerFactory.getLogger(MantenimientoImportSources::class.java)
@@ -87,11 +49,32 @@ object MantenimientoImportSources {
 
     val all: List<MantenimientoImportSource> get() = linked
 
+    /**
+     * Lo que ve el usuario de la fuente cuyos elementos llevan la clave "<source>:<id>" ("monday:12" -> "Monday"): el titulo de la fuente enlazada
+     * (su id es "<modulo>_<fuente>"), o el prefijo con mayuscula si esa fuente no esta enlazada, asi una nota guardada se lee igual en ambos casos.
+     */
+    fun titleFor(key: String): String {
+        val prefix = key.substringBefore(':')
+        return all.firstOrNull { it.sourceId.substringAfter('_') == prefix }?.title ?: prefix.replaceFirstChar { it.uppercase() }
+    }
+
     /** Las fuentes que la empresa tiene activas. Una fuente que no responde cuenta como inactiva. */
     fun enabled(tenant: Connection, companyCode: String): List<MantenimientoImportSource> = all.filter { source ->
         runCatching { source.enabled(tenant, companyCode) }
             .onFailure { log.warn("No se pudo comprobar la fuente de importación {} ({}).", source.sourceId, it.javaClass.simpleName) }
             .getOrDefault(false)
+    }
+
+    /**
+     * [block] of [source]. Its import extensions are compiled against `mantenimiento.api`: one compiled against another version of the module (or
+     * of the Core) fails with a LinkageError (NoSuchMethodError...). It is reported to the Core (the panel marks that extension) and
+     * answers [fallback]; the module and its other sources keep working.
+     */
+    inline fun <T> guarded(source: MantenimientoImportSource, part: String, fallback: T, block: () -> T): T = try {
+        block()
+    } catch (failure: LinkageError) {
+        com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.sourceId, part, failure)
+        fallback
     }
 
     fun find(id: String): MantenimientoImportSource? = all.firstOrNull { it.sourceId == id }
@@ -107,73 +90,11 @@ object MantenimientoImportSources {
             val share = remaining.dividedBy((sources.size - index).toLong())
             // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
             processed += JobBackoff.imports.run(log, "mantenimiento/${context.companyCode}/${source.sourceId}", "Falló la importación de ${source.sourceId} en ${context.companyCode}") {
-                source.runPending(context, share)
+                guarded(source, "runPending", 0) { source.runPending(context, share) }
             } ?: 0
         }
         return processed
     }
-}
-
-data class ImportedCheck(val key: String, val text: String, val done: Boolean = false)
-
-data class ImportedNote(val key: String, val author: String, val at: Instant?, val body: String)
-
-data class ImportedPlan(
-    /** El id del elemento en la fuente (por ejemplo `monday:<itemId>`): es el import_key del plan. */
-    val key: String,
-    val title: String,
-    val description: String = "",
-    val propertyName: String? = null,
-    val assetName: String? = null,
-    val frequency: PlanFrequency,
-    val intervalDays: Int? = null,
-    val nextDue: LocalDate? = null,
-    val priority: OrderPriority = OrderPriority.Medium,
-    val assigneeEmail: String? = null,
-    val assigneeName: String? = null,
-    val checklist: List<ImportedCheck> = emptyList(),
-)
-
-data class ImportedOrder(
-    /** El id del elemento en la fuente (por ejemplo `monday:<itemId>`): es el import_key de la orden. */
-    val key: String,
-    val kind: OrderKind,
-    val status: OrderStatus,
-    val title: String,
-    val description: String = "",
-    val propertyName: String? = null,
-    val assetName: String? = null,
-    val department: String = "",
-    val priority: OrderPriority = OrderPriority.Medium,
-    val dueDate: LocalDate? = null,
-    val assigneeEmail: String? = null,
-    val assigneeName: String? = null,
-    val quoteAmount: BigDecimal? = null,
-    val quoteCurrency: String = "USD",
-    val quotedBy: String = "",
-    val costAmount: BigDecimal? = null,
-    val requestedByName: String = "",
-    val checklist: List<ImportedCheck> = emptyList(),
-    val notes: List<ImportedNote> = emptyList(),
-)
-
-data class ImportSummary(
-    val plans: Int,
-    val orders: Int,
-    val properties: List<String>,
-    val assets: List<String>,
-    val checklistItems: Int,
-    val notes: Int,
-    val files: Int,
-    val matchedPeople: List<String>,
-    val unmatchedPeople: List<String>,
-    val problems: List<String>,
-)
-
-sealed class ImportOutcome {
-    data class Created(val id: UUID) : ImportOutcome()
-    data class Updated(val id: UUID) : ImportOutcome()
-    data class Skipped(val reason: String) : ImportOutcome()
 }
 
 /** Escribe en Mantenimiento las filas importadas. Cada fila es su propia transacción, idempotente (por import_key) y no manda avisos. */
@@ -209,9 +130,9 @@ object MantenimientoImportApply {
         return clip(text, MantenimientoRepository.MaxNoteLength)
     }
 
-    /** La descripción seguida de las personas que no tenían usuario; la nota se conserva y la descripción cede espacio. */
-    fun descriptionWithNote(description: String, unmatched: List<String>, max: Int): String {
-        val note = unmatched.takeIf { it.isNotEmpty() }?.let { "Responsable en Monday sin usuario: ${it.joinToString(", ")}" }.orEmpty()
+    /** La descripción seguida de las personas que no tenían usuario ([source] es el nombre de la fuente); la nota se conserva y la descripción cede espacio. */
+    fun descriptionWithNote(description: String, unmatched: List<String>, max: Int, source: String): String {
+        val note = unmatched.takeIf { it.isNotEmpty() }?.let { "Responsable en $source sin usuario: ${it.joinToString(", ")}" }.orEmpty()
         val base = description.trim()
         if (note.isEmpty()) return clip(base, max)
         if (base.isEmpty()) return clip(note, max)
@@ -412,7 +333,7 @@ object MantenimientoImportApply {
             val property = propertyId(tenant, row.propertyName, activity)
             val asset = assetId(tenant, property, row.assetName, activity)
             val title = clip(row.title.trim(), PlanInput.MaxTitle)
-            val description = descriptionWithNote(row.description, assignee.unmatched, PlanInput.MaxDescription)
+            val description = descriptionWithNote(row.description, assignee.unmatched, PlanInput.MaxDescription, MantenimientoImportSources.titleFor(key))
             val interval = cleanInterval(row.frequency, row.intervalDays)
             val existing = tenant.rows("SELECT id FROM mantenimiento_plans WHERE import_key = ?", listOf(key)) { it.getObject("id", UUID::class.java) }.firstOrNull()
             var planId: UUID? = existing
@@ -522,7 +443,7 @@ object MantenimientoImportApply {
             val asset = assetId(tenant, property, row.assetName, activity)
             val status = normalizeStatus(row.kind, row.status)
             val title = clip(row.title.trim(), OrderInput.MaxTitle)
-            val description = descriptionWithNote(row.description, assignee.unmatched, OrderInput.MaxDescription)
+            val description = descriptionWithNote(row.description, assignee.unmatched, OrderInput.MaxDescription, MantenimientoImportSources.titleFor(key))
             val done = status == OrderStatus.Done
             val approved = row.kind == OrderKind.Project && (status.isWorking || done)
             val department = clip(row.department.trim(), OrderInput.MaxDepartment)

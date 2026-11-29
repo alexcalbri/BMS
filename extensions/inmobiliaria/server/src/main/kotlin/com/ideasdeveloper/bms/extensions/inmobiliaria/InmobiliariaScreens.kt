@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmLead
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiNode
 import com.ideasdeveloper.bms.ui.UiNotice
@@ -15,7 +15,7 @@ import com.ideasdeveloper.bms.ui.UiTone
  * comprueba permisos y visibilidad; las pantallas solo ofrecen lo que el usuario puede usar.
  */
 object InmobiliariaScreens {
-    fun screen(context: CrmScreens.Context, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> = try {
+    fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> = try {
         when (screen) {
             InmobiliariaScreenIds.Inventory -> InmobiliariaPropertyScreens.inventory(context, params)
             InmobiliariaScreenIds.Property -> InmobiliariaPropertyScreens.property(context, params, submitted)
@@ -30,7 +30,7 @@ object InmobiliariaScreens {
     }
 
     fun action(
-        context: CrmScreens.Context,
+        context: CrmScreenContext,
         actor: CrmActor,
         screen: String,
         op: String,
@@ -51,5 +51,5 @@ object InmobiliariaScreens {
         }
     }
 
-    fun leadPanel(context: CrmScreens.Context, lead: CrmLead): List<UiNode> = InmobiliariaDealScreens.leadPanel(context, lead)
+    fun leadPanel(context: CrmScreenContext, lead: CrmLead): List<UiNode> = InmobiliariaDealScreens.leadPanel(context, lead)
 }

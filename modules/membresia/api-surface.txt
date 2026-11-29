@@ -1,0 +1,218 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.membresia.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. MembresiaApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult final
+class com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome abstract
+class com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created final extends com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped final extends com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated final extends com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal final
+class com.ideasdeveloper.bms.modules.membresia.api.ImportSummary final
+class com.ideasdeveloper.bms.modules.membresia.api.ImportedMember final
+class com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit final
+class com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext final
+class com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost final
+class com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply final
+class com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule final
+class com.ideasdeveloper.bms.modules.membresia.api.Plan final
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#<init>(Ljava/util/Map;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#component1()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#component2()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/CustomerFieldsResult;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/CustomerFieldsResult;
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#copy(Ljava/util/Map;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/membresia/api/CustomerFieldsResult;
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#getKeys()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#getSkipped()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.CustomerFieldsResult#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Created;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#getMembershipId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Skipped;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Skipped#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Updated;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#getMembershipId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportOutcome$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#<init>(Ljava/lang/String;Ljava/math/BigDecimal;II)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#component2()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#component3()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#component4()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportPlanProposal;Ljava/lang/String;Ljava/math/BigDecimal;IIILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportPlanProposal;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#copy(Ljava/lang/String;Ljava/math/BigDecimal;II)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportPlanProposal;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#getDurationDays()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#getGuestPasses()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#getPrice()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportPlanProposal#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#<init>(ILjava/util/List;ILjava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#component1()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#component2()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#component3()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#component4()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#component5()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportSummary;ILjava/util/List;ILjava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportSummary;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#copy(ILjava/util/List;ILjava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportSummary;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#getCustomerFields()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#getMembers()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#getNewPlans()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#getVisits()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportSummary#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component10()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component13()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component14()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component15()Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component16()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component5()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component7()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component8()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#component9()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedMember;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedMember;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/time/LocalDate;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedMember;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getCancelled()Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getCustomerFields()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getEndsOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getGuestPasses()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getHostName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getNotes()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getPhone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getPlanName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getSource()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getStartsOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getUnit()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#getVisits()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportedMember#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#<init>(Ljava/lang/String;Ljava/time/LocalDate;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#<init>(Ljava/lang/String;Ljava/time/LocalDate;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#component2()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedVisit;Ljava/lang/String;Ljava/time/LocalDate;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedVisit;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#copy(Ljava/lang/String;Ljava/time/LocalDate;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedVisit;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#getDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#getGuestName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.ImportedVisit#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getActivity()Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#apply$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedMember;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#apply(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/membresia/api/ImportedMember;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#ensureCustomerFields$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;Ljava/sql/Connection;Ljava/util/Collection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/CustomerFieldsResult;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#ensureCustomerFields(Ljava/sql/Connection;Ljava/util/Collection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/membresia/api/CustomerFieldsResult;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#ensurePlans$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;Ljava/sql/Connection;Ljava/util/List;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#ensurePlans(Ljava/sql/Connection;Ljava/util/List;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#importActor$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#importActor(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#plans$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;Ljava/sql/Connection;ZILjava/lang/Object;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#plans(Ljava/sql/Connection;Z)Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#recordImportTotal$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;IIIILjava/lang/String;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#recordImportTotal(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;IIIILjava/lang/String;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportHost#summary(Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/membresia/api/ImportSummary;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#component2()Z
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportReply;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportReply;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#copy(Ljava/lang/String;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportReply;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#getError()Z
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#action(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportReply; abstract
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#enabled(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#getSourceId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#getTitle()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#runPending(Lcom/ideasdeveloper/bms/server/modules/ModuleJobContext;Ljava/time/Duration;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource#screen(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource$DefaultImpls#runPending(Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaImportSource;Lcom/ideasdeveloper/bms/server/modules/ModuleJobContext;Ljava/time/Duration;)V
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#DisplayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#HotspotSourceId:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/membresia/api/MembresiaModule;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#Id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#ImportWrite:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#Plans:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#Version:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule#Visits:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;ILjava/lang/Integer;IZZI)V
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component10()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component4()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component5()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component6()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component7()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component8()Z
+com.ideasdeveloper.bms.modules.membresia.api.Plan#component9()Z
+com.ideasdeveloper.bms.modules.membresia.api.Plan#copy$default(Lcom/ideasdeveloper/bms/modules/membresia/api/Plan;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;ILjava/lang/Integer;IZZIILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/membresia/api/Plan;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;ILjava/lang/Integer;IZZI)Lcom/ideasdeveloper/bms/modules/membresia/api/Plan;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getActive()Z
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getDescription()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getDisplayOrder()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getDurationDays()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getGuestPasses()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getIncludedVisits()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getPrice()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.membresia.api.Plan#getWifiAccess()Z
+com.ideasdeveloper.bms.modules.membresia.api.Plan#hashCode()I
+com.ideasdeveloper.bms.modules.membresia.api.Plan#toString()Ljava/lang/String;
+interface com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportSource

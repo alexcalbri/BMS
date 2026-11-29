@@ -1,14 +1,9 @@
 package com.ideasdeveloper.bms.extensions.encuentra24
 
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmEncuentra24Ads
-import com.ideasdeveloper.bms.modules.crm.CrmEncuentra24Exception
-import com.ideasdeveloper.bms.modules.crm.CrmEncuentra24Settings
-import com.ideasdeveloper.bms.modules.crm.CrmEncuentra24SyncResult
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmInbound
-import com.ideasdeveloper.bms.modules.crm.CrmIntakeResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmInbound
+import com.ideasdeveloper.bms.modules.crm.api.CrmIntakeResult
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -63,12 +58,12 @@ object CrmEncuentra24 {
      */
     fun rememberAd(host: CrmHost, tenant: Connection, leadId: UUID, id: String, url: String, title: String, actor: ActivityActor = ActivityActor.integration("Encuentra24")): Boolean {
         val key = id.ifEmpty { url.lowercase().removeSuffix("/") }.ifEmpty { return false }.take(200)
-        if (host.items(tenant, leadId, CrmEncuentra24Ads.Source).any { it.externalId == key }) return false
+        if (host.items(tenant, leadId, Encuentra24Ads.Source).any { it.externalId == key }) return false
         val shown = title.ifEmpty { if (id.isNotEmpty()) "Anuncio $id" else "Anuncio de Encuentra24" }
         // The link and its row are saved together (or neither is).
         return CrmAudit.atomically(tenant) {
             val added = host.linkItem(
-                tenant, leadId, CrmEncuentra24Ads.Source, key,
+                tenant, leadId, Encuentra24Ads.Source, key,
                 title = shown,
                 subtitle = "Encuentra24" + if (id.isNotEmpty() && title.isNotEmpty()) " - anuncio $id" else "",
                 url = url,
@@ -150,13 +145,17 @@ object CrmEncuentra24 {
         return parsePage(response.body())
     }
 
+    /** Importa y avisa a los usuarios del CRM de cada lead nuevo (lo que hacen la pantalla, la herramienta MCP y el trabajo). */
+    fun syncAndNotify(tenant: Connection, fromDate: LocalDate?, actor: ActivityActor = ActivityActor.integration("Encuentra24")): CrmEncuentra24SyncResult =
+        sync(CrmHost, tenant, fromDate, actor) { leadId -> CrmHost.notifyNewLead(tenant, leadId) }
+
     /**
      * Imports the leads created since [fromDate] (default: one day before the last sync, or the
      * last 7 days the first time), oldest first. Leads already imported are skipped by their id; the
      * listing of each lead is linked to it. Encuentra24 leads never get a suggested responsible.
      */
     fun sync(host: CrmHost, tenant: Connection, fromDate: LocalDate? = null, actor: ActivityActor = ActivityActor.integration("Encuentra24"), onNewLead: (UUID) -> Unit = {}): CrmEncuentra24SyncResult {
-        host.extensionInactiveReason(tenant, CrmExtensionIds.Encuentra24)?.let { throw CrmEncuentra24Exception(it) }
+        host.extensionInactiveReason(tenant, Encuentra24ExtensionId)?.let { throw CrmEncuentra24Exception(it) }
         val settings = Encuentra24SettingsStore.load(host, tenant)
         if (settings.apiKey.isNullOrBlank() || host.isSecretUnreadable(settings.apiKey) || settings.slug.isNullOrBlank()) throw CrmEncuentra24Exception(tr("Falta la API key o el slug de Encuentra24."))
         val locked = tenant.prepareStatement("SELECT pg_try_advisory_lock(?)").use { query ->
@@ -189,7 +188,7 @@ object CrmEncuentra24 {
                         host.receive(
                             tenant,
                             CrmInbound(
-                                channel = CrmEncuentra24Ads.Source, name = lead.name, email = lead.email, phone = lead.phone,
+                                channel = Encuentra24Ads.Source, name = lead.name, email = lead.email, phone = lead.phone,
                                 message = messageText(lead), messageId = "e24:${lead.id}", source = "Encuentra24", sentAt = lead.createdAt,
                             ),
                             actor,

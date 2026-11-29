@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # Read-only checks of a live BMS server before its first update with the new role layout (SELF_HOSTING.md section 15).
 # Changes nothing: it only reads files, catalogs and command output, and writes only inside its own temporary directory.
-#   sudo bash preflight.sh [--ref <branch, tag or commit>]
+#   sudo bash preflight.sh [--ref <branch, tag or commit>] [--packages-from-release]
 # Put db-roles.sh, rehearse.sh and nginx-site.sh next to it (same directory as update.sh, e.g. /root/bms-update). Prints
 # one line per check: PASS, WARN (works, but look at it), INFO or FAIL with the reason; exits 1 if any check FAILs. Never
 # prints a secret (server.env values are only tested, not shown).
 # The last block runs `update.sh --rehearse --ref <ref>` (default: CORE_UPDATE_REF of server.env, else master): the role
-# move, grants and migrations of the real update inside transactions that are rolled back (rehearse.sh). It changes
-# nothing in PostgreSQL; it refreshes the root mirror of the repository, as an update would.
+# move, grants and migrations of the real update inside transactions that are rolled back (rehearse.sh), and then the
+# COMPILATION: the Core of that commit is built in a temporary tree and every installed module and extension is compiled
+# against it (one "PASS paquete ..." or "FAIL paquete ..." line each; it takes 15 to 40 minutes). It changes nothing in
+# PostgreSQL and does not stop the service; it refreshes the root mirror of the repository as an update would, and
+# writes only temporary things (the update's temporary swap file if the 2xRAM rule needs one, /opt/bms/rehearse-tree,
+# all removed at the end). --packages-from-release compiles the packages from the release tree (their new versions)
+# instead of the version they have now: use it before an update.sh --packages-from-release.
 #
 # For tests only: BMS_PREFLIGHT_PG=host:port (superuser "postgres" over TCP instead of runuser -u postgres),
 # BMS_PREFLIGHT_CONFIG (server.env), BMS_PREFLIGHT_APP_DIR (/opt/bms), BMS_PREFLIGHT_SKIP_HOST=true (skips the host,
@@ -31,8 +36,10 @@ bms_ascii_match() { local LC_ALL=C; [[ $1 =~ $2 ]]; }
 
 SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REHEARSE_REF=${BMS_PREFLIGHT_REF:-}
+REHEARSE_PACKAGES_FLAG=()
 while (( $# > 0 )); do
     case "$1" in
+        --packages-from-release) REHEARSE_PACKAGES_FLAG=(--packages-from-release); shift ;;
         --ref) [[ $# -ge 2 ]] || { printf '%s\n' '--ref requiere un valor.' >&2; exit 2; }; REHEARSE_REF=$2; shift 2 ;;
         *) printf 'Argumento desconocido: %s\n' "$1" >&2; exit 2 ;;
     esac
@@ -80,6 +87,13 @@ for library in db-roles.sh nginx-site.sh; do
     fi
 done
 
+# The swap rule (update.sh, swap-rule block): the same function the update and the rehearsal use. Without update.sh next to
+# this script the check below is skipped (the locale section reports the missing file).
+if [[ -f $SELF_DIR/update.sh ]]; then
+    # shellcheck source=/dev/null
+    source <(sed -n '/^# BEGIN swap-rule/,/^# END swap-rule/p' "$SELF_DIR/update.sh")
+fi
+
 version_ge() { [[ $(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1) == "$2" ]]; }
 
 # --- Host -------------------------------------------------------------------------------------------------------
@@ -113,6 +127,21 @@ if [[ ${BMS_PREFLIGHT_SKIP_HOST:-} != true ]]; then
         value=$(sysctl -n "$setting" 2>/dev/null)
         if [[ $value == 1 ]]; then report PASS "$setting"; else report FAIL "$setting" "vale ${value:-?}; debe ser 1"; fi
     done
+fi
+
+# --- Swap (owner's rule: swap = 2 x RAM) -------------------------------------------------------------------------------
+# PASS: enough swap; WARN: update.sh creates the missing swap as a temporary file; FAIL: no room for it. Creates nothing.
+# BMS_PREFLIGHT_MEMINFO / BMS_PREFLIGHT_DF_AVAIL_KB (tests only) stand in for /proc/meminfo and df.
+swap_extra_bytes=0
+if declare -F bms_swap_verdict >/dev/null && { [[ ${BMS_PREFLIGHT_SKIP_HOST:-} != true ]] || [[ -n ${BMS_PREFLIGHT_MEMINFO:-} ]]; }; then
+    swap_avail_kb=${BMS_PREFLIGHT_DF_AVAIL_KB:-$(bms_swap_avail_kb /var/lib/bms 2>/dev/null || bms_swap_avail_kb / 2>/dev/null || true)}
+    swap_verdict=$(bms_swap_verdict "${BMS_PREFLIGHT_MEMINFO:-/proc/meminfo}" "${swap_avail_kb:-x}")
+    report "${swap_verdict%%|*}" 'swap' "${swap_verdict#*|}"
+    # The temporary swap update.sh will create takes room in /var/lib/bms too: the disk check below adds it to what the copy needs.
+    if swap_decision=$(bms_swap_decision "${BMS_PREFLIGHT_MEMINFO:-/proc/meminfo}" "${swap_avail_kb:-x}" 2>/dev/null); then
+        read -r swap_action swap_mib <<< "$swap_decision"
+        [[ $swap_action == ok ]] || swap_extra_bytes=$((swap_mib * 1048576))
+    fi
 fi
 
 # --- Locale -------------------------------------------------------------------------------------------------------
@@ -294,8 +323,14 @@ if [[ ${BMS_PREFLIGHT_SKIP_HOST:-} != true ]]; then
         free=$(df -P -B1 -- "$path" | awk 'NR == 2 { print $4 }')
         # Pre-update dump (up to the databases' size), build tree and caches (about 4 GiB), 2 GiB margin.
         needed=$(( ${total_bytes:-0} + 6 * 1024 * 1024 * 1024 ))
+        # The swap file lives in /var/lib/bms: it counts there, and in the application directory when that is the same file system.
+        swap_note=''
+        if (( swap_extra_bytes > 0 )) && { [[ $path == /var/lib/bms ]] || [[ $(stat -c %d -- "$path" 2>/dev/null) == "$(stat -c %d -- /var/lib/bms 2>/dev/null)" ]]; }; then
+            needed=$((needed + swap_extra_bytes))
+            swap_note=" y $((swap_extra_bytes / 1048576)) MiB del swap temporal"
+        fi
         if (( free >= needed )); then report PASS "espacio en $path" "$((free / 1048576)) MiB libres (hacen falta unos $((needed / 1048576)))"
-        else report FAIL "espacio en $path" "$((free / 1048576)) MiB libres; hacen falta unos $((needed / 1048576)) (copia de las bases, compilacion, margen)"; fi
+        else report FAIL "espacio en $path" "$((free / 1048576)) MiB libres; hacen falta unos $((needed / 1048576)) (copia de las bases, compilacion, margen$swap_note)"; fi
     done
 
     # --- Nginx site -------------------------------------------------------------------------------------------
@@ -343,10 +378,11 @@ if [[ ${BMS_PREFLIGHT_SKIP_HOST:-} != true ]]; then
     else report INFO 'commit desplegado' 'no registrado: la primera actualizacion por SSH lo escribe; hasta entonces la app no puede actualizar'; fi
 fi
 
-# --- Rehearsal of the PostgreSQL work of update.sh -----------------------------------------------------------------
+# --- Rehearsal of update.sh: the PostgreSQL work and the compilation of the packages ----------------------------------------------------------------
 # update.sh --rehearse runs the role move, the grant blocks and the migrations of the real update in transactions that
 # it rolls back, and proves with a before/after snapshot that it changed nothing (rehearse.sh). Its lines are shown as
-# they are (PASS / WARN / INFO / FAIL "ensayo ..."); a FAIL there means the update would fail the same way.
+# they are (PASS / WARN / INFO / FAIL "ensayo ...", and "PASS|FAIL paquete <kind>/<id> ..." for each installed package); a FAIL
+# there means the update would fail the same way.
 UPDATE_SH=${BMS_PREFLIGHT_UPDATE_SH:-$SELF_DIR/update.sh}
 if [[ ${BMS_PREFLIGHT_NO_REHEARSE:-} == true ]]; then
     report WARN 'ensayo de update.sh' 'omitido (BMS_PREFLIGHT_NO_REHEARSE=true): nada prueba que la segunda fase funcione'
@@ -356,7 +392,7 @@ else
     REHEARSE_REF=${REHEARSE_REF:-$(config_value CORE_UPDATE_REF)}
     REHEARSE_REF=${REHEARSE_REF:-master}
     rehearse_status=0
-    bash "$UPDATE_SH" --rehearse --ref "$REHEARSE_REF" > "$WORK/rehearse.out" 2> "$WORK/rehearse.err" || rehearse_status=$?
+    bash "$UPDATE_SH" --rehearse --ref "$REHEARSE_REF" ${REHEARSE_PACKAGES_FLAG[@]+"${REHEARSE_PACKAGES_FLAG[@]}"} > "$WORK/rehearse.out" 2> "$WORK/rehearse.err" || rehearse_status=$?
     rehearse_fails=0
     while IFS= read -r line; do
         case $line in
@@ -370,7 +406,7 @@ else
     elif (( rehearse_status != 0 && rehearse_fails == 0 )); then
         report FAIL 'ensayo de update.sh' "termino con codigo $rehearse_status sin ejecutar el ensayo: $(tail -n 3 "$WORK/rehearse.err" | paste -sd ' ' -)"
     elif (( rehearse_status == 0 )); then
-        report PASS 'ensayo de update.sh' "update.sh --rehearse --ref $REHEARSE_REF termino bien: la segunda fase (roles, permisos, migraciones) se ejecuto completa y se revirtio"
+        report PASS 'ensayo de update.sh' "update.sh --rehearse --ref $REHEARSE_REF termino bien: la segunda fase (roles, permisos, migraciones) se ejecuto completa y se revirtio, y los paquetes instalados se recompilaron (ver las lineas paquete)"
     fi
 fi
 

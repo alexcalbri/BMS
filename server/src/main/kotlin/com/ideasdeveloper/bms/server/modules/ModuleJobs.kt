@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.server.modules
 
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.time.Duration
@@ -168,7 +169,12 @@ class ModuleJobScheduler(
                 }
             }
             runEachGuarded(log, registry.installedModuleIds().sorted(), { "Jobs of module $it failed" }) { moduleId ->
-                val jobs = registry.module(moduleId)?.jobs.orEmpty()
+                val jobs = try {
+                    registry.module(moduleId)?.jobs.orEmpty()
+                } catch (e: LinkageError) {
+                    registry.linkageFailed(moduleId, "jobs", e)
+                    throw e
+                }
                 if (jobs.isNotEmpty()) {
                     access.companiesWithModule(moduleId).filterNot { blocked(moduleId, it) }.forEach { companyCode ->
                         jobs.forEach { byCompany.getOrPut(companyCode) { mutableListOf() }.add(moduleId to it) }
@@ -223,7 +229,7 @@ class ModuleJobScheduler(
                     startLong(moduleId, job, companyCode)
                 } else {
                     clock.ran(moduleId, job, companyCode, at)
-                    job.run(ModuleJobContext(companyCode, connection, access, access.notificationsFor(moduleId)))
+                    runReporting(moduleId, job) { job.run(ModuleJobContext(companyCode, connection, access, access.notificationsFor(moduleId))) }
                 }
             }
         } finally {
@@ -253,7 +259,7 @@ class ModuleJobScheduler(
                 try {
                     runGuarded(log, "Job ${job.id} of module $moduleId failed for company $companyCode") {
                         access.tenantConnectionForCompany(companyCode)?.use { tenant ->
-                            job.run(ModuleJobContext(companyCode, tenant, access, access.notificationsFor(moduleId)))
+                            runReporting(moduleId, job) { job.run(ModuleJobContext(companyCode, tenant, access, access.notificationsFor(moduleId))) }
                         }
                     }
                 } finally {
@@ -262,6 +268,16 @@ class ModuleJobScheduler(
             }
         } catch (rejected: RejectedExecutionException) {
             longRuns.finish(key)
+        }
+    }
+
+    // A job that no longer links with this Core (LinkageError) is remembered for the panel; the failure still propagates.
+    private fun runReporting(moduleId: String, job: ModuleJob, action: () -> Unit) {
+        try {
+            action()
+        } catch (e: LinkageError) {
+            if (moduleId != CoreJobsId) registry.linkageFailed(moduleId, "job:${job.id}", e)
+            throw e
         }
     }
 

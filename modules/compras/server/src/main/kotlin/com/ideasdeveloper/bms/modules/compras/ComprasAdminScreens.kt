@@ -15,6 +15,7 @@ import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
 
 /** Ajustes de Compras (solo con compras.manage): moneda por defecto, departamentos y aprobadores. */
 object ComprasAdminScreens {

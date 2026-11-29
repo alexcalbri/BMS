@@ -13,6 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority
 
 /**
  * Integración opcional con Compras: desde una orden se crea la solicitud de compra con la herramienta pública `compras_create_request`

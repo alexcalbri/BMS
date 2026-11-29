@@ -1,31 +1,27 @@
 package com.ideasdeveloper.bms.extensions.monday
 
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityActions
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmAttachments
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmField
-import com.ideasdeveloper.bms.modules.crm.CrmFieldType
-import com.ideasdeveloper.bms.modules.crm.CrmFields
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImport
-import com.ideasdeveloper.bms.modules.crm.CrmImportException
-import com.ideasdeveloper.bms.modules.crm.CrmImportJob
-import com.ideasdeveloper.bms.modules.crm.CrmImportMapping
-import com.ideasdeveloper.bms.modules.crm.CrmImportNote
-import com.ideasdeveloper.bms.modules.crm.CrmImportParse
-import com.ideasdeveloper.bms.modules.crm.CrmImportSource
-import com.ideasdeveloper.bms.modules.crm.CrmImportSourceResult
-import com.ideasdeveloper.bms.modules.crm.CrmImportTargets
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
-import com.ideasdeveloper.bms.modules.crm.CrmTable
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportException
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportJob
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportNote
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSource
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmTable
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import com.ideasdeveloper.bms.server.net.PinnedHost
 import com.ideasdeveloper.bms.server.outbound.IntegrationConnections
 import com.ideasdeveloper.bms.ui.UiButton
@@ -58,7 +54,7 @@ data class MondayBoard(val id: String, val name: String, val workspace: String, 
 /**
  * Importacion desde monday: lee tableros por la API GraphQL y los deja como un job de importacion. Todo lo propio de
  * monday vive aqui (y en [MondayFiles], [MondayMcpTools] y [MondayServerExtension]); el pipeline generico
- * del CRM no lo conoce. Solo depende de la superficie publica del CRM ([CrmHost], [CrmImport], [CrmImportSource]...).
+ * del CRM no lo conoce. Solo depende de la superficie publica del CRM ([CrmHost], [CrmImportHost], [CrmImportSource]...).
  */
 object MondayImport : CrmImportSource {
     const val Source = "monday"
@@ -79,14 +75,14 @@ object MondayImport : CrmImportSource {
     override val id = Source
     override val label = "monday"
     override val readingLabel: String get() = tr("Leyendo monday")
-    override val extensionId: String = CrmExtensionIds.MondayImport
+    override val extensionId: String = MondayExtensionId
 
     override fun fieldType(columnType: String?) = crmType(columnType)
 
     override fun columnLabel(columnType: String) = " (monday: $columnType)"
 
-    override fun importCards(context: CrmScreens.Context): List<UiNode> {
-        val missing = CrmExtensions.missingNodes(context.tenant, CrmExtensionIds.MondayImport)
+    override fun importCards(context: CrmScreenContext): List<UiNode> {
+        val missing = CrmExtensions.missingNodes(context.tenant, MondayExtensionId)
         val token = mondayToken(context.tenant)
         val shared = MondayOutbound.hasSharedConnection(context.tenant)
         // Sin la extension de monday activa, en su lugar se muestra el aviso para instalarla.
@@ -128,9 +124,9 @@ object MondayImport : CrmImportSource {
         )
     }
 
-    override fun importExtras(context: CrmScreens.Context, params: Map<String, String>): UiNode? {
+    override fun importExtras(context: CrmScreenContext, params: Map<String, String>): UiNode? {
         val token = mondayToken(context.tenant)
-        val missing = CrmExtensions.missingNodes(context.tenant, CrmExtensionIds.MondayImport)
+        val missing = CrmExtensions.missingNodes(context.tenant, MondayExtensionId)
         return token?.takeIf { params["monday"] == "boards" && missing == null }?.let { boardsCard(it) }
     }
 
@@ -156,7 +152,7 @@ object MondayImport : CrmImportSource {
 
     override fun mappingNotes(job: CrmImportJob): List<UiNode> = listOf(
         UiText(
-            tr("Los archivos de las columnas que mapees a \"Archivos del lead\" y los adjuntos de las actualizaciones se descargan de monday al importar (hasta {0} MB cada uno) y quedan en {1}. Las actualizaciones y sus respuestas se importan como notas.", CrmAttachments.MaxFileBytes / (1024 * 1024), tr(CrmFields.DocumentsLabel)),
+            tr("Los archivos de las columnas que mapees a \"Archivos del lead\" y los adjuntos de las actualizaciones se descargan de monday al importar (hasta {0} MB cada uno) y quedan en {1}. Las actualizaciones y sus respuestas se importan como notas.", CrmHost.MaxAttachmentBytes / (1024 * 1024), tr(CrmHost.DocumentsFieldLabel)),
             UiTextStyle.Caption,
         ),
     )
@@ -168,7 +164,7 @@ object MondayImport : CrmImportSource {
     /** Acciones de la pantalla de importar: guardar y quitar el token, e importar los tableros marcados. */
     override fun action(tenant: Connection, op: String, values: Map<String, String>, userId: UUID?, actor: ActivityActor): CrmImportSourceResult? = when (op) {
         "mondayToken" -> {
-            val inactive = CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.MondayImport)
+            val inactive = CrmHost.extensionInactiveReason(tenant, MondayExtensionId)
             val typed = values["token"].orEmpty().trim().takeIf { it.isNotEmpty() && !CrmHost.isSecretPlaceholder(it) }
             when {
                 inactive != null -> CrmImportSourceResult(inactive, UiTone.Warning)
@@ -201,7 +197,7 @@ object MondayImport : CrmImportSource {
             CrmImportSourceResult(tr("Conexion compartida de monday borrada."), UiTone.Success)
         }
         "monday" -> {
-            val inactive = CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.MondayImport)
+            val inactive = CrmHost.extensionInactiveReason(tenant, MondayExtensionId)
             when {
                 inactive != null -> CrmImportSourceResult(inactive, UiTone.Warning)
                 // Leer un tablero tarda minutos, mas de lo que espera la app: lo lee el trabajo de importacion.
@@ -222,7 +218,7 @@ object MondayImport : CrmImportSource {
 
     override val mcpTools: List<McpTool> get() = MondayMcpTools.tools
 
-    private const val UiRoute = CrmScreens.UiRoute
+    private const val UiRoute = CrmRoutes.UiRoute
 
     /** Boards of the saved token grouped by workspace, each with a checkbox. */
     private fun boardsCard(token: String): UiNode {
@@ -256,7 +252,7 @@ object MondayImport : CrmImportSource {
      */
     fun table(records: List<List<String>>): CrmTable {
         if (records.isEmpty()) throw CrmImportException(tr("El archivo no tiene filas."))
-        val (headerIndex, names) = CrmImportParse.header(records)
+        val (headerIndex, names) = CrmImportHost.parseHeader(records)
         val header = records[headerIndex].map { it.trim() }
         var group = records.take(headerIndex).lastOrNull { it.count { cell -> cell.isNotBlank() } == 1 }?.first { it.isNotBlank() }?.trim().orEmpty()
         val grouped = records.drop(headerIndex + 1).any { it.count { cell -> cell.isNotBlank() } == 1 }
@@ -283,7 +279,7 @@ object MondayImport : CrmImportSource {
     }
 
     /** Field for each column of a monday table: the generic guess plus the group as stage and the board as interest. */
-    fun guess(columns: List<String>): Map<String, String> = refine(columns, CrmImportParse.guess(columns))
+    fun guess(columns: List<String>): Map<String, String> = refine(columns, CrmImportHost.guessColumns(columns))
 
     // CRM field type for a monday column type.
     fun crmType(mondayType: String?): Pair<CrmFieldType, Boolean> = when (mondayType) {
@@ -308,10 +304,10 @@ object MondayImport : CrmImportSource {
     fun filesOf(row: Map<String, String>, mapping: CrmImportMapping, crmFields: List<CrmField>): List<Pair<MondayFile, Pair<String, String>>> =
         MondayFiles.decode(row[MondayFiles.FilesColumn]).mapNotNull { file ->
             val place = when {
-                file.update.isNotEmpty() -> CrmFields.Documents to "${MondayFiles.UpdatesFolder}/${file.update}"
+                file.update.isNotEmpty() -> CrmHost.DocumentsFieldKey to "${MondayFiles.UpdatesFolder}/${file.update}"
                 else -> when (val target = mapping.columns[file.column].orEmpty()) {
-                    CrmImportTargets.Files -> CrmFields.Documents to file.column
-                    else -> crmFields.firstOrNull { target == CrmImportTargets.CrmPrefix + it.key && it.type == CrmFieldType.Files }?.let { it.key to "" }
+                    CrmImportHost.FilesTarget -> CrmHost.DocumentsFieldKey to file.column
+                    else -> crmFields.firstOrNull { target == CrmImportHost.CrmTargetPrefix + it.key && it.type == CrmFieldType.Files }?.let { it.key to "" }
                 }
             }
             place?.let { file to it }
@@ -351,30 +347,30 @@ object MondayImport : CrmImportSource {
                     }
                     row[GroupColumn] = item["group"].obj()?.get("title").str()
                     row[BoardColumn] = boardName
-                    row[CrmImport.KeyColumn] = "monday:${item["id"].str()}"
+                    row[CrmImportHost.KeyColumn] = "monday:${item["id"].str()}"
                     row["__created"] = item["created_at"].str()
                     val notes = item["updates"].arr().mapNotNull { it.obj() }.flatMap { update ->
-                        val date = CrmImportParse.date(update["created_at"].str())
+                        val date = CrmImportHost.parseDate(update["created_at"].str())
                         val attached = update["assets"].arr().mapNotNull { it.obj() }.map { asset ->
                             MondayFile(asset["id"].str(), asset["name"].str(), update = date?.toString() ?: "sin-fecha")
                         }
                         files += attached
                         val text = update["text_body"].str() + if (attached.isEmpty()) "" else
-                            "\nAdjuntos: ${attached.joinToString { it.name }} (en ${CrmFields.DocumentsLabel} > ${MondayFiles.UpdatesFolder})"
+                            "\nAdjuntos: ${attached.joinToString { it.name }} (en ${CrmHost.DocumentsFieldLabel} > ${MondayFiles.UpdatesFolder})"
                         listOf(CrmImportNote(date, update["creator"].obj()?.get("name").str(), text.trim())) +
                             update["replies"].arr().mapNotNull { it.obj() }.map { reply ->
                                 val author = reply["creator"].obj()?.get("name").str()
-                                CrmImportNote(CrmImportParse.date(reply["created_at"].str()), author, "Respuesta${if (author.isEmpty()) "" else " de $author"}: ${reply["text_body"].str()}")
+                                CrmImportNote(CrmImportHost.parseDate(reply["created_at"].str()), author, "Respuesta${if (author.isEmpty()) "" else " de $author"}: ${reply["text_body"].str()}")
                             }
                     } + item["subitems"].arr().mapNotNull { it.obj() }.map { subitem ->
                         val details = subitem["column_values"].arr().mapNotNull { it.obj() }
                             .mapNotNull { value -> value["text"].str().ifEmpty { null }?.let { "${value["column"].obj()?.get("title").str()}: $it" } }
                         CrmImportNote(null, "monday", "Subelemento: ${subitem["name"].str()}${if (details.isEmpty()) "" else " (${details.joinToString()})"}")
                     }
-                    row[CrmImport.NotesColumn] = CrmImport.notesJson(notes)
+                    row[CrmImportHost.NotesColumn] = CrmImportHost.notesJson(notes)
                     if (files.isNotEmpty()) row[MondayFiles.FilesColumn] = MondayFiles.encode(files)
                     rows += row
-                    if (rows.size > CrmImportParse.MaxRows) throw CrmImportException(tr("Los tableros tienen mas de {0} elementos.", CrmImportParse.MaxRows))
+                    if (rows.size > CrmImportHost.MaxRows) throw CrmImportException(tr("Los tableros tienen mas de {0} elementos.", CrmImportHost.MaxRows))
                 }
                 val cursor = page["cursor"].str()
                 if (cursor.isEmpty()) break
@@ -408,7 +404,7 @@ object MondayImport : CrmImportSource {
 
     fun saveMondayToken(tenant: Connection, token: String?, actor: ActivityActor) {
         // Borrar el token siempre se puede; guardarlo exige la extension activa.
-        if (token != null) CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.MondayImport)?.let { throw CrmImportException(it) }
+        if (token != null) CrmHost.extensionInactiveReason(tenant, MondayExtensionId)?.let { throw CrmImportException(it) }
         MondaySettingsStore.saveToken(CrmHost, tenant, token, actor)
     }
 
@@ -456,21 +452,21 @@ object MondayImport : CrmImportSource {
 
     /** Queues monday boards for the import job, which reads them and leaves the job ready to map. */
     fun queueMonday(tenant: Connection, boardIds: List<String>, userId: UUID?, actor: ActivityActor): UUID {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.MondayImport)?.let { throw CrmImportException(it) }
+        CrmHost.extensionInactiveReason(tenant, MondayExtensionId)?.let { throw CrmImportException(it) }
         if (boardIds.isEmpty() || boardIds.any { !it.matches(idPattern) }) throw CrmImportException(tr("Marca al menos un tablero."))
         val id = UUID.randomUUID()
         CrmAudit.atomically(tenant) {
-            CrmImport.insertJob(tenant, id, Source, "monday ${boardIds.joinToString()}", "reading", boardIds, userId, actor)
-            CrmImport.jobCreated(tenant, actor, id, "monday ${boardIds.joinToString()}", Source, null)
+            CrmImportHost.insertJob(tenant, id, Source, "monday ${boardIds.joinToString()}", "reading", boardIds, userId, actor)
+            CrmImportHost.jobCreated(tenant, actor, id, "monday ${boardIds.joinToString()}", Source, null)
         }
         return id
     }
 
     /** Reads the queued monday boards; a job canceled meanwhile stays canceled. */
     override fun readQueued(tenant: Connection) {
-        CrmImport.jobQuery(tenant, "WHERE status = 'reading' AND source = '$Source' ORDER BY created_at").forEach { job ->
+        CrmImportHost.jobQuery(tenant, "WHERE status = 'reading' AND source = '$Source' ORDER BY created_at").forEach { job ->
             val table = try {
-                CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.MondayImport)?.let { throw CrmImportException(it) }
+                CrmHost.extensionInactiveReason(tenant, MondayExtensionId)?.let { throw CrmImportException(it) }
                 val token = mondayToken(tenant) ?: throw CrmImportException(tr("Se borro el token de monday; guardalo de nuevo."))
                 fromMonday(token, job.boards).also { if (it.rows.isEmpty()) throw CrmImportException(tr("Los tableros marcados no tienen elementos.")) }
             } catch (failure: Exception) {
@@ -482,8 +478,8 @@ object MondayImport : CrmImportSource {
                 return@forEach
             }
             val names = table.rows.mapNotNull { it[BoardColumn]?.takeIf(String::isNotEmpty) }.distinct()
-            CrmImport.transaction(tenant) {
-                CrmImport.storeRows(
+            CrmImportHost.transaction(tenant) {
+                CrmImportHost.storeRows(
                     tenant, job.id, "monday ${names.joinToString()}", table, from = "reading",
                     refine = ::refine, noProposal = setOf(GroupColumn, BoardColumn),
                 )
@@ -497,22 +493,22 @@ object MondayImport : CrmImportSource {
      */
     override fun runPending(tenant: Connection, limit: Int, today: LocalDate, files: ModuleFiles?, budget: Duration): Int {
         // Las importaciones de monday esperan a que su extension vuelva a estar activa.
-        if (!CrmHost.extensionEnabled(tenant, CrmExtensionIds.MondayImport)) return 0
+        if (!CrmHost.extensionEnabled(tenant, MondayExtensionId)) return 0
         val token by lazy { mondayToken(tenant) }
-        val crmFields by lazy { CrmFields.all(tenant) }
-        return CrmImport.runPending(
+        val crmFields by lazy { CrmHost.fields(tenant) }
+        return CrmImportHost.runPending(
             tenant, limit, today, budget,
             accept = { it.source == Source },
             label = { "monday" },
-        ) { job, row, values, status, message ->
+        ) { job, row, importKey, status, message ->
             val wanted = if (status == "created" || status == "updated") filesOf(row, job.mapping, crmFields) else emptyList()
             val apiToken = if (wanted.isEmpty()) null else token
             val problems = when {
                 wanted.isEmpty() || files == null -> emptyList()
                 apiToken == null -> listOf("sin token de monday para descargar los archivos")
-                else -> CrmImport.leadByKey(tenant, values.key)?.let { leadId ->
+                else -> CrmImportHost.leadByKey(tenant, importKey)?.let { leadId ->
                     val places = wanted.toMap()
-                    MondayFiles.import(tenant, files, apiToken, leadId, wanted.map { it.first }, CrmImport.activityOf(tenant, job.id)) { places[it] }
+                    MondayFiles.import(tenant, files, apiToken, leadId, wanted.map { it.first }, CrmImportHost.activityOf(tenant, job.id)) { places[it] }
                 }.orEmpty()
             }
             if (problems.isEmpty()) message

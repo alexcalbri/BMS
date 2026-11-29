@@ -165,7 +165,7 @@ data class ActivityActor(
             }
         }
 
-        /** An inbound integration ("Cloudbeds", "Sitio web"...), e.g. a webhook. */
+        /** An inbound integration (a channel, a hotel system, a website...), e.g. a webhook. */
         fun integration(name: String): ActivityActor = ActivityActor(Kinds.Integration, null, clean(name).ifEmpty { "Integracion" }, "", origin = Origins.Webhook).rebuilt()
 
         /**
@@ -396,13 +396,14 @@ object ActivityChanges {
 
 /**
  * The markers the log itself adds to a name ("Agente de", "(desde el servidor)", "Importacion (",
- * "Automatizacion ", "Tarea programada ") and the names of the log's own actors ("Sistema", "Importacion",
- * "Automatizacion", the integrations "Cloudbeds", "Sitio web", "Portal WiFi", "monday"). A person, agent,
- * automation or board name that contains a marker, or a person or agent named like one of those actors, could
- * pass for something it is not, so names are checked with [hasMarker] (refused where users type them) and shown
- * through [neutral] / [neutralPerson] (quoted) everywhere else, including rows stored before the check. Accents,
- * width, invisible characters and Latin look-alikes from Cyrillic and Greek ("Аgente" with a Cyrillic А) are
- * folded away first.
+ * "Automatizacion ", "Tarea programada ") and the names of the log's own actors: the generic ones that stay here
+ * ("Sistema", "Importacion", "Automatizacion", "Tarea programada") and those every package declares for the
+ * integrations it writes as (`activityActorNames` of module.json and extension.json, kept by [ActivityReservedNames]).
+ * A person, agent, automation or board name that contains a marker, or a person or agent named like one of those
+ * actors, could pass for something it is not, so names are checked with [hasMarker] (refused where users type them)
+ * and shown through [neutral] / [neutralPerson] (quoted) everywhere else, including rows stored before the check.
+ * Accents, width, invisible characters and Latin look-alikes from Cyrillic and Greek ("Аgente" with a Cyrillic А)
+ * are folded away first.
  */
 object ActivityNames {
     private val markers = listOf(
@@ -413,8 +414,9 @@ object ActivityNames {
         Regex("(?U)automatizacion(\\s|$)"),
         Regex("(?U)tarea\\s+programada(\\s|$)"),
     )
-    // Display names of the log's own actors: a person or an agent may not be called exactly that.
-    private val reserved = setOf("sistema", "importacion", "automatizacion", "tarea programada", "cloudbeds", "sitio web", "portal wifi", "monday")
+    // Display names of the log's own generic actors: a person or an agent may not be called exactly that. The names of the
+    // integrations are not here: each package declares its own and [ActivityReservedNames] keeps them.
+    private val reserved = setOf("sistema", "importacion", "automatizacion", "tarea programada")
     private val marks = Regex("\\p{M}+")
     // Zero-width and other format characters would let "Agen\u200bte de" slip through.
     private val invisible = Regex("[\\p{Cf}\\p{Cc}]+")
@@ -441,8 +443,14 @@ object ActivityNames {
 
     private fun containsMarker(name: String): Boolean = folded(name).let { text -> markers.any { it.containsMatchIn(text) } }
 
-    /** Whether [name] is exactly ("Sistema", "Sitio web"...) the display name of one of the log's own actors. */
-    fun isReserved(name: String): Boolean = folded(name).replace(separators, " ").trim() in reserved
+    /** Whether [name] is exactly the display name of one of the log's own actors: a generic one ("Sistema", "Importacion"...) or one a package declared. */
+    fun isReserved(name: String): Boolean = reservedKey(name).let { it in reserved || ActivityReservedNames.contains(it) }
+
+    /** [name] folded the way the reserved names are kept (accents, width, invisible characters, look-alikes and separators removed). */
+    internal fun reservedKey(name: String): String = folded(name).replace(separators, " ").trim()
+
+    /** Whether [name] contains a marker the log adds itself (without the reserved names): what a package may not declare. */
+    internal fun hasOwnMarker(name: String): Boolean = containsMarker(name)
 
     /**
      * Whether a person or agent may not be called [name]: it contains a marker the log adds itself, or is the name
@@ -589,6 +597,8 @@ object ActivityLog {
             capture(actor, normalized(entry))
             return 0
         }
+        // A name the log has now seen for an integration is one nobody may take (BOUNDARY_CLEANUP.md 5.2.4).
+        if (actor.kind == ActivityActor.Kinds.Integration) ActivityReservedNames.learn(actor.name)
         val clean = normalized(entry)
         // Schema-qualified: a search_path set on the database (its owner can) cannot divert the rows to another table.
         return connection.prepareStatement(

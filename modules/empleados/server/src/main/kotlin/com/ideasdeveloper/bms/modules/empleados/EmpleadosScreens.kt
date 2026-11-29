@@ -25,6 +25,7 @@ import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /**
  * Pantallas nativas del modulo. Cada constructor es puro: recibe datos ya cargados (y filtrados por el alcance del usuario) y

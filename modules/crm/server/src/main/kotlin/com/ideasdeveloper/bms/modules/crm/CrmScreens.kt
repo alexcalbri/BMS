@@ -1,10 +1,13 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
+import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
 import com.ideasdeveloper.bms.server.i18n.localizedFor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiBoard
 import com.ideasdeveloper.bms.ui.UiBoardCard
@@ -12,10 +15,7 @@ import com.ideasdeveloper.bms.ui.UiBoardColumn
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
 import com.ideasdeveloper.bms.ui.UiField
-import com.ideasdeveloper.bms.ui.UiFieldCondition
 import com.ideasdeveloper.bms.ui.UiFieldValues
-import com.ideasdeveloper.bms.ui.UiFiles
-import com.ideasdeveloper.bms.ui.UiSuggest
 import com.ideasdeveloper.bms.ui.UiSuggestions
 import com.ideasdeveloper.bms.ui.UiSuggestion
 import com.ideasdeveloper.bms.ui.UiForm
@@ -26,44 +26,58 @@ import com.ideasdeveloper.bms.ui.UiMetric
 import com.ideasdeveloper.bms.ui.UiNavItem
 import com.ideasdeveloper.bms.ui.UiNavigate
 import com.ideasdeveloper.bms.ui.UiOpenExtensions
-import com.ideasdeveloper.bms.ui.UiOpenModule
 import com.ideasdeveloper.bms.ui.UiNavigation
 import com.ideasdeveloper.bms.ui.UiNode
 import com.ideasdeveloper.bms.ui.UiNotice
 import com.ideasdeveloper.bms.ui.UiRequest
 import com.ideasdeveloper.bms.ui.UiRow
 import com.ideasdeveloper.bms.ui.UiScreen
-import com.ideasdeveloper.bms.ui.UiStatus
 import com.ideasdeveloper.bms.ui.UiText
 import com.ideasdeveloper.bms.ui.UiTextStyle
-import com.ideasdeveloper.bms.ui.UiTimeline
-import com.ideasdeveloper.bms.ui.UiTimelineEntry
 import com.ideasdeveloper.bms.ui.UiTone
 import java.sql.Connection
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.screens.CrmSettingsScreens.settings
+import com.ideasdeveloper.bms.modules.crm.screens.CrmLeadDetailScreens.fileValues
+import com.ideasdeveloper.bms.modules.crm.screens.CrmLeadDetailScreens.newLead
+import com.ideasdeveloper.bms.modules.crm.screens.CrmLeadDetailScreens.leadDetail
+import com.ideasdeveloper.bms.modules.crm.actions.CrmBoardActions
+import com.ideasdeveloper.bms.modules.crm.mail.CrmTexts
+import com.ideasdeveloper.bms.modules.crm.screens.CrmAdminScreens
+import com.ideasdeveloper.bms.modules.crm.screens.CrmAutomationScreens
+import com.ideasdeveloper.bms.modules.crm.screens.CrmExitScreens
+import com.ideasdeveloper.bms.modules.crm.screens.CrmImportScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
+import com.ideasdeveloper.bms.modules.crm.api.CrmScope
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.StageKind
+import com.ideasdeveloper.bms.modules.crm.api.StageTone
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
 
 /** CRM screens built from generic UI pieces; the app draws them with the user's theme. */
 object CrmScreens {
-    const val UiRoute = "/modules/crm/ui"
+    const val UiRoute = CrmRoutes.UiRoute
 
-    const val View = "crm.view"
-    const val Manage = "crm.leads.manage"
-    const val Delete = "crm.leads.delete"
-    const val Reception = "crm.reception"
-    const val SeeAll = "crm.leads.all"
-    const val Settings = "crm.settings"
-    const val Assign = "crm.assign"
+    const val View = CrmPermissionIds.View
+    const val Manage = CrmPermissionIds.Manage
+    const val Delete = CrmPermissionIds.Delete
+    const val Reception = CrmPermissionIds.Reception
+    const val SeeAll = CrmPermissionIds.SeeAll
+    const val Settings = CrmPermissionIds.Settings
+    const val Assign = CrmPermissionIds.Assign
 
     val MentionedBadge = msg("Mencionado")
     private const val BoardPerStage = 30
     private const val PageSize = 50
     private val AllOption = msg("Todos")
     private val MineOption = msg("Mis leads")
-    private val timeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
     // [alsoPermission] opens the section too (assigners reach the suggestions in "Sin calificar").
     private data class Section(val id: String, val label: String, val permission: String, val alsoPermission: String? = null) {
@@ -96,13 +110,20 @@ object CrmScreens {
 
     // Screens outside the menu: the lead detail, the "pipeline" view of Leads, the other tabs of Configuracion
     // (their old section ids) and the screens opened from a lead or an import.
-    private val hidden = mapOf("lead" to View, "pipeline" to View, "properties" to Manage, "rooms" to Manage, "importjob" to Settings) +
+    private val hidden = mapOf("lead" to View, "pipeline" to View, "importjob" to Settings) +
         settingsTabs.filter { it.screen != "settings" }.associate { it.screen to it.permission }
 
     // Old screen ids that still open: "Asignaciones" now lives in "Sin calificar" and "Acciones en lote" in the list of Leads.
     private val aliases = mapOf("assignments" to "reception", "bulk" to "leads")
 
-    fun canonical(id: String) = aliases[id] ?: id
+    // Only the fixed aliases of the CRM: it never asks the providers (their sections are validated against it).
+    private fun ownCanonical(id: String) = aliases[id] ?: id
+
+    /** The screen an old id opens: the CRM aliases, and the ones a provider declared and CrmLegacyIds allows ("rooms" -> "cloudbeds_rooms"). */
+    fun canonical(id: String): String = aliases[id] ?: CrmScreenProviders.aliasTarget(id) ?: id
+
+    /** Whether [id] is one of the old screen ids a provider attends (opened from a lead: it is framed under Leads). */
+    private fun isLegacyScreen(id: String) = id in CrmLegacyIds.screenAliases || id in CrmLegacyIds.screenAliases.values
 
     // View of Leads an old route opens ("pipeline", "bulk"); null: the one the user used last.
     private val forcedViews = mapOf("pipeline" to "pipeline", "bulk" to "list")
@@ -125,7 +146,7 @@ object CrmScreens {
 
     // Menu item a screen belongs to.
     private fun menuItemOf(screen: String): String = when {
-        screen in setOf("pipeline", "leads", "lead", "rooms", "properties") -> "leads"
+        screen in setOf("pipeline", "leads", "lead") || isLegacyScreen(screen) -> "leads"
         settingsTabOf(screen) != null -> "settings"
         else -> CrmScreenProviders.section(screen)?.let { (provider, section) ->
             // Una seccion oculta de una extension marca su propio id, o la primera del menu del mismo proveedor.
@@ -134,7 +155,7 @@ object CrmScreens {
     }
 
     /** Si [id] es una pantalla propia del CRM (las de las extensiones no cuentan). */
-    internal fun isOwnScreen(id: String) = canonical(id).let { screen -> sections.any { it.id == screen } || screen in hidden }
+    internal fun isOwnScreen(id: String) = ownCanonical(id).let { screen -> sections.any { it.id == screen } || screen in hidden }
 
     fun isScreen(id: String) = isOwnScreen(id) || CrmScreenProviders.section(canonical(id)) != null
 
@@ -161,23 +182,23 @@ object CrmScreens {
 
     /** Everything a screen needs, loaded once per request. */
     class Context(
-        val tenant: Connection,
-        val permissions: ModulePermissions,
-        val scope: CrmScope,
-        val stages: List<CrmStage>,
+        override val tenant: Connection,
+        override val permissions: ModulePermissions,
+        override val scope: CrmScope,
+        override val stages: List<CrmStage>,
         val interests: List<CrmInterest>,
-        val users: List<CrmUser>,
+        override val users: List<CrmUser>,
         // Server SMTP, used when the company sends with it.
         val serverMail: SmtpSettings? = null,
         // Public origin of this server (https://host), for the webhook URLs shown in Integraciones.
-        val publicBase: String = "",
-        val today: LocalDate = LocalDate.now(),
+        override val publicBase: String = "",
+        override val today: LocalDate = LocalDate.now(),
         // Custom lead fields defined in Configuracion.
-        val fields: List<CrmField> = emptyList(),
+        override val fields: List<CrmField> = emptyList(),
         // Sections of the custom fields and the date fields that are the check-in and check-out.
         val sections: List<CrmFieldSection> = emptyList(),
         val stay: CrmStayMapping = CrmStayMapping.None,
-    ) {
+    ) : CrmScreenContext {
         val names = CrmNames(users, interests)
         val interestsEnabled get() = scope.interestsEnabled
         fun stage(id: UUID) = stages.firstOrNull { it.id == id }
@@ -235,14 +256,23 @@ object CrmScreens {
             if (!context.permissions.has(permission)) {
                 return frame(context, screen, extensionSection.label, UiNotice(tr("No tienes permiso para ver esta seccion."), UiTone.Danger), emptyList())
             }
-            if (!CrmScreenProviders.enabled(context.tenant, provider)) {
+            // An old id ("rooms", "properties") belongs to a lead: it opens inside Leads, only for a lead the user can see.
+            val ofLead = requested != screen && CrmLegacyIds.screenAliases[requested] == screen
+            if (!ofLead && !CrmScreenProviders.enabled(context.tenant, provider)) {
                 return frame(context, screen, extensionSection.label, UiNotice(CrmExtensions.inactiveMessage(provider.extensionId), UiTone.Warning), emptyList())
             }
-            return try {
-                frame(context, screen, extensionSection.label, notice, localizedFor(provider, provider.screen(context, screen, params, submitted)))
-            } catch (failure: Exception) {
-                org.slf4j.LoggerFactory.getLogger("CrmScreenProviders").warn("Fallo la pantalla {} de la extension {}.", screen, provider.extensionId, failure)
-                frame(context, screen, extensionSection.label, UiNotice(tr("No se pudo abrir esta pantalla de la extension."), UiTone.Danger), emptyList())
+            val label = if (ofLead) tr(extensionSection.label) else extensionSection.label
+            if (ofLead) {
+                params["lead"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { CrmRepository.lead(context.tenant, it) }
+                    ?.takeIf { context.scope.canSee(it.interestId, it.ownerUserIds) }
+                    ?: return frame(context, "leads", label, UiNotice(tr("Ese lead no existe o no tienes acceso."), UiTone.Warning), emptyList())
+            }
+            return CrmProviderGuard.callOr(
+                provider.extensionId, "screen",
+                { frame(context, screen, extensionSection.label, UiNotice(tr("No se pudo abrir esta pantalla de la extension."), UiTone.Danger), emptyList()) },
+            ) {
+                val body = localizedFor(provider, provider.screen(context, screen, params, submitted))
+                if (ofLead) frame(context, "leads", label, notice, body, showTitle = false) else frame(context, screen, extensionSection.label, notice, body)
             }
         }
         val title = when {
@@ -256,18 +286,6 @@ object CrmScreens {
         val forced = forcedView(requested)
         if (!allowed) {
             return frame(context, screen, title, UiNotice(tr("No tienes permiso para ver esta seccion."), UiTone.Danger), emptyList())
-        }
-        if (screen == "rooms") {
-            val lead = params["lead"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { CrmRepository.lead(context.tenant, it) }
-                ?.takeIf { context.scope.canSee(it.interestId, it.ownerUserIds) }
-                ?: return frame(context, "leads", tr("Habitaciones"), UiNotice(tr("Ese lead no existe o no tienes acceso."), UiTone.Warning), emptyList())
-            return frame(context, "leads", tr("Habitaciones"), notice, CrmCloudbedsScreens.rooms(context, lead, params), showTitle = false)
-        }
-        if (screen == "properties") {
-            val lead = params["lead"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { CrmRepository.lead(context.tenant, it) }
-                ?.takeIf { context.scope.canSee(it.interestId, it.ownerUserIds) }
-                ?: return frame(context, "leads", tr("Propiedades"), UiNotice(tr("Ese lead no existe o no tienes acceso."), UiTone.Warning), emptyList())
-            return frame(context, "leads", tr("Propiedades"), notice, CrmWordPressScreens.properties(context, lead, params), showTitle = false)
         }
         if (screen == "lead") {
             // Opening the lead also works through a mention (read-only, with notes): see CrmMentions.LeadAccess.
@@ -328,7 +346,7 @@ object CrmScreens {
     }
 
     // Tab Automatizaciones: the rules of the company (CrmAutomationScreens) and the exit rule.
-    private fun automations(context: Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
+    internal fun automations(context: Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
         CrmAutomationScreens.tab(context, params, submitted) + CrmExitScreens.card(context, submitted)
 
     // ---- Filters ----
@@ -357,7 +375,7 @@ object CrmScreens {
     private const val ArchivedColumn = "archived"
 
     // [keep]: the filters and page of the view, so the user comes back to the same place.
-    private fun restoreRequest(lead: CrmLead, from: String?, keep: Map<String, String> = emptyMap()) =
+    internal fun restoreRequest(lead: CrmLead, from: String?, keep: Map<String, String> = emptyMap()) =
         UiRequest(UiRoute + "/lead", params = keep + mapOf("id" to lead.id.toString(), "op" to "restore") + listOfNotNull(from?.let { "from" to it }))
 
     /**
@@ -392,7 +410,6 @@ object CrmScreens {
         if (userId != null && chosen != stored) CrmRepository.setShowArchived(context.tenant, userId, chosen)
         return chosen
     }
-
 
     private fun filterForm(
         context: Context,
@@ -687,103 +704,13 @@ object CrmScreens {
     // ---- Lead form ----
 
     // Route the new lead form asks while the contact is typed, to reuse an existing customer.
-    const val CustomerSuggestRoute = "$UiRoute/suggest/customers"
+    const val CustomerSuggestRoute = CrmRoutes.CustomerSuggestRoute
 
     // Route the note of a lead asks while "@" is typed (the lead id goes as ?lead=).
     const val MentionSuggestRoute = "$UiRoute/suggest/mentions"
 
-    private fun leadFields(
-        context: Context,
-        readOnly: Boolean,
-        currentInterest: UUID?,
-        // Assigned users without access to the CRM: listed as "(sin acceso)" so they can be unchecked, never offered to others.
-        legacyOwners: List<CrmUser> = emptyList(),
-        suggestCustomers: Boolean = false,
-        showCustomerCode: Boolean = false,
-    ): List<UiField> {
-        val suggest = UiSuggest(CustomerSuggestRoute).takeIf { suggestCustomers }
-        val customer = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Customer }.second)
-        val followup = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Followup }.second)
-        val message = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Message }.second)
-        // The built-in fields of each built-in section.
-        val builtIn: Map<String, List<UiField>> = mapOf(
-            CrmFieldSections.Customer to buildList {
-                add(UiField("name", tr("Nombre"), required = true, readOnly = readOnly, section = customer, suggest = suggest))
-                add(
-                    UiField(
-                        "email", tr("Correo"), type = "email", readOnly = readOnly, section = customer, suggest = suggest?.copy(minLength = 3),
-                        help = if (suggestCustomers) tr("Si ya hay un cliente con este correo o telefono, el lead se le asigna.") else "",
-                    ),
-                )
-                add(UiField("phone", tr("Telefono"), type = "phone", readOnly = readOnly, section = customer, suggest = suggest?.copy(minLength = 3)))
-                if (showCustomerCode) add(UiField("customerCode", tr("Codigo del cliente"), readOnly = true, section = customer))
-                add(UiField("language", tr("Idioma"), readOnly = readOnly, section = customer))
-            },
-            CrmFieldSections.Followup to buildList {
-                add(UiField("stage", tr("Etapa"), type = "dropdown", required = true, readOnly = readOnly, options = context.stages.map { it.name }, optionLabels = context.optionLabels(context.stages.map { it.name }), section = followup))
-                if (context.interestsEnabled) {
-                    val usable = context.usableInterests.map { it.name }
-                    val current = currentInterest?.let { context.names.interest(it) }
-                    val options = listOfNotNull(CrmForms.NoInterest.takeIf { context.scope.seesAll || context.scope.reception || currentInterest == null }) +
-                        (usable + listOfNotNull(current)).distinct()
-                    add(UiField("interest", tr("Interes"), type = "dropdown", readOnly = readOnly, options = options, section = followup))
-                }
-                add(
-                    UiField(
-                        "owner", tr("Asignado"), type = "dropdown", multiple = true, readOnly = readOnly || !context.canAssign,
-                        options = (context.users + legacyOwners).map { it.name }, section = followup,
-                        help = tr("Pueden ser varias personas; todas ven el lead y reciben sus seguimientos."),
-                    ),
-                )
-                add(UiField("followUpOn", tr("Proximo seguimiento"), type = "date", readOnly = readOnly, section = followup))
-                add(UiField("source", tr("Origen"), readOnly = readOnly, placeholder = tr("Sitio web, WhatsApp, referido..."), section = followup))
-                add(UiField("estimatedValue", tr("Valor estimado"), type = "number", readOnly = readOnly, section = followup))
-            },
-            CrmFieldSections.Message to listOf(
-                UiField("message", tr("Mensaje del lead"), type = "textarea", readOnly = readOnly, section = message),
-                UiField("details", tr("Detalles"), type = "textarea", readOnly = readOnly, help = tr("Cotizacion, personas y lo propio de esta oportunidad. Gustos y preferencias que valen siempre van en Notas del cliente."), section = message),
-            ),
-            CrmFieldSections.Documents to listOf(
-                UiField(
-                    CrmFields.Documents, tr(CrmFields.DocumentsLabel), type = "files", readOnly = readOnly, files = Files, section = tr(CrmFields.DocumentsLabel),
-                    help = tr("Adjunta documentos o carpetas completas. Se guardan al guardar el lead."),
-                ),
-            ),
-        )
-        // Walk the sections in order: the built-in fields of a built-in section first, then the custom fields placed in it.
-        val sections = CrmFieldSections.sorted(context.sections)
-        return buildList {
-            sections.forEach { section ->
-                section.systemKey?.let { builtIn[it] }?.let { addAll(it) }
-                context.fields.filter { it.sectionId == section.id && it.type != CrmFieldType.Button }.sortedWith(compareBy({ it.position }, { it.label.lowercase() }))
-                    .forEach { add(customField(it, readOnly, tr(section.name))) }
-            }
-            // The fields without section (or whose section is gone) go last, in "Campos personalizados".
-            val placed = sections.map { it.id }.toSet()
-            context.fields.filter { (it.sectionId == null || it.sectionId !in placed) && it.type != CrmFieldType.Button }.sortedWith(compareBy({ it.position }, { it.label.lowercase() }))
-                .forEach { add(customField(it, readOnly, tr(CrmFields.Section))) }
-        }
-    }
-
-    // Sections of the lead form that start open: the ones used every time, and the custom fields when one is required.
-    private fun openLeadSections(context: Context): List<String> =
-        listOf(CrmFieldSections.system[0].second, CrmFieldSections.system[1].second).map { tr(it) } + context.fields.filter { it.required }.map { tr(CrmFieldSections.title(it, context.sections)) }.distinct()
-
     // Where the app uploads and downloads the files of the lead form (see CrmServerModule).
     const val FilesRoute = "$UiRoute/files"
-    private val Files = UiFiles(upload = FilesRoute, download = FilesRoute, maxFileBytes = CrmAttachments.MaxFileBytes)
-
-    private fun customField(field: CrmField, readOnly: Boolean, section: String) = UiField(
-        field.key,
-        field.label,
-        type = field.type.uiType,
-        required = field.required,
-        readOnly = readOnly,
-        options = field.options,
-        section = section,
-        multiple = field.multiple,
-        files = Files.takeIf { field.type == CrmFieldType.Files },
-    )
 
     /** Suggestions of the new lead form: choosing one fills the contact and links that customer. */
     fun customerSuggestions(customers: List<CrmRepository.CustomerSuggestion>): UiSuggestions {
@@ -821,501 +748,4 @@ object CrmScreens {
         "details" to lead.details,
     ) + CrmFields.formValues(context.fields, lead.customFields) + fileValues(context, lead)
 
-    // Files of the lead for its files fields; fields without files get "".
-    private fun fileValues(context: Context, lead: CrmLead): Map<String, String> {
-        val stored = CrmAttachments.forLead(context.tenant, lead.id)
-        val keys = listOf(CrmFields.Documents) + context.fields.filter { it.type == CrmFieldType.Files }.map { it.key }
-        return keys.associateWith { UiFieldValues.files(stored[it].orEmpty()) }
-    }
-
-    private fun newLead(context: Context, submitted: Map<String, String>?): List<UiNode> {
-        if (context.stages.isEmpty()) return listOf(UiText(tr("Crea al menos una etapa en Configuracion."), tone = UiTone.Warning))
-        val defaults = mapOf(
-            "stage" to context.stages.first().name,
-            "interest" to if (context.interestsEnabled && !context.scope.seesAll && !context.scope.reception) context.usableInterests.firstOrNull()?.name.orEmpty() else CrmForms.NoInterest,
-            "owner" to UiFieldValues.options(listOfNotNull(context.scope.userId?.let { id -> context.users.firstOrNull { it.id == id }?.name })),
-            // Every custom field is sent even if left untouched, so required ones are checked.
-        ) + context.fields.filter { it.type != CrmFieldType.Button }.associate { it.key to "" } + (CrmFields.Documents to "")
-        return listOf(
-            UiText(tr("Correo y telefono son opcionales. Mientras escribes se sugieren los clientes existentes; si ya hay uno con ese correo o telefono, el lead se le asigna en lugar de crear otro.")),
-            UiCard(
-                listOf(
-                    UiForm(
-                        "lead", leadFields(context, readOnly = false, currentInterest = null, suggestCustomers = true), defaults + submitted.orEmpty(),
-                        submit = UiButton(tr("Crear lead"), UiRequest(UiRoute + "/new", params = mapOf("op" to "create"), formId = "lead")),
-                        collapsibleSections = true,
-                        openSections = openLeadSections(context),
-                    ),
-                ),
-            ),
-        )
-    }
-
-    private fun leadDetail(context: Context, lead: CrmLead, submitted: Map<String, String>?): List<UiNode> {
-        val stage = context.stage(lead.stageId)
-        // Through a mention only (not in the user's scope) the lead is read-only: notes are the one thing they can add.
-        val access = context.readAccess(lead)
-        val canEdit = context.permissions.has(Manage) && access.canWrite
-        val canNote = CrmMentions.canAddNote(access, context.permissions.has(Manage))
-        val id = mapOf("id" to lead.id.toString())
-        val header = UiRow(
-            listOfNotNull(
-                UiText(lead.name, UiTextStyle.Title),
-                stage?.let { UiStatus(context.stageLabel(it.name), it.tone.id) },
-                lead.archivedAt?.let { UiStatus(tr("Archivado"), UiTone.Neutral) },
-                UiText(tr("Creado {0}", lead.createdAt.atZone(ZoneId.systemDefault()).toLocalDate()), UiTextStyle.Caption),
-            ),
-        )
-        val actions = UiRow(
-            listOfNotNull(
-                // An archived lead does not move: it comes back first, to the stage it had.
-                UiButton(tr("Restaurar"), restoreRequest(lead, null)).takeIf { lead.archivedAt != null && canEdit },
-                UiButton(tr("Volver a Leads"), UiNavigate("leads"), style = "secondary"),
-                UiButton(
-                    tr("Eliminar lead"), UiRequest(UiRoute + "/lead", params = id + ("op" to "delete"), confirm = tr("Se elimina el lead y su actividad; el cliente queda en Clientes. Continuar?")),
-                    style = "danger",
-                ).takeIf { context.permissions.has(Delete) && access.canWrite },
-            ),
-        )
-        val legacyOwners = CrmRepository.legacyUsers(context.tenant, context.users, lead.ownerUserIds)
-        val form = UiCard(
-            listOf(
-                UiForm(
-                    "lead",
-                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll),
-                    // The customer code (WiFi portal credential) is only for who sees every lead.
-                    leadValues(context, lead, legacyOwners).let { if (context.scope.seesAll) it else it - "customerCode" } + submitted.orEmpty() +
-                        (if (context.scope.seesAll) mapOf("customerCode" to lead.customerCode) else emptyMap()),
-                    // owners0: the assigned users the form was drawn with; saving applies only the difference to them.
-                    submit = if (canEdit) UiButton(tr("Guardar cambios"), UiRequest(UiRoute + "/lead", params = id + ("op" to "save") + (OwnersBeforeKey to lead.ownerUserIds.joinToString(",")), formId = "lead")) else null,
-                    collapsibleSections = true,
-                    openSections = openLeadSections(context),
-                ),
-            ),
-            title = tr("Datos del lead"),
-        )
-        // "Mencionar a" next to the note; the text also recognizes @Nombre and @correo, and the app suggests users while "@" is typed.
-        val mentionOptions = context.mentionable.filter { it.id != context.scope.userId }.map { it.name }
-        val note = UiCard(
-            listOf(
-                UiForm(
-                    "note",
-                    listOfNotNull(
-                        UiField(
-                            "note", tr("Nota del lead"), type = "textarea", required = true, placeholder = tr("Llamada, respuesta enviada, acuerdos... Escribe @ para mencionar a alguien."),
-                            // The lead goes in the route: the app only adds q and field (and the form values).
-                            suggest = UiSuggest(MentionSuggestRoute + "?lead=" + lead.id, minLength = 0, trigger = "@"),
-                        ),
-                        UiField(
-                            "mentions", tr("Mencionar a"), type = "dropdown", multiple = true, options = mentionOptions,
-                            help = tr("Pueden leer este lead y responder con notas, aunque no sea suyo. Reciben un aviso."),
-                        ).takeIf { mentionOptions.isNotEmpty() },
-                    ),
-                    submit = UiButton(tr("Agregar nota"), UiRequest(UiRoute + "/lead", params = id + ("op" to "note"), formId = "note")),
-                ),
-            ),
-            title = tr("Notas del lead"),
-        )
-        val mentions = mentionsCard(context, lead, id, CrmMentions.canRevoke(access, context.permissions.has(Manage)))
-        // Tastes and preferences of the customer (Clientes), so whoever attends the lead does not ask them again.
-        // Through a mention only the notes and the conversation show: no customer notes, items, reservations or suggestions.
-        val customerNotes = CrmCustomerEvents.access?.takeIf { access.canWrite }?.customerNotes(context.tenant, lead.customerId)?.let { notes ->
-            UiCard(
-                listOf(
-                    UiTimeline(
-                        notes.map { note ->
-                            UiTimelineEntry(
-                                note.body,
-                                caption = listOf(note.author, note.companyName, note.at.atZone(ZoneId.systemDefault()).toLocalDate().toString())
-                                    .filter { it.isNotBlank() }.joinToString(" - "),
-                            )
-                        },
-                        emptyText = tr("Sin notas del cliente. Anota en su ficha sus gustos y preferencias para no preguntarlos en cada lead."),
-                    ),
-                ),
-                title = tr("Notas del cliente"),
-                actions = listOf(UiButton(tr("Abrir ficha"), UiOpenModule("clientes", "customer", mapOf("id" to lead.customerId.toString())), style = "secondary")),
-            )
-        }
-        val noteMentions = CrmMentions.byNote(context.tenant, lead.id)
-        val activities = CrmRepository.activity(context.tenant, lead.id, 100)
-        // Only notes written by staff inside BMS (an author user) get a translation under them, one provider call for all of them (and only
-        // when the company turned the notes switch on, Core checks it). Imported notes (no user) and everything else are never sent.
-        val noted = CrmTexts.staffNotes(activities)
-        val noteTexts = noted.map { it.id }.zip(CrmTexts.notes(context.tenant, context.permissions.companyCode, noted.map { it.body })).toMap()
-        val timeline = UiCard(
-            listOf(
-                UiTimeline(
-                    activities.map { activity ->
-                        val mentioned = activity.id?.let { noteMentions[it] }.orEmpty().map { user -> CrmRepository.displayNames(context.tenant, context.names, listOf(user)) }
-                        entry(activity, mentioned, noteTexts[activity.id])
-                    },
-                ),
-            ),
-            title = tr("Actividad"),
-        )
-        val review = lead.reviewReason.takeIf { it.isNotEmpty() && access.canWrite }?.let { reason ->
-            UiCard(
-                listOf(UiText(reason, tone = UiTone.Danger)),
-                title = tr("Por revisar"),
-                actions = listOfNotNull(UiButton(tr("Marcar revisado"), UiRequest(UiRoute + "/lead", params = id + ("op" to "reviewed")), style = "secondary").takeIf { canEdit }),
-            )
-        }
-        val suggestion = lead.suggestedOwnerUserId?.takeIf { access.canWrite }?.let { suggested ->
-            UiCard(
-                listOf(UiText(tr("El origen del lead sugiere asignar a {0}. Al aprobar se anade a los asignados.", context.names.user(suggested)))),
-                title = tr("Asignado sugerido"),
-                actions = if (context.canAssign && access.canWrite) listOf(
-                    UiButton(tr("Aprobar"), UiRequest(UiRoute + "/lead", params = id + ("op" to "approve"))),
-                    UiButton(tr("Descartar"), UiRequest(UiRoute + "/lead", params = id + ("op" to "discard")), style = "secondary"),
-                ) else emptyList(),
-            )
-        }
-        val conversation = CrmAdminScreens.conversation(context, lead, canEdit, submitted)
-        val items = CrmWordPressScreens.items(context, lead, canEdit).takeIf { access.canWrite }
-        val reservation = CrmCloudbedsScreens.reservation(context, lead, canEdit).takeIf { access.canWrite }
-        val buttons = buttonsCard(context, lead, canEdit)
-        return listOfNotNull(header, actions, review, suggestion, customerNotes, form, buttons, items, reservation, conversation, mentions, note.takeIf { canNote }, timeline) +
-            (if (access.canWrite) CrmScreenProviders.leadPanels(context, lead) else emptyList())
-    }
-
-    /**
-     * The button fields of the lead, grouped by the section they were placed in (the form has no buttons: they act, they hold no value).
-     * Pressing one asks for confirmation and runs its template or manual automations; only who can edit the lead sees them.
-     */
-    private fun buttonsCard(context: Context, lead: CrmLead, canEdit: Boolean): UiNode? {
-        if (!canEdit) return null
-        val buttons = context.fields.filter { it.type == CrmFieldType.Button && !CrmButtons.read(it.config).isEmpty }
-        if (buttons.isEmpty()) return null
-        val ordered = CrmFieldSections.ordered(buttons, context.sections)
-        val children = mutableListOf<UiNode>()
-        ordered.groupBy { CrmFieldSections.title(it, context.sections) }.forEach { (section, group) ->
-            children += UiText(tr(section), UiTextStyle.Caption)
-            children += UiRow(
-                group.map { field ->
-                    UiButton(
-                        field.label,
-                        UiRequest(UiRoute + "/lead", params = mapOf("id" to lead.id.toString(), "op" to "button", "field" to field.key), confirm = CrmButtons.confirmText(field)),
-                        style = "secondary",
-                    )
-                },
-            )
-        }
-        return UiCard(children, title = tr("Acciones"))
-    }
-
-    /**
-     * "Mencionados": who can read this lead because a note mentioned them, with "Quitar acceso" for whoever manages
-     * the lead ([canRevoke]). Null when nobody is mentioned.
-     */
-    private fun mentionsCard(context: Context, lead: CrmLead, id: Map<String, String>, canRevoke: Boolean): UiNode? {
-        val active = CrmMentions.active(context.tenant, lead.id)
-        if (active.isEmpty()) return null
-        return UiCard(
-            listOf<UiNode>(
-                UiText(tr("Pueden leer este lead y responder con notas mientras este abierto. No pueden moverlo, editarlo ni asignarlo."), UiTextStyle.Caption),
-            ) + active.map { mention ->
-                UiRow(
-                    listOfNotNull(
-                        UiText(CrmRepository.displayNames(context.tenant, context.names, listOf(mention.userId))),
-                        UiText(listOf(mention.byName.takeIf { it.isNotBlank() }?.let { tr("por {0}", it) }.orEmpty(), time(mention.at)).filter { it.isNotBlank() }.joinToString(" - "), UiTextStyle.Caption),
-                        UiButton(
-                            tr("Quitar acceso"), UiRequest(UiRoute + "/lead", params = id + ("op" to "unmention") + ("user" to mention.userId.toString()), confirm = tr("Deja de poder leer este lead, salvo que lo mencionen de nuevo. Continuar?")),
-                            style = "secondary",
-                        ).takeIf { canRevoke },
-                    ),
-                )
-            },
-            title = tr("Mencionados ({0})", active.size),
-        )
-    }
-
-    // [mentioned]: names of the users the note mentions; the entry is highlighted (the app has no inline styles) and says who.
-    private fun entry(activity: CrmActivity, mentioned: List<String> = emptyList(), translation: String? = null): UiTimelineEntry {
-        val (title, tone) = when (activity.kind) {
-            "created" -> tr("Lead creado") to UiTone.Info
-            "note" -> if (mentioned.isEmpty()) tr("Nota del lead") to UiTone.Neutral else tr("Nota del lead - menciona a {0}", CrmMentions.label(mentioned)) to UiTone.Info
-            "stage" -> tr("Cambio de etapa") to UiTone.Success
-            "owner" -> tr("Asignados") to UiTone.Warning
-            "interest" -> tr("Interes") to UiTone.Info
-            "files" -> tr("Archivos") to UiTone.Info
-            else -> tr("Actualizado") to UiTone.Neutral
-        }
-        val body = if (activity.kind == "stage" && activity.fromStage != null && activity.toStage != null) "${activity.fromStage} -> ${activity.toStage}" else activity.body
-        return UiTimelineEntry(title, body, "${activity.author} - ${time(activity.createdAt)}", tone, translation)
-    }
-
-    private fun time(instant: Instant) = timeFormat.format(instant.atZone(ZoneId.systemDefault()))
-
-    // ---- Settings ----
-
-    private fun customFieldsCard(context: Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
-        val templates = CrmMail.templates(context.tenant)
-        val automations = CrmAutomationStore.all(context.tenant)
-        val manual = automations.filter { it.trigger.type == CrmTriggerType.Manual }
-        val editing = params["field"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { id -> context.fields.firstOrNull { it.id == id } }
-        val editingSection = params["section"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { id -> context.sections.firstOrNull { it.id == id && !it.isSystem } }
-        val mapped = CrmStay.effective(context.stay, context.fields)
-        val rows = CrmFieldSections.ordered(context.fields, context.sections).map { field ->
-            val detail = buildList {
-                add(tr(field.type.label))
-                add(tr(CrmFieldSections.title(field, context.sections)))
-                if (field.type == CrmFieldType.Dropdown) add(if (field.multiple) tr("varias opciones") else tr("una opcion"))
-                if (field.type == CrmFieldType.Button) add(CrmButtons.describe(field.config, templates, automations))
-                if (field.required) add(tr("obligatorio"))
-                if (field.key == mapped.startKey) add(tr("ingreso de la estadia"))
-                if (field.key == mapped.endKey) add(tr("salida de la estadia"))
-            }.joinToString(", ")
-            UiRow(
-                listOfNotNull(
-                    UiText(tr("{0}. {1} ({2})", field.position, field.label, detail)),
-                    UiButton(tr("Editar"), UiNavigate("settings", mapOf("field" to field.id.toString())), style = "secondary"),
-                    UiButton(
-                        tr("Eliminar"),
-                        UiRequest(
-                            UiRoute + "/settings", params = mapOf("op" to "fieldDelete", "id" to field.id.toString()),
-                            confirm = if (CrmStay.isMapped(mapped, field.key)) {
-                                tr("Se elimina el campo {0} y lo que tenga en todos los leads. Es una fecha de estadia: Cambiar el mapeo puede borrar las fechas de estadia que usan Cloudbeds, el hotspot y la salida automatica. Continuar?", field.label)
-                            } else {
-                                tr("Se elimina el campo {0} y lo que tenga en todos los leads. Continuar?", field.label)
-                            },
-                        ),
-                        style = "danger",
-                    ),
-                ),
-            )
-        }
-        val section = if (editing == null) tr("Nuevo campo") else tr("Editar {0}", editing.label)
-        val dropdown = UiFieldCondition("type", listOf(CrmFieldType.Dropdown.label))
-        val isButton = UiFieldCondition("type", listOf(CrmFieldType.Button.label))
-        // The "Obligatorio" checkbox makes no sense in a button: shown for every other type.
-        val notButton = UiFieldCondition("type", CrmFieldType.entries.filter { it != CrmFieldType.Button }.map { it.label })
-        val formFields = listOf(
-            UiField("label", tr("Nombre"), required = true, section = section),
-            UiField(
-                "type", tr("Tipo"), type = "dropdown", required = true, readOnly = editing != null, options = CrmFieldType.entries.map { it.label }, section = section,
-                help = if (editing != null) tr("El tipo no cambia despues de crear el campo.") else "",
-            ),
-            UiField(
-                "section", tr("Seccion de la ficha"), type = "dropdown", options = listOf(CrmFields.Section) + CrmFieldSections.sorted(context.sections).filter { s -> context.sections.any { it.id == s.id } }.map { it.name }, section = section,
-                help = tr("Los campos sin seccion van en {0}.", tr(CrmFields.Section)),
-            ),
-            UiField(
-                "options", tr("Opciones de la lista"), type = "textarea", required = true, section = section, visibleWhen = dropdown,
-                help = tr("Una opcion por linea. Quitar una opcion no borra lo que ya tengan los leads, pero ya no se podra elegir."),
-            ),
-            UiField("multiple", tr("Permitir elegir varias opciones"), type = "boolean", section = section, visibleWhen = dropdown),
-            UiField(
-                "buttonAction", tr("Que hace el boton"), type = "dropdown", options = listOf(CrmButtons.ActionTemplate, CrmButtons.ActionAutomations), section = section, visibleWhen = isButton,
-                help = tr("El boton aparece en la ficha del lead (no en el formulario), pide confirmacion y muestra el resultado."),
-            ),
-            UiField("buttonTemplate", tr("Plantilla"), type = "dropdown", options = templates.map { it.name }, section = section, visibleWhen = UiFieldCondition("buttonAction", listOf(CrmButtons.ActionTemplate))),
-            UiField(
-                "buttonAutomations", tr("Automatizaciones manuales"), type = "dropdown", multiple = true, options = manual.map { it.name }, section = section,
-                visibleWhen = UiFieldCondition("buttonAction", listOf(CrmButtons.ActionAutomations)),
-                help = tr("Se ejecutan en el orden elegido y se detienen en la primera que no termine. Se crean en Automatizaciones con el disparador Manual."),
-            ),
-            UiField("required", tr("Obligatorio"), type = "boolean", section = section, visibleWhen = notButton),
-            UiField("position", tr("Posicion"), type = "number", help = tr("Orden dentro de su seccion en la ficha del lead."), section = section),
-        )
-        val values = editing?.let {
-            mapOf(
-                "label" to it.label, "type" to it.type.label, "options" to it.options.joinToString("\n"), "section" to CrmFieldSections.title(it, context.sections),
-                "multiple" to it.multiple.toString(), "required" to it.required.toString(), "position" to it.position.toString(),
-            ) + CrmButtons.formValues(it.config, templates, manual)
-        } ?: mapOf("type" to CrmFieldType.Text.label, "section" to CrmFields.Section, "position" to ((context.fields.maxOfOrNull { it.position } ?: -1) + 1).toString())
-        val saveParams = mapOf("op" to "fieldSave") + listOfNotNull(editing?.let { "id" to it.id.toString() })
-        val fieldsCard = UiCard(
-            listOf(UiText(tr("Campos propios de la empresa que aparecen en la ficha de cada lead, en la seccion que elijas (sin seccion: {0}). Las fechas de la estadia se eligen en Integraciones.", tr(CrmFields.Section)))) +
-                rows.ifEmpty { listOf(UiText(tr("Aun no hay campos personalizados."), tone = UiTone.Neutral)) } +
-                listOfNotNull(UiButton(tr("Nuevo campo"), UiNavigate("settings"), style = "secondary").takeIf { editing != null }) +
-                UiForm(
-                    "customField", formFields,
-                    values + submitted.orEmpty().filterKeys { it in setOf("label", "type", "section", "options", "multiple", "required", "position", "buttonAction", "buttonTemplate", "buttonAutomations") },
-                    submit = UiButton(if (editing == null) tr("Agregar campo") else tr("Guardar campo"), UiRequest(UiRoute + "/settings", params = saveParams, formId = "customField")),
-                    minFieldWidth = 220,
-                ),
-            title = tr("Campos personalizados"),
-        )
-        val ordered = CrmFieldSections.sorted(context.sections)
-        val sectionRows = ordered.mapIndexed { index, item ->
-            val move = { direction: String -> UiRequest(UiRoute + "/settings", params = mapOf("op" to "sectionMove", "id" to item.id.toString(), "dir" to direction)) }
-            UiRow(
-                listOfNotNull(
-                    UiText(tr("{0}. {1}{2} ({3} campos propios)", index + 1, tr(item.name), if (item.isSystem) tr(" (fija)") else "", context.fields.count { it.sectionId == item.id })),
-                    // "Datos del cliente" is always first: it never moves and nothing goes before it.
-                    UiButton(tr("Subir"), move("up"), style = "secondary").takeIf { index > 1 },
-                    UiButton(tr("Bajar"), move("down"), style = "secondary").takeIf { index > 0 && index < ordered.lastIndex },
-                    UiButton(tr("Renombrar"), UiNavigate("settings", mapOf("section" to item.id.toString())), style = "secondary").takeIf { !item.isSystem },
-                    UiButton(
-                        tr("Eliminar"),
-                        UiRequest(
-                            UiRoute + "/settings", params = mapOf("op" to "sectionDelete", "id" to item.id.toString()),
-                            confirm = tr("Se elimina la seccion {0}; sus campos quedan en {1}, sin borrarlos. Continuar?", item.name, tr(CrmFields.Section)),
-                        ),
-                        style = "danger",
-                    ).takeIf { !item.isSystem },
-                ),
-            )
-        }
-        val sectionTitle = if (editingSection == null) tr("Nueva seccion") else tr("Renombrar {0}", editingSection.name)
-        val sectionValues = editingSection?.let { mapOf("sectionName" to it.name) }.orEmpty()
-        val sectionParams = mapOf("op" to "sectionSave") + listOfNotNull(editingSection?.let { "id" to it.id.toString() })
-        val sectionsCard = UiCard(
-            listOf(UiText(tr("La ficha del lead se arma con estas secciones, en este orden. Las fijas (Datos del cliente, Seguimiento, Mensaje y detalles, Documentos) no se borran ni se renombran; puedes poner campos propios en cualquiera de ellas o en las que crees. Datos del cliente siempre va primero. Los campos sin seccion van al final, en {0}.", tr(CrmFields.Section)))) +
-                sectionRows +
-                listOfNotNull(UiButton(tr("Nueva seccion"), UiNavigate("settings"), style = "secondary").takeIf { editingSection != null }) +
-                UiForm(
-                    "fieldSection",
-                    listOf(UiField("sectionName", tr("Nombre"), required = true, section = sectionTitle)),
-                    sectionValues + submitted.orEmpty().filterKeys { it == "sectionName" },
-                    submit = UiButton(if (editingSection == null) tr("Agregar seccion (al final)") else tr("Guardar nombre"), UiRequest(UiRoute + "/settings", params = sectionParams, formId = "fieldSection")),
-                    minFieldWidth = 220,
-                ),
-            title = tr("Secciones de la ficha"),
-        )
-        return listOf(sectionsCard, fieldsCard)
-    }
-
-    private fun settings(context: Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
-        val editingStage = params["stage"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { context.stage(it) }
-        val editingInterest = params["interest"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { id -> context.interests.firstOrNull { it.id == id } }
-        val nodes = mutableListOf<UiNode>()
-
-        nodes += UiCard(
-            listOf(
-                UiText(
-                    tr("Activa los intereses si los leads se reparten por linea de negocio (surf, yoga, eventos...) o por tipo de propiedad. Cada usuario vera solo los leads de los intereses que le asignes; quien tenga \"Ver todos los leads\" ve todo y los leads sin interes esperan en Recepcion."),
-                ),
-                UiForm(
-                    "interestsToggle",
-                    listOf(UiField("enabled", tr("Clasificar leads por interes"), type = "boolean")),
-                    mapOf("enabled" to context.interestsEnabled.toString()),
-                    submit = UiButton(tr("Guardar"), UiRequest(UiRoute + "/settings", params = mapOf("op" to "interests"), formId = "interestsToggle"), style = "secondary"),
-                ),
-            ),
-            title = tr("Intereses"),
-        )
-
-        if (context.interestsEnabled) {
-            val rows = context.interests.map { interest ->
-                UiRow(
-                    listOf(
-                        UiText(interest.name),
-                        UiButton(tr("Renombrar"), UiNavigate("settings", mapOf("interest" to interest.id.toString())), style = "secondary"),
-                        UiButton(
-                            tr("Eliminar"),
-                            UiRequest(UiRoute + "/settings", params = mapOf("op" to "interestDelete", "id" to interest.id.toString()), confirm = tr("Sus leads volveran a Recepcion. Continuar?")),
-                            style = "danger",
-                        ),
-                    ),
-                )
-            }
-            val interestParams = mapOf("op" to "interestSave") + listOfNotNull(editingInterest?.let { "id" to it.id.toString() })
-            nodes += UiCard(
-                rows.ifEmpty { listOf(UiText(tr("Aun no hay intereses."), tone = UiTone.Warning)) } + UiForm(
-                    "interest",
-                    listOf(UiField("name", if (editingInterest == null) tr("Nuevo interes") else tr("Nuevo nombre de {0}", editingInterest.name), required = true)),
-                    mapOf("name" to (submitted?.get("name") ?: editingInterest?.name.orEmpty())),
-                    submit = UiButton(if (editingInterest == null) tr("Agregar interes") else tr("Guardar nombre"), UiRequest(UiRoute + "/settings", params = interestParams, formId = "interest")),
-                ),
-                title = tr("Catalogo de intereses"),
-            )
-
-            if (context.interests.isNotEmpty()) {
-                val assigned = CrmRepository.userInterests(context.tenant)
-                val userForms = context.users.map { user ->
-                    val formId = "user_${user.id}"
-                    UiCard(
-                        listOf(
-                            UiForm(
-                                formId,
-                                context.interests.map { UiField(it.id.toString(), it.name, type = "boolean") },
-                                context.interests.associate { it.id.toString() to (it.id in assigned[user.id].orEmpty()).toString() },
-                                submit = UiButton(tr("Guardar"), UiRequest(UiRoute + "/settings", params = mapOf("op" to "userInterests", "user" to user.id.toString()), formId = formId), style = "secondary"),
-                                minFieldWidth = 160,
-                            ),
-                        ),
-                        title = user.name,
-                    )
-                }
-                nodes += UiCard(
-                    listOf(UiText(tr("Marca los intereses de cada usuario. Los usuarios con \"Ver todos los leads\" y el dueno de la empresa ven todo."))) +
-                        userForms.ifEmpty { listOf(UiText(tr("Ningun usuario tiene permisos del CRM todavia."), tone = UiTone.Warning)) },
-                    title = tr("Intereses por usuario"),
-                    // One form per user: closed so the stages below stay at hand.
-                    collapsible = true,
-                    expanded = false,
-                )
-            }
-        }
-
-        nodes += customFieldsCard(context, params, submitted)
-        nodes += CrmAdminScreens.digestCard(context)
-
-        val stageRows = context.stages.map { stage ->
-            UiRow(
-                listOf(
-                    UiStatus(tr("{0}. {1} ({2})", stage.position, stage.name, tr(stage.kind.label)), stage.tone.id),
-                    UiButton(tr("Editar"), UiNavigate("settings", mapOf("stage" to stage.id.toString())), style = "secondary"),
-                    UiButton(
-                        tr("Eliminar"),
-                        UiRequest(UiRoute + "/settings", params = mapOf("op" to "stageDelete", "id" to stage.id.toString()), confirm = tr("Eliminar la etapa {0}?", stage.name)),
-                        style = "danger",
-                    ),
-                ),
-            )
-        }
-        // The name of a stage is shown translated to who uses another language than the company's (I18N.md §8): the provider of the CRM
-        // translates it unless a manual translation is written here, one per language.
-        val translationLanguages = CrmTexts.otherLanguages(context.permissions.companyCode)
-        val manualNames = editingStage?.let { stage -> translationLanguages.associateWith { CrmTexts.manual(context.tenant, listOf(stage.name), it)[stage.name].orEmpty() } }.orEmpty()
-        val translationKeys = translationLanguages.map { "$StageTranslationPrefix$it" }
-        val stageValues = editingStage?.let { mapOf("name" to it.name, "kind" to it.kind.label, "tone" to it.tone.label, "position" to it.position.toString()) + manualNames.mapKeys { "$StageTranslationPrefix${it.key}" } }
-            ?: mapOf("kind" to StageKind.Open.label, "tone" to StageTone.Neutral.label, "position" to ((context.stages.maxOfOrNull { it.position } ?: -1) + 1).toString())
-        val stageParams = mapOf("op" to "stageSave") + listOfNotNull(editingStage?.let { "id" to it.id.toString() })
-        nodes += UiCard(
-            stageRows + UiForm(
-                "stage",
-                listOf(
-                    UiField("name", tr("Nombre"), required = true, section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
-                    UiField("kind", tr("Tipo"), type = "dropdown", options = StageKind.entries.map { it.label }, help = tr("Ganada y Perdida cierran el lead."), section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
-                    UiField("tone", tr("Color"), type = "dropdown", options = StageTone.entries.map { it.label }, section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
-                    UiField("position", tr("Posicion"), type = "number", help = tr("Orden en el pipeline, de izquierda a derecha."), section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
-                ) + translationLanguages.map { language ->
-                    UiField(
-                        "$StageTranslationPrefix$language", tr("Nombre en {0} (opcional)", CrmTexts.languageName(language)),
-                        help = tr("Se muestra a quien usa la app en ese idioma. Vacio: se traduce solo, si la empresa tiene un traductor configurado."),
-                        section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name),
-                    )
-                },
-                stageValues + submitted.orEmpty().filterKeys { it in setOf("name", "kind", "tone", "position") + translationKeys },
-                submit = UiButton(if (editingStage == null) tr("Agregar etapa") else tr("Guardar etapa"), UiRequest(UiRoute + "/settings", params = stageParams, formId = "stage")),
-                minFieldWidth = 200,
-            ),
-            title = tr("Etapas del pipeline"),
-        )
-
-        if (CrmRepository.leadCount(context.tenant) == 0) {
-            nodes += UiCard(
-                listOf(
-                    UiText(tr("Mientras no haya leads puedes reemplazar las etapas por una plantilla.")),
-                    UiRow(
-                        CrmTemplates.all.map { template ->
-                            UiButton(
-                                tr(template.label),
-                                UiRequest(
-                                    UiRoute + "/settings", params = mapOf("op" to "template", "template" to template.id),
-                                    confirm = tr("Se reemplazan las etapas actuales por: {0}. Continuar?", template.stages.joinToString { it.name }),
-                                ),
-                                style = "secondary",
-                            )
-                        },
-                    ),
-                ),
-                title = tr("Plantillas de etapas"),
-            )
-        }
-        return nodes
-    }
 }

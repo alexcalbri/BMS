@@ -1,0 +1,194 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.eventos.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. EventosApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.eventos.api.EventStatus$Companion final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosModule final
+class com.ideasdeveloper.bms.modules.eventos.api.EventosUser final
+class com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome abstract
+class com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created final extends com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped final extends com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated final extends com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.eventos.api.ImportSummary final
+class com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent final
+class com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment final
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#Cancelled:Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#Companion:Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus$Companion;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#Done:Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#Draft:Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#Full:Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#Published:Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#getCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus#values()[Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventStatus$Companion#fromCode(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportHost;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#apply$default(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportHost;Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedEvent;Ljava/util/List;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#apply(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedEvent;Ljava/util/List;Ljava/lang/String;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#importActor$default(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#importActor(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#recordImportTotal$default(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;IIIILjava/lang/String;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#recordImportTotal(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;IIIILjava/lang/String;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#summary$default(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportHost;Ljava/util/List;Ljava/util/List;Ljava/util/Set;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportSummary;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#summary(Ljava/util/List;Ljava/util/List;Ljava/util/Set;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportSummary;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost#users(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#component2()Z
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportReply;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportReply;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#copy(Ljava/lang/String;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportReply;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#getError()Z
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#action(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportReply; abstract
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#enabled(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#getSourceId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#getTitle()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#runPending(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportJobContext;Ljava/time/Duration;)I abstract
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource#screen(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/eventos/api/EventosModule;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#Register:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#displayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosModule#id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/EventosUser;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventosUser;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/eventos/api/EventosUser;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.EventosUser#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Created;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#getEventId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Skipped;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Skipped#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Updated;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#getEventId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#<init>(IILjava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#component1()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#component2()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#component3()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#component4()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#component5()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/ImportSummary;IILjava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportSummary;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#copy(IILjava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportSummary;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#getBySpace()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#getEvents()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#getMatchedPeople()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#getNewCustomers()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#getUnmatchedPeople()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportSummary#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDateTime;Ljava/time/LocalDateTime;Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDateTime;Ljava/time/LocalDateTime;Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component13()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component14()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component15()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component16()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component17()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component7()Ljava/time/LocalDateTime;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component8()Ljava/time/LocalDateTime;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#component9()Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedEvent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDateTime;Ljava/time/LocalDateTime;Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedEvent;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalDateTime;Ljava/time/LocalDateTime;Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/lang/Integer;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedEvent;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getAgreedAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getCategory()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getClientEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getClientName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getClientPhone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getDescription()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getEndsAt()Ljava/time/LocalDateTime;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getGuests()Ljava/lang/Integer;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getNotes()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getPayments()Ljava/util/List;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getResponsibleEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getResponsibleName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getSpace()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getStartsAt()Ljava/time/LocalDateTime;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getStatus()Lcom/ideasdeveloper/bms/modules/eventos/api/EventStatus;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#<init>(Ljava/lang/String;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#<init>(Ljava/lang/String;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#component2()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#component3()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#copy$default(Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedPayment;Ljava/lang/String;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedPayment;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#copy(Ljava/lang/String;Ljava/time/LocalDate;Ljava/math/BigDecimal;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/eventos/api/ImportedPayment;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#getAmount()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#getNote()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#getPaidOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#hashCode()I
+com.ideasdeveloper.bms.modules.eventos.api.ImportedPayment#toString()Ljava/lang/String;
+enum com.ideasdeveloper.bms.modules.eventos.api.EventStatus final extends java.lang.Enum
+interface com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource

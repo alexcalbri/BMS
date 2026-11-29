@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.server.outbound
 
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import com.ideasdeveloper.bms.server.modules.ModuleJob
 import com.ideasdeveloper.bms.server.modules.ModuleJobContext
 import org.slf4j.LoggerFactory

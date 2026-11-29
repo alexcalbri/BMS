@@ -234,6 +234,9 @@ fi
 # Solo hacia adelante: el instalado debe ser antecesor del pedido y la version pedida mayor que la instalada.
 mirror_forward_ok_in "$MIRROR_DIR" "$DEPLOYED_COMMIT" "$TARGET_COMMIT" "$TARGET_VERSION" 2>> "$LOG_FILE" ||
     fail_request "La solicitud no es una version posterior a la instalada; desde la app no se vuelve atras (revisa el log)"
+# Un Core que sube CoreApiSince no carga los paquetes compilados para el instalado: hay que recompilarlos desde el arbol de la version nueva
+# (update.sh --packages-from-release), con el dueno en una terminal y con el ensayo previo (preflight.sh --packages-from-release). Desde la app no.
+API_GATE=$(mirror_core_api_gate_in "$MIRROR_DIR" "$TARGET_COMMIT" "$DEPLOYED_COMMIT" "$TARGET_VERSION" 2>> "$LOG_FILE") || fail_request "$API_GATE"
 
 RUNNING_ID=$(central_psql -At -v id="$REQUEST_ID" <<'SQL'
 UPDATE core_update_requests

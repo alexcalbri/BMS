@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.compras_monday
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.compras.ComprasImportContext
-import com.ideasdeveloper.bms.modules.compras.ComprasValidationException
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.sql.ResultSet

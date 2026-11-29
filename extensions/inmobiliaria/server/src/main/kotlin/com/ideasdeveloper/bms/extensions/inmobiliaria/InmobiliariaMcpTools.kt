@@ -1,10 +1,9 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmRepository
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
@@ -39,7 +38,7 @@ object InmobiliariaMcpTools {
             description = "Busca en el inventario de propiedades de la inmobiliaria (todos los usuarios con acceso al CRM ven el inventario completo). Filtra por texto " +
                 "(codigo, titulo, zona o desarrollo), zona, tipo, estado, agente del listado, rango de precio o solo los listados propios. Devuelve hasta 50 por pagina, " +
                 "las mas recientes primero, con precio, precio por m2, si esta rebajada (precio actual menor que el anterior) y su agente.",
-            permission = CrmScreens.View,
+            permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
@@ -60,7 +59,7 @@ object InmobiliariaMcpTools {
             title = "Ficha de una propiedad",
             description = "Devuelve la ficha completa de una propiedad (por id o por codigo, por ejemplo ERE-0123): datos, enlaces por portal, historial de precios y " +
                 "las transacciones de la propiedad que el usuario puede ver.",
-            permission = CrmScreens.View,
+            permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("property" to McpSchema.string("Id o codigo de la propiedad.")), required = listOf("property")),
         ) { call -> gated(call) { getProperty(call) } },
@@ -70,7 +69,7 @@ object InmobiliariaMcpTools {
             description = "Cambia el precio y/o el estado de una propiedad. Solo pueden hacerlo el agente del listado, quien la capto y los usuarios que ven todos los " +
                 "leads. Un precio nuevo deja el anterior en el historial (y la propiedad se ve rebajada si baja). Estados: intake, for_sale, negotiation, sold " +
                 "(con fecha de venta opcional), withdrawn.$Confirm",
-            permission = CrmScreens.Manage,
+            permission = CrmPermissionIds.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "property" to McpSchema.string("Id o codigo de la propiedad."),
@@ -88,7 +87,7 @@ object InmobiliariaMcpTools {
             description = "Lista las transacciones (cierres) que el usuario puede ver: las que creo, en las que es parte o de propiedades que lista; con todos los " +
                 "leads a la vista, todas. Filtra por etapa, agente, propiedad, lead comprador o solo abiertas. Incluye comision total, partes con su porcentaje y monto, " +
                 "y un aviso si los porcentajes no suman 100.",
-            permission = CrmScreens.View,
+            permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
@@ -108,7 +107,7 @@ object InmobiliariaMcpTools {
             description = "Abre una transaccion de una propiedad (en la primera etapa abierta si no se indica etapa). Sin precio acordado usa el de la propiedad y sin " +
                 "porcentaje la comision por defecto de la empresa. Las partes (agentes, abogados, referidos...) llevan cada una su porcentaje SOBRE LA COMISION TOTAL; " +
                 "deberian sumar 100. Si hay lead comprador, su item pasa a Elegida y la propiedad En venta pasa a En negociacion.$Confirm",
-            permission = CrmScreens.Manage,
+            permission = CrmPermissionIds.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "property" to McpSchema.string("Id o codigo de la propiedad."),
@@ -131,7 +130,7 @@ object InmobiliariaMcpTools {
             description = "Mueve una transaccion a otra etapa y/o fija sus fechas. Al pasar a una etapa ganada la propiedad queda vendida (fecha de cierre real), el item del " +
                 "lead pasa a vendido y, si el sitio WordPress esta activo y la propiedad esta enlazada, se marca vendida alli. Al pasar a una perdida, la propiedad en " +
                 "negociacion vuelve a en venta.$Confirm",
-            permission = CrmScreens.Manage,
+            permission = CrmPermissionIds.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "deal" to McpSchema.uuid("Id de la transaccion (inmobiliaria_list_deals)."),
@@ -147,7 +146,7 @@ object InmobiliariaMcpTools {
             title = "Cierres estimados por mes",
             description = "Resume las transacciones abiertas con fecha de cierre estimada, por mes: cantidad, suma de precios acordados y suma de comisiones. Solo cuenta " +
                 "las transacciones que el usuario puede ver.",
-            permission = CrmScreens.View,
+            permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
@@ -192,8 +191,8 @@ object InmobiliariaMcpTools {
     }
 
     private fun session(call: McpToolCall): InmobiliariaSession {
-        val scope = CrmRepository.scope(call.tenant, call.permissions)
-        val actor = CrmRepository.actor(call.tenant, call.permissions, call.access.userIdentity(call.tenant, call.permissions))
+        val scope = CrmHost.scope(call.tenant, call.permissions)
+        val actor = CrmHost.actor(call.tenant, call.permissions, call.access.userIdentity(call.tenant, call.permissions))
         return InmobiliariaSession.of(call.tenant, call.permissions, scope, CrmActor(actor.userId, "${actor.name} (agente ${call.agentName})", call.activityActor))
     }
 
@@ -241,7 +240,7 @@ object InmobiliariaMcpTools {
 
         fun lead(id: UUID): Boolean = leads.getOrPut(id) { CrmHost.lead(s.tenant, id)?.let { s.scope.canSee(it.interestId, it.ownerUserIds) } == true }
 
-        fun customer(id: UUID): Boolean = customers.getOrPut(id) { CrmRepository.customerInScope(s.tenant, s.scope, id) }
+        fun customer(id: UUID): Boolean = customers.getOrPut(id) { CrmHost.customerInScope(s.tenant, s.scope, id) }
     }
 
     // El lead y los clientes salen solo si el usuario los ve; los comentarios de la transaccion los ve quien ve la transaccion.

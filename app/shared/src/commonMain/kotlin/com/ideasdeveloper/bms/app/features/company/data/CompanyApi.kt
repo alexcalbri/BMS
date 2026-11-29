@@ -33,7 +33,7 @@ import kotlinx.serialization.json.Json
 // Cliente HTTP para administrar tenants, estado de empresas y modulos instalados.
 class CompanyApi(serverUrl: String) {
     // Normaliza la URL base configurada en el login.
-    private val baseUrl = serverUrl.trim().trimEnd('/')
+    internal val baseUrl = serverUrl.trim().trimEnd('/')
 
     init {
         // Valida que la URL sea parseable antes de lanzar solicitudes.
@@ -283,7 +283,7 @@ class CompanyApi(serverUrl: String) {
     }
 
     // Cliente Ktor usado por las operaciones administrativas de empresa.
-    private val client = HttpClient {
+    internal val client = HttpClient {
         installAppVersionHeader()
         expectSuccess = false
         followRedirects = false
@@ -352,229 +352,6 @@ class CompanyApi(serverUrl: String) {
             }
 
             throw CompanyException(tr("El servidor no pudo cargar las empresas."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    // Lista los modulos instalados en el servidor y su uso en empresas.
-    suspend fun listServerModules(accessToken: String): List<ServerModuleResponse> {
-        try {
-            val response = client.get("$baseUrl/server/modules") {
-                bearerAuth(accessToken)
-            }
-
-            if (response.status == HttpStatusCode.OK) {
-                return response.body()
-            }
-
-            if (
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                val error = response.body<CompanyErrorResponse>()
-                throw CompanyException(error.message)
-            }
-
-            throw CompanyException(tr("El servidor no pudo cargar los modulos."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    suspend fun serverModuleCatalog(accessToken: String): ServerModuleCatalogResponse {
-        try {
-            val response = client.get("$baseUrl/server/modules/catalog") {
-                bearerAuth(accessToken)
-            }
-
-            if (response.status == HttpStatusCode.OK) {
-                return response.body()
-            }
-
-            if (
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                val error = response.body<CompanyErrorResponse>()
-                throw CompanyException(error.message)
-            }
-
-            throw CompanyException(tr("El servidor no pudo cargar el catalogo."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    suspend fun updateServerModuleCatalog(accessToken: String, catalogUrl: String): ServerModuleCatalogResponse {
-        try {
-            val response = client.put("$baseUrl/server/modules/catalog") {
-                bearerAuth(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(UpdateServerModuleCatalogRequest(catalogUrl))
-            }
-
-            if (response.status == HttpStatusCode.OK) {
-                return response.body()
-            }
-
-            if (
-                response.status == HttpStatusCode.BadRequest ||
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.Conflict ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                val error = response.body<CompanyErrorResponse>()
-                throw CompanyException(error.message)
-            }
-
-            throw CompanyException(tr("El servidor no pudo actualizar el catalogo."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    // Elimina del catalogo activo del servidor un modulo que no esta en uso.
-    suspend fun deleteServerModule(accessToken: String, moduleId: String) {
-        try {
-            val response = client.delete("$baseUrl/server/modules/$moduleId") {
-                bearerAuth(accessToken)
-            }
-
-            if (response.status == HttpStatusCode.NoContent) {
-                return
-            }
-
-            if (
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.Conflict ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                val error = response.body<CompanyErrorResponse>()
-                throw CompanyException(error.message)
-            }
-
-            throw CompanyException(tr("El servidor no pudo eliminar el modulo."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    // Instala en el catalogo activo un modulo disponible en el repositorio del servidor.
-    suspend fun installServerModule(accessToken: String, moduleId: String): ServerModuleResponse {
-        try {
-            val response = client.post("$baseUrl/server/modules/$moduleId/install") {
-                bearerAuth(accessToken)
-            }
-
-            if (response.status == HttpStatusCode.OK) {
-                return response.body()
-            }
-
-            if (
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.Conflict ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                val error = response.body<CompanyErrorResponse>()
-                throw CompanyException(error.message)
-            }
-
-            throw CompanyException(tr("El servidor no pudo instalar el modulo."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    // Crea la empresa del servidor si aun no existe y devuelve su codigo.
-    // Descarga el modulo del catalogo y devuelve su commit, el enlace al commit y el hash para revisarlo antes de autorizarlo sin firma.
-    suspend fun inspectServerModule(accessToken: String, moduleId: String): ModulePackageInspection = call(tr("No se pudo revisar el modulo.")) {
-        client.get("$baseUrl/server/modules/${moduleId.encodeURLPathPart()}/inspect") { bearerAuth(accessToken) }
-    }
-
-    // Autoriza el hash y el commit revisados de un modulo sin firma (409 PACKAGE_CHANGED si lo descargado ahora es otra cosa).
-    suspend fun authorizeUnsignedServerModule(
-        accessToken: String,
-        moduleId: String,
-        confirmationText: String,
-        expectedPackageSha256: String,
-        expectedCommit: String,
-    ): ModuleUnsignedAuthorizationResponse = call(tr("No se pudo autorizar el modulo.")) {
-        client.post("$baseUrl/server/modules/${moduleId.encodeURLPathPart()}/authorize-unsigned") {
-            bearerAuth(accessToken)
-            contentType(ContentType.Application.Json)
-            setBody(AuthorizeUnsignedModuleRequest(confirmationText, expectedPackageSha256, expectedCommit))
-        }
-    }
-
-    suspend fun createServerWorkspace(accessToken: String): ServerWorkspaceResponse {
-        try {
-            val response = client.post("$baseUrl/server/workspace") {
-                bearerAuth(accessToken)
-            }
-            if (response.status == HttpStatusCode.OK) {
-                return response.body()
-            }
-            if (
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.Conflict ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                throw CompanyException(response.body<CompanyErrorResponse>().message)
-            }
-            throw CompanyException(tr("El servidor no pudo crear la empresa del servidor."))
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: CompanyException) {
-            throw exception
-        } catch (_: Exception) {
-            throw CompanyException(tr("No se pudo comunicar con el servidor."))
-        }
-    }
-
-    // Activa o desactiva un modulo en el espacio del servidor (se crea al activar el primero).
-    suspend fun setServerModuleUsage(accessToken: String, moduleId: String, enabled: Boolean): ServerModuleResponse {
-        try {
-            val response = client.put("$baseUrl/server/modules/$moduleId/server-usage") {
-                bearerAuth(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(UpdateCompanyModuleRequest(enabled))
-            }
-            if (response.status == HttpStatusCode.OK) {
-                return response.body()
-            }
-            if (
-                response.status == HttpStatusCode.Forbidden ||
-                response.status == HttpStatusCode.Conflict ||
-                response.status == HttpStatusCode.ServiceUnavailable
-            ) {
-                throw CompanyException(response.body<CompanyErrorResponse>().message)
-            }
-            throw CompanyException(tr("El servidor no pudo cambiar el uso del modulo."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: CompanyException) {
@@ -812,15 +589,6 @@ class CompanyApi(serverUrl: String) {
         }
     }
 
-    // Nombre del servidor (solo el dueno del servidor).
-    suspend fun updateServerName(accessToken: String, name: String): ServerNameResponse = call(tr("No se pudo cambiar el nombre del servidor.")) {
-        client.put("$baseUrl/server/name") {
-            bearerAuth(accessToken)
-            contentType(ContentType.Application.Json)
-            setBody(ServerNameRequest(name.trim()))
-        }
-    }
-
     // El dueno del servidor duplica una empresa; sin newOwner la copia mantiene el business owner.
     suspend fun duplicateCompany(accessToken: String, sourceCode: String, newCode: String, newOwner: DuplicateOwnerRequest?): CreateCompanyResponse =
         call(tr("No se pudo duplicar la empresa.")) {
@@ -853,31 +621,6 @@ class CompanyApi(serverUrl: String) {
         }
     }
 
-    suspend fun serverLogs(accessToken: String): ServerLogsResponse = call(tr("No se pudieron cargar los errores del servidor.")) {
-        client.get("$baseUrl/server/logs") {
-            bearerAuth(accessToken)
-        }
-    }
-
-    suspend fun coreUpdateStatus(accessToken: String): CoreUpdateStatusResponse = call(tr("No se pudo consultar el estado de la actualizacion.")) {
-        client.get("$baseUrl/server/core-update") {
-            bearerAuth(accessToken)
-        }
-    }
-
-    // Solicita actualizar el Core; el servidor responde 202 con la solicitud creada. [targetCommit] es el commit
-    // (latestCommit del GET) que el dueno reviso: el servidor lo fija y responde 409 CORE_UPDATE_COMMIT_CHANGED si la
-    // rama avanzo. Sin commit (servidor anterior, que no devuelve latestCommit) se envia sin cuerpo como antes.
-    suspend fun requestCoreUpdate(accessToken: String, targetCommit: String? = null): CoreUpdateRequestDto = call(tr("No se pudo solicitar la actualizacion.")) {
-        client.post("$baseUrl/server/core-update") {
-            bearerAuth(accessToken)
-            if (targetCommit != null) {
-                contentType(ContentType.Application.Json)
-                setBody(CoreUpdateTargetRequest(targetCommit))
-            }
-        }
-    }
-
     // Desactiva la verificacion en dos pasos de un usuario (TWO_FACTOR.md 8). [viaServer] false: ruta del business owner
     // (/companies/me, con el codigo de empresa en la cabecera); true: ruta del servidor (dueno o administrador con permiso).
     suspend fun resetUserTwoFactor(
@@ -900,20 +643,6 @@ class CompanyApi(serverUrl: String) {
         }
     }
 
-    // Almacenamiento de las empresas (STORAGE_QUOTA.md, solo el dueno del servidor): cuota por defecto, espacio libre y uso.
-    suspend fun serverStorage(accessToken: String): ServerStorageResponse = call(tr("No se pudo cargar el almacenamiento.")) {
-        client.get("$baseUrl/server/storage") { bearerAuth(accessToken) }
-    }
-
-    // Cambia la cuota por defecto de todas las empresas (0 = sin limite).
-    suspend fun updateDefaultStorageQuota(accessToken: String, defaultQuotaBytes: Long): ServerStorageResponse = call(tr("No se pudo guardar la cuota de almacenamiento.")) {
-        client.put("$baseUrl/server/storage") {
-            bearerAuth(accessToken)
-            contentType(ContentType.Application.Json)
-            setBody(DefaultStorageQuotaRequest(defaultQuotaBytes))
-        }
-    }
-
     // Cuota propia de una empresa: null vuelve a la cuota por defecto y 0 es sin limite.
     suspend fun updateCompanyStorageQuota(accessToken: String, companyCode: String, quotaBytes: Long?): CompanyStorageResponse = call(tr("No se pudo guardar la cuota de almacenamiento.")) {
         client.put("$baseUrl/companies/${companyCode.encodeURLPathPart()}/storage-quota") {
@@ -924,7 +653,7 @@ class CompanyApi(serverUrl: String) {
     }
 
     // Respuesta 2xx como [T]; si no, el mensaje del servidor o [failure].
-    private suspend inline fun <reified T> call(failure: String, request: () -> HttpResponse): T {
+    internal suspend inline fun <reified T> call(failure: String, request: () -> HttpResponse): T {
         try {
             val response = request()
             if (response.status.isSuccess()) return response.body()

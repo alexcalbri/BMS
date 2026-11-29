@@ -1,17 +1,16 @@
 package com.ideasdeveloper.bms.extensions.monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionSection
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionPermissions
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmFields
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImportSource
-import com.ideasdeveloper.bms.modules.crm.CrmOutboundSource
-import com.ideasdeveloper.bms.modules.crm.CrmScreenProvider
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmOutboundHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSource
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -25,16 +24,18 @@ import com.ideasdeveloper.bms.server.extensions.UninstallDefault
 import com.ideasdeveloper.bms.server.extensions.UninstallItem
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.outbound.ExtensionConnectionPermission
 import com.ideasdeveloper.bms.server.outbound.IntegrationConnections
 import com.ideasdeveloper.bms.server.outbound.OutboundQueue
 import com.ideasdeveloper.bms.server.outbound.OutboundSink
-import com.ideasdeveloper.bms.server.outbound.monday.MondayOutboundMcp
-import com.ideasdeveloper.bms.server.outbound.monday.OutboundQueueView
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayOutboundMcp
+import com.ideasdeveloper.bms.extensions.monday.outbound.OutboundQueueView
 import com.ideasdeveloper.bms.ui.UiNode
 import com.ideasdeveloper.bms.ui.UiNotice
 import com.ideasdeveloper.bms.ui.UiText
 import com.ideasdeveloper.bms.ui.UiTone
+
+/** Id de la extension (el de extension.json). */
+const val MondayExtensionId = "monday"
 
 /**
  * Extension "monday": lee tableros de monday con el token de la empresa y los importa como leads, y envia a monday los
@@ -52,13 +53,13 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
 
     // Debe coincidir con extension.json (el cargador compara id, modulo y version).
     override val manifest = ExtensionManifest(
-        id = CrmExtensionIds.MondayImport,
+        id = MondayExtensionId,
         module = "crm",
         displayName = "Importacion desde monday",
         description = "Importa tableros de monday como leads y envia a monday los leads nuevos, sus cambios, notas (con menciones) y archivos.",
-        version = "1.3.0",
+        version = "2.0.0",
         // El envio necesita el contrato de salida del CRM (OutboundSource, permiso crm.leads.export), desde la 0.29.0.
-        minModuleVersion = "0.31.0", // the CRM with the company activity log (minCoreVersion 0.12.0)
+        minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/monday",
@@ -72,7 +73,7 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
             CrmExtensionPermissions.FieldsCreate,
             CrmExtensionPermissions.MessagesWrite,
             CrmExtensionPermissions.LeadsExport,
-            ExtensionConnectionPermission,
+            IntegrationConnections.permission(MondayConnectionService),
         ),
         // El token se guarda en ext_monday__settings y se edita en la pantalla Importar del CRM: ningun ajuste es obligatorio para activarla.
         settings = emptyList(),
@@ -91,9 +92,9 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
 
     // ---- CrmScreenProvider: pantalla "Envio a monday" y sus herramientas ----
 
-    override val extensionId: String = CrmExtensionIds.MondayImport
+    override val extensionId: String = MondayExtensionId
 
-    override val sections get() = listOf(CrmExtensionSection(MondayOutboundScreens.Section, tr("Envio a monday"), CrmScreens.Settings))
+    override val sections get() = listOf(CrmExtensionSection(MondayOutboundScreens.Section, tr("Envio a monday"), CrmPermissionIds.Settings))
 
     /**
      * Las herramientas de importacion (que el CRM ya recoge como [CrmImportSource]) y las del envio, con el mismo permiso
@@ -104,21 +105,21 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
     private val importAndOutboundTools: List<McpTool> by lazy {
         MondayMcpTools.tools + MondayOutboundMcp.tools(
             prefix = ToolPrefix,
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             sink = MondayOutbound,
-            source = CrmOutboundSource,
+            source = CrmOutboundHost.source,
             queueView = OutboundQueueView(MondayConnectionService),
             token = { MondayOutbound.token(it) },
-            inactive = { CrmHost.extensionInactiveReason(it, CrmExtensionIds.MondayImport) },
+            inactive = { CrmHost.extensionInactiveReason(it, MondayExtensionId) },
         )
     }
 
-    override fun screen(context: CrmScreens.Context, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
+    override fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
         if (screen == MondayOutboundScreens.Section) MondayOutboundScreens.screen(context, submitted)
         else listOf(UiText(tr("Esa pantalla no existe."), tone = UiTone.Warning))
 
     override fun action(
-        context: CrmScreens.Context,
+        context: CrmScreenContext,
         actor: CrmActor,
         screen: String,
         op: String,
@@ -134,7 +135,7 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
             CrmExtensions.item(null, tr("Token de la API de monday (se borra)"), CrmExtensions.count(tenant, "SELECT count(*) FROM ${MondaySettingsStore.Table} WHERE coalesce(token, '') <> ''"), "delete"),
             CrmExtensions.item(
                 CreatedFieldsOption, tr("Campos del CRM creados por la importacion"),
-                CrmExtensions.count(tenant, "SELECT count(*) FROM crm_field_definitions WHERE extension_id = ?", CrmExtensionIds.MondayImport), UninstallDefault.Ask,
+                CrmExtensions.count(tenant, "SELECT count(*) FROM crm_field_definitions WHERE extension_id = ?", MondayExtensionId), UninstallDefault.Ask,
             ),
             CrmExtensions.item(HistoryOption, tr("Historial de importaciones de monday"), CrmExtensions.count(tenant, "SELECT count(*) FROM crm_import_jobs WHERE source = 'monday'"), UninstallDefault.Delete),
             CrmExtensions.item(
@@ -164,16 +165,16 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
         if (choices[CreatedFieldsOption] == UninstallDefault.Delete) {
             val ids = createdFieldIds(context)
             // Cada campo sale con sus valores en los leads; los leads no se tocan.
-            CrmFields.all(tenant).filter { it.id.toString() in ids }.forEach { CrmFields.remove(tenant, it, context.activityActor) }
+            CrmHost.fields(tenant).filter { it.id.toString() in ids }.forEach { CrmHost.removeField(tenant, it, context.activityActor) }
         } else {
             // Se conservan: pasan a ser campos de la empresa.
-            CrmExtensions.update(tenant, "UPDATE crm_field_definitions SET extension_id = NULL WHERE extension_id = ?", CrmExtensionIds.MondayImport)
+            CrmExtensions.update(tenant, "UPDATE crm_field_definitions SET extension_id = NULL WHERE extension_id = ?", MondayExtensionId)
         }
     }
 
     private fun createdFieldIds(context: ExtensionContext): Set<String> =
         context.tenant.prepareStatement("SELECT id::text FROM crm_field_definitions WHERE extension_id = ?").use { query ->
-            query.setString(1, CrmExtensionIds.MondayImport)
+            query.setString(1, MondayExtensionId)
             query.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getString(1)) } }
         }
 }

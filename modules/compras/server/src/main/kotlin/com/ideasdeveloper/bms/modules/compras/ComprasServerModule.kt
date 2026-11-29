@@ -1,6 +1,7 @@
 package com.ideasdeveloper.bms.modules.compras
 
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
+import com.ideasdeveloper.bms.server.http.receiveBoundedBytes
 import com.ideasdeveloper.bms.server.i18n.localizedPayload
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -12,8 +13,8 @@ import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.ServerModule
 import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
 import com.ideasdeveloper.bms.server.modules.SettingsTable
+import com.ideasdeveloper.bms.server.storage.StorageQuotaException
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
-import com.ideasdeveloper.bms.server.modules.StorageQuotaException
 import com.ideasdeveloper.bms.ui.ModuleUiEntry
 import com.ideasdeveloper.bms.ui.UiFileRef
 import com.ideasdeveloper.bms.ui.UiJson
@@ -28,7 +29,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.contentType
 import io.ktor.server.request.receiveChannel
-import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondOutputStream
@@ -50,6 +50,11 @@ import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasExtensionPermissions
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
 
 /** Compras: solicitudes de compra con cotizaciones opcionales, aprobadores con limite de monto y adjuntos de respaldo. */
 object ComprasServerModule : ServerModule {
@@ -85,15 +90,15 @@ object ComprasServerModule : ServerModule {
         id = ComprasModule.id,
         displayName = ComprasModule.displayName,
         description = "Solicitudes de compra con cotizaciones opcionales, aprobadores con limite de monto, adjuntos de respaldo y totales por departamento, mes y moneda.",
-        version = "0.5.1",
-        minCoreVersion = "0.13.1",
+        version = "0.6.0",
+        minCoreVersion = "0.17.0",
         minAppVersion = "0.5.0",
         permissions = listOf(
             ModulePermissionDefinition(ComprasModule.View, "Ver compras", "Permite entrar a Compras y ver sus propias solicitudes."),
             ModulePermissionDefinition(ComprasModule.Create, "Solicitar compras", "Permite crear solicitudes de compra y editar, enviar o cancelar las suyas."),
             ModulePermissionDefinition(ComprasModule.ViewAll, "Ver todas las solicitudes", "Permite ver las solicitudes de todos, el tablero completo y los totales."),
             ModulePermissionDefinition(ComprasModule.Approve, "Aprobar compras", "Permite aprobar o rechazar solicitudes dentro de su limite de monto (ademas debe estar en la lista de aprobadores)."),
-            ModulePermissionDefinition(ComprasModule.Import, "Importar compras", "Permite importar solicitudes desde otras herramientas (por ejemplo Monday) con las extensiones de importacion instaladas."),
+            ModulePermissionDefinition(ComprasModule.Import, "Importar compras", "Permite importar solicitudes desde otras herramientas con las extensiones de importacion instaladas."),
             ModulePermissionDefinition(ComprasModule.Manage, "Administrar compras", "Permite configurar departamentos, aprobadores y moneda, y editar o mover cualquier solicitud."),
         ),
         ui = ModuleUiEntry(type = "native", entry = ComprasScreens.UiRoute, home = "home"),
@@ -104,7 +109,7 @@ object ComprasServerModule : ServerModule {
 
     // Herramientas propias mas las que aportan las fuentes de importacion instaladas (permiso compras.import).
     override val mcp: ModuleMcp
-        get() = ComprasMcpTools.mcp.let { own -> ModuleMcp(own.instructions, own.tools + ComprasImportSources.all.flatMap { it.mcpTools }) }
+        get() = ComprasMcpTools.mcp.let { own -> ModuleMcp(own.instructions, own.tools + ComprasImportSources.all.flatMap { source -> ComprasImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } }) }
 
     // Las fuentes de importacion son extensiones del modulo (p. ej. compras_monday).
     override fun linkExtensions(extensions: List<ServerExtension>) {
@@ -128,7 +133,7 @@ object ComprasServerModule : ServerModule {
             ComprasActions.activeSources(ComprasImportSources.all) { it.isEnabled(ctx) }.forEach { source ->
                 // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
                 com.ideasdeveloper.bms.server.modules.JobBackoff.imports.run(log, "compras/${context.companyCode}/${source.id}", "La importacion ${source.id} de compras fallo en ${context.companyCode}") {
-                    source.runPending(ctx, 200)
+                    ComprasImportSources.guarded(source, "runPending", Unit) { source.runPending(ctx, 200) }
                 }
             }
         }),
@@ -263,10 +268,7 @@ object ComprasServerModule : ServerModule {
                 // El permiso exacto de la operacion se comprueba antes de abrir la base de datos.
                 if (!ComprasActions.permitted(screen, params, { permission -> permissions.allows(permission) })) return@post call.forbidden()
                 // Cuerpo acotado: los formularios son texto corto; los archivos viajan por /files.
-                val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-                if (declared != null && declared > MaxBodyBytes) return@post call.tooLarge()
-                val bytes = withContext(Dispatchers.IO) { call.receiveChannel().toInputStream().use { it.readNBytes(MaxBodyBytes + 1) } }
-                if (bytes.size > MaxBodyBytes) return@post call.tooLarge()
+                val bytes = call.receiveBoundedBytes(MaxBodyBytes) ?: return@post call.tooLarge()
                 val body = String(bytes, Charsets.UTF_8)
                 val values = runCatching { UiJson.parseToJsonElement(body).jsonObject.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() } }.getOrNull().orEmpty()
                 call.respondScreen(access) { tenant ->

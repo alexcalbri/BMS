@@ -1,11 +1,10 @@
 package com.ideasdeveloper.bms.extensions.tareas_monday
 
-import com.ideasdeveloper.bms.modules.tareas.TareasLog
-import com.ideasdeveloper.bms.modules.tareas.TareasRepository
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
-import com.ideasdeveloper.bms.modules.tareas.ImportedTask
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedTask
 import com.ideasdeveloper.bms.server.extensions.ExtensionStatus
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
@@ -86,7 +85,7 @@ object TareasMondaySettings {
             }
         }
         // The setting and its activity row in one transaction; the token itself is never stored there, only that it changed.
-        TareasRepository.transaction(tenant) {
+        TareasImportHost.transaction(tenant) {
             tenant.prepareStatement(
                 """
                 INSERT INTO $Table (id, token) VALUES (1, ?)
@@ -96,7 +95,7 @@ object TareasMondaySettings {
                 update.setString(1, sealed)
                 update.executeUpdate()
             }
-            TareasLog.record(
+            TareasImportHost.record(
                 tenant, actor, "monday_settings", null, "monday", ActivityActions.SettingsChanged,
                 if (clean == null) "Borro el token de la API de monday." else "Guardo el token de la API de monday.",
                 listOf(ActivityChange.secret("token", "Token de la API de monday")),
@@ -174,7 +173,7 @@ object TareasMondayJobs {
         if (recent(tenant, 20).any { it.open }) throw TareasMondayException(tr(OpenJobMessage))
         val id = UUID.randomUUID()
         try {
-            TareasRepository.transaction(tenant) {
+            TareasImportHost.transaction(tenant) {
                 tenant.prepareStatement(
                     "INSERT INTO $JobsTable (id, board_id, board_name, target_board_id, status, mapping, created_by, started_actor) VALUES (?, ?, ?, ?, 'reading', CAST(? AS jsonb), ?, ?)",
                 ).use { insert ->
@@ -187,8 +186,8 @@ object TareasMondayJobs {
                     insert.setString(7, actor.toStoredJson())
                     insert.executeUpdate()
                 }
-                TareasLog.record(
-                    tenant, actor, TareasLog.Import, id, boardName.take(200), ActivityActions.Created, "Inicio la lectura del tablero ${boardName.take(200)} de monday para importarlo.",
+                TareasImportHost.record(
+                    tenant, actor, TareasImportHost.ImportEntityType, id, boardName.take(200), ActivityActions.Created, "Inicio la lectura del tablero ${boardName.take(200)} de monday para importarlo.",
                     listOf(ActivityChange.of("board", "Tablero de monday", null, boardName.take(200)), ActivityChange.of("status", "Estado", null, "Leyendo")),
                 )
             }
@@ -201,14 +200,14 @@ object TareasMondayJobs {
     }
 
     /** Pasa de "preview" a "applying"; false si el trabajo ya no esta en revision. */
-    fun requestApply(tenant: Connection, id: UUID, actor: ActivityActor): Boolean = TareasRepository.transaction(tenant) {
+    fun requestApply(tenant: Connection, id: UUID, actor: ActivityActor): Boolean = TareasImportHost.transaction(tenant) {
         val changed = changeStatus(tenant, id, MondayJobStatus.Applying, "", from = listOf(MondayJobStatus.Preview))
         if (changed) recordStep(tenant, id, actor, "Aplico la importacion del tablero", MondayJobStatus.Preview, MondayJobStatus.Applying)
         changed
     }
 
     /** Cancela un trabajo que aun no termino; false si ya habia terminado. */
-    fun cancel(tenant: Connection, id: UUID, actor: ActivityActor): Boolean = TareasRepository.transaction(tenant) {
+    fun cancel(tenant: Connection, id: UUID, actor: ActivityActor): Boolean = TareasImportHost.transaction(tenant) {
         val before = find(tenant, id)?.status
         val changed = changeStatus(tenant, id, MondayJobStatus.Cancelled, "Cancelada por el usuario.", from = listOf(MondayJobStatus.Reading, MondayJobStatus.Preview, MondayJobStatus.Applying))
         if (changed) recordStep(tenant, id, actor, "Cancelo la importacion del tablero", before.orEmpty(), MondayJobStatus.Cancelled)
@@ -218,8 +217,8 @@ object TareasMondayJobs {
     // A person's step on an import (apply, cancel): the status old -> new in the activity log.
     private fun recordStep(tenant: Connection, id: UUID, actor: ActivityActor, verb: String, from: String, to: String) {
         val board = find(tenant, id)?.boardName.orEmpty()
-        TareasLog.record(
-            tenant, actor, TareasLog.Import, id, board, ActivityActions.Updated, "$verb $board de monday.",
+        TareasImportHost.record(
+            tenant, actor, TareasImportHost.ImportEntityType, id, board, ActivityActions.Updated, "$verb $board de monday.",
             listOf(ActivityChange.of("status", "Estado", statusText(from), statusText(to))),
         )
     }

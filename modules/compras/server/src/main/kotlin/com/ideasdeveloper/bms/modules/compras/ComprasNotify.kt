@@ -1,12 +1,14 @@
 package com.ideasdeveloper.bms.modules.compras
 
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.ModuleNotifier
-import com.ideasdeveloper.bms.server.modules.NotificationTarget
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
+import com.ideasdeveloper.bms.server.notifications.NotificationTarget
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.RequestStatus
 
 /**
  * Avisos del modulo (centro de notificaciones). Ninguno hace fallar la accion: cada envio va en try/catch y

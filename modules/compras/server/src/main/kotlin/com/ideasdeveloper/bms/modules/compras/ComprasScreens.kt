@@ -42,6 +42,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.Priority
+import com.ideasdeveloper.bms.modules.compras.api.RequestStatus
 
 /**
  * Pantallas de Compras con piezas genericas de UI. Los constructores `...Screen` son puros: reciben los datos
@@ -245,7 +250,7 @@ object ComprasScreens {
             "new" -> newScreen(actor, NewData(ComprasRepository.departments(tenant, onlyActive = true), ComprasRepository.settings(tenant).defaultCurrency), notice, submitted)
             "import" -> {
                 val ctx = importContext?.invoke()
-                val cards = if (ctx == null) emptyList() else ComprasActions.activeSources(ComprasImportSources.all) { it.isEnabled(ctx) }.map { ImportCard(it.id, it.label, localizedFor(it, it.screen(ctx, params))) }
+                val cards = if (ctx == null) emptyList() else ComprasActions.activeSources(ComprasImportSources.all) { it.isEnabled(ctx) }.map { ImportCard(it.id, it.label, localizedFor(it, ComprasImportSources.guarded(it, "screen", emptyList()) { it.screen(ctx, params) })) }
                 importScreen(actor, cards, notice)
             }
             "settings" -> ComprasAdminScreens.build(tenant, actor, notice, submitted)
@@ -333,7 +338,7 @@ object ComprasScreens {
 
     fun importScreen(actor: Actor, cards: List<ImportCard>, notice: UiNotice? = null): UiScreen {
         val body: List<UiNode> = if (cards.isEmpty()) {
-            listOf(UiText(tr("Instala la extension Importar desde Monday para traer tus tableros."), UiTextStyle.Caption))
+            listOf(UiText(tr("Instala una extension de importacion para traer tus tableros."), UiTextStyle.Caption))
         } else {
             cards.map { UiCard(it.nodes, title = it.label) }
         }

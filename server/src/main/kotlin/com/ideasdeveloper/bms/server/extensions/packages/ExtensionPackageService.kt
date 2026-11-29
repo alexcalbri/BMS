@@ -5,7 +5,9 @@ import com.ideasdeveloper.bms.server.admins.QueuedInstallActors
 import com.ideasdeveloper.bms.server.admins.ServerPermission
 import com.ideasdeveloper.bms.server.modules.PackageInstallQueue
 import com.ideasdeveloper.bms.ModuleVersion
+import com.ideasdeveloper.bms.server.company.api.responseOf
 import com.ideasdeveloper.bms.server.extensions.ExtensionSourceType
+import com.ideasdeveloper.bms.server.modules.GitHubLocation
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.trIn
@@ -43,6 +45,8 @@ data class ExtensionPackageEntry(
     val message: String? = null,
     /** El paquete requiere reiniciar el servidor para cargarse. */
     val restartRequired: Boolean = false,
+    /** Salud del paquete instalado (C0.7); null si no esta instalado. */
+    val health: com.ideasdeveloper.bms.server.company.api.PackageHealthDto? = null,
 )
 
 @Serializable
@@ -53,6 +57,7 @@ data class ExtensionPackageStatus(
     val installedVersion: String? = null,
     val message: String? = null,
     val restartRequired: Boolean = false,
+    val health: com.ideasdeveloper.bms.server.company.api.PackageHealthDto? = null,
 )
 
 /** Lo que se descarga hoy de un paquete: commit, URL y hash del arbol calculado. Antes de autorizar sin firma. */
@@ -104,6 +109,7 @@ object ExtensionPackageAudit {
     const val Install = "extension.package.install"
     const val AuthorizeUnsigned = "extension.package.authorize_unsigned"
     const val Remove = "extension.package.remove"
+    const val RebuildRequested = "extension.package.rebuild_requested"
     /** A queued install not resumed: who asked for it may no longer install extension packages. */
     const val InstallDropped = "extension.package.install_dropped"
 }
@@ -136,6 +142,8 @@ class ExtensionPackageService(
     private val modulePending: (moduleId: String) -> Boolean = { false },
     /** Re-checks who asked for a queued install when it resumes: it runs only with their current rights. */
     private val queuedActors: QueuedInstallActors = QueuedInstallActors.Unchecked,
+    /** Partes de paquetes que ya no enlazan con este Core (C0.7); null no informa salud. */
+    private val health: com.ideasdeveloper.bms.server.platform.health.PackageHealth? = null,
 ) {
     private val log = LoggerFactory.getLogger(ExtensionPackageService::class.java)
 
@@ -170,11 +178,16 @@ class ExtensionPackageService(
                 installedVersion = status.installedVersion,
                 message = status.message,
                 restartRequired = status.restartRequired,
+                health = status.health,
             )
         }
     }
 
     fun status(id: String): ExtensionPackageStatus = status(id, store.find(id))
+
+    // The health of an installed package for the panel; none for one that is not installed.
+    private fun healthOf(id: String, stored: StoredExtensionPackage?): com.ideasdeveloper.bms.server.company.api.PackageHealthDto? =
+        if (stored == null || stored.status == "removed") null else health?.responseOf("extension", id)
 
     /**
      * The extension waited for its module and the module is ready: it is installed now. Called from
@@ -194,7 +207,10 @@ class ExtensionPackageService(
         }
     }
 
-    private fun status(id: String, stored: StoredExtensionPackage?): ExtensionPackageStatus {
+    private fun status(id: String, stored: StoredExtensionPackage?): ExtensionPackageStatus =
+        statusOf(id, stored).let { it.copy(health = healthOf(id, stored)) }
+
+    private fun statusOf(id: String, stored: StoredExtensionPackage?): ExtensionPackageStatus {
         // Una extension en espera de un modulo que al final no se instalo deja de esperar.
         states[id]?.waitingFor?.let { module ->
             if (!moduleLoaded(module) && !modulePending(module)) {
@@ -248,6 +264,9 @@ class ExtensionPackageService(
             throw ExtensionPackageServiceException(tr("La extension '{0}' ya viene incluida en su modulo.", id), "ALREADY_BUNDLED")
         }
         checkNoDowngrade(id, remote.manifest.version, stored)
+        ExtensionRequirementGate.coreProblem(remote.minCoreVersion, com.ideasdeveloper.bms.server.app.BMSVersion)?.let {
+            throw ExtensionPackageServiceException(it.message, it.code)
+        }
         val activeBuilder = builder
             ?: throw ExtensionPackageServiceException(
                 tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."),
@@ -274,6 +293,37 @@ class ExtensionPackageService(
         installQueue?.add(PackageInstallQueue.Extension, id, actorRole)
         installQueue?.queued()
         executor.execute { buildAndStore(id, activeBuilder, actorRole) { active, progress -> active.build(id, remote.source, progress) } }
+        return status(id)
+    }
+
+    /**
+     * Compiles an installed package again from the commit pinned in server_extensions.source_url, against this Core
+     * (C0.7): the way out of an "incompatible" extension. A ZIP or URL package cannot be rebuilt without its ZIP.
+     */
+    fun rebuild(id: String, actorRole: String): ExtensionPackageStatus {
+        val stored = store.find(id)
+        if (stored == null || stored.status == "removed" || stored.sourceType !in ExtensionSourceType.External) {
+            throw ExtensionPackageServiceException(tr("La extension '{0}' no esta instalada como paquete externo.", id), "NOT_FOUND")
+        }
+        val location = stored.sourceUrl?.takeIf { stored.sourceType == ExtensionSourceType.GitHub }?.let { GitHubLocation.parse(it) }
+            ?.takeIf { it.pinned && it.path.trim('/').endsWith("/$id") }
+        if (location == null) {
+            throw ExtensionPackageServiceException(tr("Sube el paquete otra vez."), "NOT_REBUILDABLE")
+        }
+        val source = location.copy(path = location.path.trim('/').removeSuffix("/$id"))
+        val activeBuilder = builder ?: throw ExtensionPackageServiceException(
+            tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."),
+            "BUILDER_UNAVAILABLE",
+        )
+        if (!moduleLoaded(stored.moduleId)) {
+            throw ExtensionPackageServiceException(tr("La extension '{0}' necesita el modulo '{1}': instalalo primero en Modulos del servidor.", id, stored.moduleId), "MODULE_NOT_INSTALLED")
+        }
+        val queued = InstallState("installing", tr("En cola para compilar"))
+        if (states.compute(id) { _, current -> if (current?.status == "installing" && current.waitingFor == null) current else queued } !== queued) return status(id)
+        audit(actorRole, ExtensionPackageAudit.RebuildRequested, null, stored.moduleId, buildJsonObject { put("extensionId", id); put("version", stored.version) }.toString())
+        installQueue?.add(PackageInstallQueue.Extension, id, actorRole)
+        installQueue?.queued()
+        executor.execute { buildAndStore(id, activeBuilder, actorRole) { active, progress -> active.build(id, source, progress) } }
         return status(id)
     }
 
@@ -517,6 +567,8 @@ class ExtensionPackageService(
             check(built.manifest.id == id) { "El paquete compilado declara otro id." }
             checkNoDowngrade(id, built.manifest.version, previous)
             store.upsert(built)
+            // Installed: from now on its activity actor names are reserved (BOUNDARY_CLEANUP.md 5.2); compiling alone reserved nothing.
+            com.ideasdeveloper.bms.server.activity.ActivityReservedNames.declare(built.actorNames)
             states.remove(id)
             onStored()
             // El jar anterior se borra solo despues de que el registro nuevo quedo guardado.
@@ -650,8 +702,9 @@ class ExtensionPackageService(
      */
     fun loadInstalled(
         moduleClassLoader: (moduleId: String) -> ClassLoader?,
+        health: com.ideasdeveloper.bms.server.platform.health.PackageHealth? = null,
         load: (List<LoadCandidate>, Path, (String) -> ClassLoader?) -> List<ServerExtension> =
-            { candidates, root, parent -> ExtensionPackageLoader.load(candidates, root, parent) },
+            { candidates, root, parent -> ExtensionPackageLoader.load(candidates, root, parent, health) },
     ): List<ServerExtension> {
         val candidates = store.loadable().mapNotNull { row ->
             row.installedPackagePath?.let { LoadCandidate(Path.of(it), row.id, row.moduleId, row.version, row.jarSha256) }

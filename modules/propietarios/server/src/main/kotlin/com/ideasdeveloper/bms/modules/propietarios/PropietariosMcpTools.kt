@@ -16,6 +16,9 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.math.BigDecimal
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 /**
  * Herramientas para agentes de Propietarios. Cada escritura pasa por [PropietariosService] (las mismas reglas que las pantallas) y cada
@@ -144,7 +147,7 @@ object PropietariosMcpTools {
     )
 
     // Un getter: las herramientas de las extensiones de importacion se leen en cada peticion del puente (las extensiones se enlazan despues de cargar este objeto).
-    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + PropietariosImportSources.all.flatMap { it.mcpTools })
+    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + PropietariosImportSources.all.flatMap { source -> PropietariosImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } })
 
     // ---- ayudas ----
 

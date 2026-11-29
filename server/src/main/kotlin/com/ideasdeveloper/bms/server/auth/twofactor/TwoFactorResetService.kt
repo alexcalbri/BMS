@@ -18,8 +18,8 @@ import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.companyLanguage
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.i18n.userLanguage
-import com.ideasdeveloper.bms.server.modules.MailSender
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.MailSender
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -162,7 +162,7 @@ class TwoFactorResetService(
         }
         tell(companyCode, targetUserId, login, email as String?, language, actor.name)
         val message = tr("Se desactivo la verificacion en dos pasos de {0}. Se cerraron sus sesiones; debe iniciar sesion de nuevo y volver a configurarla.", login) +
-            if (agents.complete) "" else " " + tr("No se pudieron desconectar sus agentes de IA: revocalos a mano en Agentes IA.")
+            if (agents.complete) "" else " " + tr("No se pudieron desconectar sus agentes de IA: revocalos a mano desde la app.")
         return TwoFactorResetResponse(targetUserId.toString(), false, closed, agents.ended, !agents.complete, message)
     }
 

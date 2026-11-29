@@ -13,6 +13,9 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 /** Resultado de comparar los archivos de un formulario con los ya unidos al lote. */
 data class FileChanges(val added: List<UiFileRef>, val removed: List<UUID>)

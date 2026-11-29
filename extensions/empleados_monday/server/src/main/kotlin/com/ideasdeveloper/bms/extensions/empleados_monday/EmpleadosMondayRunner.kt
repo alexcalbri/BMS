@@ -1,13 +1,12 @@
 package com.ideasdeveloper.bms.extensions.empleados_monday
 
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportApply
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportJobContext
-import com.ideasdeveloper.bms.modules.empleados.EmpleadosImportOutcome
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportHost
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
-import java.time.Instant
 import java.util.UUID
 import org.slf4j.LoggerFactory
 
@@ -183,13 +182,13 @@ object EmpleadosMondayRunner {
     /** Calcula el resumen de la vista previa una sola vez, por lotes, y pasa el trabajo a revision. */
     private fun finishReading(context: EmpleadosImportJobContext, job: MondayJob) {
         val tenant = context.tenant
-        val emails = EmpleadosImportApply.userEmails(tenant).keys
+        val emails = EmpleadosImportHost.userEmails(tenant).keys
         val parts = mutableListOf<MondaySummaryDto>()
         var after = 0
         while (true) {
             val last = EmpleadosMondayJobs.lastRowOfBatch(tenant, job.id, after, SummaryBatch) ?: break
             val rows = EmpleadosMondayJobs.rowBatch(tenant, job.id, after, SummaryBatch)
-            parts += MondaySummaryDto.of(EmpleadosImportApply.summary(rows.map { it.toEmployee() }, emails), rows.map { it.problem }.filter { it.isNotEmpty() })
+            parts += MondaySummaryDto.of(EmpleadosImportHost.summary(rows.map { it.toEmployee() }, emails), rows.map { it.problem }.filter { it.isNotEmpty() })
             after = last
         }
         if (parts.isEmpty()) throw EmpleadosMondayException(tr("El tablero no tiene elementos."))
@@ -200,9 +199,9 @@ object EmpleadosMondayRunner {
 
     private fun applyBatch(tenant: Connection, job: MondayJob, deadline: Long): Int {
         // Quien empezo la importacion: es el actor de cada fila del registro de actividad.
-        val activity = EmpleadosImportApply.importActor(tenant, job.createdBy, job.startedActor)
+        val activity = EmpleadosImportHost.importActor(tenant, job.createdBy, job.startedActor)
         // Una consulta por corrida: correo (en minusculas) -> usuario activo, para enlazar fichas por correo.
-        val users = EmpleadosImportApply.userEmails(tenant)
+        val users = EmpleadosImportHost.userEmails(tenant)
         val batch = EmpleadosMondayJobs.pending(tenant, job.id, BatchSize)
         var processed = 0
         for ((index, row) in batch.withIndex()) {
@@ -212,7 +211,7 @@ object EmpleadosMondayRunner {
             var message = ""
             try {
                 val dto = MondayRowDto.decode(row.payload)
-                when (val result = EmpleadosImportApply.apply(tenant, dto.toEmployee(), users, job.createdBy, activity)) {
+                when (val result = EmpleadosImportHost.apply(tenant, dto.toEmployee(), users, job.createdBy, activity)) {
                     is EmpleadosImportOutcome.Created -> { outcome = "created"; message = dto.problem }
                     is EmpleadosImportOutcome.Updated -> { outcome = "updated"; message = dto.problem }
                     is EmpleadosImportOutcome.Skipped -> { outcome = "skipped"; message = result.reason }
@@ -247,7 +246,7 @@ object EmpleadosMondayRunner {
     }
 
     private fun recordTotal(tenant: Connection, job: MondayJob, outcome: String) {
-        val activity = EmpleadosImportApply.importActor(tenant, job.createdBy, job.startedActor)
-        EmpleadosImportApply.recordImportTotal(tenant, activity, job.id, "Monday", job.boardName, job.created, job.updated, job.skipped, job.failed, outcome)
+        val activity = EmpleadosImportHost.importActor(tenant, job.createdBy, job.startedActor)
+        EmpleadosImportHost.recordImportTotal(tenant, activity, job.id, "Monday", job.boardName, job.created, job.updated, job.skipped, job.failed, outcome)
     }
 }

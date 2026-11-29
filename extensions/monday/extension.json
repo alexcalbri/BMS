@@ -3,8 +3,10 @@
   "module": "crm",
   "displayName": "Importacion desde monday",
   "description": "Importa tableros de monday como leads y envia a monday los leads nuevos, sus cambios, notas (con menciones) y archivos.",
-  "version": "1.3.0",
-  "minModuleVersion": "0.31.0",
+  "activityActorNames": ["monday"],
+  "version": "2.0.0",
+  "minModuleVersion": "0.40.0",
+  "minCoreVersion": "0.17.0",
   "source": { "type": "github", "url": "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/monday" },
   "permissions": [
     "network.outbound:api.monday.com",

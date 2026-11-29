@@ -1,6 +1,7 @@
 package com.ideasdeveloper.bms.modules.membresia
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
+import com.ideasdeveloper.bms.server.http.receiveBoundedBytes
 import com.ideasdeveloper.bms.server.i18n.localizedFor
 import com.ideasdeveloper.bms.server.i18n.localizedPayload
 import com.ideasdeveloper.bms.server.i18n.tr
@@ -14,10 +15,8 @@ import com.ideasdeveloper.bms.ui.UiScreen
 import com.ideasdeveloper.bms.ui.UiSuggestions
 import com.ideasdeveloper.bms.ui.UiTone
 import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveStream
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -40,6 +39,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.Plan
 
 /**
  * Rutas de las pantallas nativas. Cada ruta comprueba el permiso especifico despues de requireModuleAccess y todo el
@@ -209,7 +212,7 @@ object MembresiaRoutes {
             }
             "importar" -> {
                 val selected = importSources.firstOrNull { it.sourceId == params["source"] } ?: importSources.singleOrNull()
-                val nodes = if (env != null && selected != null) localizedFor(selected, selected.screen(env.context(tenant, today), params)) else emptyList()
+                val nodes = if (env != null && selected != null) localizedFor(selected, MembresiaImportSources.guarded(selected, "screen", emptyList()) { selected.screen(env.context(tenant, today), params) }) else emptyList()
                 MembresiaScreens.importar(rights, importSources.map { it.sourceId to it.title }, selected?.sourceId, nodes, notice)
             }
             "ajustes" -> MembresiaScreens.ajustes(rights, values ?: MembresiaScreens.ajustesValues(settings), notice)
@@ -314,7 +317,9 @@ object MembresiaRoutes {
                 "importar" -> {
                     val source = MembresiaImportSources.find(values["source"].orEmpty())?.takeIf { it.enabled(tenant, env.companyCode) }
                         ?: return show("importar", emptyMap(), failure(tr("La fuente de importación no está disponible.")))
-                    val reply = source.action(env.context(tenant, today), values["op"].orEmpty(), values)
+                    val reply = MembresiaImportSources.guarded(source, "action", MembresiaImportReply(tr("No se pudo completar la operación."), error = true)) {
+                        source.action(env.context(tenant, today), values["op"].orEmpty(), values)
+                    }
                     show("importar", reply.params + ("source" to source.sourceId), notice(reply.notice, if (reply.error) UiTone.Danger else UiTone.Success))
                 }
                 else -> show("recepcion", emptyMap(), failure(tr("Acción no encontrada.")))
@@ -489,16 +494,14 @@ object MembresiaRoutes {
      * Null si el cuerpo supera [MaxBodyLength] bytes (se comprueba Content-Length y, si falta, se lee con tope).
      */
     private suspend fun ApplicationCall.formValues(): Map<String, String>? {
-        val declared = request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-        if (declared != null && declared > MaxBodyLength) return null
+        // A read that fails (the client went away) counts as an empty body, as before; the cap is the Core's.
         val bytes = try {
-            withContext(Dispatchers.IO) { receiveStream().use { it.readNBytes(MaxBodyLength + 1) } }
+            receiveBoundedBytes(MaxBodyLength) ?: return null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
             ByteArray(0)
         }
-        if (bytes.size > MaxBodyLength) return null
         val fromBody = try {
             UiJson.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject
                 .mapNotNull { (key, value) -> runCatching { value.jsonPrimitive.contentOrNull }.getOrNull()?.let { key to it } }.toMap()

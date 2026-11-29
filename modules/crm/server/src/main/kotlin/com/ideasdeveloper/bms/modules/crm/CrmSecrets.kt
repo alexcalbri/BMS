@@ -7,7 +7,8 @@ import com.ideasdeveloper.bms.server.security.SecretDecryptionException
 import com.ideasdeveloper.bms.server.security.SecretMigration
 import com.ideasdeveloper.bms.server.security.SecretsUnavailableException
 import java.sql.Connection
-
+import com.ideasdeveloper.bms.modules.crm.CrmMail
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 /**
  * Cifrado de los secretos del CRM (tokens, claves de API, contrasenas de correo). Toda lectura pasa por [open] y toda
  * escritura por [seal]; las pantallas y las herramientas MCP siguen mostrando solo la mascara. La llave de datos es la de
@@ -76,7 +77,7 @@ object CrmSecrets {
         Column("crm_mail_settings", listOf("id"), listOf("imap_password")),
     )
 
-    /** Columnas del espacio del servidor: ninguna (la app de Meta del dueno del servidor vive en la extension meta, que la sella al guardar). */
+    /** Columnas del espacio del servidor: ninguna (las apps de integraciones del dueno del servidor viven en sus extensiones, que las sellan al guardar). */
     val serverColumns: List<Column> = emptyList()
 
     /** Cifra lo que siga en claro en [columns]; devuelve cuantos valores cifro. Sin llave no hace nada. */
@@ -84,4 +85,22 @@ object CrmSecrets {
         if (!secrets.available) return 0
         return columns.sumOf { SecretMigration.sealColumns(tenant, secrets, it.table, it.idColumns, it.secretColumns) }
     }
+
+    /**
+     * Una pasada del trabajo de arranque en una empresa: cifra los secretos del CRM que sigan en claro. Idempotente. Sin llave maestra no
+     * hace nada y la marca queda pendiente, para cifrar despues. Devuelve cuantos secretos cifro.
+     */
+    fun migrateTenant(tenant: java.sql.Connection, secrets: SecretBox): Int {
+        val done = tenant.prepareStatement("SELECT extensions_migrated_at IS NOT NULL FROM crm_settings WHERE id = 1").use { query ->
+            query.executeQuery().use { rows -> rows.next() && rows.getBoolean(1) }
+        }
+        if (done || !secrets.available) return 0
+        // Los secretos de las extensiones los sella cada extension al guardar.
+        val sealed = sealAll(tenant, secrets, tenantColumns)
+        tenant.prepareStatement(
+            "INSERT INTO crm_settings (id, extensions_migrated_at) VALUES (1, CURRENT_TIMESTAMP) ON CONFLICT (id) DO UPDATE SET extensions_migrated_at = CURRENT_TIMESTAMP"
+        ).use { it.executeUpdate() }
+        return sealed
+    }
 }
+

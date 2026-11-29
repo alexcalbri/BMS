@@ -610,9 +610,9 @@ ask CONFIRM '¿Continuar? Escribe si' no
 [[ $CONFIRM == si ]] || die 'Cancelado sin instalar paquetes.'
 
 # 1. Ubuntu packages. Ktor is downloaded by Gradle as an application dependency.
-ensure_packages ca-certificates curl git openjdk-21-jdk-headless \
+ensure_packages ca-certificates curl git jq openjdk-21-jdk-headless \
     postgresql postgresql-client python3 bind9-dnsutils nginx openssl openssh-client
-for executable in curl git python3 dig nginx openssl psql pg_isready runuser useradd systemd-analyze; do
+for executable in curl git jq python3 dig nginx openssl psql pg_isready runuser useradd systemd-analyze; do
     command -v "$executable" >/dev/null 2>&1 || die "Falta el ejecutable $executable después de comprobar los paquetes."
 done
 

@@ -151,3 +151,49 @@ will.
 Add the new public key as a second line in `allowed_signers` (or a second `<keyId>.pub`), sign the next
 release with the new key, then remove the old line. If a private key is lost or leaked, remove its line
 on the server first; nothing signed only by it will install afterwards.
+
+## 4. Updating packages from a release when nothing is signed (hashes authorized by hand)
+
+`update.sh --packages-from-release` (turned on by itself when the installed Core is older than the `CoreApiSince` of the release)
+recompiles every installed package from the release tree. The signature gate is the one of a normal install, and it is **not the same
+for modules and extensions**:
+
+- **Extensions** always need a valid `extension.sig.json` **or** the hash of their tree in the control table
+  `extension_unsigned_authorizations`; `MODULE_SIGNATURE_ENFORCED` does not matter. A new version is a new tree, so its hash is a new
+  one: the authorization the owner gave to the 1.x tree does not cover it, and the update stops in step 0 (nothing stopped, nothing
+  changed) with "La extension '<id>' no esta firmada. El dueno del servidor debe autorizar el hash <hash> antes de instalarla."
+- **Modules** need the same only when the gate is on (`MODULE_SIGNATURE_ENFORCED=true`, or not set and a package key installed).
+  Their hashes go in the same table with `source_url` starting with `module-commit:`.
+
+`update.sh` and `PackageRebuildCli` only **read** that table (`SELECT`); nothing in the update writes it, so the rows must exist **before** the
+update. They are written by the server owner: from the app ("autorizar paquete sin firma") for a package the running server can inspect,
+or, for a release newer than the running server (its panel may refuse a package whose `minCoreVersion` is above the Core it runs), by hand
+in the control database as a database administrator. The table is `package_sha256` (unique, 64 lowercase hex), `extension_id`,
+`source_url`, `actor`, `confirmation_text` (not empty).
+
+Hash of a tree: `scripts/extensions/sign.sh --hash <folder>` (the algorithm of `ExtensionTreeHash`, the one the server uses). Compute it on a
+clean export of the release commit, never on a working copy (build folders would change it), and review the code you authorize:
+
+```bash
+COMMIT=<40-hex commit of the release>
+WORK=$(mktemp -d)
+git archive "$COMMIT" extensions modules | tar -x -C "$WORK"
+for id in $(ls "$WORK/extensions"); do printf '%s %s\n' "$id" "$(scripts/extensions/sign.sh --hash "$WORK/extensions/$id")"; done
+# the modules too, only when the gate is on for modules:
+for id in $(ls "$WORK/modules"); do printf 'module %s %s\n' "$id" "$(scripts/extensions/sign.sh --hash "$WORK/modules/$id")"; done
+```
+
+Then, on the server, as a database administrator, for each extension (the control database is the one of `DB_URL` in `/etc/bms/server.env`):
+
+```bash
+sudo -u postgres psql -d <control database> -v ON_ERROR_STOP=1 \
+  -v sha=<hash> -v id=<extension id> -v url="https://github.com/alexcalbri/BMS/tree/$COMMIT/extensions/<extension id>" <<'SQL'
+INSERT INTO extension_unsigned_authorizations (package_sha256, extension_id, source_url, actor, confirmation_text)
+VALUES (:'sha', :'id', :'url', 'server-owner', 'Reviewed the code of the release and authorize this hash for the update')
+ON CONFLICT (package_sha256) DO NOTHING;
+SQL
+```
+
+For a module use `source_url` `module-commit:$COMMIT` and the module id as `extension_id`. Check with `bash preflight.sh --ref $COMMIT
+--packages-from-release`: every package must be `PASS paquete ...`. A tree changes with any file, so the hashes are those of the exact commit
+that will be updated to: recompute them if another commit is made. Signing the packages (section 3, step 7) replaces all of this.

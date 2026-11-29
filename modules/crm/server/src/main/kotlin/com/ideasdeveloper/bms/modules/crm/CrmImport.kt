@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -12,10 +13,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.math.BigDecimal
 import java.net.URI
 import java.security.MessageDigest
 import java.sql.Connection
@@ -30,38 +29,27 @@ import com.ideasdeveloper.bms.server.outbound.OutboundSink
 import java.util.UUID
 import com.ideasdeveloper.bms.server.net.PinnedHost
 import com.ideasdeveloper.bms.server.net.PinnedHostException
-
-// How a job turns columns into CRM fields and source values into stages, users and interests.
-data class CrmImportMapping(
-    val columns: Map<String, String> = emptyMap(),
-    val stages: Map<String, String> = emptyMap(),
-    val owners: Map<String, String> = emptyMap(),
-    val interests: Map<String, String> = emptyMap(),
-)
-
-data class CrmImportJob(
-    val id: UUID,
-    val source: String,
-    val name: String,
-    val status: String,
-    val mapping: CrmImportMapping,
-    val columns: List<String>,
-    val total: Int,
-    val processed: Int,
-    val created: Int,
-    val updated: Int,
-    val skipped: Int,
-    val conflicts: Int,
-    val errors: Int,
-    val createdAt: Instant,
-    // Ids de origen que una fuente externa aun debe leer (estado reading) y por que fallo un job.
-    val boards: List<String> = emptyList(),
-    val error: String = "",
-    // Tipo de cada columna como lo informo la fuente, para tipar los campos que crea la importacion.
-    val columnTypes: Map<String, String> = emptyMap(),
-)
-
-data class CrmImportNote(val date: LocalDate?, val author: String, val text: String)
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportApply.leadSnapshot
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportApply.updateFields
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportApply.addNotes
+import kotlinx.serialization.json.contentOrNull
+import com.ideasdeveloper.bms.modules.crm.people.CrmContacts
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportException
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportJob
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportMapping
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportNote
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.CrmTable
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.StageKind
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportParse
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportSources
+import com.ideasdeveloper.bms.modules.crm.leads.CrmAuditRules
 
 /** Imports of leads from files (CSV, XLSX, URL), applied in batches by a job. Las fuentes externas se registran en [CrmImportSources]. */
 object CrmImport {
@@ -525,9 +513,9 @@ object CrmImport {
                         insert.executeUpdate()
                     }
                     val shown = values.name.ifEmpty { values.email.ifEmpty { values.phone } }.take(200)
-                    CrmAudit.customer(
+                    CrmAuditRules.customer(
                         tenant, context.activity, id, shown, ActivityActions.Created, "Creo el cliente $shown desde una importacion.",
-                        ActivityChanges.created(CrmAudit.customerValues(shown, values.email, values.phone), CrmAudit.CustomerLabels),
+                        ActivityChanges.created(CrmAuditRules.customerValues(shown, values.email, values.phone), CrmAudit.CustomerLabels),
                     )
                 }
             if (values.phone.isNotEmpty()) CrmInbox.addIdentity(tenant, customer, "phone", values.phone)
@@ -557,7 +545,7 @@ object CrmImport {
                 tenant, id, "created", "Importado desde $sourceLabel en ${stage.name}.", actor, toStage = stage.id,
                 audit = CrmLeadAudit.Row(
                     ActivityActions.Created, "Importo el lead $shown desde $sourceLabel.",
-                    CrmAudit.leadCreated(
+                    CrmAuditRules.leadCreated(
                         mapOf(
                             "name" to shown, "email" to values.email, "phone" to values.phone, "stage" to stage.name, "source" to values.fields["source"].orEmpty().ifEmpty { sourceLabel },
                             "language" to values.fields["language"], "message" to values.fields["message"], "details" to values.fields["details"],
@@ -594,18 +582,14 @@ object CrmImport {
         if (beforeLead != null) {
             CrmRepository.lead(tenant, leadId)?.let { after ->
                 val names = CrmNames(context.users, context.interests)
-                val changes = CrmAudit.leadDiff(
+                val changes = CrmAuditRules.leadDiff(
                     leadSnapshot(beforeLead, names, context.stages), leadSnapshot(after, names, context.stages),
                     CrmAudit.LeadLabels.filterKeys { it != "name" && it != "email" && it != "phone" && it != "owners" && it != "stage" },
                 ) + CrmFields.activityChanges(context.crmFields, beforeLead.customFields, after.customFields)
                 if (changes.isNotEmpty()) CrmAudit.record(tenant, context.activity, CrmAudit.Lead, leadId.toString(), after.name, ActivityActions.Updated, "Actualizo el lead ${after.name} desde una importacion.", changes)
             }
         }
-        listings?.let { raw ->
-            runCatching { json.parseToJsonElement(raw) }.getOrNull().arr().forEach { element ->
-                WpListing.parse(element)?.let { CrmHost.wordpressLinkListing(tenant, leadId, it, null, actor) }
-            }
-        }
+        listings?.let { raw -> linkListings(tenant, leadId, raw, actor) }
         // The row is saved in the lead: the notice to the external services (best effort; the queue uses a savepoint inside this transaction).
         if (context.outboundSinks.isNotEmpty()) {
             if (existing == null) CrmOutbound.created(tenant, leadId, OutboundOrigin.import(context.source), context.outboundSinks)
@@ -616,75 +600,13 @@ object CrmImport {
         return (if (existing != null) Outcome.Updated else Outcome.Created) to report.joinToString("; ")
     }
 
-    private fun leadSnapshot(lead: CrmLead, names: CrmNames, stages: List<CrmStage>) = mapOf(
-        "stage" to stages.firstOrNull { it.id == lead.stageId }?.name, "interest" to lead.interestId?.let { names.interest(it) }, "source" to lead.source, "language" to lead.language,
-        "message" to lead.message, "details" to lead.details, "estimatedValue" to lead.estimatedValue, "followUpOn" to lead.followUpOn,
-    )
-
-    // Fills the lead with the row values; on updates only non-empty values replace the current ones.
-    private fun updateFields(tenant: Connection, leadId: UUID, values: Values, update: Boolean, context: Context) {
-        fun text(key: String) = values.fields[key].orEmpty()
-        fun date(key: String) = text(key).ifEmpty { null }?.let { LocalDate.parse(it) }
-        tenant.prepareStatement(
-            """
-            UPDATE crm_leads SET
-                language = CASE WHEN ? = '' THEN language ELSE ? END,
-                message = CASE WHEN ? = '' THEN message ELSE ? END,
-                details = CASE WHEN ? = '' THEN details ELSE ? END,
-                follow_up_on = COALESCE(?, follow_up_on),
-                estimated_value = COALESCE(?, estimated_value),
-                interest_id = COALESCE(?, interest_id),
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-            """.trimIndent()
-        ).use { statement ->
-            statement.setString(1, text("language")); statement.setString(2, text("language").take(40))
-            statement.setString(3, text("message")); statement.setString(4, text("message").take(5000))
-            statement.setString(5, text("details")); statement.setString(6, text("details").take(5000))
-            statement.setObject(7, date("followUpOn"))
-            statement.setBigDecimal(8, text("estimatedValue").toBigDecimalOrNull()?.takeIf { it.signum() >= 0 && it < BigDecimal("1000000000000") }?.setScale(2, java.math.RoundingMode.HALF_UP))
-            statement.setObject(9, values.interestId)
-            statement.setObject(10, leadId)
-            statement.executeUpdate()
-        }
-        // On a new import of an existing lead the mapped stage wins, recorded in the stage history.
-        if (update && values.stage != null) {
-            CrmRepository.lead(tenant, leadId)?.let { lead ->
-                if (lead.archivedAt == null && lead.stageId != values.stage.id) CrmAutomationEvents.suppressed { CrmRepository.moveLead(tenant, lead, values.stage, context.stages, CrmActor(null, "Importacion", context.activity), OutboundOrigin.import(context.source)) }
-            }
+    /** The listings of the "__listings" column (JSON): each one goes to the providers that link them to the lead; one that fails is left out. */
+    fun linkListings(tenant: Connection, leadId: UUID, raw: String, actor: CrmActor) {
+        val providers = CrmModuleExtensions.leadProviders()
+        runCatching { json.parseToJsonElement(raw) }.getOrNull().arr().forEach { element ->
+            providers.forEach { provider -> CrmProviderGuard.attemptIn(tenant, provider.extensionId, "importListing") { provider.importListing(tenant, leadId, element, actor) } }
         }
     }
-
-    // Historical comments become notes with their original date; the same text is never added twice.
-    private fun addNotes(tenant: Connection, leadId: UUID, notes: List<CrmImportNote>, actor: ActivityActor) {
-        if (notes.isEmpty()) return
-        val existing = tenant.prepareStatement("SELECT body FROM crm_activity WHERE lead_id = ? AND kind = 'note'").use { query ->
-            query.setObject(1, leadId)
-            query.executeQuery().use { rows -> buildSet { while (rows.next()) add(normalize(rows.getString(1))) } }
-        }.toMutableSet()
-        val added = mutableListOf<String>()
-        tenant.prepareStatement(
-            "INSERT INTO crm_activity (id, lead_id, kind, body, author, created_at) VALUES (?, ?, 'note', ?, ?, COALESCE(?, CURRENT_TIMESTAMP))"
-        ).use { insert ->
-            notes.forEach { note ->
-                val body = note.text.trim().take(5000)
-                if (body.isEmpty() || !existing.add(normalize(body))) return@forEach
-                added += body
-                insert.setObject(1, UUID.randomUUID())
-                insert.setObject(2, leadId)
-                insert.setString(3, body)
-                insert.setString(4, note.author.ifEmpty { "Importacion" }.take(200))
-                insert.setTimestamp(5, note.date?.let { Timestamp.from(it.atStartOfDay().toInstant(ZoneOffset.UTC)) })
-                insert.addBatch()
-            }
-            insert.executeBatch()
-        }
-        if (added.isNotEmpty()) {
-            CrmAudit.lead(tenant, actor, leadId, null, ActivityActions.Commented, { "Importo ${added.size} nota(s) al lead $it." }, added.map { ActivityChange.of("note", "Nota", null, it) })
-        }
-    }
-
-    private fun normalize(text: String) = text.lowercase().replace(Regex("\\s+"), " ").trim()
 
     data class Preview(val created: Int, val updated: Int, val skipped: Int, val conflicts: Int)
 

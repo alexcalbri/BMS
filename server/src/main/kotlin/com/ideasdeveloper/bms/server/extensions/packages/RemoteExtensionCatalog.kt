@@ -30,6 +30,8 @@ data class RemoteExtensionPackage(
     /** true solo si la firma de extension.sig.json es valida sobre el hash declarado (el hash real se comprueba al instalar). */
     val signed: Boolean,
     val keyId: String?,
+    /** extension.json's minCoreVersion (null: none): installing is refused while the server's Core is lower. */
+    val minCoreVersion: String? = null,
 ) {
     /** Commit de 40 hex del que se leyo el catalogo. */
     val commit: String get() = source.ref
@@ -118,8 +120,8 @@ class RemoteExtensionCatalog(
             .mapNotNull { directory ->
                 val folder = directory.string("name") ?: return@mapNotNull null
                 if (!ExtensionIdPattern.matches(folder)) return@mapNotNull null
-                val manifest = file(location, folder, "extension.json")
-                    ?.let { runCatching { json.decodeFromString(ExtensionManifest.serializer(), it) }.getOrNull() }
+                val manifestText = file(location, folder, "extension.json") ?: return@mapNotNull null
+                val manifest = runCatching { json.decodeFromString(ExtensionManifest.serializer(), manifestText) }.getOrNull()
                     ?: return@mapNotNull null
                 if (manifest.id != folder) return@mapNotNull null
                 val signature = file(location, folder, ExtensionTreeHash.SignatureFileName)
@@ -130,6 +132,7 @@ class RemoteExtensionCatalog(
                     packageSha256 = signature?.packageSha256?.lowercase(),
                     signed = signature?.let { file -> file.signature?.let { verifier.verify(file.packageSha256.lowercase(), it) == null } } == true,
                     keyId = signature?.signature?.keyId,
+                    minCoreVersion = ExtensionPackageRequirements.parse(manifestText).minCoreVersion,
                 )
             }
     }

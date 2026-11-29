@@ -11,6 +11,7 @@ import java.math.BigDecimal
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 /** Una titularidad que empieza o termina en una operacion: su id y el cliente. */
 data class OwnershipChange(val ownershipId: UUID, val customerId: UUID)

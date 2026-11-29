@@ -2,64 +2,12 @@ package com.ideasdeveloper.bms.modules.eventos
 
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.modules.JobBackoff
-import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.ModulePermissions
-import com.ideasdeveloper.bms.ui.UiNode
-import java.math.BigDecimal
 import java.sql.Connection
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.util.UUID
 import org.slf4j.LoggerFactory
-
-/**
- * A place events can be imported from (for example the Monday board "Vista Mar Eventos"). Extensions of the module implement
- * it: Eventos lists the active ones in the "Importar" screen, runs their pending work in the `import-runner` job and offers
- * their agent tools.
- */
-interface EventosImportSource {
-    /** The extension id, for example "eventos_monday". */
-    val sourceId: String
-
-    /** What the user sees, for example "Monday". */
-    val title: String
-
-    fun enabled(tenant: Connection, companyCode: String): Boolean
-
-    /** The body of the import screen for this source ([params] are the query parameters of the screen). */
-    fun screen(context: EventosImportContext, params: Map<String, String>): List<UiNode>
-
-    /** An operation of the screen (POST); [values] are what the form sent. */
-    fun action(context: EventosImportContext, op: String, values: Map<String, String>): EventosImportReply
-
-    /** Tools for agents (permission eventos.import); Eventos adds them to its own. */
-    val mcpTools: List<McpTool> get() = emptyList()
-
-    /** Moves reading and applying forward and returns the rows processed. Short, idempotent, errors logged. */
-    fun runPending(context: EventosImportJobContext, budget: Duration): Int
-}
-
-class EventosImportContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val permissions: ModulePermissions,
-    val author: String,
-    val today: LocalDate,
-)
-
-class EventosImportJobContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val today: LocalDate,
-)
-
-/** The answer to an action: the notice shown, whether it is an error, and the parameters of the screen shown next. */
-data class EventosImportReply(val notice: String, val error: Boolean = false, val params: Map<String, String> = emptyMap())
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource
 
 object EventosImportSources {
     private val log = LoggerFactory.getLogger(EventosImportSources::class.java)
@@ -74,11 +22,32 @@ object EventosImportSources {
 
     val all: List<EventosImportSource> get() = linked
 
+    /**
+     * What the user sees for the source whose items are keyed "<source>:<id>" ("monday:12" -> "Monday"): the title of the linked source
+     * (its id is "<module>_<source>"), or the prefix with a capital when that source is not linked, so a stored note reads the same either way.
+     */
+    fun titleFor(key: String): String {
+        val prefix = key.substringBefore(':')
+        return all.firstOrNull { it.sourceId.substringAfter('_') == prefix }?.title ?: prefix.replaceFirstChar { it.uppercase() }
+    }
+
     /** The sources the company has enabled. A source that fails to answer counts as disabled. */
     fun enabled(tenant: Connection, companyCode: String): List<EventosImportSource> = all.filter { source ->
         runCatching { source.enabled(tenant, companyCode) }
             .onFailure { log.warn("No se pudo comprobar la fuente de importación {} ({}).", source.sourceId, it.javaClass.simpleName) }
             .getOrDefault(false)
+    }
+
+    /**
+     * [block] of [source]. Its import extensions are compiled against `eventos.api`: one compiled against another version of the module (or
+     * of the Core) fails with a LinkageError (NoSuchMethodError...). It is reported to the Core (the panel marks that extension) and
+     * answers [fallback]; the module and its other sources keep working.
+     */
+    inline fun <T> guarded(source: EventosImportSource, part: String, fallback: T, block: () -> T): T = try {
+        block()
+    } catch (failure: LinkageError) {
+        com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.sourceId, part, failure)
+        fallback
     }
 
     fun find(id: String): EventosImportSource? = all.firstOrNull { it.sourceId == id }
@@ -94,48 +63,10 @@ object EventosImportSources {
             val share = remaining.dividedBy((sources.size - index).toLong())
             // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
             processed += JobBackoff.imports.run(log, "eventos/${context.companyCode}/${source.sourceId}", "Falló la importación de ${source.sourceId} en ${context.companyCode}") {
-                source.runPending(context, share)
+                guarded(source, "runPending", 0) { source.runPending(context, share) }
             } ?: 0
         }
         return processed
     }
 }
 
-data class ImportedPayment(val key: String, val paidOn: LocalDate, val amount: BigDecimal, val note: String = "")
-
-data class ImportedEvent(
-    /** The id of the item in the source, for example "monday:<itemId>": it is the event's import_key. */
-    val key: String,
-    val title: String,
-    val description: String = "",
-    val notes: String = "",
-    val category: String = "",
-    val space: String = "",
-    /** Local time of the server; an item without time starts at 00:00. */
-    val startsAt: LocalDateTime?,
-    val endsAt: LocalDateTime? = null,
-    val status: EventStatus,
-    val clientName: String,
-    val clientEmail: String = "",
-    val clientPhone: String = "",
-    val responsibleEmail: String? = null,
-    val responsibleName: String? = null,
-    val agreedAmount: BigDecimal? = null,
-    val guests: Int? = null,
-    val payments: List<ImportedPayment> = emptyList(),
-)
-
-data class ImportSummary(
-    val events: Int,
-    val newCustomers: Int,
-    val matchedPeople: List<String>,
-    val unmatchedPeople: List<String>,
-    val bySpace: Map<String, Int>,
-    val problems: List<String>,
-)
-
-sealed class ImportOutcome {
-    data class Created(val eventId: UUID) : ImportOutcome()
-    data class Updated(val eventId: UUID) : ImportOutcome()
-    data class Skipped(val reason: String) : ImportOutcome()
-}

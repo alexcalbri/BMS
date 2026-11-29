@@ -31,6 +31,8 @@ import com.ideasdeveloper.bms.ui.UiTimelineEntry
 import com.ideasdeveloper.bms.ui.UiTone
 import java.math.BigDecimal
 import java.time.LocalDate
+import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
 
 /**
  * Pantallas nativas del modulo. Cada constructor es puro: recibe los datos ya cargados y devuelve un [UiScreen];

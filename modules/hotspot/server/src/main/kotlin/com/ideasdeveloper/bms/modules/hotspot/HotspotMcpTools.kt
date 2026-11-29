@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
+import com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerException
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpPreviewRow
 import com.ideasdeveloper.bms.server.modules.McpTool
@@ -21,8 +22,9 @@ import java.util.UUID
 
 /**
  * Agent tools of the hotspot, with the same permissions and validations as its screens. Secrets
- * (UniFi API key) and the UniFi console are not offered: they are typed or picked in
- * the app, so credentials never pass through the agent.
+ * (a network controller's API key) and the controller's connection are not offered by the hotspot's own tools: they are
+ * typed or picked in the app, so credentials never pass through the agent. The tools of the network controller (its console
+ * and site pickers) come from its extension (NetworkControllerProvider.mcpTools).
  */
 object HotspotMcpTools {
     private const val MaxRangeDays = 366L
@@ -54,15 +56,19 @@ object HotspotMcpTools {
         "emailSubject" to McpSchema.string("Asunto del correo con el codigo."),
     )
 
-    // What this module tells agents about itself (see ModuleMcp).
+    // What this module tells agents about itself (see ModuleMcp): its own tools plus those of the installed network controllers.
     val mcp: ModuleMcp
-        get() = ModuleMcp(Instructions, tools)
+        get() {
+            val controllers = HotspotModuleExtensions.controllers()
+            val instructions = (listOf(Instructions) + controllers.map { it.mcpInstructions() }).filter { it.isNotBlank() }.joinToString(" ")
+            return ModuleMcp(instructions, tools + controllers.flatMap { it.mcpTools(HotspotModuleExtensions.hostFor(it.id)) })
+        }
 
     private const val Instructions =
         "Hotspot es el portal cautivo del WiFi de la empresa. Cada red (SSID) tiene un tipo de acceso: formulario (el visitante se registra " +
             "con su correo y recibe un codigo), codigo de cliente (el codigo de Clientes) o codigo de usuario (el codigo WiFi de cada usuario). " +
             "Las redes no configuradas usan el formulario y los tiempos generales. Los cambios de configuracion, redes e integraciones afectan " +
-            "de inmediato a quienes se conectan: confirma con el usuario antes. Las credenciales (API key de UniFi) se " +
+            "de inmediato a quienes se conectan: confirma con el usuario antes. Las credenciales del controlador de red se " +
             "configuran solo en la app; nunca las pidas ni las recibas."
 
     val tools = listOf(
@@ -101,7 +107,7 @@ object HotspotMcpTools {
             name = "update_settings",
             title = "Cambiar configuracion del hotspot",
             description = "Cambia la configuracion del portal. Solo cambia los campos enviados. Afecta de inmediato a los visitantes del WiFi: " +
-                "confirma los cambios con el usuario antes. La API key de UniFi y la consola se configuran en la app. El envio de correo usa el SMTP de la empresa y no se cambia desde aqui.",
+                "confirma los cambios con el usuario antes. Las credenciales y la conexion del controlador de red se configuran en la app. El envio de correo usa el SMTP de la empresa y no se cambia desde aqui.",
             permission = HotspotScreens.SettingsManage,
             // Changes what visitors receive: the redirect after connecting, the text of the code mail, the portal's address.
             outbound = true,
@@ -222,32 +228,6 @@ object HotspotMcpTools {
             permission = HotspotScreens.View,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del acceso.")), required = listOf("id")),
         ) { call -> removeGrant(call) },
-        McpTool(
-            name = "unifi_list_consoles",
-            title = "Consolas UniFi",
-            description = "Lista las consolas UniFi de la cuenta con la API key guardada en la app, para elegir la del hotspot.",
-            permission = HotspotScreens.SettingsManage,
-            readOnly = true,
-        ) { call -> consoles(call) },
-        McpTool(
-            name = "unifi_choose_console",
-            title = "Elegir consola UniFi",
-            description = "Guarda la consola UniFi del hotspot y lista sus sitios; si tiene uno solo lo elige.$ConfirmFirst",
-            permission = HotspotScreens.SettingsManage,
-            // The console is where the portal authorizes every visitor, with the saved API key.
-            outbound = true,
-            preview = { call -> consolePreview(call) },
-            inputSchema = McpSchema.obj(mapOf("consoleId" to McpSchema.string("Id de la consola (unifi_list_consoles).")), required = listOf("consoleId")),
-        ) { call -> chooseConsole(call) },
-        McpTool(
-            name = "unifi_choose_site",
-            title = "Elegir sitio UniFi",
-            description = "Guarda el sitio de la consola UniFi donde se autoriza a los visitantes.$ConfirmFirst",
-            permission = HotspotScreens.SettingsManage,
-            outbound = true,
-            preview = { call -> sitePreview(call) },
-            inputSchema = McpSchema.obj(mapOf("siteId" to McpSchema.string("Id del sitio (unifi_choose_console).")), required = listOf("siteId")),
-        ) { call -> chooseSite(call) },
         McpTool(
             name = "list_controller_ssids",
             title = "Redes del controlador",
@@ -395,26 +375,6 @@ object HotspotMcpTools {
                     "Cambia quien puede entrar al WiFi con su codigo; no envia datos a un servicio externo."
                 },
             ),
-        )
-    }
-
-    private fun consolePreview(call: McpToolCall): List<McpPreviewRow> {
-        val (settings, _) = unifiSettings(call)
-        val consoleId = call.requiredString("consoleId", 200)
-        return listOf(
-            McpPreviewRow("Consola UniFi", "${shown(settings.unifiConsoleId)} -> $consoleId"),
-            McpPreviewRow("Sitio elegido", if (consoleId != settings.unifiConsoleId) "Se borra: hay que elegirlo de nuevo (o se elige solo si la consola tiene uno)" else shown(settings.unifiSiteId)),
-            McpPreviewRow("Que se envia y a donde", "Se piden los sitios de esa consola a UniFi con la API key guardada. Desde entonces el portal autoriza a los visitantes en esa consola."),
-        )
-    }
-
-    private fun sitePreview(call: McpToolCall): List<McpPreviewRow> {
-        val (settings, _) = unifiSettings(call)
-        if (settings.unifiConsoleId.isNullOrBlank()) throw McpToolException("Elige primero la consola con unifi_choose_console.")
-        return listOf(
-            McpPreviewRow("Consola UniFi", settings.unifiConsoleId.orEmpty()),
-            McpPreviewRow("Sitio", "${shown(settings.unifiSiteId)} -> ${call.requiredString("siteId", 200)}"),
-            McpPreviewRow("Que se envia y a donde", "El portal autorizara a los visitantes en ese sitio de la consola, con la API key guardada."),
         )
     }
 
@@ -666,81 +626,6 @@ object HotspotMcpTools {
     private fun removeGrant(call: McpToolCall): JsonElement {
         val access = serverCompanyAccess(call)
         return grantResult(access.grantAction(call.tenant, call.activityActor, "delete", call.requiredUuid("id").toString(), emptyMap()))
-    }
-
-    // The UniFi console and site are picked with the API key saved in the app; the key never reaches the agent.
-    private fun unifiSettings(call: McpToolCall): Pair<HotspotSettings, String> {
-        if (HotspotIntegrations.controller(call.tenant)?.id != HotspotIntegrations.NetworkUnifi) throw McpToolException("Activa la integracion UniFi en Integraciones.")
-        val settings = HotspotSettingsRepository.load(call.tenant)
-        val apiKey = settings.unifiApiKey?.takeIf { it.isNotBlank() } ?: throw McpToolException("Escribe la API key de UniFi en la app (Configuracion) y vuelve a intentar.")
-        return settings to apiKey
-    }
-
-    // La extension del controlador UniFi aporta el descubrimiento de consolas y sitios.
-    private fun unifiProvider(): NetworkControllerProvider =
-        HotspotModuleExtensions.providerFor(HotspotIntegrations.NetworkUnifi)
-            ?: throw McpToolException("Instala la extension UniFi para usar estas herramientas.")
-
-    private fun store(call: McpToolCall, settings: HotspotSettings, vararg changes: Pair<String, String>): HotspotSettings {
-        val updated = try {
-            HotspotSettingsRepository.merge(settings, JsonObject(changes.associate { it.first to JsonPrimitive(it.second) }))
-        } catch (failure: HotspotValidationException) {
-            throw McpToolException(failure.message.orEmpty())
-        }
-        HotspotActivity.saveSettings(call.tenant, call.activityActor, settings, updated)
-        return updated
-    }
-
-    private inline fun <T> unifi(block: () -> T): T = try {
-        block()
-    } catch (failure: NetworkControllerException) {
-        throw McpToolException(failure.message.orEmpty())
-    }
-
-    private fun consoles(call: McpToolCall): JsonElement {
-        val (settings, _) = unifiSettings(call)
-        val provider = unifiProvider()
-        val consoles = unifi { provider.consoles(settings) }
-        return buildJsonObject {
-            put("selected", settings.unifiConsoleId?.let(::JsonPrimitive) ?: JsonNull)
-            put("consoles", JsonArray(consoles.map { console ->
-                buildJsonObject {
-                    put("id", console.id)
-                    put("name", console.name)
-                    put("detail", console.detail)
-                }
-            }))
-        }
-    }
-
-    private fun chooseConsole(call: McpToolCall): JsonElement {
-        val (settings, _) = unifiSettings(call)
-        val provider = unifiProvider()
-        val consoleId = call.requiredString("consoleId", 200)
-        // Same as the screen: another console clears the site.
-        var saved = if (consoleId != settings.unifiConsoleId) store(call, settings, "unifiConsoleId" to consoleId, "unifiSiteId" to "") else settings
-        val sites = unifi { provider.sites(saved, consoleId) }
-        if (sites.size == 1) {
-            saved = store(call, saved, "unifiSiteId" to sites.single().id)
-            return buildJsonObject { put("result", "Consola guardada y sitio \"${sites.single().name}\" seleccionado. UniFi quedo configurado.") }
-        }
-        return buildJsonObject {
-            put("result", "Consola guardada. Ahora elige el sitio con unifi_choose_site.")
-            put("sites", JsonArray(sites.map { site ->
-                buildJsonObject {
-                    put("id", site.id)
-                    put("name", site.name)
-                    put("detail", site.detail)
-                }
-            }))
-        }
-    }
-
-    private fun chooseSite(call: McpToolCall): JsonElement {
-        val (settings, _) = unifiSettings(call)
-        if (settings.unifiConsoleId.isNullOrBlank()) throw McpToolException("Elige primero la consola con unifi_choose_console.")
-        store(call, settings, "unifiSiteId" to call.requiredString("siteId", 200))
-        return buildJsonObject { put("result", "Sitio guardado. UniFi quedo configurado.") }
     }
 
     private fun controllerSsids(call: McpToolCall): JsonElement {

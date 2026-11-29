@@ -1,8 +1,9 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiBadge
@@ -63,7 +64,7 @@ internal object InmobiliariaPropertyScreens {
 
     // ---- Lista de propiedades ----
 
-    private fun propertyRow(context: CrmScreens.Context, property: Property): UiListItem {
+    private fun propertyRow(context: CrmScreenContext, property: Property): UiListItem {
         val perM2 = property.pricePerLotM2?.let { tr("{0}/m2 lote", InmobiliariaFormat.money(it, property.currency)) }
         val subtitle = listOfNotNull(
             listOf(property.zone, property.kind.display).filter { it.isNotEmpty() }.joinToString(" - "),
@@ -82,7 +83,7 @@ internal object InmobiliariaPropertyScreens {
         )
     }
 
-    fun inventory(context: CrmScreens.Context, params: Map<String, String>): List<UiNode> {
+    fun inventory(context: CrmScreenContext, params: Map<String, String>): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         val filter = InmobiliariaFilters.property(params, context.users, context.scope.userId)
         val zones = InmobiliariaService.zones(s)
@@ -131,7 +132,7 @@ internal object InmobiliariaPropertyScreens {
 
     // ---- Captaciones ----
 
-    fun intake(context: CrmScreens.Context, params: Map<String, String>): List<UiNode> {
+    fun intake(context: CrmScreenContext, params: Map<String, String>): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         val filter = InmobiliariaFilters.intake(params, context.scope.userId)
         var page = (params["page"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
@@ -197,7 +198,7 @@ internal object InmobiliariaPropertyScreens {
         add(
             UiField(
                 "name", tr("Vendedor (cliente)"), placeholder = tr("Escribe para buscar un cliente"),
-                suggest = UiSuggest(CrmScreens.CustomerSuggestRoute),
+                suggest = UiSuggest(CrmRoutes.CustomerSuggestRoute),
                 help = tr("Solo clientes que ves. Vacio: sin vendedor."),
             ),
         )
@@ -213,7 +214,7 @@ internal object InmobiliariaPropertyScreens {
         add(UiField("notes", tr("Notas internas"), type = "textarea"))
     }
 
-    private fun dataValues(context: CrmScreens.Context, property: Property?, settings: Settings): Map<String, String> {
+    private fun dataValues(context: CrmScreenContext, property: Property?, settings: Settings): Map<String, String> {
         val ownerId = property?.ownerCustomerId
         val visibleOwner = ownerId?.let { InmobiliariaLookups.customerNames(context, listOf(it))[it] }
         val ownerName = if (ownerId == null) "" else visibleOwner ?: tr(OutOfScope)
@@ -266,10 +267,10 @@ internal object InmobiliariaPropertyScreens {
         )
     }
 
-    fun property(context: CrmScreens.Context, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
+    fun property(context: CrmScreenContext, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> {
         val s = InmobiliariaUi.session(context)
         val settings = InmobiliariaService.settings(s)
-        val wordpress = CrmHost.wordpressActive(context.tenant)
+        val wordpress = CrmHost.listingsActive(context.tenant)
         val sent = submitted.orEmpty()
         val id = params["id"]?.takeIf { it.isNotBlank() }
         if (id == null) {
@@ -388,7 +389,7 @@ internal object InmobiliariaPropertyScreens {
         return view + edit + listOfNotNull(leadCard)
     }
 
-    private fun sheet(context: CrmScreens.Context, s: InmobiliariaSession, detail: PropertyDetail): List<UiNode> {
+    private fun sheet(context: CrmScreenContext, s: InmobiliariaSession, detail: PropertyDetail): List<UiNode> {
         val property = detail.property
         val canEdit = s.access.canEditProperty(property)
         val idParams = mapOf("id" to property.id.toString())
@@ -510,7 +511,7 @@ internal object InmobiliariaPropertyScreens {
         return InmobiliariaUi.uuid(raw) ?: throw InmobiliariaException(tr("Esa propiedad no existe."))
     }
 
-    fun action(context: CrmScreens.Context, s: InmobiliariaSession, screen: String, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+    fun action(context: CrmScreenContext, s: InmobiliariaSession, screen: String, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
         val clean = params - "op"
         if (screen == InmobiliariaScreenIds.Intake) {
             if (op != "publish") return InmobiliariaUi.failure(screen, tr("Esa accion no existe."), clean, values)

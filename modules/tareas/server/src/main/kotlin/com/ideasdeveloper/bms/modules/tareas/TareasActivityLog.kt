@@ -8,6 +8,8 @@ import com.ideasdeveloper.bms.server.activity.ActivityEntry
 import com.ideasdeveloper.bms.server.activity.ActivityLog
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasUser
 
 /**
  * Rows Tareas writes in the company activity log (ACTIVITY_LOG.md), always inside the transaction of the change: when the row

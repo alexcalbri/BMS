@@ -44,9 +44,16 @@ object ExtensionLifecycle {
         }
     }
 
-    /** Whether the loaded module satisfies [minModuleVersion]; an unknown loaded version counts as satisfied. */
-    fun isCompatible(minModuleVersion: String?, loadedModuleVersion: String?): Boolean {
+    /**
+     * Whether the loaded module satisfies [minModuleVersion]; an unknown loaded version counts as satisfied.
+     * With a [baseline] (the module's extensionApiSince) the extension must also have been written for it:
+     * `min <= loaded && (baseline == null || min >= baseline)`. An extension that declares no minimum is not judged
+     * against the baseline (it cannot say which API it was built for).
+     */
+    fun isCompatible(minModuleVersion: String?, loadedModuleVersion: String?, baseline: String? = null): Boolean {
         val minimum = minModuleVersion?.trim()?.takeIf { it.isNotEmpty() } ?: return true
+        val floor = baseline?.trim()?.takeIf { it.isNotEmpty() }
+        if (floor != null && ModuleVersion.compare(minimum, floor) < 0) return false
         val loaded = loadedModuleVersion?.trim()?.takeIf { it.isNotEmpty() } ?: return true
         return ModuleVersion.compare(loaded, minimum) >= 0
     }

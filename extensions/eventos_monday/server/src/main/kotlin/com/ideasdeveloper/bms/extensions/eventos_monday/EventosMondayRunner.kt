@@ -1,9 +1,8 @@
 package com.ideasdeveloper.bms.extensions.eventos_monday
 
-import com.ideasdeveloper.bms.modules.eventos.EventosImportApply
-import com.ideasdeveloper.bms.modules.eventos.EventosImportJobContext
-import com.ideasdeveloper.bms.modules.eventos.EventosRepository
-import com.ideasdeveloper.bms.modules.eventos.ImportOutcome
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportHost
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext
+import com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.time.Duration
@@ -169,14 +168,14 @@ object EventosMondayRunner {
 
     /** Calcula el resumen de la vista previa una sola vez, por lotes, y pasa el trabajo a revision. */
     private fun finishReading(tenant: Connection, job: MondayJob) {
-        val users = EventosRepository.users(tenant)
+        val users = EventosImportHost.users(tenant)
         val parts = mutableListOf<MondaySummaryDto>()
         var after = 0
         while (true) {
             val last = EventosMondayJobs.lastRowOfBatch(tenant, job.id, after, SummaryBatch) ?: break
             val events = EventosMondayJobs.eventBatch(tenant, job.id, after, SummaryBatch).map { it.second }
             val existing = EventosMondayJobs.existingCustomerEmails(tenant, events.map { it.clientEmail })
-            parts += MondaySummaryDto.of(EventosImportApply.summary(events, users, existing))
+            parts += MondaySummaryDto.of(EventosImportHost.summary(events, users, existing))
             after = last
         }
         if (parts.isEmpty()) throw EventosMondayException(tr("El tablero no tiene elementos."))
@@ -187,9 +186,9 @@ object EventosMondayRunner {
 
     private fun applyBatch(context: EventosImportJobContext, job: MondayJob, deadline: Long): Int {
         val tenant = context.tenant
-        val users = EventosRepository.users(tenant)
+        val users = EventosImportHost.users(tenant)
         // Quien inicio la importacion es el actor de cada fila del registro de actividad.
-        val activity = EventosImportApply.importActor(tenant, job.createdBy, job.startedActor)
+        val activity = EventosImportHost.importActor(tenant, job.createdBy, job.startedActor)
         // Quien inicio la importacion queda como autor del historial; si ya no es usuario, "Monday".
         val author = users.firstOrNull { it.id == job.createdBy }?.name?.takeIf { it.isNotBlank() } ?: "Monday"
         var processed = 0
@@ -219,7 +218,7 @@ object EventosMondayRunner {
                 var eventId: UUID? = null
                 try {
                     val event = MondayRowDto.decode(row.payload)
-                    when (val result = EventosImportApply.apply(context.access, tenant, event, users, author, context.today, activity)) {
+                    when (val result = EventosImportHost.apply(context.access, tenant, event, users, author, context.today, activity)) {
                         is ImportOutcome.Created -> { outcome = "created"; eventId = result.eventId }
                         is ImportOutcome.Updated -> { outcome = "updated"; eventId = result.eventId }
                         is ImportOutcome.Skipped -> { outcome = "skipped"; message = result.reason }
@@ -253,7 +252,7 @@ object EventosMondayRunner {
     }
 
     private fun recordTotal(tenant: Connection, job: MondayJob, outcome: String) {
-        val activity = EventosImportApply.importActor(tenant, job.createdBy, job.startedActor)
-        EventosImportApply.recordImportTotal(tenant, activity, job.id, "Monday", job.boardName, job.created, job.updated, job.skipped, job.failed, outcome)
+        val activity = EventosImportHost.importActor(tenant, job.createdBy, job.startedActor)
+        EventosImportHost.recordImportTotal(tenant, activity, job.id, "Monday", job.boardName, job.created, job.updated, job.skipped, job.failed, outcome)
     }
 }

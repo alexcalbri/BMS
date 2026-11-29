@@ -1,22 +1,20 @@
 package com.ideasdeveloper.bms.extensions.wordpress
 
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImport
-import com.ideasdeveloper.bms.modules.crm.CrmImportException
-import com.ideasdeveloper.bms.modules.crm.CrmImportMcpTools
-import com.ideasdeveloper.bms.modules.crm.CrmImportNote
-import com.ideasdeveloper.bms.modules.crm.CrmImportParse
-import com.ideasdeveloper.bms.modules.crm.CrmImportSource
-import com.ideasdeveloper.bms.modules.crm.CrmImportSourceResult
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
-import com.ideasdeveloper.bms.modules.crm.CrmTable
-import com.ideasdeveloper.bms.modules.crm.CrmWordPressException
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportException
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportNote
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSource
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSourceResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmTable
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
 import com.ideasdeveloper.bms.ui.UiNode
@@ -45,7 +43,7 @@ object WordPressImport : CrmImportSource {
     const val Source = "leadspro"
     private const val PageSize = 200
     private const val MaxPages = 200
-    private const val UiRoute = CrmScreens.UiRoute
+    private const val UiRoute = CrmRoutes.UiRoute
 
     private fun JsonElement?.obj() = this as? JsonObject
     private fun JsonElement?.arr() = (this as? JsonArray).orEmpty()
@@ -56,11 +54,11 @@ object WordPressImport : CrmImportSource {
     override val id = Source
     override val label = "CT Leads Pro"
     override val readingLabel: String get() = tr("Leyendo CT Leads Pro")
-    override val extensionId: String = CrmExtensionIds.WordPress
+    override val extensionId: String = WordPressExtensionId
 
-    override fun importCards(context: CrmScreens.Context): List<UiNode> {
+    override fun importCards(context: CrmScreenContext): List<UiNode> {
         // Sin la extension de WordPress activa, en su lugar se muestra el aviso para instalarla.
-        CrmExtensions.missingNodes(context.tenant, CrmExtensionIds.WordPress)?.let { return it }
+        CrmExtensions.missingNodes(context.tenant, WordPressExtensionId)?.let { return it }
         val ready = CrmWordPress.load(context.tenant).ready
         return listOf(
             UiCard(
@@ -89,9 +87,9 @@ object WordPressImport : CrmImportSource {
                 name = "import_leadspro",
                 title = "Importar desde CT Leads Pro",
                 description = "Lee los leads del plugin CT Leads Pro del sitio WordPress conectado y crea una importacion en mapeo.",
-                permission = CrmScreens.Settings,
+                permission = CrmPermissionIds.Settings,
             ) { call ->
-                val (job, rows) = CrmImportMcpTools.checked { readJob(call.tenant, LocalDate.now(), CrmImportMcpTools.actor(call).userId, call.activityActor) }
+                val (job, rows) = CrmHost.checked { readJob(call.tenant, LocalDate.now(), CrmHost.actorFor(call).userId, call.activityActor) }
                 buildJsonObject {
                     put("job", job.toString())
                     put("result", "$rows filas leidas. Revisa el mapeo con get_import.")
@@ -104,8 +102,8 @@ object WordPressImport : CrmImportSource {
 
     override fun runPending(tenant: Connection, limit: Int, today: LocalDate, files: ModuleFiles?, budget: Duration): Int {
         // Las importaciones de CT Leads Pro esperan a que la extension de WordPress vuelva a estar activa.
-        if (!CrmHost.extensionEnabled(tenant, CrmExtensionIds.WordPress)) return 0
-        return CrmImport.runPending(
+        if (!CrmHost.extensionEnabled(tenant, WordPressExtensionId)) return 0
+        return CrmImportHost.runPending(
             tenant, limit, today, budget,
             accept = { it.source == Source },
             label = { "CT Leads Pro" },
@@ -117,13 +115,13 @@ object WordPressImport : CrmImportSource {
     /** Lee los leads de CT Leads Pro y crea el job en mapeo; devuelve el id del job y cuantas filas leyo. */
     private fun readJob(tenant: Connection, today: LocalDate, userId: UUID?, actor: ActivityActor): Pair<UUID, Int> {
         val table = fromLeadsPro(tenant)
-        val job = CrmImport.create(tenant, Source, "CT Leads Pro $today", table, userId, actor)
+        val job = CrmImportHost.create(tenant, Source, "CT Leads Pro $today", table, userId, actor)
         return job to table.rows.size
     }
 
     /** Leads of CT Leads Pro read through the BMS Connector plugin (stage, agent, source, tags, notes, messages, listings). */
     fun fromLeadsPro(tenant: Connection): CrmTable {
-        CrmHost.extensionInactiveReason(tenant, CrmExtensionIds.WordPress)?.let { throw CrmImportException(it) }
+        CrmHost.extensionInactiveReason(tenant, WordPressExtensionId)?.let { throw CrmImportException(it) }
         val settings = CrmWordPress.load(tenant)
         if (!settings.ready) throw CrmImportException(tr("Conecta primero el sitio en Integraciones > WordPress."))
         val rows = mutableListOf<Map<String, String>>()
@@ -138,7 +136,7 @@ object WordPressImport : CrmImportSource {
             val items = result["items"].arr().mapNotNull { it.obj() }
             items.forEach { lead ->
                 val notes = (lead["notes"].arr() + lead["messages"].arr()).mapNotNull { it.obj() }.map {
-                    CrmImportNote(CrmImportParse.date(it["date"].str()), it["author"].str(), it["text"].str())
+                    CrmImportNote(CrmImportHost.parseDate(it["date"].str()), it["author"].str(), it["text"].str())
                 }
                 rows += mapOf(
                     "Nombre" to lead["name"].str(),
@@ -149,9 +147,9 @@ object WordPressImport : CrmImportSource {
                     "Origen" to lead["source"].str(),
                     "Etiquetas" to lead["tags"].arr().joinToString { it.str() },
                     "Creado" to lead["created"].str(),
-                    CrmImport.KeyColumn to "leadspro:${lead["id"].str()}",
-                    CrmImport.NotesColumn to CrmImport.notesJson(notes),
-                    CrmImport.ListingsColumn to JsonArray(lead["listings"].arr()).toString(),
+                    CrmImportHost.KeyColumn to "leadspro:${lead["id"].str()}",
+                    CrmImportHost.NotesColumn to CrmImportHost.notesJson(notes),
+                    CrmImportHost.ListingsColumn to JsonArray(lead["listings"].arr()).toString(),
                 )
             }
             if (items.size < PageSize || page >= MaxPages) break

@@ -3,9 +3,9 @@ package com.ideasdeveloper.bms.modules.propietarios
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
-import com.ideasdeveloper.bms.server.modules.FileTooLargeException
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
-import com.ideasdeveloper.bms.server.modules.StoredFileRef
+import com.ideasdeveloper.bms.server.storage.FileTooLargeException
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.StoredFileRef
 import com.ideasdeveloper.bms.ui.UiFileRef
 import org.slf4j.LoggerFactory
 import java.io.InputStream
@@ -19,6 +19,8 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 
 /**
  * Acceso a datos del modulo. Cada funcion es sincrona y recibe la conexion de la empresa: quien llama las ejecuta dentro de

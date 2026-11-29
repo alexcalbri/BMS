@@ -11,77 +11,15 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
-
-class CrmValidationException(message: String) : Exception(message)
-
-enum class StageKind(val id: String, val label: String) {
-    Open("open", msg("Abierta")),
-    Won("won", msg("Ganada")),
-    Lost("lost", msg("Perdida"));
-
-    companion object {
-        fun fromId(id: String): StageKind = entries.firstOrNull { it.id == id } ?: Open
-        fun fromLabel(label: String): StageKind? = entries.firstOrNull { it.label == label }
-    }
-}
-
-// Stage colors are tones: the app paints them with the user's theme.
-enum class StageTone(val id: String, val label: String) {
-    Info(UiTone.Info, msg("Azul")),
-    Warning(UiTone.Warning, msg("Amarillo")),
-    Danger(UiTone.Danger, msg("Rojo")),
-    Success(UiTone.Success, msg("Verde")),
-    Neutral(UiTone.Neutral, msg("Gris"));
-
-    companion object {
-        fun fromId(id: String): StageTone = entries.firstOrNull { it.id == id } ?: Neutral
-        fun fromLabel(label: String): StageTone? = entries.firstOrNull { it.label == label }
-    }
-}
-
-data class CrmStage(val id: UUID, val name: String, val kind: StageKind, val tone: StageTone, val position: Int)
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.StageKind
+import com.ideasdeveloper.bms.modules.crm.api.StageTone
 
 data class CrmInterest(val id: UUID, val name: String, val position: Int)
-
-// A user that can be assigned to leads: active, business owner or holder of a CRM permission. [email] is the profile email.
-data class CrmUser(val id: UUID, val name: String, val email: String = "")
-
-data class CrmLead(
-    val id: UUID,
-    val customerId: UUID,
-    val name: String,
-    val email: String,
-    val phone: String,
-    val stageId: UUID,
-    val interestId: UUID?,
-    // Users assigned to the lead (crm_lead_owners): all equal, none is the main one.
-    val ownerUserIds: List<UUID>,
-    val source: String,
-    val language: String,
-    val message: String,
-    val details: String,
-    val targetStart: LocalDate?,
-    val targetEnd: LocalDate?,
-    val estimatedValue: BigDecimal?,
-    val followUpOn: LocalDate?,
-    val stageChangedAt: Instant,
-    val closedAt: Instant?,
-    val createdAt: Instant,
-    // Responsible user proposed by the source (e.g. a listing's agent), waiting for approval.
-    val suggestedOwnerUserId: UUID? = null,
-    // Why the lead needs a person to check it (e.g. its phone belongs to another customer); "" when not.
-    val reviewReason: String = "",
-    // Set when the stay ended (Cloudbeds check-out): the lead leaves the pipeline and lists.
-    val archivedAt: Instant? = null,
-    // Set when the lead was restored from the archive: the exit automation leaves it alone until its end date or stage changes.
-    val restoredAt: Instant? = null,
-    // Values of the custom fields by key (see CrmFields).
-    val customFields: JsonObject = JsonObject(emptyMap()),
-    // Owned by Clientes; CRM only displays the customer's code.
-    val customerCode: String = "",
-    // Key the lead was imported (or sent to an external service) with, e.g. "monday:123"; null when it has none.
-    val importKey: String? = null,
-)
 
 data class CrmActivity(
     val kind: String,
@@ -97,64 +35,6 @@ data class CrmActivity(
 )
 
 /**
- * Which leads a user sees. With interests off everybody with the CRM sees every lead. With
- * interests on, a user sees the leads of the interests assigned to them, the leads they are one of the
- * assigned users of (even outside their interests) and, with the reception permission, the leads nobody
- * has categorized yet; "see all" sees everything.
- */
-data class CrmScope(
-    val userId: UUID?,
-    val seesAll: Boolean,
-    val reception: Boolean,
-    val interestsEnabled: Boolean,
-    val interests: Set<UUID>,
-) {
-    fun canSee(interestId: UUID?, ownerUserIds: Collection<UUID>): Boolean = when {
-        !interestsEnabled || seesAll -> true
-        userId != null && userId in ownerUserIds -> true
-        interestId == null -> reception
-        else -> interestId in interests
-    }
-
-    /**
-     * Whether the user may READ the lead (open it, read its notes and conversation) and ADD notes: the scope
-     * of [canSee] or an active mention ([mentioned], see CrmMentions). Never use it to allow any other action:
-     * moving, editing, assigning, archiving, deleting and bulk actions keep asking [canSee].
-     */
-    fun canRead(interestId: UUID?, ownerUserIds: Collection<UUID>, mentioned: Boolean, archived: Boolean = false): Boolean =
-        canSee(interestId, ownerUserIds) || mentioned && userId != null && !archived
-
-    // Whether the user may give leads any interest (otherwise only the ones assigned to them).
-    fun canUseInterest(interestId: UUID?): Boolean =
-        !interestsEnabled || seesAll || if (interestId == null) reception else interestId in interests
-
-    /**
-     * SQL condition over crm_leads aliased "l", equivalent to [canSee]; with [withMentions] it is [canRead]
-     * (the leads the user was mentioned in are added). Parameters are UUIDs or a collection of UUIDs (bound as uuid[]).
-     * Only the views that LIST leads to read pass [withMentions]; every condition used to write stays strict.
-     */
-    fun sqlCondition(withMentions: Boolean = false): Pair<String, List<Any>> {
-        if (!interestsEnabled || seesAll) return "TRUE" to emptyList()
-        val parts = mutableListOf<String>()
-        val params = mutableListOf<Any>()
-        if (userId != null) {
-            parts += CrmAssignees.OfUserSql
-            params += userId
-            if (withMentions) {
-                parts += CrmMentions.OfUserSql
-                params += userId
-            }
-        }
-        if (reception) parts += "l.interest_id IS NULL"
-        if (interests.isNotEmpty()) {
-            parts += "l.interest_id = ANY(?)"
-            params.add(interests.sortedBy { it.toString() })
-        }
-        return (if (parts.isEmpty()) "FALSE" else parts.joinToString(" OR ", "(", ")")) to params
-    }
-}
-
-/**
  * "Sin calificar" over crm_leads "l": a lead has nobody assigned and, when interests are on, no interest
  * either. It leaves as soon as it has at least one assigned user or an interest.
  */
@@ -164,27 +44,6 @@ fun unqualifiedSql(interestsEnabled: Boolean): String =
 /** Same rule as [unqualifiedSql] without the database, for tests and for rows already loaded. */
 fun isUnqualified(interestId: UUID?, ownerUserIds: Collection<UUID>, interestsEnabled: Boolean): Boolean =
     ownerUserIds.isEmpty() && (!interestsEnabled || interestId == null)
-
-// Filters of the pipeline and the lead list, on top of the user's scope.
-data class CrmLeadFilter(
-    val interestId: UUID? = null,
-    // Only leads without interest (reception inbox).
-    val withoutInterest: Boolean = false,
-    // "Sin calificar": leads without assigned users and without interest (see [unqualifiedSql]).
-    val unqualified: Boolean = false,
-    // Leads where this user is one of the assigned ("Mis leads").
-    val ownerUserId: UUID? = null,
-    val unassigned: Boolean = false,
-    val stageId: UUID? = null,
-    val search: String = "",
-    val openOnly: Boolean = false,
-    // Only archived leads (the "Archivados" column of the pipeline).
-    val archived: Boolean = false,
-    // Archived leads mixed with the rest ("Mostrar archivados" in the list). Hidden unless asked for.
-    val includeArchived: Boolean = false,
-    // Also the leads the user was mentioned in (CrmScope.canRead). Only the lead views and the agent search turn it on.
-    val withMentions: Boolean = false,
-)
 
 /** SQL condition over crm_leads "l" for the archived state of [filter]; null when archived and open leads both show. */
 fun archivedSql(filter: CrmLeadFilter): String? = when {

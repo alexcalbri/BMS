@@ -1,22 +1,24 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
+import com.ideasdeveloper.bms.modules.hotspot.api.ConnectedGuest
+import com.ideasdeveloper.bms.modules.hotspot.api.NetworkControllerException
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 
 /**
- * UniFi authorizes a guest for the whole site, not for one SSID: a device let in on a customer
+ * The network controller authorizes a guest for the whole site, not for one SSID: a device let in on a customer
  * network could switch to the staff network (or any other) and keep browsing without its code. Each
  * run (job "network-guard", every minute) compares the SSID of every authorized guest with the SSID
  * of its latest access in this company and removes the authorization when they differ, so the new
  * network's portal asks for its own access method. Its access on the first network is kept: going
  * back there, the portal lets it in again for the time left ("Bienvenido de nuevo").
  *
- * Devices this company never let in (vouchers, manual authorizations in UniFi) are left alone.
+ * Devices this company never let in (vouchers, manual authorizations in the controller) are left alone.
  */
 object HotspotNetworkGuard {
     private val log = LoggerFactory.getLogger(HotspotNetworkGuard::class.java)
 
-    fun run(tenant: Connection, companyCode: String, settings: HotspotSettings, controller: NetworkController?) {
+    fun run(tenant: Connection, companyCode: String, settings: HotspotSettings, controller: LinkedController?) {
         if (controller == null || !controller.isConfigured(settings)) return
         val guests = try {
             controller.connectedGuests(settings).filter { it.authorized }

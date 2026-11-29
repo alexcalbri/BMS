@@ -1,18 +1,13 @@
 package com.ideasdeveloper.bms.extensions.meta
 
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmMetaException
-import com.ideasdeveloper.bms.modules.crm.CrmMetaServerApp
-import com.ideasdeveloper.bms.modules.crm.CrmMetaSettings
-import com.ideasdeveloper.bms.modules.crm.CrmModule
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmModuleId
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.modules.crm.MetaPaths
-import com.ideasdeveloper.bms.modules.crm.ServerMode
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -179,7 +174,7 @@ object CrmMetaServer {
     fun <T> withServerWorkspace(block: (Connection) -> T): T? {
         val service = access ?: return null
         val code = serverWorkspace() ?: return null
-        return service.tenantConnectionForWebhook(code, CrmModule.id)?.use(block)
+        return service.tenantConnectionForWebhook(code, CrmModuleId)?.use(block)
     }
 
     /** The server app, or null when the server has none (no server workspace, CRM off there, or never saved). */
@@ -608,7 +603,7 @@ object CrmMetaServer {
             companiesOfUser(server, userId)
         } ?: return null
         companies.forEach { company ->
-            runCatching { service.tenantConnectionForWebhook(company, CrmModule.id)?.use { tenant -> disconnect(tenant, company, ActivityActor.integration("Meta")) } }
+            runCatching { service.tenantConnectionForWebhook(company, CrmModuleId)?.use { tenant -> disconnect(tenant, company, ActivityActor.integration("Meta")) } }
         }
         return companies.size
     }

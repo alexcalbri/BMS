@@ -122,7 +122,7 @@ object HotspotCodeSessions {
      * Disconnects the devices of every expired session and closes it. If the controller cannot
      * disconnect a device, the session stays open for the next scheduled attempt.
      */
-    fun expire(connection: Connection, settings: HotspotSettings, controller: NetworkController?, now: Instant = Instant.now()) {
+    fun expire(connection: Connection, settings: HotspotSettings, controller: LinkedController?, now: Instant = Instant.now()) {
         var after: Pair<Instant, UUID>? = null
         while (true) {
             val expired = connection.prepareStatement(

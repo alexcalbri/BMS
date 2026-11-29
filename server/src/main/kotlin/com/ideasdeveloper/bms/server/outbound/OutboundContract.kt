@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.server.outbound
 
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import kotlinx.serialization.Serializable
 import java.io.InputStream
 import java.math.BigDecimal
@@ -11,7 +11,7 @@ import java.time.LocalDate
 
 /*
  * Contrato de SALIDA (EXTENSIONS.md, "Envio a servicios externos"): un modulo avisa de lo que paso con sus registros
- * sin saber quien lo escucha, y una extension (por ejemplo, la de monday de cada modulo) lo envia fuera.
+ * sin saber quien lo escucha, y una extension (la de un servicio externo, una por modulo) lo envia fuera.
  *
  *  - El modulo implementa [OutboundSource] (lee sus registros, campos y archivos) y llama a [OutboundQueue.publish]
  *    justo despues de guardar. publish solo escribe una fila en la cola de la empresa (tabla outbound_events): nunca
@@ -35,7 +35,7 @@ enum class OutboundEventKind(val code: String) {
     }
 }
 
-/** Quien hizo el cambio; [Import] lleva el id de la fuente ("import:monday", "import:file"). */
+/** Quien hizo el cambio; [Import] lleva el id de la fuente ("import:<fuente>", "import:file"). */
 object OutboundOrigin {
     const val User = "user"
     const val Agent = "mcp"
@@ -124,7 +124,7 @@ sealed interface OutboundValue {
 
 /**
  * Estado actual de un registro. [title] es el nombre del elemento fuera. [values] solo lleva los campos con valor
- * (un campo vacio no aparece). [importKey] es la clave con la que se importo ("monday:<itemId>"), o null.
+ * (un campo vacio no aparece). [importKey] es la clave con la que se importo ("<fuente>:<id>"), o null.
  */
 data class OutboundRecord(
     val type: String,
@@ -151,7 +151,7 @@ interface OutboundSource {
     fun file(tenant: Connection, files: ModuleFiles, recordType: String, recordId: String, fileId: String): OutboundFile?
 
     /**
-     * Guarda la clave externa del registro (p. ej. "monday:123") despues de crearlo fuera, para que una importacion
+     * Guarda la clave externa del registro (p. ej. "<fuente>:123") despues de crearlo fuera, para que una importacion
      * posterior desde ese servicio lo actualice en vez de duplicarlo. No pisa una clave que ya exista.
      */
     fun linked(tenant: Connection, recordType: String, recordId: String, importKey: String) {

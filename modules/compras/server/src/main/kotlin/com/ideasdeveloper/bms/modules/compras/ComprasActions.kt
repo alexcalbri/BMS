@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.modules.compras
 
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.ModuleNotifier
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import com.ideasdeveloper.bms.ui.UiFieldValues
 import com.ideasdeveloper.bms.ui.UiFileRef
 import com.ideasdeveloper.bms.ui.UiJson
@@ -13,6 +13,13 @@ import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportContext
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportSource
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
+import com.ideasdeveloper.bms.modules.compras.api.Priority
+import com.ideasdeveloper.bms.modules.compras.api.RequestStatus
 
 /**
  * Acciones (POST) de las pantallas de Compras. [permitted] decide, sin tocar datos, si el permiso del usuario
@@ -58,6 +65,9 @@ object ComprasActions {
                 enabled(source)
             } catch (failure: Exception) {
                 log.warn("No se pudo saber si la importacion {} esta activa ({}).", source.id, failure.javaClass.simpleName)
+                false
+            } catch (failure: LinkageError) {
+                com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.extensionId, "isEnabled", failure)
                 false
             }
         }
@@ -167,7 +177,7 @@ object ComprasActions {
             if (activeSources(listOf(source)) { it.isEnabled(ctx) }.isEmpty()) {
                 throw invalid(tr("La importacion desde {0} no esta activa en esta empresa.", source.label))
             }
-            val notice = source.action(ctx, full.substringAfter(':'), values) ?: UiNotice("Listo.", UiTone.Success)
+            val notice = ComprasImportSources.guarded(source, "action", UiNotice(tr("No se pudo completar la operacion."), UiTone.Danger)) { source.action(ctx, full.substringAfter(':'), values) } ?: UiNotice("Listo.", UiTone.Success)
             return Outcome("import", back, notice)
         }
         val id = uuid(params["id"])

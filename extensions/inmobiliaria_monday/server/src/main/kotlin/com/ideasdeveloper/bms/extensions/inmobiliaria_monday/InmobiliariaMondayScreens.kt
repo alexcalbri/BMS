@@ -1,10 +1,12 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmImportKind
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportKind
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiButton
@@ -29,7 +31,7 @@ import java.util.UUID
 /** Pantalla unica de la extension (seccion oculta del CRM, permiso crm.settings) y sus acciones. Sin tildes, como el resto del CRM. */
 object InmobiliariaMondayScreens {
     const val Import = "inmobiliaria_monday_import"
-    private const val Route = CrmScreens.UiRoute
+    private const val Route = CrmRoutes.UiRoute
     private const val NoImport = "(no importar)"
     private const val PreviewRows = 10
     private const val ShownProblems = 30
@@ -45,8 +47,8 @@ object InmobiliariaMondayScreens {
 
     // ---- Pantalla ----
 
-    fun screen(context: CrmScreens.Context, params: Map<String, String>): List<UiNode> {
-        if (!context.permissions.has(CrmScreens.Settings)) return message(tr("No tienes permiso para importar desde monday."))
+    fun screen(context: CrmScreenContext, params: Map<String, String>): List<UiNode> {
+        if (!context.permissions.has(CrmPermissionIds.Settings)) return message(tr("No tienes permiso para importar desde monday."))
         val tenant = context.tenant
         InmobiliariaMondayService.unavailableReason(tenant)?.let { return message(it) }
         val job = params["job"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
@@ -215,9 +217,9 @@ object InmobiliariaMondayScreens {
         return nodes
     }
 
-    private fun fieldOption(field: com.ideasdeveloper.bms.modules.crm.CrmImportField) = "${field.label}${if (field.required) " *" else ""} [${field.key}]"
+    private fun fieldOption(field: com.ideasdeveloper.bms.modules.crm.api.CrmImportField) = "${field.label}${if (field.required) " *" else ""} [${field.key}]"
 
-    private fun fieldOptionLabel(field: com.ideasdeveloper.bms.modules.crm.CrmImportField) = "${tr(field.label)}${if (field.required) " *" else ""} [${field.key}]"
+    private fun fieldOptionLabel(field: com.ideasdeveloper.bms.modules.crm.api.CrmImportField) = "${tr(field.label)}${if (field.required) " *" else ""} [${field.key}]"
 
     private fun mappingForm(job: MondayJob, kind: CrmImportKind, params: Map<String, String>): UiNode {
         val options = listOf(NoImport) + kind.fields.map(::fieldOption)
@@ -257,9 +259,9 @@ object InmobiliariaMondayScreens {
 
     // ---- Acciones ----
 
-    fun action(context: CrmScreens.Context, actor: CrmActor, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+    fun action(context: CrmScreenContext, actor: CrmActor, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
         val tenant = context.tenant
-        if (!context.permissions.has(CrmScreens.Settings)) return result(UiTone.Warning, tr("No tienes permiso para importar desde monday."), params)
+        if (!context.permissions.has(CrmPermissionIds.Settings)) return result(UiTone.Warning, tr("No tienes permiso para importar desde monday."), params)
         val job = params["job"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         val keep = if (job != null) mapOf("job" to job.toString()) else emptyMap()
         return try {

@@ -1,8 +1,8 @@
 package com.ideasdeveloper.bms.extensions.membresia_monday
 
-import com.ideasdeveloper.bms.modules.membresia.MembresiaImportContext
-import com.ideasdeveloper.bms.modules.membresia.MembresiaImportReply
-import com.ideasdeveloper.bms.modules.membresia.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportContext
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaImportReply
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr

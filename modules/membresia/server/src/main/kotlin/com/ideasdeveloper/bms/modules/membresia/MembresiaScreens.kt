@@ -38,6 +38,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.Plan
 
 /** Lo que el usuario puede hacer en el modulo (permisos efectivos); las pantallas solo ofrecen lo permitido. */
 data class MembresiaAccess(
@@ -686,7 +688,7 @@ object MembresiaScreens {
     ): UiScreen {
         val body = buildList<UiNode> {
             if (sources.isEmpty()) {
-                add(UiText(tr("No hay una fuente de importación activa. Instala una extensión de importación (por ejemplo, Monday) desde Extensiones."), UiTextStyle.Body))
+                add(UiText(tr("No hay una fuente de importación activa. Instala una extensión de importación desde Extensiones."), UiTextStyle.Body))
             } else {
                 if (sources.size > 1) {
                     add(UiRow(sources.map { (id, title) -> UiButton(title, UiNavigate("importar", mapOf("source" to id)), style = if (id == selectedId) "primary" else "secondary") }, spacing = 8))

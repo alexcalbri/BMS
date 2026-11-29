@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.propietarios_monday
 
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportContext
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportJobContext
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportReply
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportSource
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -38,8 +38,8 @@ object PropietariosMondayServerExtension : ServerExtension, PropietariosImportSo
         module = "propietarios",
         displayName = "Importacion de propietarios desde monday",
         description = "Importa un tablero de monday (lotes y sus propietarios) al modulo Propietarios: lee el tablero con el token de la empresa, mapea sus columnas y trae desarrollos, lotes, titulares y archivos.",
-        version = "1.3.0",
-        minModuleVersion = "0.4.0", // activity log (module 0.4.0, minCoreVersion 0.12.0)
+        version = "1.4.0",
+        minModuleVersion = "0.6.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/propietarios_monday",

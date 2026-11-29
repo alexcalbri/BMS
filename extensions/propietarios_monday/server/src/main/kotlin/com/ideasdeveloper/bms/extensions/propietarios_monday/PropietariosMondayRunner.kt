@@ -1,17 +1,16 @@
 package com.ideasdeveloper.bms.extensions.propietarios_monday
 
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.propietarios.LotImportOutcome
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportApply
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosImportJobContext
-import com.ideasdeveloper.bms.modules.propietarios.PropietariosValidationException
+import com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
-import java.time.Instant
 import java.util.UUID
 
 /**
@@ -209,7 +208,7 @@ object PropietariosMondayRunner {
     private fun finishReading(tenant: Connection, job: MondayJob) {
         val lots = PropietariosMondayJobs.allLots(tenant, job.id)
         if (lots.isEmpty()) throw PropietariosMondayException(tr("El tablero no tiene elementos."))
-        val summary = MondaySummaryDto.of(PropietariosImportApply.summary(lots), PropietariosMondayJobs.fileCount(tenant, job.id))
+        val summary = MondaySummaryDto.of(PropietariosImportHost.summary(lots), PropietariosMondayJobs.fileCount(tenant, job.id))
         PropietariosMondayJobs.moveToPreview(tenant, job.id, summary)
     }
 
@@ -230,7 +229,7 @@ object PropietariosMondayRunner {
         // Idempotente: el desarrollo se busca por su clave (o es el elegido), asi cada corrida llega al mismo.
         // Quien inicio la importacion: sus filas dicen "Importacion (<usuario>)".
         val importer = importerActivity(context, job)
-        val developmentId = PropietariosImportApply.ensureDevelopment(
+        val developmentId = PropietariosImportHost.ensureDevelopment(
             tenant, DevelopmentKeyPrefix + job.boardId, job.boardName.ifBlank { "Monday ${job.boardId}" }, job.targetDevelopmentId, job.createdBy, importer,
         )
         val batch = PropietariosMondayJobs.pending(tenant, job.id, BatchSize)
@@ -248,7 +247,7 @@ object PropietariosMondayRunner {
                 lotId = null
                 try {
                     val lot = MondayRowDto.decode(row.payload)
-                    when (val result = PropietariosImportApply.apply(tenant, context.access, developmentId, lot, Author, job.createdBy, context.today, activity = importer)) {
+                    when (val result = PropietariosImportHost.apply(tenant, context.access, developmentId, lot, Author, job.createdBy, context.today, activity = importer)) {
                         is LotImportOutcome.Created -> { outcome = "created"; lotId = result.lotId }
                         is LotImportOutcome.Updated -> { outcome = "updated"; lotId = result.lotId }
                         is LotImportOutcome.Skipped -> { outcome = "skipped"; message = result.reason }
@@ -345,7 +344,7 @@ object PropietariosMondayRunner {
             val millisAtStart = (deadline - System.nanoTime()) / 1_000_000L
             try {
                 PropietariosMondayClient.download(link.url, deadline) { contentType, body ->
-                    val stored = PropietariosImportApply.attachFile(
+                    val stored = PropietariosImportHost.attachFile(
                         context.tenant, context.files, lotId, PropietariosMondayMapping.AssetPrefix + file.asset, name, contentType, body, job.createdBy,
                         activity = importerActivity(context, job),
                     )

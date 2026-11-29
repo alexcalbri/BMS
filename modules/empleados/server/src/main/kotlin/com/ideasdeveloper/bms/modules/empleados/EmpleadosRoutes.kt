@@ -26,6 +26,9 @@ import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportReply
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /**
  * Pantallas nativas del modulo: GET y POST de cada pantalla bajo /modules/empleados/ui. El permiso se comprueba en cada
@@ -100,7 +103,7 @@ object EmpleadosRoutes {
             body = body,
         )
         if (sources.isEmpty()) {
-            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Empleados (por ejemplo Monday) y vuelve aquí."))))
+            return screen(listOf(UiText(tr("No hay fuentes de importación activas. Instala y activa una extensión de importación de Empleados y vuelve aquí."))))
         }
         val chosen = sources.firstOrNull { it.sourceId == params["source"] } ?: sources.singleOrNull()
         val picker = if (sources.size > 1) {
@@ -110,7 +113,7 @@ object EmpleadosRoutes {
         }
         if (chosen == null) return screen(picker + UiText(tr("Elige desde dónde quieres importar."), UiTextStyle.Caption))
         val body = try {
-            localizedFor(chosen, chosen.screen(importContext(tenant, access, permissions), params))
+            localizedFor(chosen, EmpleadosImportSources.guarded(chosen, "screen", emptyList()) { chosen.screen(importContext(tenant, access, permissions), params) })
         } catch (failure: EmpleadosValidationException) {
             errorBody(failure.message.orEmpty())
         } catch (failure: CancellationException) {
@@ -126,7 +129,9 @@ object EmpleadosRoutes {
         val source = EmpleadosImportSources.enabled(tenant, permissions.companyCode).firstOrNull { it.sourceId == params["source"] }
             ?: return importScreen(tenant, access, permissions, emptyMap(), UiNotice(tr("Esa fuente de importación no está disponible."), UiTone.Danger))
         val reply = try {
-            source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            EmpleadosImportSources.guarded(source, "action", EmpleadosImportReply(tr("No se pudo completar la operación."), error = true)) {
+                source.action(importContext(tenant, access, permissions), params["op"].orEmpty(), values)
+            }
         } catch (failure: EmpleadosValidationException) {
             EmpleadosImportReply(failure.message.orEmpty(), error = true)
         } catch (failure: CancellationException) {

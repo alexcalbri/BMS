@@ -58,6 +58,7 @@ import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedScreen
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedTopBar
 import com.ideasdeveloper.bms.app.features.shell.ui.toComposeColor
 import com.ideasdeveloper.bms.navigation.NavRoute
+import com.ideasdeveloper.bms.app.features.server.data.updateServerName
 
 @Composable
 // Renderiza el dashboard principal con las acciones disponibles para la sesion actual.

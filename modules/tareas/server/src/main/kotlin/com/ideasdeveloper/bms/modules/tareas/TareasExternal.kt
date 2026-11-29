@@ -5,6 +5,8 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TaskPriority
 
 /**
  * What another module (for example mantenimiento) asks Tareas to keep: one task per [source] + [externalRef].

@@ -23,10 +23,19 @@ object ChildProcesses {
     }
 
     /** Starts K2JVMCompiler with [arguments] (an @argfile) in a restricted child, its output in [output]. */
-    fun startKotlinCompiler(javaExecutable: String, compilerJars: List<Path>, arguments: Path, work: Path, output: File, parent: Map<String, String> = System.getenv()): Process =
+    fun startKotlinCompiler(
+        javaExecutable: String,
+        compilerJars: List<Path>,
+        arguments: Path,
+        work: Path,
+        output: File,
+        parent: Map<String, String> = System.getenv(),
+        // The package rebuild tool (PackageRebuildCli) runs with less so it fits next to a build of the server.
+        maxHeap: String = "-Xmx1g",
+    ): Process =
         builder(
             listOf(
-                javaExecutable, "-Xmx1g", "-Duser.home=$work", "-Djava.io.tmpdir=$work",
+                javaExecutable, maxHeap, "-Duser.home=$work", "-Djava.io.tmpdir=$work",
                 "-cp", compilerJars.joinToString(File.pathSeparator),
                 "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
                 "@$arguments",

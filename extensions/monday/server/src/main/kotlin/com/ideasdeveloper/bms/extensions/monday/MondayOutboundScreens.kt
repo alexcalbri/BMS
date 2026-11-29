@@ -1,20 +1,21 @@
 package com.ideasdeveloper.bms.extensions.monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionIds
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmOutboundSource
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmRoutes
+import com.ideasdeveloper.bms.modules.crm.api.CrmOutboundHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.outbound.OutboundRecordType
-import com.ideasdeveloper.bms.server.outbound.monday.MondayApiException
-import com.ideasdeveloper.bms.server.outbound.monday.MondayBoardInfo
-import com.ideasdeveloper.bms.server.outbound.monday.MondayBoardSchema
-import com.ideasdeveloper.bms.server.outbound.monday.MondayBoards
-import com.ideasdeveloper.bms.server.outbound.monday.MondayConfigException
-import com.ideasdeveloper.bms.server.outbound.monday.MondayOutboundActivity
-import com.ideasdeveloper.bms.server.outbound.monday.MondayOutboundUi
-import com.ideasdeveloper.bms.server.outbound.monday.OutboundQueueView
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayApiException
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayBoardInfo
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayBoardSchema
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayBoards
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayConfigException
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayOutboundActivity
+import com.ideasdeveloper.bms.extensions.monday.outbound.MondayOutboundUi
+import com.ideasdeveloper.bms.extensions.monday.outbound.OutboundQueueView
 import com.ideasdeveloper.bms.ui.UiNode
 import com.ideasdeveloper.bms.ui.UiNotice
 import com.ideasdeveloper.bms.ui.UiRequest
@@ -29,8 +30,7 @@ import java.sql.Connection
  */
 object MondayOutboundScreens {
     const val Section = "monday_outbound"
-    private const val Route = CrmScreens.UiRoute
-    private const val ExtensionId = CrmExtensionIds.MondayImport
+    private const val Route = CrmRoutes.UiRoute
     private const val FailedShown = 20
     private const val SentShown = 15
     private const val PendingShown = 50
@@ -43,11 +43,11 @@ object MondayOutboundScreens {
 
     /** Los tipos de registro del CRM que se pueden enviar (hoy solo el lead). */
     private fun types(tenant: Connection): List<OutboundRecordType> =
-        CrmOutboundSource.recordTypes(tenant).filter { it.id == CrmOutboundSource.LeadType }
+        CrmOutboundHost.source.recordTypes(tenant).filter { it.id == CrmOutboundHost.LeadType }
 
     // ---- Pantalla ----
 
-    fun screen(context: CrmScreens.Context, submitted: Map<String, String>?): List<UiNode> = try {
+    fun screen(context: CrmScreenContext, submitted: Map<String, String>?): List<UiNode> = try {
         build(context, submitted)
     } catch (failure: Exception) {
         // Nada de lo que falle aqui rompe la pantalla: se muestra un aviso y el detalle va al log.
@@ -55,9 +55,9 @@ object MondayOutboundScreens {
         listOf(warning(tr("No se pudo mostrar la pantalla de envio a monday ({0}).", failure.javaClass.simpleName)))
     }
 
-    private fun build(context: CrmScreens.Context, submitted: Map<String, String>?): List<UiNode> {
+    private fun build(context: CrmScreenContext, submitted: Map<String, String>?): List<UiNode> {
         val tenant = context.tenant
-        CrmExtensions.missingNodes(tenant, ExtensionId)?.let { return it }
+        CrmExtensions.missingNodes(tenant, MondayExtensionId)?.let { return it }
         val token = MondayOutbound.token(tenant)
         val nodes = mutableListOf<UiNode>()
         if (token == null) {
@@ -107,14 +107,14 @@ object MondayOutboundScreens {
         else -> tr("No se pudo completar la accion ({0}).", kind)
     }
 
-    fun action(context: CrmScreens.Context, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
+    fun action(context: CrmScreenContext, op: String, params: Map<String, String>, values: Map<String, String>): CrmExtensionActionResult {
         val tenant = context.tenant
         val keep = params - setOf("op", "id", "recordType")
         fun done(tone: String, text: String, submitted: Map<String, String>? = null) =
             CrmExtensionActionResult(Section, UiNotice(text, tone), keep, submitted)
 
-        if (!context.permissions.has(CrmScreens.Settings)) return done(UiTone.Warning, tr("No tienes permiso para configurar el envio a monday."))
-        CrmExtensions.inactive(tenant, ExtensionId)?.let { return done(UiTone.Warning, it) }
+        if (!context.permissions.has(CrmPermissionIds.Settings)) return done(UiTone.Warning, tr("No tienes permiso para configurar el envio a monday."))
+        CrmExtensions.inactive(tenant, MondayExtensionId)?.let { return done(UiTone.Warning, it) }
         val id = params["id"]?.toLongOrNull()
         val actor = context.permissions.activityActor
         return try {
@@ -130,7 +130,7 @@ object MondayOutboundScreens {
                     }
                     if (op == "suggest") {
                         if (schema == null) return done(UiTone.Warning, tr("Elige un tablero antes de pedir sugerencias."))
-                        val suggested = MondayOutboundUi.suggest(type, schema, CrmOutboundSource.importMapping(tenant, type.id, "monday"))
+                        val suggested = MondayOutboundUi.suggest(type, schema, CrmOutboundHost.source.importMapping(tenant, type.id, "monday"))
                         if (suggested.isEmpty()) return done(UiTone.Info, tr("No hay una importacion de monday con la que sugerir columnas."), values)
                         // Solo se vuelve a dibujar con lo sugerido: no se guarda hasta que el usuario pulse Guardar.
                         done(UiTone.Info, tr("Se sugirieron {0} columna(s). Revisalas y pulsa Guardar.", suggested.size), values + suggested)

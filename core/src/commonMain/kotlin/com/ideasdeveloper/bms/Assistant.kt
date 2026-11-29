@@ -17,6 +17,8 @@ object AssistantIds {
 
     // Why the assistant is not available (AssistantStatusResponse.reason), in the order they are checked.
     const val ReasonServerWorkspace = "SERVER_WORKSPACE"
+    // The server's own company (its workspace) has not been created yet: the owner creates it from the app.
+    const val ReasonServerWorkspaceMissing = "server_workspace_missing"
     const val ReasonServerDisabled = "SERVER_DISABLED"
     const val ReasonCompanyNotAllowed = "COMPANY_NOT_ALLOWED"
     const val ReasonCompanyDisabled = "COMPANY_DISABLED"

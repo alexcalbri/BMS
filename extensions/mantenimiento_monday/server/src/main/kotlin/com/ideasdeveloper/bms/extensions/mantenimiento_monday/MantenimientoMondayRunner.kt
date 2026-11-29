@@ -1,16 +1,15 @@
 package com.ideasdeveloper.bms.extensions.mantenimiento_monday
 
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportHost
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.mantenimiento.ImportOutcome
-import com.ideasdeveloper.bms.modules.mantenimiento.MantenimientoImportApply
-import com.ideasdeveloper.bms.modules.mantenimiento.MantenimientoImportJobContext
+import com.ideasdeveloper.bms.modules.mantenimiento.api.ImportOutcome
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
-import java.time.Instant
 import java.util.UUID
 
 /**
@@ -195,7 +194,7 @@ object MantenimientoMondayRunner {
 
     /** Calcula el resumen de la vista previa una sola vez, por lotes, y pasa el trabajo a revision. */
     private fun finishReading(tenant: Connection, job: MondayJob) {
-        val users = MantenimientoImportApply.assignableUsers(tenant)
+        val users = MantenimientoImportHost.assignableUsers(tenant)
         val parts = mutableListOf<MondaySummaryDto>()
         var after = 0
         while (true) {
@@ -203,9 +202,9 @@ object MantenimientoMondayRunner {
             val rows = MantenimientoMondayJobs.rowBatch(tenant, job.id, after, SummaryBatch).map { it.row }
             val extra = rows.flatMap { row -> row.problems.map { "${row.title.ifBlank { row.key }}: $it" } }
             val summary = if (job.target == MondayDestination.Plans) {
-                MantenimientoImportApply.summarizePlans(rows.map { it.toPlan() }, users, 0)
+                MantenimientoImportHost.summarizePlans(rows.map { it.toPlan() }, users, 0)
             } else {
-                MantenimientoImportApply.summarizeOrders(rows.map { it.toOrder() }, users, 0)
+                MantenimientoImportHost.summarizeOrders(rows.map { it.toOrder() }, users, 0)
             }
             parts += MondaySummaryDto.of(summary, extra)
             after = last
@@ -221,7 +220,7 @@ object MantenimientoMondayRunner {
         // Quien inicio la importacion (para el registro de actividad); se lee una vez por tanda.
         val importer by lazy { importerActivity(context, job) }
         val tenant = context.tenant
-        val users = MantenimientoImportApply.assignableUsers(tenant)
+        val users = MantenimientoImportHost.assignableUsers(tenant)
         val batch = MantenimientoMondayJobs.pending(tenant, job.id, BatchSize)
         var processed = 0
         var token: String? = null
@@ -240,9 +239,9 @@ object MantenimientoMondayRunner {
                     val dto = MondayRowDto.decode(row.payload)
                     isOrder = dto.target == MondayDestination.Orders
                     val result = if (isOrder) {
-                        MantenimientoImportApply.applyOrder(tenant, dto.toOrder(), users, job.createdBy, context.today, importer)
+                        MantenimientoImportHost.applyOrder(tenant, dto.toOrder(), users, job.createdBy, context.today, importer)
                     } else {
-                        MantenimientoImportApply.applyPlan(tenant, dto.toPlan(), users, job.createdBy, context.today, importer)
+                        MantenimientoImportHost.applyPlan(tenant, dto.toPlan(), users, job.createdBy, context.today, importer)
                     }
                     when (result) {
                         is ImportOutcome.Created -> { outcome = "created"; entityId = result.id }
@@ -341,7 +340,7 @@ object MantenimientoMondayRunner {
             }
             try {
                 MantenimientoMondayClient.download(link.url, deadline) { contentType, body ->
-                    val stored = MantenimientoImportApply.attachFile(
+                    val stored = MantenimientoImportHost.attachFile(
                         context.tenant, context.files, orderId, MantenimientoMondayMapping.AssetPrefix + file.asset, name, contentType, body, job.createdBy,
                         importer,
                     )

@@ -28,58 +28,6 @@ data class CompanyModuleResponse(
 )
 
 @Serializable
-// Estado de un modulo instalado en el servidor y su uso en empresas.
-data class ServerModuleResponse(
-    val moduleId: String,
-    val displayName: String,
-    val description: String,
-    val version: String,
-    val latestVersion: String? = null,
-    val locked: Boolean,
-    val installed: Boolean,
-    val activeCompanyCount: Int,
-    val packageUrl: String? = null,
-    val packageSha256: String? = null,
-    val installedPackagePath: String? = null,
-    // Instalacion en segundo plano de un modulo opcional: installing, restarting o failed.
-    val status: String? = null,
-    val statusMessage: String? = null,
-    // El servidor compara versiones: hay una mas nueva en el catalogo, o la instalada es mas nueva.
-    val updateAvailable: Boolean = false,
-    val newerThanCatalog: Boolean = false,
-    // Activo en el espacio del servidor (uso del server_owner y su personal sin una empresa).
-    val usedByServer: Boolean = false,
-    // Minimos de la version instalada y de la disponible; installBlockedReason explica por que no se puede instalar.
-    val minCoreVersion: String? = null,
-    val minAppVersion: String? = null,
-    val latestMinCoreVersion: String? = null,
-    val latestMinAppVersion: String? = null,
-    val installBlockedReason: String? = null,
-    // Aviso del servidor tras instalar (por ejemplo, no llego la version de la app y no se pudo validar).
-    val warning: String? = null,
-)
-
-@Serializable
-data class ServerModuleCatalogResponse(
-    val catalogUrl: String,
-)
-
-@Serializable
-// GET /server/modules/{id}/inspect: lo que se descarga hoy del catalogo, para revisarlo antes de autorizar un modulo sin firma.
-data class ModulePackageInspection(
-    val id: String = "",
-    val commit: String = "",
-    val commitUrl: String = "",
-    // Hash del arbol calculado sobre lo descargado.
-    val packageSha256: String = "",
-    // Verdadero solo con una firma verificada.
-    val signed: Boolean = false,
-    val keyId: String? = null,
-    // Por que una firma presente no vale; si existe, el modulo no se puede autorizar.
-    val signatureProblem: String? = null,
-)
-
-@Serializable
 data class AuthorizeUnsignedModuleRequest(
     val confirmationText: String,
     val expectedPackageSha256: String,

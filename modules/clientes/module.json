@@ -4,5 +4,6 @@
   "description": "Gestiona la identidad compartida de clientes.",
   "version": "0.15.0",
   "minCoreVersion": "0.14.0",
-  "bundled": true
+  "bundled": true,
+  "extensionPermissions": []
 }

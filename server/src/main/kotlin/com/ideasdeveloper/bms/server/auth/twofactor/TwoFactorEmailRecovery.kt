@@ -12,8 +12,8 @@ import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.companyLanguage
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.i18n.userLanguage
-import com.ideasdeveloper.bms.server.modules.MailSender
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.MailSender
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory

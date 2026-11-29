@@ -15,6 +15,11 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
 
 /**
  * Herramientas para agentes de Mantenimiento. Cada una declara su permiso y además aplica por orden las mismas reglas que las
@@ -200,7 +205,7 @@ object MantenimientoMcpTools {
     )
 
     // Un getter: las herramientas de las extensiones de importación se leen en cada petición (se enlazan después de cargar este objeto).
-    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + MantenimientoImportSources.all.flatMap { it.mcpTools })
+    val mcp: ModuleMcp get() = ModuleMcp(Instructions, tools + MantenimientoImportSources.all.flatMap { source -> MantenimientoImportSources.guarded(source, "mcpTools", emptyList()) { source.mcpTools } })
 
     // ---- ayudas (públicas y sin base de datos para poder probarlas) ----
 

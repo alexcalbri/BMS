@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
-import com.ideasdeveloper.bms.server.modules.CompanyMail
-import com.ideasdeveloper.bms.server.modules.CompanyMailInput
-import com.ideasdeveloper.bms.server.modules.CompanyMailResult
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.CompanyMail
+import com.ideasdeveloper.bms.server.mail.CompanyMailInput
+import com.ideasdeveloper.bms.server.mail.CompanyMailResult
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import com.ideasdeveloper.bms.server.security.SecretBox
 import com.ideasdeveloper.bms.server.security.SecretsUnavailableException
 import java.sql.Connection

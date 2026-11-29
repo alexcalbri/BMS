@@ -6,7 +6,7 @@ import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
 import com.ideasdeveloper.bms.server.modules.McpToolException
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
-import com.ideasdeveloper.bms.server.modules.NotificationService
+import com.ideasdeveloper.bms.server.notifications.NotificationService
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull

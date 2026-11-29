@@ -1,11 +1,11 @@
 package com.ideasdeveloper.bms.extensions.tareas_monday
 
-import com.ideasdeveloper.bms.modules.tareas.ImportSummary
-import com.ideasdeveloper.bms.modules.tareas.ImportedCheck
-import com.ideasdeveloper.bms.modules.tareas.ImportedComment
-import com.ideasdeveloper.bms.modules.tareas.ImportedTask
-import com.ideasdeveloper.bms.modules.tareas.TaskPriority
-import com.ideasdeveloper.bms.modules.tareas.TaskStatus
+import com.ideasdeveloper.bms.modules.tareas.api.ImportSummary
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedComment
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedTask
+import com.ideasdeveloper.bms.modules.tareas.api.TaskPriority
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 import com.ideasdeveloper.bms.server.i18n.msg
 import java.text.Normalizer
 import java.time.Instant

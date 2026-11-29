@@ -10,6 +10,9 @@ import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.ui.UiFieldValues
 import java.sql.Connection
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
 
 /**
  * Operaciones de las pantallas: comprueban el permiso y la visibilidad con el scope del usuario, escriben dentro de una transacción

@@ -17,44 +17,12 @@ import java.sql.Connection
 import java.text.Normalizer
 import java.time.LocalDate
 import java.util.UUID
-
-/** Types a custom lead field can have: the form field types of the app ([uiType]). */
-enum class CrmFieldType(val id: String, val label: String) {
-    Text("text", msg("Texto")),
-    Textarea("textarea", msg("Texto largo")),
-    Number("number", msg("Numero")),
-    Email("email", msg("Correo")),
-    Phone("phone", msg("Telefono")),
-    Url("url", msg("Enlace")),
-    Date("date", msg("Fecha")),
-    Boolean("boolean", msg("Si / No")),
-    Dropdown("dropdown", msg("Lista desplegable")),
-    Files("files", msg("Archivos y carpetas")),
-    // Not a value: a button of the lead detail that sends a template or runs manual automations (see CrmButtons).
-    Button("button", msg("Boton"));
-
-    val uiType get() = id
-
-    companion object {
-        fun byId(id: String) = entries.firstOrNull { it.id == id }
-        fun byLabel(label: String) = entries.firstOrNull { it.label == label }
-    }
-}
-
-data class CrmField(
-    val id: UUID,
-    val key: String,
-    val label: String,
-    val type: CrmFieldType,
-    val options: List<String> = emptyList(),
-    val multiple: kotlin.Boolean = false,
-    val required: kotlin.Boolean = false,
-    val position: Int = 0,
-    // Section of the lead form the field shows in (crm_field_sections); null: "Campos personalizados".
-    val sectionId: UUID? = null,
-    // Button fields: {"template": "<id>"} or {"automations": ["<id>", ...]}; {} for the rest.
-    val config: JsonObject = JsonObject(emptyMap()),
-)
+import com.ideasdeveloper.bms.modules.crm.screens.CrmButtons
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmTemplate
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 data class CrmFieldInput(
     val label: String,

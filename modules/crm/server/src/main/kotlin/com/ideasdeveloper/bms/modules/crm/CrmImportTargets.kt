@@ -12,6 +12,13 @@ import kotlinx.serialization.json.jsonArray
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.customers.CrmCustomerEvents
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.importing.CrmImportParse
+import com.ideasdeveloper.bms.modules.crm.leads.CrmAuditRules
 
 /** A field of Clientes (customer_field_definitions); its values live in customers.flexible_attributes. */
 data class CustomerField(val key: String, val label: String, val type: String, val options: List<String>)
@@ -303,7 +310,7 @@ object CrmImportTargets {
                         val new = CrmFields.display(value)
                         if (old == new) null else com.ideasdeveloper.bms.server.activity.ActivityChange.of("customer.$key", label, old.ifEmpty { null }, new.ifEmpty { null })
                     }
-                    if (changes.isNotEmpty()) CrmAudit.customer(tenant, actor, before.first, before.second, com.ideasdeveloper.bms.server.activity.ActivityActions.Updated, "Modifico los campos del cliente ${before.second} desde una importacion.", changes)
+                    if (changes.isNotEmpty()) CrmAuditRules.customer(tenant, actor, before.first, before.second, com.ideasdeveloper.bms.server.activity.ActivityActions.Updated, "Modifico los campos del cliente ${before.second} desde una importacion.", changes)
                 }
             }
         }

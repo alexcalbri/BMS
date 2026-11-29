@@ -1,13 +1,12 @@
 package com.ideasdeveloper.bms.extensions.compras_monday
 
-import com.ideasdeveloper.bms.modules.compras.ComprasMoney
-import com.ideasdeveloper.bms.modules.compras.ComprasValidationException
-import com.ideasdeveloper.bms.modules.compras.ImportedFile
-import com.ideasdeveloper.bms.modules.compras.ImportedQuote
-import com.ideasdeveloper.bms.modules.compras.ImportedRequest
-import com.ideasdeveloper.bms.modules.compras.Priority
-import com.ideasdeveloper.bms.modules.compras.RequestDraft
-import com.ideasdeveloper.bms.modules.compras.RequestStatus
+import com.ideasdeveloper.bms.modules.compras.api.ComprasImportHost
+import com.ideasdeveloper.bms.modules.compras.api.ComprasValidationException
+import com.ideasdeveloper.bms.modules.compras.api.ImportedFile
+import com.ideasdeveloper.bms.modules.compras.api.ImportedQuote
+import com.ideasdeveloper.bms.modules.compras.api.ImportedRequest
+import com.ideasdeveloper.bms.modules.compras.api.Priority
+import com.ideasdeveloper.bms.modules.compras.api.RequestStatus
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.io.InputStream
 import java.math.BigDecimal
@@ -167,7 +166,7 @@ object ComprasMondayMapping {
         val cleaned = text.replace(currencyCode, "").replace(currencyMarks, "")
         if (cleaned.any { it.isLetter() } || cleaned.none { it.isDigit() }) return null to "El monto trae texto no reconocido: ${text.take(40)}"
         val amount = try {
-            ComprasMoney.parseOptional(cleaned)
+            ComprasImportHost.parseAmount(cleaned)
         } catch (failure: ComprasValidationException) {
             return null to "Monto no valido (${text.take(40)}): ${failure.message}"
         }
@@ -213,11 +212,11 @@ object ComprasMondayMapping {
         opener: (asset: String) -> InputStream?,
     ): MondayConversion {
         val problems = mutableListOf<String>()
-        val title = item.name.trim().take(RequestDraft.MaxTitle)
+        val title = item.name.trim().take(ComprasImportHost.MaxTitle)
         if (title.isEmpty()) return MondayConversion(null, listOf("El elemento no tiene nombre."))
         fun text(field: String): String = mapping[field]?.takeIf { it.isNotBlank() }?.let { item.columns[it]?.text }.orEmpty().trim()
 
-        val currency = runCatching { ComprasMoney.currency(mapping[MondayFields.Currency]) }.getOrDefault(DefaultCurrency)
+        val currency = runCatching { ComprasImportHost.currency(mapping[MondayFields.Currency]) }.getOrDefault(DefaultCurrency)
         val (status, statusProblem) = mapStatus(text(MondayFields.Status))
         statusProblem?.let { problems += it }
         val (priority, priorityProblem) = mapPriority(text(MondayFields.Priority))
@@ -260,7 +259,7 @@ object ComprasMondayMapping {
             ImportedRequest(
                 key = "monday:${item.id}",
                 title = title,
-                description = text(MondayFields.Description).take(RequestDraft.MaxDescription),
+                description = text(MondayFields.Description).take(ComprasImportHost.MaxDescription),
                 department = department,
                 estimatedAmount = if (hasQuote) null else amount,
                 currency = currency,

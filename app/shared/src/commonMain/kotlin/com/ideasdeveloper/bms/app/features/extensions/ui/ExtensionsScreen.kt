@@ -325,6 +325,8 @@ private fun ExtensionCard(
     val chip = remember(extension, colors) { statusChip(extension, colors) }
     val installed = extension.status != null && extension.status != "removed"
     val incompatible = !extension.compatible || extension.status == "incompatible"
+    // Suspendida por una actualizacion pero el paquete cargado ya encaja con el modulo: se puede reactivar.
+    val reactivable = extension.compatible && extension.status == "incompatible"
     val secondary = ButtonDefaults.buttonColors(containerColor = colors.surfaceAlt, contentColor = colors.accentText)
     Column(
         modifier = modifier
@@ -348,6 +350,11 @@ private fun ExtensionCard(
             color = colors.muted,
         )
         when {
+            reactivable -> Text(
+                tr("Esta extension estaba suspendida, pero el paquete instalado ya es compatible con el modulo. Puedes reactivarla."),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.warning,
+            )
             incompatible -> Text(
                 tr("Esta extension no es compatible con la version del modulo instalada. Puedes desinstalarla."),
                 style = MaterialTheme.typography.bodySmall,
@@ -372,6 +379,9 @@ private fun ExtensionCard(
                     colors = accentButtonColors(),
                 ) { Text(tr("Instalar")) }
             } else {
+                if (reactivable) {
+                    Button(enabled = !busy, onClick = { onToggle(true) }, colors = accentButtonColors()) { Text(tr("Reactivar")) }
+                }
                 if (!incompatible && extension.settings.isNotEmpty()) {
                     Button(enabled = !busy, onClick = onConfigure, colors = secondary) { Text(tr("Configurar")) }
                 }

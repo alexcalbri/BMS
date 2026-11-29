@@ -1,12 +1,10 @@
 package com.ideasdeveloper.bms.extensions.cloudbeds
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.crm.CrmAudit
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsSettings
-import com.ideasdeveloper.bms.modules.crm.CrmCloudbedsStore
-import com.ideasdeveloper.bms.modules.crm.CrmHost
-import com.ideasdeveloper.bms.modules.crm.CrmTemplate
-import com.ideasdeveloper.bms.modules.crm.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmTemplate
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
 import java.util.UUID
@@ -51,7 +49,7 @@ object CloudbedsSettingsStore {
     )
 
     fun saveForm(host: CrmHost, tenant: Connection, values: Map<String, String>, templates: List<CrmTemplate>, actor: ActivityActor) = CrmAudit.atomically(tenant) {
-        host.cloudbedsInactiveReason(tenant)?.let { throw CrmValidationException(it) }
+        host.extensionInactiveReason(tenant, CloudbedsExtensionId)?.let { throw CrmValidationException(it) }
         val current = load(host, tenant)
         val key = values["apiKey"]?.trim()?.takeIf { it.isNotEmpty() && !host.isSecretPlaceholder(it) } ?: current.apiKey
         val property = values["propertyId"].orEmpty().trim().ifEmpty { null }

@@ -1,0 +1,247 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.tareas.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. TareasApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome abstract
+class com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created final extends com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped final extends com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated final extends com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome
+class com.ideasdeveloper.bms.modules.tareas.api.ImportSummary final
+class com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck final
+class com.ideasdeveloper.bms.modules.tareas.api.ImportedComment final
+class com.ideasdeveloper.bms.modules.tareas.api.ImportedTask final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasModule final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasUser final
+class com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException final extends java.lang.Exception
+class com.ideasdeveloper.bms.modules.tareas.api.TaskPriority$Companion final
+class com.ideasdeveloper.bms.modules.tareas.api.TaskStatus$Companion final
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Created;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Created;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#getTaskId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Skipped;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Skipped#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Updated;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#getTaskId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#<init>(ILjava/util/List;IIILjava/util/List;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component1()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component2()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component3()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component4()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component5()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component7()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#component8()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportSummary;ILjava/util/List;IIILjava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportSummary;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#copy(ILjava/util/List;IIILjava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportSummary;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getChecklistItems()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getComments()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getFiles()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getGroups()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getMatchedPeople()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getTasks()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#getUnmatchedPeople()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportSummary#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#<init>(Ljava/lang/String;Ljava/lang/String;Z)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#component3()Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedCheck;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedCheck;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#copy(Ljava/lang/String;Ljava/lang/String;Z)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedCheck;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#getDone()Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#getText()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#component3()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedComment;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedComment;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#copy(Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedComment;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#getAt()Ljava/time/Instant;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#getBody()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportedComment#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;Ljava/time/LocalDate;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;Ljava/time/LocalDate;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component10()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component12()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component13()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component5()Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component6()Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component7()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component8()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#component9()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedTask;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;Ljava/time/LocalDate;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedTask;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;Ljava/time/LocalDate;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedTask;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getAssigneeEmails()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getAssigneeNames()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getChecklist()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getComments()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getDetail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getDueDate()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getGroupName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getPriority()Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getReviewerEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getReviewerName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getStatus()Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#getTitle()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.ImportedTask#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#<init>(Ljava/util/UUID;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportBoard;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportBoard;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#copy(Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportBoard;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportBoard#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#ImportEntityType:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#apply$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/sql/Connection;Ljava/lang/String;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedTask;Ljava/util/List;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#apply(Ljava/sql/Connection;Ljava/lang/String;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/tareas/api/ImportedTask;Ljava/util/List;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportOutcome;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#attachFile$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#attachFile(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#canAdministerBoards(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;)Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#destinations(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;)Lkotlin/Pair;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#ensureBoard$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#ensureBoard(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#importer$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#importer(Ljava/sql/Connection;Ljava/util/UUID;Ljava/lang/String;)Lcom/ideasdeveloper/bms/server/activity/ActivityActor;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#record$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#record(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#recordImport$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;IIIIIIZILjava/lang/Object;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#recordImport(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;IIIIIIZ)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#summary$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportHost;Ljava/util/List;Ljava/util/List;IILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportSummary;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#summary(Ljava/util/List;Ljava/util/List;I)Lcom/ideasdeveloper/bms/modules/tareas/api/ImportSummary;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#today()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#transaction(Ljava/sql/Connection;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#users(Ljava/sql/Connection;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportHost#visibleBoards(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext#getFiles()Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#component2()Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportReply;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportReply;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#copy(Ljava/lang/String;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportReply;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#getError()Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportReply#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#action(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportReply; abstract
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#enabled(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#getSourceId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#getTitle()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#runPending(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportJobContext;Ljava/time/Duration;)I abstract
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource#screen(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#Boards:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/tareas/api/TareasModule;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#displayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasModule#id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#<init>(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#copy$default(Lcom/ideasdeveloper/bms/modules/tareas/api/TareasUser;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasUser;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#copy(Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TareasUser;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#getId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#hashCode()I
+com.ideasdeveloper.bms.modules.tareas.api.TareasUser#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#Companion:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority$Companion;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#High:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#Low:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#Medium:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#Urgent:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#getCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#text()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority#values()[Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority$Companion#fromCode(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskPriority$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TaskPriority;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#Cancelled:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#Companion:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus$Companion;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#Done:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#InProgress:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#Pending:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#Review:Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#getCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#isOpen()Z
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus#values()[Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus$Companion#fromCode(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+com.ideasdeveloper.bms.modules.tareas.api.TaskStatus$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/tareas/api/TaskStatus;
+enum com.ideasdeveloper.bms.modules.tareas.api.TaskPriority final extends java.lang.Enum
+enum com.ideasdeveloper.bms.modules.tareas.api.TaskStatus final extends java.lang.Enum
+interface com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource

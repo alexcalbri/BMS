@@ -11,6 +11,8 @@ import java.sql.Connection
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
+import com.ideasdeveloper.bms.modules.membresia.api.Plan
 
 /**
  * Lo que Membresias escribe en el registro de actividad de la empresa (ACTIVITY_LOG.md §4): planes, membresias vendidas,

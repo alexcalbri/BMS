@@ -27,18 +27,21 @@ class BodyLimitConfig {
     var defaultBytes: Long = DefaultRequestBodyBytes
     var unlimited: (routeKey: String) -> Boolean = ::isUploadRoute
     // Larger limits of exact request paths (never smaller than [defaultBytes]).
-    var pathLimits: Map<String, Long> = LargerBodyPaths
+    var pathLimits: Map<String, Long> = emptyMap()
+    // Larger limits of the request paths that match a pattern (the whole path), the first match wins (never smaller than [defaultBytes]).
+    var patternLimits: List<Pair<Regex, Long>> = LargerBodyPatterns
 }
 
 const val DefaultRequestBodyBytes = 4L * 1024 * 1024
 
 /**
- * JSON routes that legitimately carry more than the default: request path -> bytes. scripts/ubuntu/nginx-site.sh
- * gives each the same client_max_body_size (its default is smaller than [DefaultRequestBodyBytes]).
+ * JSON routes that legitimately carry more than the default: request path (the whole of it) -> bytes.
+ * scripts/ubuntu/nginx-site.sh gives each the same client_max_body_size (its default is smaller than [DefaultRequestBodyBytes]),
+ * as a location with the same regular expression.
  */
-val LargerBodyPaths: Map<String, Long> = mapOf(
-    // CRM import from pasted CSV text (op=text, a JSON body; the CRM reads files of up to 20 MB, plus JSON escaping).
-    "/modules/crm/ui/import" to 25L * 1024 * 1024,
+val LargerBodyPatterns: List<Pair<Regex, Long>> = listOf(
+    // Import from pasted CSV text of any module (op=text, a JSON body; the CRM reads files of up to 20 MB, plus JSON escaping).
+    Regex("/modules/[a-z][a-z0-9_]{0,62}/ui/import") to 25L * 1024 * 1024,
 )
 
 /**
@@ -50,15 +53,9 @@ val UploadRoutes: List<String> = listOf(
     "POST /companies/me/backups/import",
     // Extension package ZIP (owner only, EXTENSION_UPLOAD_ENABLED; 50 MB).
     "POST /server/extensions/upload",
-    // Module files (ModuleFiles: quota, free-disk floor, per-module maximum).
-    "POST /modules/crm/ui/files",
-    "POST /modules/tareas/ui/files",
-    "POST /modules/propietarios/ui/files",
-    "POST /modules/compras/ui/files",
-    "POST /modules/mantenimiento/ui/files",
 )
 
-// A module that adds an upload later follows the same shape: POST /modules/<id>/ui/files.
+// Module files (ModuleFiles: quota, free-disk floor, per-module maximum) of every module: POST /modules/<id>/ui/files.
 private val moduleFilesRoute = Regex("POST /modules/[a-z][a-z0-9_]{0,62}/ui/files")
 
 fun isUploadRoute(key: String): Boolean = key in UploadRoutes || moduleFilesRoute.matches(key)
@@ -73,10 +70,13 @@ val RequestBodyLimit = createApplicationPlugin("BmsRequestBodyLimit", ::BodyLimi
     val defaultLimit = pluginConfig.defaultBytes
     val unlimited = pluginConfig.unlimited
     val pathLimits = pluginConfig.pathLimits
+    val patternLimits = pluginConfig.patternLimits
     on(ReceiveRequestBytes) { call, body ->
         val key = call.routingNode()?.let(::routeKey)
         if (key != null && unlimited(key)) return@on body
-        val limit = pathLimits[call.request.path()]?.coerceAtLeast(defaultLimit) ?: defaultLimit
+        val path = call.request.path()
+        val larger = pathLimits[path] ?: patternLimits.firstOrNull { (pattern, _) -> pattern.matches(path) }?.second
+        val limit = larger?.coerceAtLeast(defaultLimit) ?: defaultLimit
         val declared = call.request.contentLength()
         if (declared != null && declared > limit) throw PayloadTooLargeException(limit)
         call.application.writer(Dispatchers.IO) {

@@ -12,6 +12,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosModule
 
 /** Los horarios de varios empleados cargados para un rango de fechas, listos para calcular con [EmpleadosSchedule.resolve]. */
 class ScheduleData(

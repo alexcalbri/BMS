@@ -6,13 +6,9 @@ import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.FileTooLargeException
+import com.ideasdeveloper.bms.server.storage.FileTooLargeException
 import com.ideasdeveloper.bms.server.modules.JobBackoff
-import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.ModuleFiles
-import com.ideasdeveloper.bms.server.modules.ModulePermissions
-import com.ideasdeveloper.bms.ui.UiNode
+import com.ideasdeveloper.bms.server.storage.ModuleFiles
 import java.io.InputStream
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -25,52 +21,16 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import org.slf4j.LoggerFactory
-
-/**
- * A place data can be imported from (for example Monday). Extensions of the module implement it: Tareas lists the active
- * ones in the "Importar" screen, runs their pending work in the `import-runner` job and offers their agent tools.
- */
-interface TareasImportSource {
-    /** The extension id, for example "tareas_monday". */
-    val sourceId: String
-
-    /** What the user sees, for example "Monday". */
-    val title: String
-
-    fun enabled(tenant: Connection, companyCode: String): Boolean
-
-    /** The body of the import screen for this source ([params] are the query parameters of the screen). */
-    fun screen(context: TareasImportContext, params: Map<String, String>): List<UiNode>
-
-    /** An operation of the screen (POST); [values] are what the form sent. */
-    fun action(context: TareasImportContext, op: String, values: Map<String, String>): TareasImportReply
-
-    /** Tools for agents (permission tareas.import); Tareas adds them to its own. */
-    val mcpTools: List<McpTool> get() = emptyList()
-
-    /** Moves reading and applying forward and returns the rows processed. Short, idempotent, errors logged. */
-    fun runPending(context: TareasImportJobContext, budget: Duration): Int
-}
-
-class TareasImportContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val permissions: ModulePermissions,
-    val author: String,
-    val today: LocalDate,
-)
-
-class TareasImportJobContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val files: ModuleFiles,
-    val today: LocalDate,
-)
-
-/** The answer to an action: the notice shown, whether it is an error, and the parameters of the screen shown next. */
-data class TareasImportReply(val notice: String, val error: Boolean = false, val params: Map<String, String> = emptyMap())
+import com.ideasdeveloper.bms.modules.tareas.api.ImportOutcome
+import com.ideasdeveloper.bms.modules.tareas.api.ImportSummary
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedCheck
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedComment
+import com.ideasdeveloper.bms.modules.tareas.api.ImportedTask
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportSource
+import com.ideasdeveloper.bms.modules.tareas.api.TareasUser
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
+import com.ideasdeveloper.bms.modules.tareas.api.TaskStatus
 
 object TareasImportSources {
     private val log = LoggerFactory.getLogger(TareasImportSources::class.java)
@@ -85,11 +45,32 @@ object TareasImportSources {
 
     val all: List<TareasImportSource> get() = linked
 
+    /**
+     * What the user sees for the source whose items are keyed "<source>:<id>" ("monday" -> "Monday"): the title of the linked source
+     * (its id is "<module>_<source>"), or the prefix with a capital when that source is not linked, so a stored note reads the same either way.
+     */
+    fun titleFor(source: String): String {
+        val prefix = source.substringBefore(':')
+        return all.firstOrNull { it.sourceId.substringAfter('_') == prefix }?.title ?: prefix.replaceFirstChar { it.uppercase() }
+    }
+
     /** The sources the company has enabled. A source that fails to answer counts as disabled. */
     fun enabled(tenant: Connection, companyCode: String): List<TareasImportSource> = all.filter { source ->
         runCatching { source.enabled(tenant, companyCode) }
             .onFailure { log.warn("No se pudo comprobar la fuente de importación {} ({}).", source.sourceId, it.javaClass.simpleName) }
             .getOrDefault(false)
+    }
+
+    /**
+     * [block] of [source]. Its import extensions are compiled against `tareas.api`: one compiled against another version of the module (or
+     * of the Core) fails with a LinkageError (NoSuchMethodError...). It is reported to the Core (the panel marks that extension) and
+     * answers [fallback]; the module and its other sources keep working.
+     */
+    inline fun <T> guarded(source: TareasImportSource, part: String, fallback: T, block: () -> T): T = try {
+        block()
+    } catch (failure: LinkageError) {
+        com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.sourceId, part, failure)
+        fallback
     }
 
     fun find(id: String): TareasImportSource? = all.firstOrNull { it.sourceId == id }
@@ -105,50 +86,11 @@ object TareasImportSources {
             val share = remaining.dividedBy((sources.size - index).toLong())
             // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
             processed += JobBackoff.imports.run(log, "tareas/${context.companyCode}/${source.sourceId}", "Falló la importación de ${source.sourceId} en ${context.companyCode}") {
-                source.runPending(context, share)
+                guarded(source, "runPending", 0) { source.runPending(context, share) }
             } ?: 0
         }
         return processed
     }
-}
-
-data class ImportedCheck(val key: String, val text: String, val done: Boolean)
-
-data class ImportedComment(val key: String, val author: String, val at: Instant?, val body: String)
-
-data class ImportedTask(
-    /** The id of the item in the source: it is the task's external_ref. */
-    val key: String,
-    val title: String,
-    val detail: String = "",
-    val groupName: String? = null,
-    val status: TaskStatus = TaskStatus.Pending,
-    val priority: TaskPriority = TaskPriority.Medium,
-    val dueDate: LocalDate? = null,
-    val assigneeEmails: List<String> = emptyList(),
-    /** People that came without an email. */
-    val assigneeNames: List<String> = emptyList(),
-    val reviewerEmail: String? = null,
-    val reviewerName: String? = null,
-    val checklist: List<ImportedCheck> = emptyList(),
-    val comments: List<ImportedComment> = emptyList(),
-)
-
-data class ImportSummary(
-    val tasks: Int,
-    val groups: List<String>,
-    val checklistItems: Int,
-    val comments: Int,
-    val files: Int,
-    val matchedPeople: List<String>,
-    val unmatchedPeople: List<String>,
-    val problems: List<String>,
-)
-
-sealed class ImportOutcome {
-    data class Created(val taskId: UUID) : ImportOutcome()
-    data class Updated(val taskId: UUID) : ImportOutcome()
-    data class Skipped(val reason: String) : ImportOutcome()
 }
 
 /** Writes imported rows into Tareas. Every row is its own transaction, idempotent, and never sends notices. */
@@ -180,11 +122,11 @@ object TareasImportApply {
         return clip(text, TareasRepository.MaxCommentLength)
     }
 
-    /** The detail followed by the people that had no user in Tareas; the notes are kept and the detail gives up room for them. */
-    fun detailWithNotes(detail: String, unmatchedAssignees: List<String>, unmatchedReviewers: List<String>): String {
+    /** The detail followed by the people that had no user in Tareas ([sourceName] is how the source is called); the notes are kept and the detail gives up room for them. */
+    fun detailWithNotes(detail: String, unmatchedAssignees: List<String>, unmatchedReviewers: List<String>, sourceName: String): String {
         val notes = listOfNotNull(
-            unmatchedAssignees.takeIf { it.isNotEmpty() }?.let { "Responsables en Monday sin usuario: ${it.joinToString(", ")}" },
-            unmatchedReviewers.takeIf { it.isNotEmpty() }?.let { "Revisor en Monday sin usuario: ${it.joinToString(", ")}" },
+            unmatchedAssignees.takeIf { it.isNotEmpty() }?.let { "Responsables en $sourceName sin usuario: ${it.joinToString(", ")}" },
+            unmatchedReviewers.takeIf { it.isNotEmpty() }?.let { "Revisor en $sourceName sin usuario: ${it.joinToString(", ")}" },
         ).joinToString("\n")
         val base = detail.trim()
         if (notes.isEmpty()) return clip(base, TaskInput.MaxDetail)
@@ -323,7 +265,7 @@ object TareasImportApply {
             else -> emptyList()
         }
         val title = clip(row.title.trim(), TaskInput.MaxTitle)
-        val detail = detailWithNotes(row.detail, unmatchedAssignees.values.toList(), unmatchedReviewers)
+        val detail = detailWithNotes(row.detail, unmatchedAssignees.values.toList(), unmatchedReviewers, TareasImportSources.titleFor(source))
         val groupId = row.groupName?.trim()?.takeIf { it.isNotEmpty() }?.let { TareasLog.findOrCreateGroup(tenant, actor, boardId, clip(it, MaxGroupName)) }
         val done = row.status == TaskStatus.Done
 
@@ -372,7 +314,7 @@ object TareasImportApply {
         }
         if (created) TareasRepository.addActivity(tenant, taskId, "imported", "Importada desde $source", ImportAuthor)
         val checklist = addChecklist(tenant, taskId, row.checklist)
-        val comments = addComments(tenant, taskId, row.comments)
+        val comments = addComments(tenant, taskId, row.comments, TareasImportSources.titleFor(source))
         val omitted = checklist.second + comments.second
         recordTask(tenant, actor, source, taskId, existing, created, checklist.first, comments.first)
         if (omitted > 0) log.warn("El ítem {} de {} superó los topes de lista o comentarios: se omitieron {} elementos.", key, source, omitted)
@@ -452,7 +394,7 @@ object TareasImportApply {
         return added to omitted
     }
 
-    private fun addComments(tenant: Connection, taskId: UUID, comments: List<ImportedComment>): Pair<Int, Int> {
+    private fun addComments(tenant: Connection, taskId: UUID, comments: List<ImportedComment>, sourceName: String): Pair<Int, Int> {
         if (comments.isEmpty()) return 0 to 0
         lockTask(tenant, taskId)
         var count = tenant.rows("SELECT count(*) AS total FROM tareas_comments WHERE task_id = ?", listOf(taskId)) { it.getInt("total") }.firstOrNull() ?: 0
@@ -465,7 +407,7 @@ object TareasImportApply {
                 omitted++
                 return@forEach
             }
-            val author = clip(comment.author.trim().ifEmpty { "Monday" }, MaxAuthor)
+            val author = clip(comment.author.trim().ifEmpty { sourceName }, MaxAuthor)
             val inserted = tenant.exec(
                 """
                 INSERT INTO tareas_comments (id, task_id, author_id, author_name, body, created_at, import_key)

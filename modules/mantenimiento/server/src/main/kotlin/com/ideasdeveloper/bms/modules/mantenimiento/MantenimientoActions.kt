@@ -15,6 +15,12 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoUser
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderPriority
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
+import com.ideasdeveloper.bms.modules.mantenimiento.api.PlanFrequency
 
 /** Resultado de comparar los archivos de un formulario con los que ya están enlazados a la orden. */
 data class AttachmentChanges(val added: List<UiFileRef>, val removed: List<UUID>)

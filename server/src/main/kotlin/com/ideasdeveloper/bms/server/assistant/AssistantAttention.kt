@@ -1,10 +1,10 @@
 package com.ideasdeveloper.bms.server.assistant
 
-import com.ideasdeveloper.bms.server.company.application.ServerWorkspace
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.NotificationTarget
-import com.ideasdeveloper.bms.server.modules.NotificationText
+import com.ideasdeveloper.bms.server.notifications.NotificationTarget
+import com.ideasdeveloper.bms.server.notifications.NotificationText
 import org.slf4j.LoggerFactory
 import java.util.UUID
 

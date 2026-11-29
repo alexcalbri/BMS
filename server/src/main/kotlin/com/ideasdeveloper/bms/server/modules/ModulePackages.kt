@@ -54,6 +54,16 @@ object GitHubAuth {
         return uri.scheme == "https" && uri.rawUserInfo == null && (uri.port == -1 || uri.port == 443) && uri.host?.lowercase() in hosts
     }
 
+    // Hosts a package download may follow a redirect to: codeload serves the zip (the first hop is already codeload).
+    // api.github.com and raw.githubusercontent.com get a token (isGitHubHttps) but are never a place the zip is served from.
+    private val downloadHosts = setOf("codeload.github.com", "github.com")
+
+    /** true si [url] es https a un host al que una descarga de codigo de modulo puede redirigir (codeload.github.com, github.com). */
+    fun isDownloadHop(url: String): Boolean {
+        val uri = runCatching { URI.create(url) }.getOrNull() ?: return false
+        return uri.scheme == "https" && uri.rawUserInfo == null && (uri.port == -1 || uri.port == 443) && uri.host?.lowercase() in downloadHosts
+    }
+
     // Header value for [url], or null when there is no token or the URL is not GitHub over HTTPS.
     fun header(token: String?, url: String): String? {
         val value = token?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -122,7 +132,15 @@ object ModuleSignaturePolicy {
 
 class ModuleBuildException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-data class BuiltModule(val jar: Path, val version: String, val sha256: String)
+data class BuiltModule(
+    val jar: Path,
+    val version: String,
+    val sha256: String,
+    val signed: Boolean = false,
+    val keyId: String? = null,
+    /** The names the module declares for the activity log (reserved when it is installed, not when it is compiled). */
+    val actorNames: List<String> = emptyList(),
+)
 
 /**
  * Builds an optional module from source into a package (.jar) that the server loads at startup.
@@ -150,6 +168,8 @@ class ModulePackageBuilder(
     // Compuerta de firma: false (por defecto; develop/pruebas) permite modulos sin firma con aviso;
     // true (produccion/master, MODULE_SIGNATURE_ENFORCED=true) exige firma Ed25519 o hash autorizado.
     private val signatureEnforced: Boolean = false,
+    // Heap of the Kotlin compiler child (the package rebuild tool uses less than the running server).
+    private val compilerHeap: String = "-Xmx1g",
 ) {
     private val log = LoggerFactory.getLogger(ModulePackageBuilder::class.java)
     private val http = HttpClient.newBuilder()
@@ -185,7 +205,7 @@ class ModulePackageBuilder(
 
         // Nada se compila ni se carga hasta que el paquete esta firmado o autorizado por hash.
         progress(msg("Verificando la firma del paquete"))
-        verify(moduleId, moduleDir, requireAuthorization)
+        val verified = verifyPackage(moduleId, moduleDir, requireAuthorization)
 
         progress(msg("Compilando contra el nucleo instalado"))
         val classes = Files.createDirectories(work.resolve("classes"))
@@ -201,7 +221,8 @@ class ModulePackageBuilder(
         Files.list(moduleFolder).use { files ->
             files.filter { it.isRegularFile() && it.extension == "jar" && it != target }.forEach(Files::deleteIfExists)
         }
-        return BuiltModule(target, version, sha256(target))
+        val actorNames = runCatching { com.ideasdeveloper.bms.server.activity.ActivityActorDeclarations.names(moduleDir.resolve("module.json").readText()) }.getOrDefault(emptyList())
+        return BuiltModule(target, version, sha256(target), verified.signed, verified.keyId, actorNames)
     }
 
     /**
@@ -210,7 +231,12 @@ class ModulePackageBuilder(
      * lanza [ModuleBuildException] si el paquete no pasa la compuerta. Con [requireAuthorization] la
      * compuerta es estricta aunque MODULE_SIGNATURE_ENFORCED sea false (lo pidio un administrador).
      */
-    fun verify(moduleId: String, moduleDir: Path, requireAuthorization: Boolean = false): String {
+    fun verify(moduleId: String, moduleDir: Path, requireAuthorization: Boolean = false): String =
+        verifyPackage(moduleId, moduleDir, requireAuthorization).packageSha256
+
+    private class VerifiedModule(val packageSha256: String, val signed: Boolean, val keyId: String?)
+
+    private fun verifyPackage(moduleId: String, moduleDir: Path, requireAuthorization: Boolean): VerifiedModule {
         val actual = try {
             ExtensionTreeHash.compute(moduleDir)
         } catch (failure: ExtensionPackageException) {
@@ -230,7 +256,7 @@ class ModulePackageBuilder(
                 throw ModuleBuildException("El hash del paquete no coincide con ${ExtensionTreeHash.SignatureFileName}: el contenido cambio despues de firmarlo.")
             }
             verifier.verify(actual, signature)?.let { throw ModuleBuildException("Firma rechazada: $it.") }
-            return actual
+            return VerifiedModule(actual, true, signature.keyId)
         }
         if (signatureFile != null && !signatureFile.packageSha256.equals(actual, ignoreCase = true)) {
             throw ModuleBuildException("El hash del paquete no coincide con ${ExtensionTreeHash.SignatureFileName}.")
@@ -242,10 +268,10 @@ class ModulePackageBuilder(
                 )
             }
             log.warn("Instalando el modulo sin firma {} (hash {}) con la compuerta de firma en modo permisivo (MODULE_SIGNATURE_ENFORCED=false).", moduleId, actual)
-            return actual
+            return VerifiedModule(actual, false, null)
         }
         log.warn("Instalando el modulo sin firma {} (hash {}) por autorizacion del dueno del servidor.", moduleId, actual)
-        return actual
+        return VerifiedModule(actual, false, null)
     }
 
     /**
@@ -320,7 +346,7 @@ class ModulePackageBuilder(
             if (++redirects > 5) throw ModuleBuildException("Demasiadas redirecciones al descargar el modulo.")
             current = URI.create(current).resolve(location).toString()
             // The code only comes from GitHub over https, also after a redirect.
-            if (!GitHubAuth.isGitHubHttps(current)) throw ModuleBuildException("La descarga del modulo redirige fuera de GitHub.")
+            if (!GitHubAuth.isDownloadHop(current)) throw ModuleBuildException("La descarga del modulo redirige fuera de GitHub.")
         }
         if (response.statusCode() != 200) throw ModuleBuildException("No se pudo descargar el codigo del modulo (HTTP ${response.statusCode()}).")
         if (Files.size(target) > MaxArchiveBytes) throw ModuleBuildException("El repositorio descargado es demasiado grande.")
@@ -360,11 +386,14 @@ class ModulePackageBuilder(
         val manifest = runCatching { Json.parseToJsonElement(manifestFile.readText()).jsonObject }.getOrNull()
             ?: throw ModuleBuildException("El modulo no tiene un module.json valido.")
         if (manifest["id"]?.jsonPrimitive?.contentOrNull != moduleId) problems += "module.json debe tener id '$moduleId'."
-        if (manifest["version"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) problems += "module.json requiere version."
+        // The version names the jar (<id>-<version>.jar): only digits and dots, so it can never leave the module's folder.
+        if (manifest["version"]?.jsonPrimitive?.contentOrNull?.let { VersionPattern.matches(it) } != true) problems += "module.json requiere version con la forma MAYOR.MENOR.PARCHE (solo cifras)."
         if (manifest["bundled"]?.jsonPrimitive?.booleanOrNull == true) problems += "es un modulo base; ya viene con el servidor."
         // El catalogo y el paquete pueden no coincidir: el module.json del paquete tambien se revisa.
         ModuleRequirementGate.coreProblem(manifest["minCoreVersion"]?.jsonPrimitive?.contentOrNull, coreVersion)
             ?.let { throw ModuleBuildException(it.message) }
+        // The display names the module writes to the activity log as (BOUNDARY_CLEANUP.md 5.1).
+        problems += com.ideasdeveloper.bms.server.activity.ActivityActorDeclarations.problems(manifestFile.readText())
 
         val kotlinRoot = moduleDir.resolve("server/src/main/kotlin")
         val packagePath = "com/ideasdeveloper/bms/modules/$moduleId/"
@@ -411,7 +440,7 @@ class ModulePackageBuilder(
         val output = work.resolve("kotlinc.log").toFile()
         // The service runs with ProtectSystem=strict: keep the compiler's home and temp files in the build folder.
         // A minimal environment: the code being compiled comes from the catalog (no service secrets in the child).
-        val process = com.ideasdeveloper.bms.server.security.ChildProcesses.startKotlinCompiler(javaExecutable, compilerJars, arguments, work, output)
+        val process = com.ideasdeveloper.bms.server.security.ChildProcesses.startKotlinCompiler(javaExecutable, compilerJars, arguments, work, output, maxHeap = compilerHeap)
         if (!process.waitFor(10, TimeUnit.MINUTES)) {
             process.destroyForcibly()
             throw ModuleBuildException("La compilacion tardo demasiado.")
@@ -444,6 +473,9 @@ class ModulePackageBuilder(
                 }
             }
             add("modules/$moduleId/module.json", moduleDir.resolve("module.json"))
+            jar.putNextEntry(JarEntry(com.ideasdeveloper.bms.server.platform.health.PackageBuildMetadata.EntryName))
+            jar.write(com.ideasdeveloper.bms.server.platform.health.PackageBuildMetadata.render(coreVersion, com.ideasdeveloper.bms.server.platform.health.CoreApiSince))
+            jar.closeEntry()
             jar.putNextEntry(JarEntry("META-INF/services/${ServerModuleProvider::class.java.name}"))
             jar.write((providerClassName(moduleId) + "\n").toByteArray())
             jar.closeEntry()
@@ -469,6 +501,7 @@ class ModulePackageBuilder(
         private val MigrationName = Regex("V[0-9]{3}__[a-z0-9_]+\\.sql")
         private val signatureJson = Json { ignoreUnknownKeys = true }
         private val CommitPattern = Regex("[a-f0-9]{40}")
+        private val VersionPattern = Regex("[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}")
         private val RefPattern = Regex("[A-Za-z0-9._/-]+")
 
         fun providerClassName(moduleId: String): String =
@@ -506,9 +539,23 @@ object ModulePackageLoader {
             ModuleRequirements(
                 minCoreVersion = manifest["minCoreVersion"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
                 minAppVersion = manifest["minAppVersion"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
+                extensionApiSince = manifest["extensionApiSince"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
             )
         }
     }.getOrDefault(ModuleRequirements())
+
+    /**
+     * `extensionPermissions` declared in the module.json stored inside the package, or null when it does not declare them.
+     * Reads the file only: nothing of the package runs (the rebuild tool needs the list without loading the module, A1).
+     */
+    fun readDeclaredExtensionPermissions(jar: Path, moduleId: String): List<String>? = runCatching {
+        java.util.jar.JarFile(jar.toFile()).use { file ->
+            val entry = file.getJarEntry("modules/$moduleId/module.json") ?: return@use null
+            val declared = Json.parseToJsonElement(file.getInputStream(entry).readBytes().decodeToString()).jsonObject["extensionPermissions"]
+                as? kotlinx.serialization.json.JsonArray ?: return@use null
+            declared.map { (it as kotlinx.serialization.json.JsonPrimitive).takeIf { value -> value.isString }?.content ?: return@use null }
+        }
+    }.getOrNull()
 
     fun load(jar: Path, parent: ClassLoader = ModulePackageLoader::class.java.classLoader): List<ServerModule> {
         val loader = URLClassLoader(arrayOf(jar.toUri().toURL()), parent)

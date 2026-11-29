@@ -1,5 +1,9 @@
 package com.ideasdeveloper.bms.modules.agentes
 
+import com.ideasdeveloper.bms.server.http.ClientAddresses
+import com.ideasdeveloper.bms.server.http.PublicOrigin
+import com.ideasdeveloper.bms.server.http.formOf
+import com.ideasdeveloper.bms.server.http.receiveBoundedText
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.RegisteredMcpTool
@@ -137,7 +141,7 @@ object AgentOAuth {
     private suspend fun ApplicationCall.guarded(access: ModuleAccessService, limiter: AgentRateLimiter?, block: suspend ApplicationCall.() -> Unit) {
         if (!access.isInstalled(AgentesModule.id)) return respond(HttpStatusCode.NotFound)
         cors()
-        if (limiter != null && !limiter.allow(clientIp())) {
+        if (limiter != null && !limiter.allow(ClientAddresses.of(this))) {
             response.header(HttpHeaders.RetryAfter, "60")
             return respondOAuthError(HttpStatusCode.TooManyRequests, OAuthError("slow_down", "Demasiadas solicitudes; espera un minuto."))
         }
@@ -152,7 +156,7 @@ object AgentOAuth {
     private suspend fun ApplicationCall.metadata(access: ModuleAccessService, build: (String) -> JsonObject) {
         if (!access.isInstalled(AgentesModule.id)) return respond(HttpStatusCode.NotFound)
         cors()
-        respondText(build(publicBase()).toString(), ContentType.Application.Json)
+        respondText(build(PublicOrigin.forRequest(this)).toString(), ContentType.Application.Json)
     }
 
     // Browser-based MCP clients read metadata and exchange tokens cross-origin; none of these use cookies.
@@ -187,7 +191,7 @@ object AgentOAuth {
     // ---- Registration ----
 
     private suspend fun ApplicationCall.register(access: ModuleAccessService) {
-        val request = runCatching { Json.parseToJsonElement(readBoundedText(MaxOAuthBodyBytes) ?: return tooLarge()) as JsonObject }.getOrNull()
+        val request = runCatching { Json.parseToJsonElement(receiveBoundedText(MaxOAuthBodyBytes) ?: return tooLarge()) as JsonObject }.getOrNull()
             ?: return respondOAuthError(HttpStatusCode.BadRequest, OAuthError("invalid_client_metadata", "El cuerpo debe ser un objeto JSON."))
         val key = withContext(Dispatchers.IO) { signingKey(access) }
         val (client, secret) = try {
@@ -255,7 +259,7 @@ object AgentOAuth {
     }
 
     private suspend fun ApplicationCall.authorizeSubmit(access: ModuleAccessService) {
-        val form = readBoundedForm() ?: return tooLarge()
+        val form = receiveBoundedText(MaxOAuthBodyBytes)?.let { formOf(it, 1000) } ?: return tooLarge()
         when (form["step"]) {
             "signin" -> signIn(access, form)
             "code" -> secondStep(access, form)
@@ -268,7 +272,7 @@ object AgentOAuth {
         val request = validRequest(access, form) ?: return
         val company = form["company"].orEmpty().trim().lowercase()
         fun again(message: String) = OAuthPages.signIn(request, form, message, company)
-        if (!signInLimiter.allow(clientIp())) return respondPage(HttpStatusCode.TooManyRequests, again(tr("Demasiados intentos. Espera un minuto.")))
+        if (!signInLimiter.allow(ClientAddresses.of(this))) return respondPage(HttpStatusCode.TooManyRequests, again(tr("Demasiados intentos. Espera un minuto.")))
         val username = form["username"].orEmpty().trim()
         val password = form["password"].orEmpty()
         if (username.isEmpty() || password.isEmpty()) return respondPage(HttpStatusCode.OK, again(tr("Escribe tu usuario y contrasena.")))
@@ -284,7 +288,7 @@ object AgentOAuth {
         val request = validRequest(access, form) ?: return
         val company = form["company"].orEmpty().trim().lowercase()
         val pending = form["pending"].orEmpty()
-        if (!signInLimiter.allow(clientIp())) {
+        if (!signInLimiter.allow(ClientAddresses.of(this))) {
             return respondPage(HttpStatusCode.TooManyRequests, OAuthPages.twoFactor(request, form, pending, tr("Demasiados intentos. Espera un minuto.")))
         }
         val step = withContext(Dispatchers.IO) {
@@ -299,7 +303,7 @@ object AgentOAuth {
         access.signInForAgent(this, company, username, password, code, allowAuditAdmin = company == null)
     }
 
-    private fun ApplicationCall.origin(request: OAuthRequest) = AgentSignInFlow.Origin(request.client.id, request.redirectUri, clientIp())
+    private fun ApplicationCall.origin(request: OAuthRequest) = AgentSignInFlow.Origin(request.client.id, request.redirectUri, ClientAddresses.of(this))
 
     // The OAuth parameters of the form, or null once the rejection was answered.
     private suspend fun ApplicationCall.validRequest(access: ModuleAccessService, form: Parameters): OAuthRequest? {
@@ -371,7 +375,7 @@ object AgentOAuth {
         }
         store.dropTicket(ticketId)
         val code = store.newCode(OAuthGrant(request, ticket.user, consent))
-        respondRedirect(redirect(request.redirectUri, mapOf("code" to code, "state" to request.state, "iss" to publicBase())))
+        respondRedirect(redirect(request.redirectUri, mapOf("code" to code, "state" to request.state, "iss" to PublicOrigin.forRequest(this))))
     }
 
     private fun redirect(uri: String, params: Map<String, String?>): String {
@@ -406,7 +410,7 @@ object AgentOAuth {
     }
 
     private suspend fun ApplicationCall.token(access: ModuleAccessService) {
-        val form = readBoundedForm() ?: return tooLarge()
+        val form = receiveBoundedText(MaxOAuthBodyBytes)?.let { formOf(it, 1000) } ?: return tooLarge()
         val key = withContext(Dispatchers.IO) { signingKey(access) }
         val result = try {
             val client = authenticatedClient(key, form)
@@ -490,7 +494,7 @@ object AgentOAuth {
             // A user that lost access does not keep the connection alive.
             val token = tokens.token
             val allowed = if (token.serverAdmin) {
-                access.serverAuditAgent(token.userId) != null && company == com.ideasdeveloper.bms.server.company.application.ServerWorkspace.Code
+                access.serverAuditAgent(token.userId) != null && company == com.ideasdeveloper.bms.server.platform.ServerWorkspace.Code
             } else {
                 access.userAccess(connection, company, token.userId, token.serverOwner)?.permissions(AgentesModule.id)?.has(AgentesScreens.Connect) == true
             }
@@ -509,7 +513,7 @@ object AgentOAuth {
 
     // RFC 7009: always 200, whether or not the token existed.
     private suspend fun ApplicationCall.revoke(access: ModuleAccessService) {
-        val form = readBoundedForm() ?: return tooLarge()
+        val form = receiveBoundedText(MaxOAuthBodyBytes)?.let { formOf(it, 1000) } ?: return tooLarge()
         val key = withContext(Dispatchers.IO) { signingKey(access) }
         val clientId = try {
             authenticatedClient(key, form).id

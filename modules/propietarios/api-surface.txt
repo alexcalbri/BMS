@@ -1,0 +1,180 @@
+# Public and protected members of com.ideasdeveloper.bms.modules.propietarios.api: what the extensions of the module are compiled against.
+# Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
+# Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. PropietariosApiSurfaceTest checks it.
+class com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot final
+class com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner final
+class com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome abstract
+class com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created final extends com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome
+class com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped final extends com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome
+class com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated final extends com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome
+class com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary final
+class com.ideasdeveloper.bms.modules.propietarios.api.LotStatus$Companion final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource$DefaultImpls final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule final
+class com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException final extends java.lang.Exception
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component10()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component11()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component12()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component13()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component4()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component5()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component6()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component7()Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component8()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#component9()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedLot;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedLot;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedLot;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getAreaM2()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getDevelopmentName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getKey()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getLatitude()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getLongitude()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getLotNumber()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getMapUrl()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getNotes()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getOwners()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getPropertyName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getPropertyType()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getRegisterNumber()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#getStatus()Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedLot#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/time/LocalDate;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#component2()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#component3()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#component4()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#component5()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedOwner;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/time/LocalDate;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedOwner;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#copy(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/math/BigDecimal;Ljava/time/LocalDate;)Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedOwner;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#getEmail()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#getName()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#getPhone()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#getSharePercent()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#getStartsOn()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.ImportedOwner#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Created;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Created;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Created;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#getLotId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Created#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#<init>(Ljava/lang/String;)V
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Skipped;Ljava/lang/String;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#copy(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Skipped;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#getReason()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Skipped#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#<init>(Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#component1()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Updated;Ljava/util/UUID;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#copy(Ljava/util/UUID;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome$Updated;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#getLotId()Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportOutcome$Updated#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#<init>(ILjava/util/List;ILjava/util/List;Ljava/math/BigDecimal;Ljava/util/List;Ljava/util/List;)V
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component1()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component2()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component3()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component4()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component5()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component6()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#component7()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportSummary;ILjava/util/List;ILjava/util/List;Ljava/math/BigDecimal;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportSummary;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#copy(ILjava/util/List;ILjava/util/List;Ljava/math/BigDecimal;Ljava/util/List;Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportSummary;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getDevelopments()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getDuplicateLots()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getLots()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getOwners()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getOwnersWithoutEmail()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getProblems()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#getTotalAreaM2()Ljava/math/BigDecimal;
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.LotImportSummary#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#Companion:Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus$Companion;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#Construido:Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#Disponible:Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#EnConstruccion:Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#Reservado:Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#Vendido:Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#getCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#getEntries()Lkotlin/enums/EnumEntries;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#getLabel()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#valueOf(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus#values()[Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus$Companion#<init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus$Companion#fromCode(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.LotStatus$Companion#fromLabel(Ljava/lang/String;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotStatus;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;Ljava/lang/String;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#getAuthor()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#getPermissions()Lcom/ideasdeveloper/bms/server/modules/ModulePermissions;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#INSTANCE:Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportHost;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#apply$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedLot;Ljava/lang/String;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#apply(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/propietarios/api/ImportedLot;Ljava/lang/String;Ljava/util/UUID;Ljava/time/LocalDate;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportOutcome;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#attachFile$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportHost;Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#attachFile(Ljava/sql/Connection;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/io/InputStream;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#ensureDevelopment$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportHost;Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;ILjava/lang/Object;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#ensureDevelopment(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Ljava/util/UUID;Ljava/util/UUID;Lcom/ideasdeveloper/bms/server/activity/ActivityActor;)Ljava/util/UUID;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportHost#summary(Ljava/util/List;)Lcom/ideasdeveloper/bms/modules/propietarios/api/LotImportSummary;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext#<init>(Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;Ljava/sql/Connection;Ljava/lang/String;Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;Ljava/time/LocalDate;)V
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext#getAccess()Lcom/ideasdeveloper/bms/server/modules/ModuleAccessService;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext#getCompanyCode()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext#getFiles()Lcom/ideasdeveloper/bms/server/storage/ModuleFiles;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext#getTenant()Ljava/sql/Connection;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportJobContext#getToday()Ljava/time/LocalDate;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;)V
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#<init>(Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#component1()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#component2()Z
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#component3()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#copy$default(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportReply;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportReply;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#copy(Ljava/lang/String;ZLjava/util/Map;)Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportReply;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#equals(Ljava/lang/Object;)Z
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#getError()Z
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#getNotice()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#getParams()Ljava/util/Map;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#hashCode()I
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportReply#toString()Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#action(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportContext;Ljava/lang/String;Ljava/util/Map;)Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportReply; abstract
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#enabled(Ljava/sql/Connection;Ljava/lang/String;)Z abstract
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#getMcpTools()Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#getSourceId()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#getTitle()Ljava/lang/String; abstract
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#runPending(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportJobContext;Ljava/time/Duration;)I abstract
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource#screen(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportContext;Ljava/util/Map;)Ljava/util/List; abstract
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource$DefaultImpls#getMcpTools(Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosImportSource;)Ljava/util/List;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#Admin:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#INSTANCE:Lcom/ideasdeveloper/bms/modules/propietarios/api/PropietariosModule;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#Import:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#Manage:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#UiRoute:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#View:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#displayName:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule#id:Ljava/lang/String;
+com.ideasdeveloper.bms.modules.propietarios.api.PropietariosValidationException#<init>(Ljava/lang/String;)V
+enum com.ideasdeveloper.bms.modules.propietarios.api.LotStatus final extends java.lang.Enum
+interface com.ideasdeveloper.bms.modules.propietarios.api.PropietariosImportSource

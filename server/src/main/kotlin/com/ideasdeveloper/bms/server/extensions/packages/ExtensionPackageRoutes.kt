@@ -90,7 +90,7 @@ private fun Route.extensionPackageRoutesFor(
     suspend fun ApplicationCall.fail(failure: ExtensionPackageServiceException) {
         val status = when (failure.code) {
             "NOT_FOUND" -> HttpStatusCode.NotFound
-            "PACKAGE_CHANGED" -> HttpStatusCode.Conflict
+            "PACKAGE_CHANGED", "NOT_REBUILDABLE" -> HttpStatusCode.Conflict
             "BUILDER_UNAVAILABLE", "CATALOG_UNAVAILABLE" -> HttpStatusCode.ServiceUnavailable
             "PACKAGE_UNAVAILABLE" -> HttpStatusCode.BadGateway
             "PAYLOAD_TOO_LARGE" -> HttpStatusCode.PayloadTooLarge
@@ -125,6 +125,16 @@ private fun Route.extensionPackageRoutesFor(
         val id = call.parameters["id"].orEmpty()
         try {
             call.respond(HttpStatusCode.Accepted, withContext(Dispatchers.IO) { service.install(id, role) })
+        } catch (failure: ExtensionPackageServiceException) {
+            call.fail(failure)
+        }
+    }
+
+    post("/server/extensions/{id}/rebuild") {
+        val role = call.owner(tr("Debes iniciar sesion como server_owner para recompilar extensiones.")) ?: return@post
+        val id = call.parameters["id"].orEmpty()
+        try {
+            call.respond(HttpStatusCode.Accepted, withContext(Dispatchers.IO) { service.rebuild(id, role) })
         } catch (failure: ExtensionPackageServiceException) {
             call.fail(failure)
         }

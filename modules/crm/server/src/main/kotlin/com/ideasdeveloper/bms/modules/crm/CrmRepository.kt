@@ -16,22 +16,39 @@ import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.time.LocalDate
 import java.util.UUID
-
-// Who performs a change. userId is null for server owners: they are not users of the company database.
-// [activity] is the Core actor the company activity log stores ("Agente de <usuario>", "Automatizacion <nombre>", "Cloudbeds"...);
-// [name] stays the author string of the lead history. Every real call site gives [activity]: the default only keeps
-// old call sites compiling and stores "Sistema".
-data class CrmActor(val userId: UUID?, val name: String, val activity: ActivityActor = ActivityActor.system())
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadWrites.insertLead
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadWrites.applyMove
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadWrites.assignSaved
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadWrites.resolveSaved
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadQueries.where
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadQueries
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadWrites
+import com.ideasdeveloper.bms.modules.crm.automation.CrmAutomationEvents
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
+import com.ideasdeveloper.bms.modules.crm.api.CrmScope
+import com.ideasdeveloper.bms.modules.crm.api.CrmStage
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.api.StageKind
+import com.ideasdeveloper.bms.modules.crm.api.StageTone
+import com.ideasdeveloper.bms.modules.crm.leads.CrmAuditRules
 
 /** Tenant database access of the CRM. Every lead query applies the caller's [CrmScope]. */
 object CrmRepository {
-    private const val LeadColumns = """
+    internal const val LeadColumns = """
         l.id, l.customer_id, c.display_name, c.primary_email, c.primary_phone, c.customer_code, l.stage_id, l.interest_id,
         ${CrmAssignees.ListSql} AS owner_ids, l.source, l.language, l.message, l.details, l.target_start, l.target_end,
         l.estimated_value, l.follow_up_on, l.stage_changed_at, l.closed_at, l.created_at, l.suggested_owner_user_id, l.review_reason, l.archived_at, l.restored_at,
         l.custom_fields::text AS custom_fields, l.import_key
     """
-    private const val LeadFrom = "FROM crm_leads l JOIN customers c ON c.id = l.customer_id"
+    internal const val LeadFrom = "FROM crm_leads l JOIN customers c ON c.id = l.customer_id"
 
     // ---- Settings, stages and interests ----
 
@@ -293,29 +310,6 @@ object CrmRepository {
 
     // ---- Leads ----
 
-    private fun where(scope: CrmScope, filter: CrmLeadFilter): Pair<String, List<Any>> {
-        val (visible, params) = scope.sqlCondition(filter.withMentions)
-        val parts = mutableListOf(visible)
-        archivedSql(filter)?.let { parts += it }
-        val values = params.toMutableList()
-        if (scope.interestsEnabled) {
-            if (filter.withoutInterest) parts += "l.interest_id IS NULL"
-            filter.interestId?.let { parts += "l.interest_id = ?"; values += it }
-        }
-        if (filter.unqualified) parts += unqualifiedSql(scope.interestsEnabled)
-        filter.ownerUserId?.let { parts += CrmAssignees.OfUserSql; values += it }
-        if (filter.unassigned) parts += CrmAssignees.NoneSql
-        filter.stageId?.let { parts += "l.stage_id = ?"; values += it }
-        if (filter.openOnly) parts += "l.closed_at IS NULL"
-        val search = filter.search.trim().lowercase()
-        if (search.isNotEmpty()) {
-            val pattern = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            parts += "(lower(c.display_name) LIKE ? OR lower(c.primary_email) LIKE ? OR c.primary_phone LIKE ? OR lower(l.source) LIKE ? OR lower(l.message) LIKE ?)"
-            repeat(5) { values += pattern }
-        }
-        return parts.joinToString(" AND ") to values
-    }
-
     fun leads(tenant: Connection, scope: CrmScope, filter: CrmLeadFilter, limit: Int, offset: Int): List<CrmLead> {
         val (condition, params) = where(scope, filter)
         // Archived leads: the most recently archived first (crm_leads_archived_idx).
@@ -335,25 +329,7 @@ object CrmRepository {
     }
 
     // The most recently moved [perStage] leads of each stage and the total per stage.
-    fun board(tenant: Connection, scope: CrmScope, filter: CrmLeadFilter, perStage: Int): Pair<Map<UUID, List<CrmLead>>, Map<UUID, Int>> {
-        val (condition, params) = where(scope, filter)
-        val leads = tenant.prepareStatement(
-            """
-            SELECT * FROM (
-                SELECT $LeadColumns, row_number() OVER (PARTITION BY l.stage_id ORDER BY l.stage_changed_at DESC) AS position
-                $LeadFrom WHERE $condition
-            ) ranked WHERE position <= ?
-            """.trimIndent()
-        ).use { query ->
-            query.bind(tenant, params + perStage)
-            query.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.lead()) } }
-        }
-        val totals = tenant.prepareStatement("SELECT l.stage_id, count(*) $LeadFrom WHERE $condition GROUP BY l.stage_id").use { query ->
-            query.bind(tenant, params)
-            query.executeQuery().use { rows -> buildMap { while (rows.next()) put(rows.getObject(1, UUID::class.java), rows.getInt(2)) } }
-        }
-        return leads.groupBy { it.stageId } to totals
-    }
+    fun board(tenant: Connection, scope: CrmScope, filter: CrmLeadFilter, perStage: Int) : Pair<Map<UUID, List<CrmLead>>, Map<UUID, Int>> = CrmLeadQueries.board(tenant, scope, filter, perStage)
 
     // Open leads with a follow-up up to [until] (overdue ones included), soonest first.
     fun followUps(tenant: Connection, scope: CrmScope, filter: CrmLeadFilter, until: LocalDate, limit: Int): List<CrmLead> {
@@ -392,70 +368,6 @@ object CrmRepository {
             CrmOutbound.files(tenant, id, linked, origin)
         }
     }
-
-    private fun insertLead(
-        tenant: Connection, entered: CrmLeadInput, stage: CrmStage, actor: CrmActor, chosenCustomerId: UUID?, fields: List<CrmField>, scope: CrmScope?,
-        linked: MutableList<CrmAttachments.Change>,
-    ): UUID = transaction(tenant) {
-        // target_start and target_end are copied from the mapped date fields (empty without mapping).
-        val input = withStayDates(tenant, entered, JsonObject(emptyMap()), fields)
-        // A restricted user never links (nor completes the data of) a customer outside their scope: a new one is created instead.
-        fun allowed(id: UUID) = acceptCustomer(scope?.let(::customerSearchRestricted) ?: false) { customerInScope(tenant, scope!!, id) }
-        val existing = chosenCustomerId?.takeIf { activeCustomer(tenant, it) && allowed(it) }
-            ?: matchCustomer(tenant, input.email, input.phone)?.takeIf { allowed(it) }
-        val customerId = existing?.also { CrmInbox.fillMissingContact(tenant, it, input.email, input.phone, actor.activity) } ?: UUID.randomUUID().also { id ->
-            tenant.prepareStatement(
-                "INSERT INTO customers (id, display_name, primary_email, primary_phone, status, customer_type) VALUES (?, ?, ?, ?, 'prospect', 'crm')"
-            ).use { insert ->
-                insert.setObject(1, id)
-                insert.setString(2, input.name)
-                insert.setString(3, input.email)
-                insert.setString(4, input.phone)
-                insert.executeUpdate()
-            }
-            // The customer is born in Clientes: its own history does not show who created it from the CRM.
-            CrmAudit.customer(
-                tenant, actor.activity, id, input.name, ActivityActions.Created, "Creo el cliente ${input.name} desde el CRM.",
-                ActivityChanges.created(CrmAudit.customerValues(input.name, input.email, input.phone), CrmAudit.CustomerLabels),
-            )
-        }
-        val id = UUID.randomUUID()
-        tenant.prepareStatement(
-            """
-            INSERT INTO crm_leads (
-                customer_id, stage_id, interest_id, source, language, message, details,
-                target_start, target_end, estimated_value, follow_up_on, closed_at, id, custom_fields
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CURRENT_TIMESTAMP END, ?, CAST(? AS jsonb))
-            """.trimIndent()
-        ).use { insert ->
-            insert.bind(tenant, listOf(customerId) + leadValues(input) + (stage.kind != StageKind.Open) + id + CrmFields.merge(JsonObject(emptyMap()), input.custom).toString())
-            insert.executeUpdate()
-        }
-        CrmAssignees.add(tenant, id, input.ownerUserIds.orEmpty())
-        addActivity(
-            tenant, id, "created", "Lead creado en ${stage.name}.", actor, toStage = stage.id,
-            audit = CrmLeadAudit.Row(
-                ActivityActions.Created, "Creo el lead ${input.name} en la etapa ${stage.name}.",
-                CrmAudit.leadCreated(
-                    mapOf(
-                        "name" to input.name, "email" to input.email, "phone" to input.phone, "stage" to stage.name, "source" to input.source,
-                        "language" to input.language, "message" to input.message, "details" to input.details, "estimatedValue" to input.estimatedValue,
-                        "followUpOn" to input.followUpOn, "owners" to input.ownerUserIds.orEmpty().size.takeIf { it > 0 }?.let { "$it usuario(s)" },
-                    ),
-                    CrmAudit.LeadLabels,
-                ) + CrmFields.activityChanges(fields, JsonObject(emptyMap()), CrmFields.merge(JsonObject(emptyMap()), input.custom)),
-                label = input.name,
-            ),
-        )
-        linked += linkFiles(tenant, id, input, fields, actor)
-        id
-    }
-
-    private fun activeCustomer(tenant: Connection, id: UUID): Boolean =
-        tenant.prepareStatement("SELECT 1 FROM customers WHERE id = ? AND status <> 'archived' AND ${CustomerSql.Visible}").use { query ->
-            query.setObject(1, id)
-            query.executeQuery().use { it.next() }
-        }
 
     // Digits of a phone; shorter than 7 digits it is too ambiguous to match on.
     fun phoneDigits(phone: String): String = phone.filter { it.isDigit() }.takeIf { it.length >= 7 }.orEmpty()
@@ -506,47 +418,7 @@ object CrmRepository {
      * already has exactly the [email] or [phone] of the form, which comes first. Without "see all"
      * only customers with a lead inside the user's [scope] are searched.
      */
-    fun customerSuggestions(tenant: Connection, scope: CrmScope, field: String, query: String, email: String, phone: String, limit: Int = 6): List<CustomerSuggestion> {
-        fun like(text: String) = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        val typed = query.trim()
-        val typedDigits = typed.filter { it.isDigit() }
-        val (typedCondition, typedValue) = when (field) {
-            "email" -> "lower(c.primary_email) LIKE ?" to "${like(typed.lowercase())}%"
-            "phone" -> "regexp_replace(c.primary_phone, '[^0-9]', '', 'g') LIKE ?" to (if (typedDigits.length >= 3) "%${like(typedDigits)}%" else "")
-            else -> "lower(c.display_name) LIKE ?" to "%${like(typed.lowercase())}%"
-        }
-        val exactEmail = email.trim()
-        val exactPhone = phoneDigits(phone)
-        if (typedValue.isEmpty() && exactEmail.isEmpty() && exactPhone.isEmpty()) return emptyList()
-        val exact = "((? <> '' AND lower(c.primary_email) = lower(?)) OR (? <> '' AND regexp_replace(c.primary_phone, '[^0-9]', '', 'g') = ?))"
-        val restriction = customerScopeSql(scope)
-        // The count of open leads only counts the ones inside the scope too (its parameters come first in the statement).
-        val visible = if (restriction != null) scope.sqlCondition() else null
-        return tenant.prepareStatement(
-            """
-            SELECT c.id, c.display_name, c.primary_email, c.primary_phone,
-                (SELECT count(*) FROM crm_leads l WHERE l.customer_id = c.id AND l.closed_at IS NULL${visible?.let { " AND ${it.first}" }.orEmpty()}) AS open_leads,
-                $exact AS exact
-            FROM customers c
-            WHERE c.status <> 'archived' AND ($exact OR (? <> '' AND $typedCondition))${restriction?.let { " AND ${it.first}" }.orEmpty()}
-            ORDER BY exact DESC, c.display_name
-            LIMIT ?
-            """.trimIndent()
-        ).use { statement ->
-            val exactValues = listOf(exactEmail, exactEmail, exactPhone, exactPhone)
-            statement.bind(tenant, visible?.second.orEmpty() + exactValues + exactValues + listOf(typedValue, typedValue) + restriction?.second.orEmpty() + limit)
-            statement.executeQuery().use { rows ->
-                buildList {
-                    while (rows.next()) add(
-                        CustomerSuggestion(
-                            rows.getObject(1, UUID::class.java), rows.getString(2).orEmpty(), rows.getString(3).orEmpty(), rows.getString(4).orEmpty(),
-                            rows.getInt(5), rows.getBoolean(6),
-                        )
-                    )
-                }
-            }
-        }
-    }
+    fun customerSuggestions(tenant: Connection, scope: CrmScope, field: String, query: String, email: String, phone: String, limit: Int = 6) : List<CustomerSuggestion> = CrmLeadWrites.customerSuggestions(tenant, scope, field, query, email, phone, limit)
 
     /**
      * Saves the lead form; contact changes are written to the shared customer. Logs what changed. Returns what really
@@ -564,109 +436,13 @@ object CrmRepository {
         fields: List<CrmField> = emptyList(),
         ownersBefore: List<UUID>? = null,
         origin: String = OutboundOrigin.User,
-    ): CrmAssignees.Change {
-        val input = withStayDates(tenant, entered, lead.customFields, fields)
-        var ownersChange = CrmAssignees.Change(emptyList(), emptyList())
-        var stageMoved = false
-        var linked = emptyList<CrmAttachments.Change>()
-        transaction(tenant) {
-        tenant.prepareStatement(
-            "UPDATE customers SET display_name = ?, primary_email = ?, primary_phone = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
-        ).use { update ->
-            update.setString(1, input.name)
-            update.setString(2, input.email)
-            update.setString(3, input.phone)
-            update.setObject(4, lead.customerId)
-            update.executeUpdate()
-        }
-        // Clientes' own history does not see what the CRM changes in the customer.
-        ActivityChanges.diff(
-            CrmAudit.customerValues(lead.name, lead.email, lead.phone), CrmAudit.customerValues(input.name, input.email, input.phone), CrmAudit.CustomerLabels,
-        ).takeIf { it.isNotEmpty() }?.let { changes ->
-            CrmAudit.customer(tenant, actor.activity, lead.customerId, input.name, ActivityActions.Updated, "Modifico los datos del cliente ${input.name} desde el CRM.", changes)
-        }
-        tenant.prepareStatement(
-            """
-            UPDATE crm_leads SET stage_id = ?, interest_id = ?, source = ?, language = ?, message = ?, details = ?,
-                target_start = ?, target_end = ?, estimated_value = ?, follow_up_on = ?, updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-            """.trimIndent()
-        ).use { update ->
-            update.bind(tenant, leadValues(input) + lead.id)
-            update.executeUpdate()
-        }
-        if (input.stageId != lead.stageId) {
-            stages.firstOrNull { it.id == input.stageId }?.let { stageMoved = applyMove(tenant, lead, it, stages, actor) }
-        }
-        // A changed end date puts a restored lead back under the exit automation (a stage change does it in moveLead).
-        if (!CrmExit.restoreSurvives(lead.stageId, input.stageId, lead.targetEnd, input.targetEnd)) {
-            tenant.prepareStatement("UPDATE crm_leads SET restored_at = NULL WHERE id = ?").use { it.setObject(1, lead.id); it.executeUpdate() }
-        }
-        input.ownerUserIds?.let { wanted ->
-            ownersChange = CrmAssignees.apply(tenant, lead.id, CrmAssignees.diff(ownersBefore ?: lead.ownerUserIds, wanted))
-            if (!ownersChange.isEmpty) addActivity(
-                tenant, lead.id, "owner", ownersActivity(tenant, names, CrmAssignees.of(tenant, lead.id), ownersChange), actor,
-                audit = ownersAudit(tenant, lead, names, ownersChange),
-            )
-        }
-        if (input.interestId != lead.interestId) {
-            // The interest is one of the fields of the "updated" row below.
-            addActivity(tenant, lead.id, "interest", "Interes: ${names.interest(input.interestId)}.", actor, audit = CrmLeadAudit.None)
-        }
-        if (input.custom.isNotEmpty()) {
-            tenant.prepareStatement("UPDATE crm_leads SET custom_fields = CAST(? AS jsonb) WHERE id = ?").use { update ->
-                update.setString(1, CrmFields.merge(lead.customFields, input.custom).toString())
-                update.setObject(2, lead.id)
-                update.executeUpdate()
-            }
-        }
-            val changes = CrmAudit.leadChanges(lead, input, fields, names)
-            leadChanges(lead, input, fields)?.let {
-                addActivity(
-                    tenant, lead.id, "updated", it, actor,
-                    audit = if (changes.isEmpty()) CrmLeadAudit.None else CrmLeadAudit.Row(ActivityActions.Updated, "Modifico el lead ${input.name}.", changes, label = input.name),
-                )
-            }
-            // An interest changed on its own (no other field): it still gets its row.
-            if (input.interestId != lead.interestId && changes.none { it.field == "interest" }) {
-                CrmAudit.lead(tenant, actor.activity, lead.id, input.name, ActivityActions.Updated, { "Cambio el interes del lead $it." }, changes = listOf(ActivityChange.of("interest", "Interes", names.interest(lead.interestId), names.interest(input.interestId))))
-            }
-            linked = linkFiles(tenant, lead.id, input, fields, actor, input.name)
-        }
-        // Name, email and phone belong to the customer: they change at once in every company it is shared with.
-        CrmCustomerEvents.changed(tenant, lead.customerId)
-        // Everything is saved: the automations of the stage change and of the changed fields run now (best effort).
-        if (stageMoved) CrmAutomationEvents.stageChanged(tenant, lead.id, input.stageId)
-        val changedFields = changedFieldKeys(lead, input, fields)
-        if (changedFields.isNotEmpty()) CrmAutomationEvents.fieldsChanged(tenant, lead.id, changedFields)
-        // Notices to the external services (best effort): what changed in the lead and the files that were added.
-        CrmOutbound.updated(tenant, lead.id, CrmOutbound.changedKeys(lead, input, fields, ownersBefore), origin)
-        CrmOutbound.files(tenant, lead.id, linked, origin)
-        return ownersChange
-    }
+    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin)
 
     /** Keys of the custom fields (and of the follow-up date) whose value this save changes: the ones a "field changed" automation watches. */
     fun changedFieldKeys(lead: CrmLead, input: CrmLeadInput, fields: List<CrmField>): List<String> {
         val after = CrmFields.merge(lead.customFields, input.custom)
         val custom = fields.filter { it.type != CrmFieldType.Files && it.type != CrmFieldType.Button && CrmFields.display(lead.customFields[it.key]) != CrmFields.display(after[it.key]) }.map { it.key }
         return custom + listOfNotNull(CrmAutomationRefs.FollowUpField.takeIf { lead.followUpOn != input.followUpOn })
-    }
-
-    /** "Campo: antes -> despues" for each changed value of the lead form, or null when nothing changed. */
-    // Links the files of each files field sent in the form and records what was added or removed.
-    // Returns the changes, so the caller can announce the new files once everything is saved.
-    private fun linkFiles(tenant: Connection, leadId: UUID, input: CrmLeadInput, fields: List<CrmField>, actor: CrmActor, leadName: String? = null): List<CrmAttachments.Change> {
-        val changes = input.files.map { (key, ids) -> key to CrmAttachments.link(tenant, leadId, key, ids) }
-        changes.forEach { (key, change) ->
-            val label = if (key == CrmFields.Documents) CrmFields.DocumentsLabel else fields.firstOrNull { it.key == key }?.label ?: key
-            attachmentRows(tenant, actor.activity, leadId, leadName, label, change)
-        }
-        val lines = changes.mapNotNull { (key, change) ->
-            val label = if (key == CrmFields.Documents) CrmFields.DocumentsLabel else fields.firstOrNull { it.key == key }?.label ?: key
-            CrmAttachments.describe(label, change)
-        }
-        if (lines.isNotEmpty()) addActivity(tenant, leadId, "files", lines.joinToString("\n"), actor, audit = CrmLeadAudit.None)
-        return changes.map { it.second }
     }
 
     /** One "attachment added" and one "attachment removed" row for what a files field gained or lost: names and sizes, never the content. */
@@ -710,7 +486,7 @@ object CrmRepository {
 
     // Moves a lead to another stage, records the stage history and keeps closed_at in line with the stage kind.
     /**
-     * With rooms chosen in Cloudbeds a lead is won by confirming the reservation, not by moving it: true when moving
+     * With rooms chosen in the reservations extension a lead is won by confirming the reservation, not by moving it: true when moving
      * [leadId] to [stage] must be refused for that reason. Shared by the pipeline drag and the bulk move.
      */
     fun wonNeedsReservation(tenant: Connection, leadId: UUID, stage: CrmStage): Boolean {
@@ -729,40 +505,9 @@ object CrmRepository {
         }
     }
 
-    /** [moveLead] without the automations; true when the lead really changed stage (or closed state). */
-    private fun applyMove(tenant: Connection, lead: CrmLead, stage: CrmStage, stages: List<CrmStage>, actor: CrmActor): Boolean {
-        // Archived leads sit outside the stages (a stage change would mix them back into the pipeline).
-        if (lead.archivedAt != null) throw CrmValidationException(tr("Restaura el lead antes de moverlo."))
-        if (stage.id == lead.stageId && lead.closedAt == null == (stage.kind == StageKind.Open)) return false
-        // The new stage, its history and its log row (and the sale of a won lead) are saved together.
-        return CrmAudit.atomically(tenant) { moveRows(tenant, lead, stage, stages, actor) }
-    }
-
-    private fun moveRows(tenant: Connection, lead: CrmLead, stage: CrmStage, stages: List<CrmStage>, actor: CrmActor): Boolean {
-        tenant.prepareStatement(
-            """
-            UPDATE crm_leads SET stage_id = ?, stage_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, restored_at = NULL,
-                closed_at = CASE WHEN ? THEN NULL ELSE COALESCE(closed_at, CURRENT_TIMESTAMP) END
-            WHERE id = ?
-            """.trimIndent()
-        ).use { update ->
-            update.setObject(1, stage.id)
-            update.setBoolean(2, stage.kind == StageKind.Open)
-            update.setObject(3, lead.id)
-            update.executeUpdate()
-        }
-        val from = stages.firstOrNull { it.id == lead.stageId }?.name ?: "otra etapa"
-        addActivity(tenant, lead.id, "stage", "$from -> ${stage.name}", actor, fromStage = lead.stageId, toStage = stage.id)
-        // A won lead is a sale: it goes to the customer's history of the company, with a link to the lead.
-        if (stage.kind == StageKind.Won && stages.firstOrNull { it.id == lead.stageId }?.kind != StageKind.Won) {
-            CrmCustomerEvents.won(tenant, lead, actor)
-        }
-        return stage.id != lead.stageId
-    }
-
     /**
      * Brings an archived lead back: it keeps the stage it had and its closed_at. Idempotent: returns false
-     * (and writes nothing) when the lead was not archived. Cloudbeds and imports never call this.
+     * (and writes nothing) when the lead was not archived. Reservations and imports never call this.
      */
     fun restoreLead(tenant: Connection, leadId: UUID, actor: CrmActor): Boolean = transaction(tenant) {
         val restored = tenant.prepareStatement(
@@ -890,34 +635,6 @@ object CrmRepository {
         if (!change.isEmpty) CrmOutbound.updated(tenant, lead.id, listOf(CrmOutboundKeys.Owners), origin)
     }
 
-    private fun assignSaved(tenant: Connection, lead: CrmLead, mode: CrmAssignees.Mode, ids: Collection<UUID>, names: CrmNames, actor: CrmActor, suffix: String): CrmAssignees.Change = transaction(tenant) {
-        val change = when (mode) {
-            CrmAssignees.Mode.Add -> CrmAssignees.Change(CrmAssignees.add(tenant, lead.id, ids), emptyList())
-            CrmAssignees.Mode.Remove -> CrmAssignees.Change(emptyList(), CrmAssignees.remove(tenant, lead.id, ids))
-            CrmAssignees.Mode.Replace -> CrmAssignees.replace(tenant, lead.id, ids)
-        }
-        if (!change.isEmpty) {
-            tenant.prepareStatement("UPDATE crm_leads SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { it.setObject(1, lead.id); it.executeUpdate() }
-            addActivity(
-                tenant, lead.id, "owner", ownersActivity(tenant, names, CrmAssignees.of(tenant, lead.id), change, suffix), actor,
-                audit = ownersAudit(tenant, lead, names, change),
-            )
-        }
-        change
-    }
-
-    /** "Assigned" row: who the lead had and who it has now, by name. */
-    private fun ownersAudit(tenant: Connection, lead: CrmLead, names: CrmNames, change: CrmAssignees.Change): CrmLeadAudit.Row {
-        val now = CrmAssignees.of(tenant, lead.id)
-        return CrmLeadAudit.Row(
-            ActivityActions.Assigned, "Cambio los asignados del lead ${lead.name}.",
-            listOf(ActivityChange.of("owners", "Asignados", ownersText(tenant, names, lead.ownerUserIds), ownersText(tenant, names, now))),
-            label = lead.name,
-        )
-    }
-
-    private fun ownersText(tenant: Connection, names: CrmNames, ids: Collection<UUID>): String? = ids.takeIf { it.isNotEmpty() }?.let { displayNames(tenant, names, it) }
-
     /** [added]: the user the approval really added (to notify); [noAccess]: the suggested user can no longer have leads, so nobody was assigned. */
     data class SuggestionResult(val added: UUID?, val noAccess: Boolean)
 
@@ -927,35 +644,6 @@ object CrmRepository {
         resolveSaved(tenant, lead, approve, names, actor).also { result ->
             if (result.added != null) CrmOutbound.updated(tenant, lead.id, listOf(CrmOutboundKeys.Owners), origin)
         }
-
-    private fun resolveSaved(tenant: Connection, lead: CrmLead, approve: Boolean, names: CrmNames, actor: CrmActor): SuggestionResult = transaction(tenant) {
-        val suggested = lead.suggestedOwnerUserId ?: return@transaction SuggestionResult(null, false)
-        val noAccess = CrmAssignees.suggestionLacksAccess(approve, suggested) { names.knows(it) }
-        tenant.prepareStatement("UPDATE crm_leads SET suggested_owner_user_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { update ->
-            update.setObject(1, lead.id)
-            update.executeUpdate()
-        }
-        val added = if (approve && !noAccess) CrmAssignees.add(tenant, lead.id, listOf(suggested)).firstOrNull() else null
-        addActivity(
-            tenant, lead.id, "owner",
-            when {
-                noAccess -> "Sugerencia de ${displayNames(tenant, names, listOf(suggested))} descartada: el usuario ya no tiene acceso."
-                approve -> "Asignado: ${names.user(suggested)} (sugerencia aprobada)."
-                else -> "Sugerencia de ${names.user(suggested)} descartada."
-            },
-            actor,
-            audit = CrmLeadAudit.Row(
-                ActivityActions.Assigned,
-                when {
-                    noAccess || !approve -> "Descarto la sugerencia de asignado del lead ${lead.name}."
-                    else -> "Aprobo la sugerencia de asignado del lead ${lead.name}."
-                },
-                listOf(ActivityChange.of("suggestedOwner", "Usuario sugerido", displayNames(tenant, names, listOf(suggested)), if (added != null) "Asignado" else "Descartado")),
-                label = lead.name,
-            ),
-        )
-        SuggestionResult(added, noAccess)
-    }
 
     fun clearReview(tenant: Connection, lead: CrmLead, actor: CrmActor) = CrmAudit.atomically(tenant) {
         tenant.prepareStatement("UPDATE crm_leads SET review_reason = '' WHERE id = ?").use { it.setObject(1, lead.id); it.executeUpdate() }
@@ -1003,7 +691,7 @@ object CrmRepository {
             CrmLeadAudit.None -> Unit
             CrmLeadAudit.Auto -> {
                 val label = CrmAudit.leadLabel(tenant, leadId)
-                val (action, summary, changes) = CrmAudit.fromHistory(kind, body, label)
+                val (action, summary, changes) = CrmAuditRules.fromHistory(kind, body, label)
                 CrmAudit.record(tenant, actor.activity, CrmAudit.Lead, leadId.toString(), label, action, summary, changes)
             }
             is CrmLeadAudit.Row -> CrmAudit.lead(tenant, actor.activity, leadId, audit.label, audit.action, { audit.summary.replace("{lead}", it) }, audit.changes)
@@ -1020,12 +708,7 @@ object CrmRepository {
         return CrmStay.withDates(input, CrmStay.load(tenant), known, stored)
     }
 
-    private fun leadValues(input: CrmLeadInput): List<Any?> = listOf(
-        input.stageId, input.interestId, input.source, input.language, input.message, input.details,
-        input.targetStart, input.targetEnd, input.estimatedValue, input.followUpOn,
-    )
-
-    private fun ResultSet.lead() = CrmLead(
+    internal fun ResultSet.lead() = CrmLead(
         id = getObject("id", UUID::class.java),
         customerId = getObject("customer_id", UUID::class.java),
         name = getString("display_name"),
@@ -1059,7 +742,7 @@ object CrmRepository {
         (getArray(column)?.array as? Array<*>).orEmpty().mapNotNull { it?.toString()?.let(UUID::fromString) }
 
     // Binds positional parameters; collections become uuid[] (used by "= ANY(?)").
-    private fun PreparedStatement.bind(connection: Connection, params: List<Any?>) {
+    internal fun PreparedStatement.bind(connection: Connection, params: List<Any?>) {
         params.forEachIndexed { index, value ->
             when (value) {
                 null -> setObject(index + 1, null)

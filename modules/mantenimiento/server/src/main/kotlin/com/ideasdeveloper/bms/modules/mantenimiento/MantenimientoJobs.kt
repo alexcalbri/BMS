@@ -2,11 +2,13 @@ package com.ideasdeveloper.bms.modules.mantenimiento
 
 import com.ideasdeveloper.bms.server.modules.ModuleJob
 import com.ideasdeveloper.bms.server.modules.ModuleJobContext
-import com.ideasdeveloper.bms.server.modules.ModuleNotifier
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.time.Duration
 import java.time.LocalDate
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoImportJobContext
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
 
 /**
  * Trabajos periódicos del módulo. Cada uno es corto, idempotente y registra el error de cada elemento sin detener el lote: lo que

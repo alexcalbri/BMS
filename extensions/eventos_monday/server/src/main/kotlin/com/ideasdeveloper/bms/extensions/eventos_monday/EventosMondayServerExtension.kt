@@ -1,9 +1,9 @@
 package com.ideasdeveloper.bms.extensions.eventos_monday
 
-import com.ideasdeveloper.bms.modules.eventos.EventosImportContext
-import com.ideasdeveloper.bms.modules.eventos.EventosImportJobContext
-import com.ideasdeveloper.bms.modules.eventos.EventosImportReply
-import com.ideasdeveloper.bms.modules.eventos.EventosImportSource
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportContext
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportJobContext
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportReply
+import com.ideasdeveloper.bms.modules.eventos.api.EventosImportSource
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -40,8 +40,8 @@ object EventosMondayServerExtension : ServerExtension, EventosImportSource {
         module = "eventos",
         displayName = "Importacion de eventos desde monday",
         description = "Importa un tablero de monday (por ejemplo Vista Mar Eventos) como eventos privados: lee el tablero con el token de la empresa, mapea sus columnas y crea el evento y su cliente por cada elemento.",
-        version = "1.2.0",
-        minModuleVersion = "0.4.0", // the activity log release (minCoreVersion 0.12.0)
+        version = "1.3.0",
+        minModuleVersion = "0.5.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/eventos_monday",

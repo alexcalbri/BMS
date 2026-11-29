@@ -53,6 +53,7 @@ import com.ideasdeveloper.bms.app.core.platform.PickedFile
 import com.ideasdeveloper.bms.app.core.platform.rememberFilePicker
 import com.ideasdeveloper.bms.app.features.extensions.data.ExtensionPackageEntry
 import com.ideasdeveloper.bms.app.features.extensions.data.ExtensionPackageStagedInspection
+import com.ideasdeveloper.bms.app.features.server.ui.PackageHealthNotice
 import com.ideasdeveloper.bms.app.features.shell.ui.CollapsibleSection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -217,6 +218,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
                         onAuthorizeUnsigned = { dialog = PackageDialog.AuthorizeUnsigned(entry) },
                         onInstall = { dialog = PackageDialog.Install(entry) },
                         onRemove = { dialog = PackageDialog.Remove(entry) },
+                        onRebuild = { act(entry.id, tr("Recompilando {0}: el servidor compila el paquete contra su Core y luego se reinicia.", entry.displayName)) { rebuildPackage(it, entry.id) } },
                     )
                 }
             }
@@ -278,6 +280,7 @@ private fun PackageCard(
     onAuthorizeUnsigned: () -> Unit,
     onInstall: () -> Unit,
     onRemove: () -> Unit,
+    onRebuild: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
@@ -330,6 +333,7 @@ private fun PackageCard(
             style = MaterialTheme.typography.bodySmall,
             color = if (entry.status == "error") colors.danger else colors.text,
         )
+        PackageHealthNotice(entry.health, canRebuild = canManage, enabled = canWork && !busy, onRebuild = onRebuild)
         if (entry.status == "pending_restart" || entry.restartRequired) {
             Text(tr("Reinicia el servidor para cargar el paquete."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
         }

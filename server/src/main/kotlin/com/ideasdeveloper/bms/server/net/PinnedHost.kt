@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.server.net
 
-import com.ideasdeveloper.bms.server.modules.MailHostGuard
+import com.ideasdeveloper.bms.server.mail.MailHostGuard
 import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.IOException

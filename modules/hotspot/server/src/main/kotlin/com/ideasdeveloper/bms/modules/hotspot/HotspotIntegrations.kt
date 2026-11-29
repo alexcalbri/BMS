@@ -1,104 +1,9 @@
 package com.ideasdeveloper.bms.modules.hotspot
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.server.extensions.ServerExtension
-import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
-
-/**
- * Result of asking the network controller to let a device in. [wrongNetwork] marks a refusal
- * because the device is not on the WiFi network the portal was opened for.
- */
-data class GuestAuthorization(val authorized: Boolean, val message: String, val wrongNetwork: Boolean = false)
-
-/**
- * A network ecosystem the hotspot can work with (UniFi today; MikroTik or others later). Exactly
- * one is enabled per company, chosen in Integraciones; the portal and the settings only talk to
- * this interface.
- */
-interface NetworkController {
-    val id: String
-    val name: String
-    val description: String
-
-    fun isConfigured(settings: HotspotSettings): Boolean
-
-    /**
-     * Lets [mac] in only if the controller reports it connected to [ssid] ("" for wired guests),
-     * the network the portal chose the access method for. Anything it cannot confirm is refused.
-     */
-    fun authorizeGuest(settings: HotspotSettings, mac: String, ssid: String): GuestAuthorization
-
-    /**
-     * Ends the guest access of [mac] (its code session expired). authorized = true means the device
-     * no longer has access, including when it is not connected anymore.
-     */
-    fun disconnectGuest(settings: HotspotSettings, mac: String): GuestAuthorization
-
-    /** SSIDs configured in the controller, to pick them in Redes WiFi. Throws [NetworkControllerException]. */
-    fun wifiNetworks(settings: HotspotSettings): List<String>
-
-    /**
-     * Guest devices connected now, with the SSID each is on. The controller keeps a guest authorized
-     * on every SSID of the site, so [HotspotNetworkGuard] uses this to catch network changes.
-     * Throws [NetworkControllerException].
-     */
-    fun connectedGuests(settings: HotspotSettings): List<ConnectedGuest>
-}
-
-/** A guest device connected to the controller now; [ssid] is "" for wired guests. */
-data class ConnectedGuest(val mac: String, val ssid: String, val authorized: Boolean)
-
-class NetworkControllerException(message: String) : Exception(message)
-
-/**
- * Opcion id->nombre (con un detalle opcional) que una extension de controlador ofrece para elegir la
- * consola o el sitio en la pantalla de Integraciones y por MCP, sin que el hotspot conozca los tipos
- * propios del controlador.
- */
-data class ControllerOption(val id: String, val name: String, val detail: String = "")
-
-/**
- * Lo implementa una extension (p. ej. UniFi) para aportar un [NetworkController] sin que el hotspot
- * dependa de su codigo. Las extensiones habilitadas se enlazan en [HotspotModuleExtensions] al arrancar
- * ([HotspotServerModule.linkExtensions]); el modulo las descubre solo por este contrato.
- */
-interface NetworkControllerProvider {
-    fun controller(): NetworkController
-
-    /**
-     * Consolas que alcanza la API key guardada en [settings] (controladores con seleccion de
-     * consola/sitio, como UniFi). Lanza [NetworkControllerException] si no se pueden leer.
-     */
-    fun consoles(settings: HotspotSettings): List<ControllerOption>
-
-    /** Sitios de la consola [consoleId]. Lanza [NetworkControllerException] si no se pueden leer. */
-    fun sites(settings: HotspotSettings, consoleId: String): List<ControllerOption>
-
-    /**
-     * Records the configuration of this controller that changed between [before] and [after] (its own
-     * keys, secrets masked), on [connection] and in its transaction. Controllers without settings of
-     * their own keep the default: nothing.
-     */
-    fun recordConfiguration(connection: Connection, actor: ActivityActor, before: HotspotSettings, after: HotspotSettings) = Unit
-}
-
-/** Registro de los controladores de red que aportan las extensiones del hotspot (las entrega el Core al arrancar). */
-object HotspotModuleExtensions {
-    @Volatile
-    private var providers: List<NetworkControllerProvider> = emptyList()
-
-    fun link(extensions: List<ServerExtension>) {
-        providers = extensions.filterIsInstance<NetworkControllerProvider>()
-    }
-
-    fun controllers(): List<NetworkController> = providers.map { it.controller() }
-
-    /** El proveedor del controlador [id], o null si su extension no esta instalada. */
-    fun providerFor(id: String): NetworkControllerProvider? = providers.firstOrNull { it.controller().id == id }
-}
 
 /**
  * An integration the hotspot offers: a network controller ("network") or another module ("module").
@@ -118,14 +23,12 @@ object HotspotIntegrations {
     const val Module = "module"
     // Users of the company connect with their user code on networks set to "Codigo de usuario".
     const val Users = "usuarios"
-    // Id del controlador UniFi (su codigo vive en la extension "unifi"); el hotspot lo conoce solo para su UI/MCP.
-    const val NetworkUnifi = "unifi"
 
     // Network controllers come from the enabled extensions; none when no controller extension is installed.
-    val controllers: List<NetworkController> get() = HotspotModuleExtensions.controllers()
+    val controllers: List<LinkedController> get() = HotspotModuleExtensions.controllers()
 
     // Integrations defined by the hotspot itself (network controllers from extensions + Usuarios).
-    val builtIn: List<HotspotIntegration> get() = controllers.map { HotspotIntegration(it.id, Network, it.name, it.description, I18n.namespaceOf(it.javaClass)) } +
+    val builtIn: List<HotspotIntegration> get() = controllers.map { HotspotIntegration(it.id, Network, it.name, it.description, it.namespace) } +
         HotspotIntegration(
             Users, Module, msg("Usuarios"),
             msg("Los usuarios de la empresa se conectan con su codigo de usuario a las redes con acceso \"Codigo de usuario\"."),
@@ -148,10 +51,50 @@ object HotspotIntegrations {
 
     fun isEnabled(connection: Connection, id: String): Boolean = id in enabled(connection)
 
-    // The enabled network controller, or null when none is chosen.
-    fun controller(connection: Connection): NetworkController? {
+    // The enabled network controller, or null when none is chosen. Two things must hold: the integration is on in hotspot_integrations AND
+    // the controller's extension is not explicitly switched off for the company (see [extensionAllows]).
+    fun controller(connection: Connection): LinkedController? {
         val enabled = enabled(connection)
-        return controllers.firstOrNull { it.id in enabled }
+        return controllers.firstOrNull { it.id in enabled && extensionAllows(connection, it) }
+    }
+
+    /**
+     * Whether the company lets the controller's extension run (tenant_extensions, the "Empresa > Extensiones" screen). The portal worked
+     * in 1.x with only the integration on, and production uses it with unifi 1.2.0, so the rule is "cut only on an explicit no":
+     *  - the controller stops only when the company's row says `disabled` or `removed`;
+     *  - no row, or `enabled`, `installed`, `incompatible` or any other status: it keeps working, as in 1.x;
+     *  - a controller with its own schema (migrations or runtime tables) must also match the loaded version when the row is `enabled`
+     *    (the schema of another version is not safe); one without schema never depends on the version, so there is no cut window while
+     *    the company's version catches up at startup.
+     * Error reading the table: decided as ALLOWED (with a warning). The portal is the venue's WiFi and must not go down for a read
+     * failure; the authorization of each visitor still goes through the controller and its credentials, and an explicit `disabled` is
+     * honoured again at the next read. On an open transaction the read runs in a savepoint so a failure does not abort it.
+     */
+    fun extensionAllows(connection: Connection, controller: LinkedController): Boolean {
+        val savepoint = if (connection.autoCommit) null else runCatching { connection.setSavepoint() }.getOrNull()
+        return try {
+            connection.prepareStatement("SELECT status, version FROM tenant_extensions WHERE extension_id = ?").use { query ->
+                query.setString(1, controller.extensionId)
+                query.executeQuery().use { rows ->
+                    if (!rows.next()) {
+                        true
+                    } else {
+                        val status = rows.getString(1)
+                        when {
+                            status == "disabled" || status == "removed" -> false
+                            status == "enabled" && !controller.schemaFree && controller.extensionVersion.isNotEmpty() ->
+                                rows.getString(2) == controller.extensionVersion
+                            else -> true
+                        }
+                    }
+                }
+            }.also { savepoint?.let { runCatching { connection.releaseSavepoint(it) } } }
+        } catch (failure: java.sql.SQLException) {
+            savepoint?.let { runCatching { connection.rollback(it) } }
+            org.slf4j.LoggerFactory.getLogger(HotspotIntegrations::class.java)
+                .warn("No se pudo leer tenant_extensions para {}; el controlador sigue activo", controller.extensionId, failure)
+            true
+        }
     }
 
     /**

@@ -18,6 +18,7 @@ import com.ideasdeveloper.bms.ui.UiText
 import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
 
 /** Los tableros de Tareas que el usuario que configura puede elegir (con etiqueta única) y si puede cambiar la integración. */
 data class TareasChoice(val boards: List<Pair<UUID, String>>, val editable: Boolean, val reason: String = "") {

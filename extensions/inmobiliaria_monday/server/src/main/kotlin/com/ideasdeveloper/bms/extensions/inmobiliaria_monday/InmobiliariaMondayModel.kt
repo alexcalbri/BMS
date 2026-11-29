@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmImportKind
-import com.ideasdeveloper.bms.modules.crm.CrmImportRecord
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportKind
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.text.Normalizer

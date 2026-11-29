@@ -1,17 +1,18 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionPermissions
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionSection
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmImportKind
-import com.ideasdeveloper.bms.modules.crm.CrmImportOutcome
-import com.ideasdeveloper.bms.modules.crm.CrmImportRecord
-import com.ideasdeveloper.bms.modules.crm.CrmImportTarget
-import com.ideasdeveloper.bms.modules.crm.CrmLead
-import com.ideasdeveloper.bms.modules.crm.CrmScreenProvider
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportKind
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportOutcome
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportRecord
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportTarget
+import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider
 import com.ideasdeveloper.bms.server.extensions.ExtensionAccess
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
@@ -45,8 +46,8 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         module = "crm",
         displayName = "Inmobiliaria (corretaje)",
         description = "Convierte el CRM en una herramienta de corretaje: inventario de propiedades con enlaces por portal e historial de precios, captaciones, transacciones con partes y comisiones, y herramientas para agentes de IA.",
-        version = "1.3.0",
-        minModuleVersion = "0.31.0", // the CRM with the company activity log (minCoreVersion 0.12.0)
+        version = "2.0.0",
+        minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/inmobiliaria",
@@ -100,21 +101,21 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
     override val extensionId: String get() = ExtensionId
 
     override val sections get() = listOf(
-        CrmExtensionSection("inmobiliaria_inventory", tr("Propiedades"), CrmScreens.View),
-        CrmExtensionSection("inmobiliaria_property", tr("Propiedad"), CrmScreens.View, inMenu = false),
-        CrmExtensionSection("inmobiliaria_intake", tr("Captaciones"), CrmScreens.View),
-        CrmExtensionSection("inmobiliaria_deals", tr("Cierres"), CrmScreens.View),
-        CrmExtensionSection("inmobiliaria_deal", tr("Transaccion"), CrmScreens.View, inMenu = false),
-        CrmExtensionSection("inmobiliaria_stages", tr("Etapas de cierres"), CrmScreens.Settings, inMenu = false),
+        CrmExtensionSection("inmobiliaria_inventory", tr("Propiedades"), CrmPermissionIds.View),
+        CrmExtensionSection("inmobiliaria_property", tr("Propiedad"), CrmPermissionIds.View, inMenu = false),
+        CrmExtensionSection("inmobiliaria_intake", tr("Captaciones"), CrmPermissionIds.View),
+        CrmExtensionSection("inmobiliaria_deals", tr("Cierres"), CrmPermissionIds.View),
+        CrmExtensionSection("inmobiliaria_deal", tr("Transaccion"), CrmPermissionIds.View, inMenu = false),
+        CrmExtensionSection("inmobiliaria_stages", tr("Etapas de cierres"), CrmPermissionIds.Settings, inMenu = false),
     )
 
     override val mcpTools: List<McpTool> get() = InmobiliariaMcpTools.tools
 
-    override fun screen(context: CrmScreens.Context, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
+    override fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
         InmobiliariaScreens.screen(context, screen, params, submitted)
 
     override fun action(
-        context: CrmScreens.Context,
+        context: CrmScreenContext,
         actor: CrmActor,
         screen: String,
         op: String,
@@ -122,7 +123,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         values: Map<String, String>,
     ): CrmExtensionActionResult = InmobiliariaScreens.action(context, actor, screen, op, params, values)
 
-    override fun leadPanel(context: CrmScreens.Context, lead: CrmLead): List<UiNode> = InmobiliariaScreens.leadPanel(context, lead)
+    override fun leadPanel(context: CrmScreenContext, lead: CrmLead): List<UiNode> = InmobiliariaScreens.leadPanel(context, lead)
 
     // ---- CrmImportTarget: importar propiedades y transacciones desde otra fuente (la llamante comprueba crm.settings) ----
 

@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.Json
@@ -240,7 +240,7 @@ object InmobiliariaMondayStore {
             """.trimIndent(),
         ).use { query ->
             query.setObject(1, userId)
-            query.setString(2, CrmScreens.Settings)
+            query.setString(2, CrmPermissionIds.Settings)
             query.executeQuery().use { it.next() }
         }
 

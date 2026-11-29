@@ -2,6 +2,9 @@ package com.ideasdeveloper.bms.modules.compras
 
 import java.sql.Connection
 import java.sql.PreparedStatement
+import com.ideasdeveloper.bms.modules.compras.api.Actor
+import com.ideasdeveloper.bms.modules.compras.api.ComprasModule
+import com.ideasdeveloper.bms.modules.compras.api.RequestStatus
 
 /** Fragmento SQL con marcadores `?` y sus valores, en orden. Nunca lleva valores concatenados. */
 data class SqlFragment(val sql: String, val params: List<Any?> = emptyList()) {

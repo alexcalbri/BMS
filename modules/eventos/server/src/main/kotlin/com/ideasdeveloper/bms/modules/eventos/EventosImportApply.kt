@@ -10,6 +10,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import org.slf4j.LoggerFactory
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosUser
+import com.ideasdeveloper.bms.modules.eventos.api.ImportOutcome
+import com.ideasdeveloper.bms.modules.eventos.api.ImportSummary
+import com.ideasdeveloper.bms.modules.eventos.api.ImportedEvent
 
 /**
  * Writes imported rows into Eventos. Every row is its own transaction, idempotent (the event is found by its import_key),
@@ -198,6 +203,8 @@ object EventosImportApply {
 
     private fun applyRow(tenant: Connection, key: String, row: ImportedEvent, users: List<EventosUser>, author: String, activity: ActivityActor): Applied {
         val zone = ZoneId.systemDefault()
+        // What the stored texts call the source of the row ("Monday").
+        val source = EventosImportSources.titleFor(key)
         val startsAt = (row.startsAt ?: throw EventosValidationException("El evento no tiene fecha.")).atZone(zone).toInstant()
         val endsAt = row.endsAt?.atZone(zone)?.toInstant()?.takeIf { !it.isBefore(startsAt) }
         val title = clip(row.title.trim().ifEmpty { row.clientName.trim() }, EventosRules.MaxTitle)
@@ -227,7 +234,7 @@ object EventosImportApply {
             clientCustomerId = customerId,
             agreedAmount = row.agreedAmount?.let { EventosRules.money(it) }?.takeIf { EventosRules.validMoney(it) },
             guests = row.guests?.takeIf { it in 1..EventosRules.MaxGuests },
-            notes = notesWithExtra(row.notes, unmatched?.let { "Responsable en Monday: $it" }),
+            notes = notesWithExtra(row.notes, unmatched?.let { "Responsable en $source: $it" }),
         )
         val cancelReason = if (status == EventStatus.Cancelled) CancelledInSource else ""
 
@@ -238,7 +245,7 @@ object EventosImportApply {
         if (existing == null) {
             eventId = UUID.randomUUID()
             EventosRepository.insertEvent(tenant, eventId, input, status, settings.currency, author.ifBlank { ImportAuthor }.take(160), importKey = key)
-            EventosActivity.eventCreated(tenant, activity, eventId, input, responsibleName, clientName, "Importa el evento ${input.title} desde Monday.")
+            EventosActivity.eventCreated(tenant, activity, eventId, input, responsibleName, clientName, "Importa el evento ${input.title} desde $source.")
             if (status == EventStatus.Cancelled) EventosRepository.setStatus(tenant, eventId, status, cancelReason)
             if (status == EventStatus.Cancelled) EventosActivity.eventStatusChanged(tenant, activity, eventId, input.title, EventStatus.Draft, status, cancelReason)
             created = true
@@ -275,7 +282,7 @@ object EventosImportApply {
                     guests = input.guests, responsibleUserId = responsible?.id ?: before.responsibleUserId,
                     clientName = if (customerId == before.clientCustomerId) before.clientName else clientName ?: before.clientName,
                 )
-                EventosActivity.eventChanged(tenant, activity, before, beforeResponsible, after, responsible?.name ?: beforeResponsible, "Actualiza el evento ${input.title} desde Monday.")
+                EventosActivity.eventChanged(tenant, activity, before, beforeResponsible, after, responsible?.name ?: beforeResponsible, "Actualiza el evento ${input.title} desde $source.")
             }
             created = false
         }

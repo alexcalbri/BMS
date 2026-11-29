@@ -15,7 +15,7 @@ import com.ideasdeveloper.bms.server.modules.ServerModule
 import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
 import com.ideasdeveloper.bms.server.modules.SettingsTable
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
-import com.ideasdeveloper.bms.server.modules.StorageQuotaException
+import com.ideasdeveloper.bms.server.storage.StorageQuotaException
 import com.ideasdeveloper.bms.ui.ModuleUiEntry
 import com.ideasdeveloper.bms.ui.UiFileRef
 import com.ideasdeveloper.bms.ui.UiJson
@@ -48,6 +48,9 @@ import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.tareas.api.TareasImportJobContext
+import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
+import com.ideasdeveloper.bms.modules.tareas.api.TareasValidationException
 
 object TareasServerModule : ServerModule {
     private val log = LoggerFactory.getLogger(TareasServerModule::class.java)
@@ -123,8 +126,8 @@ object TareasServerModule : ServerModule {
         id = TareasModule.id,
         displayName = TareasModule.displayName,
         description = "Tableros de tareas con grupos, varios responsables, revisor, lista de comprobacion, comentarios, adjuntos, avisos de vencimiento y vistas de lista, kanban, agenda y carga de trabajo.",
-        version = "0.6.1",
-        minCoreVersion = "0.13.1",
+        version = "0.7.0",
+        minCoreVersion = "0.17.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(
@@ -145,7 +148,7 @@ object TareasServerModule : ServerModule {
             ModulePermissionDefinition(
                 TareasModule.Import,
                 "Importar datos",
-                "Permite importar tableros y tareas desde otros sistemas (por ejemplo Monday) con las extensiones de importacion instaladas.",
+                "Permite importar tableros y tareas desde otros sistemas con las extensiones de importacion instaladas.",
             ),
         ),
         supportsExtensions = true,

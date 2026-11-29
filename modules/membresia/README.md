@@ -213,3 +213,8 @@ Spanish (source) and English: the code writes `tr("Texto en espanol")` and the E
 typed by users, the rows already stored (the hotspot source name and its WiFi description, notes, the default sources) and the MCP
 tools are not translated. Values the app sends back (`op`, ids, filter and option values such as "Activa", "Todas" or the plan
 options) never change with the language. Notices to staff are written in each recipient's language.
+
+## 0.5.2 (needs Core 0.15.0)
+
+The body of the actions' POST is read with the Core's bounded reader (`server.http`): same 100 KB cap and same `413 BODY_TOO_LARGE` answer; a body that
+declares more than the cap is refused before it is read. `minCoreVersion` is now 0.15.0.

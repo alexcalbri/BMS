@@ -9,6 +9,8 @@ import java.sql.SQLException
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
 
 /**
  * Business operations shared by the screens and the MCP tools, so the rules live in one place. Like Tareas, every function

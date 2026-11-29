@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.server.modules
 
+import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -45,7 +46,23 @@ class McpTool(
     val preview: ((McpToolCall) -> List<McpPreviewRow>)? = null,
     // Runs on an IO thread with the company's tenant database; returns the result for the agent.
     val handler: (McpToolCall) -> JsonElement,
-)
+) {
+    /**
+     * The constructor of Core < 0.14.0, kept so packages compiled before [outbound] and [preview] existed still link
+     * (CRM_EXTENSION_API.md C0.1). Hidden from source: new code uses the primary constructor.
+     */
+    @Deprecated("Binary compatibility with packages built against Core < 0.14.0", level = DeprecationLevel.HIDDEN)
+    constructor(
+        name: String,
+        title: String,
+        description: String,
+        permission: String,
+        inputSchema: JsonObject = McpSchema.obj(),
+        readOnly: Boolean = false,
+        destructive: Boolean = false,
+        handler: (McpToolCall) -> JsonElement,
+    ) : this(name, title, description, permission, inputSchema, readOnly, destructive, false, null, handler)
+}
 
 /** One line of a tool's [McpTool.preview]: a label for people and the resolved value, both shown in full. */
 data class McpPreviewRow(val label: String, val value: String)
@@ -83,7 +100,11 @@ class ModuleMcp(
 const val ServerMcpModuleId = "servidor"
 
 // The MCP of an installed module, as the registry exposes it, with the tools that passed McpToolRules.
-class RegisteredModuleMcp(val moduleId: String, val moduleName: String, val instructions: String, val tools: List<RegisteredMcpTool>)
+class RegisteredModuleMcp(val moduleId: String, val moduleName: String, val instructions: String, val tools: List<RegisteredMcpTool>) {
+    /** Names (without the module prefix) of the tools only MCP agents get ([ServerModule.mcpAgentOnlyTools]); set by the registry. */
+    var agentOnlyTools: Set<String> = emptySet()
+        internal set
+}
 
 // A tool of an installed module, as the registry exposes it to the MCP endpoint.
 class RegisteredMcpTool(val moduleId: String, val moduleName: String, val tool: McpTool) {

@@ -188,7 +188,7 @@ object HotspotPortalPages {
         """.trimIndent(),
     )
 
-    // The network shown is the SSID the guest joined, or the configured name when UniFi did not send it.
+    // The network shown is the SSID the guest joined, or the configured name when the controller did not send it.
     private fun networkHeader(settings: HotspotSettings, guest: GuestContext) = """
         <h1>${esc(settings.portalTitle)}</h1>
         ${settings.portalSubtitle.takeIf { it.isNotBlank() }?.let { "<p class=\"lead\">${esc(it)}</p>" }.orEmpty()}
@@ -317,7 +317,7 @@ object HotspotPortalPages {
 
     private const val RedirectSeconds = 3
 
-    // Disables the submit button after the first click and shows a spinner, so a slow UniFi
+    // Disables the submit button after the first click and shows a spinner, so a slow controller
     // answer cannot send the same code twice. A page restored from the back cache is re-enabled.
     private const val SubmitOnceScript = """
 document.querySelectorAll('form').forEach(function (form) {

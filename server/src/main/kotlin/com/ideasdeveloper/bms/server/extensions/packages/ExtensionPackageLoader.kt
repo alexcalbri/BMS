@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.server.extensions.packages
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.extensions.ServerExtensionProvider
+import com.ideasdeveloper.bms.server.platform.health.PackageBuildMetadata
+import com.ideasdeveloper.bms.server.platform.health.PackageHealth
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import java.net.URLClassLoader
@@ -86,10 +88,18 @@ object ExtensionPackageLoader {
         candidates: List<LoadCandidate>,
         packagesRoot: Path,
         parentFor: (moduleId: String) -> ClassLoader?,
+        health: PackageHealth? = null,
     ): List<ServerExtension> = candidates.flatMap { candidate ->
         try {
             checkJar(candidate, packagesRoot)?.let { problem ->
                 log.error("Paquete de extension {} omitido: {}", candidate.id, problem)
+                return@flatMap emptyList<ServerExtension>()
+            }
+            val buildInfo = PackageBuildMetadata.read(candidate.jar)
+            health?.recordBuild("extension", candidate.id, buildInfo?.coreVersion)
+            PackageBuildMetadata.loadProblem(buildInfo)?.let { problem ->
+                log.error("Paquete de extension {} omitido: {}. Reinstalalo.", candidate.id, problem)
+                health?.report("extension", candidate.id, candidate.version, "load", problem)
                 return@flatMap emptyList<ServerExtension>()
             }
             val parent = parentFor(candidate.module) ?: error("el modulo '${candidate.module}' no esta cargado")
@@ -107,6 +117,11 @@ object ExtensionPackageLoader {
                 .also { extensions -> log.info("Loaded extension package {}: {}", candidate.jar, extensions.map { it.manifest.id }) }
         } catch (failure: Exception) {
             log.error("No se pudo cargar el paquete de extension {}: {}", candidate.id, failure.message)
+            emptyList<ServerExtension>()
+        } catch (failure: LinkageError) {
+            // A package built for another Core (NoSuchMethodError, NoClassDefFoundError...) is skipped like any other failure.
+            log.error("El paquete de extension {} {} no enlaza con este Core ({}). Reinstalalo.", candidate.id, candidate.version, failure.toString())
+            health?.linkage("extension", candidate.id, candidate.version, "load", failure)
             emptyList<ServerExtension>()
         }
     }

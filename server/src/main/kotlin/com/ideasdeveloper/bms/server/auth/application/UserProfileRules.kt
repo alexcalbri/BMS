@@ -18,15 +18,33 @@ object UserProfileRules {
      */
     fun hasControlCharacters(text: String): Boolean = text.any { it.isISOControl() || it == '\u2028' || it == '\u2029' }
 
-    // The first problem with a name and email, or null when both are valid.
-    fun problem(name: String, email: String): String? = when {
+    /**
+     * The first problem with a name and email, or null when both are valid. [currentName] is the name the user already has when the
+     * profile of an existing user is saved: a reserved name is refused only when the name CHANGES, so a user who already has one (before
+     * the packages reserved it) can still save the rest of the profile. [checkReserved] false skips that check for a caller that runs
+     * it later with [reservedProblem], once it knows the current name.
+     */
+    fun problem(name: String, email: String, currentName: String? = null, checkReserved: Boolean = true): String? = when {
         hasControlCharacters(name) -> tr("el nombre no puede tener caracteres de control.")
         !validName(name) -> tr("escribe un nombre de 2 a {0} caracteres.", MaxNameLength)
-        // The activity log adds these itself ("Agente de Ana", "Luis (desde el servidor)"): a name may not fake them.
-        reservedName(name) -> tr("el nombre no puede contener \"Agente de\", \"desde el servidor\", \"Importacion (\", \"Automatizacion\" ni \"Tarea programada\".")
+        checkReserved && reservedProblem(name, currentName) != null -> reservedProblem(name, currentName)
         !validEmail(email) -> tr("escribe un correo valido.")
         else -> null
     }
+
+    /** The problem of a reserved [name], or null when it is not reserved or it is the [currentName] the user already has (unchanged). */
+    fun reservedProblem(name: String, currentName: String?): String? = when {
+        !reservedName(name) -> null
+        currentName != null && sameName(name, currentName) -> null
+        // The activity log adds these itself ("Agente de Ana", "Luis (desde el servidor)"): a name may not fake them.
+        com.ideasdeveloper.bms.server.activity.ActivityNames.hasOwnMarker(name) ->
+            tr("el nombre no puede contener \"Agente de\", \"desde el servidor\", \"Importacion (\", \"Automatizacion\" ni \"Tarea programada\".")
+        // The name of one of the log's own actors (the system, an integration a package declared): it would pass for it.
+        else -> tr("ese nombre esta reservado para una integracion o para el sistema; elige otro.")
+    }
+
+    private fun sameName(a: String, b: String): Boolean =
+        com.ideasdeveloper.bms.server.activity.ActivityNames.reservedKey(a) == com.ideasdeveloper.bms.server.activity.ActivityNames.reservedKey(b)
 
     /** Whether [name] contains a marker of the activity log (ActivityNames); existing names are only quoted when shown. */
     fun reservedName(name: String): Boolean = com.ideasdeveloper.bms.server.activity.ActivityNames.hasMarker(name)

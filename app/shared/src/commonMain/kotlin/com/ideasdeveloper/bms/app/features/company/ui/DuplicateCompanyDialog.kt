@@ -62,7 +62,7 @@ fun DuplicateCompanyDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    tr("Se crea una empresa nueva con los mismos modulos y su configuracion (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones (correo, WhatsApp, UniFi, WordPress...) se conectan de nuevo."),
+                    tr("Se crea una empresa nueva con los mismos modulos y su configuracion (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones con otros servicios se conectan de nuevo."),
                     color = AppTheme.colors.muted,
                 )
                 OutlinedTextField(

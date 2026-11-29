@@ -12,6 +12,7 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
 
 /** A registration of the customer (never one on the waiting list) with the data of its event. */
 data class TimelineRegistration(

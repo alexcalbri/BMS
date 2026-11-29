@@ -14,6 +14,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosUser
 
 /**
  * Data access of the module. Every function is synchronous and takes the company's connection: callers run them

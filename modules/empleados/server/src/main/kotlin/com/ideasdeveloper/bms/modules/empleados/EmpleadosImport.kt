@@ -6,63 +6,18 @@ import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.JobBackoff
-import com.ideasdeveloper.bms.server.modules.McpTool
-import com.ideasdeveloper.bms.server.modules.ModuleAccessService
-import com.ideasdeveloper.bms.server.modules.ModulePermissions
-import com.ideasdeveloper.bms.ui.UiNode
 import java.sql.Connection
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 import org.slf4j.LoggerFactory
-
-/**
- * Un lugar desde donde se pueden importar datos (por ejemplo Monday). Las extensiones del modulo lo implementan: Empleados
- * lista las activas en la pantalla "Importar", ejecuta su trabajo pendiente en el job `import-runner` y ofrece sus
- * herramientas para agentes.
- */
-interface EmpleadosImportSource {
-    /** El id de la extension, por ejemplo "empleados_monday". */
-    val sourceId: String
-
-    /** Lo que ve el usuario, por ejemplo "Monday". */
-    val title: String
-
-    fun enabled(tenant: Connection, companyCode: String): Boolean
-
-    /** El cuerpo de la pantalla de importacion de esta fuente ([params] son los parametros de la pantalla). */
-    fun screen(context: EmpleadosImportContext, params: Map<String, String>): List<UiNode>
-
-    /** Una operacion de la pantalla (POST); [values] es lo que envio el formulario. */
-    fun action(context: EmpleadosImportContext, op: String, values: Map<String, String>): EmpleadosImportReply
-
-    /** Herramientas para agentes (permiso empleados.import); Empleados las suma a las suyas. */
-    val mcpTools: List<McpTool> get() = emptyList()
-
-    /** Avanza la lectura y la aplicacion y devuelve las filas procesadas. Corto, idempotente y con errores registrados. */
-    fun runPending(context: EmpleadosImportJobContext, budget: Duration): Int
-}
-
-class EmpleadosImportContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val permissions: ModulePermissions,
-    val author: String,
-    val today: LocalDate,
-)
-
-class EmpleadosImportJobContext(
-    val access: ModuleAccessService,
-    val tenant: Connection,
-    val companyCode: String,
-    val today: LocalDate,
-)
-
-/** La respuesta a una accion: el aviso que se muestra, si es un error y los parametros de la pantalla siguiente. */
-data class EmpleadosImportReply(val notice: String, val error: Boolean = false, val params: Map<String, String> = emptyMap())
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportJobContext
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportOutcome
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSource
+import com.ideasdeveloper.bms.modules.empleados.api.EmpleadosImportSummary
+import com.ideasdeveloper.bms.modules.empleados.api.ImportedEmployee
+import com.ideasdeveloper.bms.modules.empleados.api.ImportedSlot
 
 object EmpleadosImportSources {
     private val log = LoggerFactory.getLogger(EmpleadosImportSources::class.java)
@@ -77,11 +32,32 @@ object EmpleadosImportSources {
 
     val all: List<EmpleadosImportSource> get() = linked
 
+    /**
+     * Lo que ve el usuario de la fuente cuyos elementos llevan la clave "<source>:<id>" ("monday:12" -> "Monday"): el titulo de la fuente enlazada
+     * (su id es "<modulo>_<fuente>"), o el prefijo con mayuscula si esa fuente no esta enlazada, asi una nota guardada se lee igual en ambos casos.
+     */
+    fun titleFor(key: String): String {
+        val prefix = key.substringBefore(':')
+        return all.firstOrNull { it.sourceId.substringAfter('_') == prefix }?.title ?: prefix.replaceFirstChar { it.uppercase() }
+    }
+
     /** Las fuentes que la empresa tiene activas. Una fuente que no responde cuenta como inactiva. */
     fun enabled(tenant: Connection, companyCode: String): List<EmpleadosImportSource> = all.filter { source ->
         runCatching { source.enabled(tenant, companyCode) }
             .onFailure { log.warn("No se pudo comprobar la fuente de importación {} ({}).", source.sourceId, it.javaClass.simpleName) }
             .getOrDefault(false)
+    }
+
+    /**
+     * [block] of [source]. Its import extensions are compiled against `empleados.api`: one compiled against another version of the module (or
+     * of the Core) fails with a LinkageError (NoSuchMethodError...). It is reported to the Core (the panel marks that extension) and
+     * answers [fallback]; the module and its other sources keep working.
+     */
+    inline fun <T> guarded(source: EmpleadosImportSource, part: String, fallback: T, block: () -> T): T = try {
+        block()
+    } catch (failure: LinkageError) {
+        com.ideasdeveloper.bms.server.extensions.ExtensionProblems.report(source.sourceId, part, failure)
+        fallback
     }
 
     fun find(id: String): EmpleadosImportSource? = all.firstOrNull { it.sourceId == id }
@@ -97,48 +73,11 @@ object EmpleadosImportSources {
             val share = remaining.dividedBy((sources.size - index).toLong())
             // A source that keeps failing (e.g. a migration not applied) waits longer each time and is logged once (JobBackoff).
             processed += JobBackoff.imports.run(log, "empleados/${context.companyCode}/${source.sourceId}", "Falló la importación de ${source.sourceId} en ${context.companyCode}") {
-                source.runPending(context, share)
+                guarded(source, "runPending", 0) { source.runPending(context, share) }
             } ?: 0
         }
         return processed
     }
-}
-
-/** Una franja del horario habitual que trae la fuente (dia ISO 1..7). */
-data class ImportedSlot(val weekday: Int, val start: LocalTime, val end: LocalTime)
-
-data class ImportedEmployee(
-    /** La clave en la fuente ("monday:<itemId>"): es el import_key de la ficha. */
-    val key: String,
-    val fullName: String,
-    val jobTitle: String = "",
-    val department: String? = null,
-    val site: String? = null,
-    val phone: String = "",
-    val email: String = "",
-    val availability: String = "",
-    val notes: String = "",
-    /** Vacio: no se toca el horario habitual existente. */
-    val weekly: List<ImportedSlot> = emptyList(),
-    val active: Boolean = true,
-)
-
-data class EmpleadosImportSummary(
-    val employees: Int,
-    val sites: List<String>,
-    val departments: List<String>,
-    val withSchedule: Int,
-    val linkedUsers: List<String>,
-    val problems: List<String>,
-)
-
-sealed class EmpleadosImportOutcome {
-    /** [warning]: algo no se pudo aplicar pero la ficha se guardo (por ejemplo una sede que no cupo). */
-    data class Created(val id: UUID, val warning: String? = null) : EmpleadosImportOutcome()
-
-    data class Updated(val id: UUID, val warning: String? = null) : EmpleadosImportOutcome()
-
-    data class Skipped(val reason: String) : EmpleadosImportOutcome()
 }
 
 /** Escribe filas importadas en Empleados. Cada fila es su propia transaccion, idempotente, y nunca envia avisos. */
@@ -285,7 +224,7 @@ object EmpleadosImportApply {
         // Un telefono que no cumple el patron del modulo no se guarda en su campo: queda en las notas para no perderlo.
         val phoneText = row.phone.trim()
         val phoneOk = phoneText.isEmpty() || EmployeeInput.PhonePattern.matches(phoneText)
-        val notes = if (phoneOk) row.notes.trim() else listOf(row.notes.trim(), "Teléfono en Monday: ${clip(phoneText, 100)}").filter { it.isNotEmpty() }.joinToString("\n")
+        val notes = if (phoneOk) row.notes.trim() else listOf(row.notes.trim(), "Teléfono en ${EmpleadosImportSources.titleFor(key)}: ${clip(phoneText, 100)}").filter { it.isNotEmpty() }.joinToString("\n")
         val fields = EmpleadosRepository.ImportFields(
             fullName = clip(name, MaxName),
             jobTitle = clip(row.jobTitle.trim(), MaxJobTitle),
@@ -314,7 +253,9 @@ object EmpleadosImportApply {
                         null
                     }
                 }
-                val siteId = catalogId(Catalog.Sites, row.site) { "monday:site:${it.lowercase()}" }
+                // La clave de origen de una sede nueva la pone la fuente de la fila (la que lleva ese prefijo en sus claves).
+                val catalogPrefix = EmpleadosImportSources.all.firstOrNull { it.catalogKeyPrefix != null && key.startsWith("${it.catalogKeyPrefix}:") }?.catalogKeyPrefix
+                val siteId = catalogId(Catalog.Sites, row.site) { catalogPrefix?.let { prefix -> "$prefix:site:${it.lowercase()}" } }
                 val departmentId = catalogId(Catalog.Departments, row.department) { null }
                 val today = EmpleadosRepository.today()
                 val warning = { warnings.takeIf { it.isNotEmpty() }?.joinToString(" ") }

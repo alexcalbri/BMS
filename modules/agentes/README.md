@@ -149,7 +149,7 @@ and `McpToolCall.moduleId`); `module.json` has no minimum-Core field, so update 
 
 A server owner's agent manages the whole server:
 
-- The server's own MCP (`server/.../company/application/ServerMcpTools.kt`, tools `servidor_*`, only
+- The server's own MCP (`server/.../platform/mcp/ServerMcpTools.kt`, tools `servidor_*`, only
   for server owners): list, create, edit, activate, deactivate and delete companies, enable modules
   per company and in the server workspace, install, update and remove modules, and the module catalog.
 - Every installed module's tools, in any company: the bridge adds an `acting_company` argument and runs
@@ -211,7 +211,7 @@ credentials), are in `modules/README.md`; each module's README lists its own too
 
 Every text the module shows to people (screens, errors, permissions and the sign-in and consent pages of the OAuth
 authorization, which follow the browser language) is available in Spanish (source) and English: the code writes
-`tr("Texto en espanol")` and the English catalog is `server/src/main/resources/modules/agentes/i18n/en.json`.
+`tr("Texto en espanol")` and the English catalog is `modules/agentes/server/src/main/resources/modules/agentes/i18n/en.json`.
 The MCP tools (names, descriptions, results), the OAuth protocol answers meant for the client (`error_description`),
 the activity rows already stored and the tool titles shown in the lists stay in Spanish. Token handling, scopes and
 permission checks do not change with the language.
@@ -254,3 +254,18 @@ permission checks do not change with the language.
 
 `revoke_agent` has a `preview` for the Core's in-app assistant confirmation card (the connection, its user and access). Needs Core 0.14.0
 (`McpTool.preview`), so `minCoreVersion` is now 0.14.0.
+
+## 0.8.0 (needs Core 0.15.0)
+
+The HTTP helpers that were local to the module are now the Core's (`server.http`: `ClientAddresses`, `PublicOrigin`, `receiveBoundedText`, `formOf`), so
+nothing changes behind the shipped Nginx. Differences when the server is reached without it: the client address (rate limits and the origin recorded
+for a sign-in) is trimmed, capped and limited to IP characters, and a proxy on `::1` is also trusted; the origin shown in the OAuth metadata, the
+`iss` and the MCP URL uses a `Host` that is lowercase `[a-z0-9.-]` with an optional port (otherwise the address the connection arrived on) and
+trusts `X-Forwarded-Proto` from `::1` too; the MCP origin check (CSRF) no longer reads a client-sent `X-Forwarded-Host`. Needs Core 0.15.0
+(`server.http`), so `minCoreVersion` is now 0.15.0.
+
+## 0.9.0 (needs Core 0.17.0)
+
+The module declares the tool the in-app assistant must never offer (`list_group_companies`, `ServerModule.mcpAgentOnlyTools`), so the Core no longer
+names this module. Warnings about agents that could not be disconnected say "revócalos a mano desde la app" instead of naming this module's screen
+(Core and app texts). No tool, permission, route or table changes. Needs Core 0.17.0 (`mcpAgentOnlyTools`), so `minCoreVersion` is now 0.17.0.

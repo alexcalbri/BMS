@@ -1,12 +1,9 @@
 package com.ideasdeveloper.bms.modules.compras
 
-import com.ideasdeveloper.bms.server.activity.ActivityActions
-import com.ideasdeveloper.bms.server.activity.ActivityChange
-import com.ideasdeveloper.bms.server.activity.ActivityChanges
-import com.ideasdeveloper.bms.server.activity.ActivityEntry
-import com.ideasdeveloper.bms.server.activity.ActivityLog
+import com.ideasdeveloper.bms.server.activity.*
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.math.BigDecimal
+import com.ideasdeveloper.bms.modules.compras.api.*
 import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.SQLException

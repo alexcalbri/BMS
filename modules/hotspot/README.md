@@ -1,8 +1,9 @@
 # Hotspot Module
 
-Status: in development (marked with `.development`; not released to `master`). Captive WiFi portal per company, currently
-for UniFi networks managed through the UniFi Site Manager cloud API (`api.ui.com`). Network operations use the
-`NetworkController` contract so future ecosystems can add an adapter without changing session expiry logic.
+Status: in development (marked with `.development`; not released to `master`). Captive WiFi portal per company. The network
+controller is an extension that implements the `NetworkController` contract of `hotspot.api`; the one that ships is `extensions/unifi`
+(UniFi networks managed through the UniFi Site Manager cloud API, `api.ui.com`), and other ecosystems can add theirs without changing
+session expiry logic.
 
 ## What it does
 
@@ -240,7 +241,7 @@ validations as the screens:
 | `hotspot_export_report` | `hotspot.reports.export` | The CSV of *Reportes* for a date range. |
 | `hotspot_list_user_codes` | `hotspot.view` + business owner | Every user's WiFi code. |
 | `hotspot_list_access_grants`, `hotspot_add_access_grant`, `hotspot_remove_access_grant` | `hotspot.view` + server owner in the server company | Access of server-company users to user-code networks of other companies. |
-| `hotspot_unifi_list_consoles`, `hotspot_unifi_choose_console`, `hotspot_unifi_choose_site` | `hotspot.settings.manage` | Pick the UniFi console and site with the API key saved in the app (like *Buscar consolas*). |
+| `hotspot_unifi_list_consoles`, `hotspot_unifi_choose_console`, `hotspot_unifi_choose_site` | `hotspot.settings.manage` | Offered by the `unifi` extension (not by the module): pick the UniFi console and site with the API key saved in the app (like *Buscar consolas*). Without the extension the hotspot offers none of the three. |
 | `hotspot_list_controller_ssids` | `hotspot.settings.view` | SSIDs of the network controller, to create networks. |
 
 Not offered, so credentials never pass through an agent: the UniFi API key
@@ -432,3 +433,26 @@ Review fixes of the Core's in-app assistant: `update_settings` (visitor redirect
 `set_integration`, `unifi_choose_console` and `unifi_choose_site` are marked `outbound` and have a `preview` that says in plain words what
 changes and where the portal sends visitors' authorizations (settings before -> after, the console and site, the controller that is
 replaced). The previews read the saved settings only: they never ask UniFi anything.
+
+## 0.16.0 (needs Core 0.15.0)
+
+The portal uses the Core's HTTP helpers (`server.http`): `ClientAddresses` for the address of the guest and `receiveBoundedBytesOr413` for the
+form (same 413 answers as before). The address behind the proxy is now trimmed and limited to IP characters, and a proxy on `::1` is also
+trusted; nothing changes behind the shipped Nginx. The grouping of addresses in the stored limits (`ipGroup`) is unchanged. Needs Core 0.15.0
+(`server.http`), so `minCoreVersion` is now 0.15.0.
+
+## 0.17.0 (needs Core 0.17.0): the controller leaves the module
+
+Coordinated release (BOUNDARY_CLEANUP.md, L7 and L8). The module no longer has code, screens, steps or tools of UniFi: they are in the
+`unifi` extension 2.0.0, which needs hotspot 0.17.0. The columns, the setting keys, the screens and the tool names do not change.
+
+- **`hotspot.api`** (`HotspotApiBoundaryTest`: the extensions of the hotspot import only this package; `HotspotApiSurfaceTest` freezes its signatures in `api-surface.txt`). It holds `NetworkController`, `NetworkControllerProvider`, `HotspotControllerHost`, the settings fields the controller
+  declares (`ControllerSettingField`, each one a column `<id>_...` of `hotspot_settings` and a form key), the console/site picker steps and the
+  models. The module checks every call to the controller with a guard: a controller that fails or does not link is logged and the portal keeps answering.
+- **Duplicating a company** copies only the module's own columns (`SettingsTable.copyOnly`), so the controller's console, site and API key are never
+  inherited, with or without the extension installed.
+- **Without the extension**: the *settings* screen shows a notice instead of the connection card, saving does not fail, and the three `unifi` tools
+  are not offered. The 1.x extension is refused (`extensionApiSince` is 0.17.0).
+- **What stays here on purpose** (closed list, `BoundaryExceptions`, checked by `PackageBoundaryTest`): the `unifi_message` column of `hotspot_accesses` (`ControllerMessageColumn`; the
+  schema keeps its historic name) and two help texts that say "UniFi" in `HotspotScreens` ("(UniFi u otro)" and "UniFi Fabric"): changing them would change
+  visible text, so they stay.

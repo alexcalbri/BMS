@@ -26,6 +26,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import com.ideasdeveloper.bms.modules.eventos.api.EventStatus
+import com.ideasdeveloper.bms.modules.eventos.api.EventosModule
+import com.ideasdeveloper.bms.modules.eventos.api.EventosUser
 
 /**
  * Pure parsing of what the screens send (labels the user picked, dates, hours, amounts) into the types of the module.

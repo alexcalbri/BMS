@@ -2,11 +2,11 @@ package com.ideasdeveloper.bms.modules.crm
 
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
-import com.ideasdeveloper.bms.server.modules.CompanyMail
-import com.ideasdeveloper.bms.server.modules.CompanyMailResult
-import com.ideasdeveloper.bms.server.modules.MailException
-import com.ideasdeveloper.bms.server.modules.MailHostGuard
-import com.ideasdeveloper.bms.server.modules.SmtpSettings
+import com.ideasdeveloper.bms.server.mail.CompanyMail
+import com.ideasdeveloper.bms.server.mail.CompanyMailResult
+import com.ideasdeveloper.bms.server.mail.MailException
+import com.ideasdeveloper.bms.server.mail.MailHostGuard
+import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import com.ideasdeveloper.bms.server.net.PinnedHost
 import com.ideasdeveloper.bms.server.net.PinnedHostException
 import com.ideasdeveloper.bms.server.security.SecretBox
@@ -21,6 +21,10 @@ import java.sql.Connection
 import java.time.Instant
 import java.util.Properties
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
+import com.ideasdeveloper.bms.modules.crm.api.CrmEmail
+import com.ideasdeveloper.bms.modules.crm.api.CrmTemplate
+import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 
 // Solo la lectura del buzon (IMAP): el envio (SMTP) es el de la empresa (CompanyMail), ya no hay SMTP propio del CRM.
 data class CrmMailSettings(
@@ -38,12 +42,6 @@ data class CrmMailSettings(
 ) {
     val imapReady get() = imapEnabled && !imapHost.isNullOrBlank() && !imapUsername.isNullOrBlank() && !imapPassword.isNullOrBlank() && !CrmSecrets.isUnreadable(imapPassword)
 }
-
-// baseLanguage: language the text is written in; translate: translate it to the guest's language when sending (see CrmTemplateMailer).
-data class CrmTemplate(val id: UUID, val name: String, val subject: String, val body: String, val baseLanguage: String = "es", val translate: Boolean = false)
-
-// A rendered email: subject, HTML and the plain-text alternative.
-data class CrmEmail(val subject: String, val html: String, val text: String)
 
 object CrmMail {
     const val SecretMask = "********"

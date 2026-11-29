@@ -2,6 +2,9 @@ package com.ideasdeveloper.bms.modules.mantenimiento
 
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.mantenimiento.api.MantenimientoModule
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderKind
+import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
 
 /**
  * Lo que el usuario puede hacer, calculado una vez por petición. [canManage] incluye al dueño del negocio y al del servidor.

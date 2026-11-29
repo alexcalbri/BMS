@@ -1,7 +1,7 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmImportMcpTools
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmHost
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
@@ -34,7 +34,7 @@ object InmobiliariaMondayMcpTools {
             name = "inmobiliaria_monday_list_boards",
             title = "Tableros de monday",
             description = "Lista los tableros de monday.com de la cuenta (id, nombre, espacio y elementos) con el token guardado en la app. Sirve para elegir el tablero de listados o de deals a importar.",
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             readOnly = true,
         ) { call -> boards(call) },
         McpTool(
@@ -43,7 +43,7 @@ object InmobiliariaMondayMcpTools {
             description = "Pone en cola la lectura de un tablero de monday para importarlo a Inmobiliaria (propiedades o transacciones). Se lee en segundo plano " +
                 "(puede tardar minutos); consulta el avance con inmobiliaria_monday_status. No aplica nada: despues se revisa el mapeo y se aplica con inmobiliaria_monday_apply. " +
                 "Confirma con el usuario antes.",
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "board" to McpSchema.string("Id del tablero de monday (inmobiliaria_monday_list_boards)."),
@@ -59,7 +59,7 @@ object InmobiliariaMondayMcpTools {
             title = "Estado de la importacion de monday",
             description = "Devuelve una importacion: estado (reading, ready, applying, done, failed), conteos, columnas con su mapeo, campos obligatorios sin mapear, " +
                 "una vista previa de las primeras filas mapeadas y los problemas. Sin job, la mas reciente.",
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf(jobArgument)),
         ) { call -> status(call) },
@@ -68,7 +68,7 @@ object InmobiliariaMondayMcpTools {
             title = "Aplicar la importacion de monday",
             description = "Aplica a Inmobiliaria una importacion ya leida (estado ready), de a 100 filas en segundo plano; consulta el avance con inmobiliaria_monday_status. " +
                 "Reimportar actualiza lo ya importado, no lo duplica. Confirma con el usuario antes. Con mapping reemplaza el mapeo antes de aplicar.",
-            permission = CrmScreens.Settings,
+            permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(jobArgument, "mapping" to mappingSchema("Opcional: titulo de la columna -> clave del campo; reemplaza el mapeo actual (las columnas no enviadas no se importan).")),
                 required = listOf("job"),
@@ -106,7 +106,7 @@ object InmobiliariaMondayMcpTools {
     }
 
     private fun start(call: McpToolCall): JsonElement = checked {
-        val actor = CrmImportMcpTools.actor(call)
+        val actor = CrmHost.actorFor(call)
         val id = InmobiliariaMondayService.start(
             call.tenant, actor, call.requiredString("board", 20), "", call.requiredString("kind", 20), call.boolean("new_listings"), mapping(call),
         )
@@ -168,7 +168,7 @@ object InmobiliariaMondayMcpTools {
         val id: UUID = call.requiredUuid("job")
         if (call.has("mapping")) InmobiliariaMondayService.saveMapping(call.tenant, id, mapping(call), call.activityActor)
         InmobiliariaMondayService.requireTarget(call.tenant)
-        InmobiliariaMondayService.apply(call.tenant, CrmImportMcpTools.actor(call), id)
+        InmobiliariaMondayService.apply(call.tenant, CrmHost.actorFor(call), id)
         buildJsonObject {
             put("job", id.toString())
             put("result", "Se esta aplicando en segundo plano; consulta inmobiliaria_monday_status.")

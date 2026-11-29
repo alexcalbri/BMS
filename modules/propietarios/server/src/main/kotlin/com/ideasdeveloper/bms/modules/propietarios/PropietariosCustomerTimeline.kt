@@ -11,6 +11,7 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.propietarios.api.PropietariosModule
 
 /**
  * Una titularidad del cliente con los datos de su lote. [handedOver] y [received] dicen si en el mismo lote, ese mismo dia, otra

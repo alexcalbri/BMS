@@ -1,13 +1,14 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria_monday
 
-import com.ideasdeveloper.bms.modules.crm.CrmActor
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionActionResult
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionPermissions
-import com.ideasdeveloper.bms.modules.crm.CrmExtensionSection
-import com.ideasdeveloper.bms.modules.crm.CrmExtensions
-import com.ideasdeveloper.bms.modules.crm.CrmImportSource
-import com.ideasdeveloper.bms.modules.crm.CrmScreenProvider
-import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
+import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionActionResult
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionPermissions
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensionSection
+import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
+import com.ideasdeveloper.bms.modules.crm.api.CrmImportSource
+import com.ideasdeveloper.bms.modules.crm.api.CrmScreenProvider
 import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionPermissions
@@ -42,6 +43,9 @@ import java.time.LocalDate
 object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, CrmImportSource {
     const val ExtensionId = "inmobiliaria_monday"
 
+    /** Id del trabajo en segundo plano: propio y unico (el "import" a secas es del CRM y un id repetido se ignora). */
+    const val JobId = "inmobiliaria-monday-import"
+
     /** La extension destino de los datos importados. */
     const val TargetId = "inmobiliaria"
     const val HistoryOption = "import_history"
@@ -52,8 +56,8 @@ object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, C
         module = "crm",
         displayName = "Importacion de monday para Inmobiliaria",
         description = "Migra desde monday los tableros de listados y de deals hacia la extension Inmobiliaria: lee el tablero con el token de la empresa, mapea sus columnas y aplica la importacion. Se desinstala al terminar.",
-        version = "1.2.0",
-        minModuleVersion = "0.31.0", // the CRM with the company activity log (minCoreVersion 0.12.0)
+        version = "2.0.0",
+        minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/inmobiliaria_monday",
@@ -77,7 +81,7 @@ object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, C
 
     // Cada corrida se acota a 50 s (el trabajo corre una vez por minuto en un hilo compartido con los demas).
     override val jobs = listOf(
-        ModuleJob("import", Duration.ofMinutes(1), longRunning = true, run = { context -> InmobiliariaMondayRunner.run(context.tenant, Duration.ofSeconds(50)) }),
+        ModuleJob(JobId, Duration.ofMinutes(1), longRunning = true, run = { context -> InmobiliariaMondayRunner.run(context.tenant, Duration.ofSeconds(50)) }),
     )
 
     // ---- CrmScreenProvider ----
@@ -85,17 +89,17 @@ object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, C
     override val extensionId: String get() = ExtensionId
 
     override val sections get() = listOf(
-        CrmExtensionSection(InmobiliariaMondayScreens.Import, tr("Importar desde monday"), CrmScreens.Settings, inMenu = false),
+        CrmExtensionSection(InmobiliariaMondayScreens.Import, tr("Importar desde monday"), CrmPermissionIds.Settings, inMenu = false),
     )
 
     override val mcpTools: List<McpTool> get() = InmobiliariaMondayMcpTools.tools
 
-    override fun screen(context: CrmScreens.Context, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
+    override fun screen(context: CrmScreenContext, screen: String, params: Map<String, String>, submitted: Map<String, String>?): List<UiNode> =
         if (screen == InmobiliariaMondayScreens.Import) InmobiliariaMondayScreens.screen(context, params)
         else listOf(UiText(tr("Esa pantalla no existe."), tone = UiTone.Warning))
 
     override fun action(
-        context: CrmScreens.Context,
+        context: CrmScreenContext,
         actor: CrmActor,
         screen: String,
         op: String,
@@ -111,7 +115,7 @@ object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, C
     override val label: String get() = tr("monday (Inmobiliaria)")
     override val readingLabel: String get() = tr("Leyendo monday")
 
-    override fun importCards(context: CrmScreens.Context): List<UiNode> {
+    override fun importCards(context: CrmScreenContext): List<UiNode> {
         val unavailable = InmobiliariaMondayService.unavailableReason(context.tenant)
         return listOf(
             UiCard(
@@ -128,7 +132,7 @@ object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, C
     // Lo propio de esta extension corre en su ModuleJob; el del CRM no tiene nada que leer ni aplicar aqui.
     override fun readQueued(tenant: Connection) = Unit
 
-    override fun runPending(tenant: Connection, limit: Int, today: LocalDate, files: com.ideasdeveloper.bms.server.modules.ModuleFiles?, budget: Duration): Int = 0
+    override fun runPending(tenant: Connection, limit: Int, today: LocalDate, files: com.ideasdeveloper.bms.server.storage.ModuleFiles?, budget: Duration): Int = 0
 
     // ---- Desinstalacion ----
 

@@ -13,6 +13,7 @@ import java.time.OffsetDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.UUID
+import com.ideasdeveloper.bms.modules.membresia.api.MembresiaModule
 
 /** Datos de una membresia del cliente que el historial necesita; sin notas ni motivo de cancelacion. */
 data class MembershipTimelineRow(
