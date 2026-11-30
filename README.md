@@ -133,3 +133,16 @@ bash scripts/release-to-master.sh
 El script nunca sube directo a `master`: respeta su proteccion. Aprueba el pull request con
 **Create a merge commit** (no squash ni rebase) para que la siguiente publicacion comparta historial
 con `develop`. Con `--dry-run` arma la publicacion solo en local para revisarla.
+
+## Licencia
+
+Copyright (C) 2026 IDEAS DEVELOPER.
+
+BMS es software libre: puedes redistribuirlo y modificarlo bajo los terminos de la
+GNU Affero General Public License, version 3 (AGPL-3.0-only), publicada por la Free
+Software Foundation. Se distribuye SIN NINGUNA GARANTIA. El texto completo esta en
+[LICENSE](LICENSE).
+
+Si modificas BMS y lo ofreces a otras personas a traves de una red, la AGPL te obliga
+a poner a su disposicion el codigo fuente de tu version, bajo la misma licencia y
+conservando los avisos de autoria.
