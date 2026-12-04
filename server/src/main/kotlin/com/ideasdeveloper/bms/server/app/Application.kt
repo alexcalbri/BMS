@@ -36,6 +36,8 @@ import com.ideasdeveloper.bms.server.infrastructure.database.DatabaseFactory
 import com.ideasdeveloper.bms.server.http.ClientAddresses
 import com.ideasdeveloper.bms.server.http.PublicOrigin
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
+import com.ideasdeveloper.bms.server.navigation.navigationRoutes
+import com.ideasdeveloper.bms.server.tableprefs.tablePrefsRoutes
 import com.ideasdeveloper.bms.server.modules.PackageInstallQueue
 import com.ideasdeveloper.bms.server.storage.CompanyFiles
 import com.ideasdeveloper.bms.server.modules.ModuleDefinition
@@ -318,6 +320,7 @@ fun Application.module() {
         environment.config.propertyOrNull("extensions.catalogUrl")?.getString().orEmpty(),
         environment.config.propertyOrNull("modules.catalogUrl")?.getString().orEmpty(),
     )
+    val tablePrefs = com.ideasdeveloper.bms.server.tableprefs.TablePrefsService(moduleAccessService, moduleRegistry::isInstalled)
     val extensionPackagesRoot = modulePackagesRoot.toAbsolutePath().resolveSibling("server-extensions")
     val unsignedAuthorizations = JdbcUnsignedAuthorizationStore { DatabaseFactory.getDataSource().connection }
     extensionPackages = ExtensionPackageService(
@@ -618,6 +621,10 @@ fun Application.module() {
                 logout = loginDatabases::logout,
                 includeLogin = false,
             )
+            // The sidebar of the app (D8): modules and functions of the session's company, and of the others its switcher offers.
+            navigationRoutes(com.ideasdeveloper.bms.server.navigation.NavigationService(moduleAccessService, moduleRegistry, loginDatabases::switchTargets))
+            // The order of columns and groups each user chose for a grouped table (Core 0.19.0).
+            tablePrefsRoutes(tablePrefs)
             accountProfileRoutes(accountService)
             // The user's own two-step verification (TWO_FACTOR.md §3).
             twoFactorRoutes(
@@ -668,7 +675,7 @@ fun Application.module() {
         // Centro de notificaciones del Core: la campana de la app lee y marca las del usuario.
         rateLimit(RateLimitName("public")) {
             notificationRoutes(moduleRegistry, moduleAccessService)
-            moduleRoutes(moduleRegistry, moduleAccessService)
+            moduleRoutes(moduleRegistry, moduleAccessService, tablePrefs)
         }
         rateLimit(RateLimitName("admin")) {
             extensionRoutes(

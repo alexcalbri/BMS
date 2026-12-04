@@ -114,6 +114,22 @@ internal class TenantSchemaProvisioner(
         applyActivityLogMigration(connection)
         applyTwoFactorMigration(connection)
         applyAssistantMigration(connection)
+        applyTablePrefsMigration(connection)
+    }
+
+    /**
+     * The order of columns and groups each user chose for a grouped table (tenant V023, Core 0.19.0) and the preferences of the server people
+     * who work in a company without being its users (tenant V024); also brought to existing companies at startup.
+     */
+    internal fun applyTablePrefsMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V023__create_user_table_prefs.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
+        grantIfMissing(connection, config.runtimeUser, "application_user_table_prefs", listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
+        val people = "database/tenant/migrations/V024__create_server_person_preferences.sql"
+        applyMigration(connection, "tenant", people, Files.readString(Path.of(config.migrationsRoot).resolve(people)))
+        listOf("server_person_table_prefs", "application_preferences").forEach { table ->
+            grantIfMissing(connection, config.runtimeUser, table, listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
+        }
     }
 
     /**

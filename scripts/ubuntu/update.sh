@@ -2248,6 +2248,8 @@ require_release_files() {
         database/tenant/migrations/V020__assistant_preview_hash.sql \
         database/tenant/migrations/V021__assistant_server_people.sql \
         database/tenant/migrations/V022__assistant_attention.sql \
+        database/tenant/migrations/V023__create_user_table_prefs.sql \
+        database/tenant/migrations/V024__create_server_person_preferences.sql \
         modules/clientes/migrations/V002__require_customer_contact_fields.sql \
         modules/clientes/migrations/V003__add_customer_type.sql \
         modules/clientes/migrations/V004__add_customer_code.sql; do
@@ -2459,6 +2461,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_settings, assistant_conversati
 REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON assistant_messages FROM :"db_user";
 GRANT SELECT, INSERT ON assistant_messages TO :"db_user";
 GRANT USAGE, SELECT ON SEQUENCE assistant_messages_id_seq TO :"db_user";
+-- Table order per user (tenant V023) and preferences of server people and users (tenant V024): ordinary tables for the runtime user.
+GRANT SELECT, INSERT, UPDATE, DELETE ON application_user_table_prefs, server_person_table_prefs, application_preferences TO :"db_user";
 -- Activity log (tenant V011, ACTIVITY_LOG.md): append-only, the runtime user only reads and appends.
 GRANT SELECT, INSERT ON activity_log, activity_log_chain TO :"db_user";
 GRANT USAGE ON SEQUENCE activity_log_id_seq TO :"db_user";

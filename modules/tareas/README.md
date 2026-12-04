@@ -226,3 +226,9 @@ writes with `TareasImportApply.recordImport`). Stored text is Spanish; values ar
 - `POST /files` checks the company's storage (`ModuleFiles.checkRoom`, STORAGE_QUOTA.md) before reading the body and answers
   `413 STORAGE_QUOTA_EXCEEDED`, `507 STORAGE_DISK_FULL` or `429 STORAGE_BUSY` with `{code, message}`. When a limit is reached
   while the file arrives, the upload stops, no file is left and the answer is the same. The per-file maximum does not change.
+
+## The sidebar of the app (0.8.0, needs Core 0.19.0)
+
+`TareasServerModule.navigation` (`TareasNavigation`) gives the sidebar (`GET /modules/navigation`) the items of the module navigation
+(`TareasScreens.navigationItems`: Mis tareas, Tableros, Administrar for board administrators, Importar when an import source is active), with the
+same rules as the screens: all but Importar need `tareas.view`; Importar needs `tareas.import`. No screen, route or JSON changes.

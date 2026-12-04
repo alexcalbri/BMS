@@ -6,6 +6,8 @@ import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModuleDefinition
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
+import com.ideasdeveloper.bms.server.modules.ModuleNavigation
+import com.ideasdeveloper.bms.modules.crm.screens.CrmNavigation
 import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import com.ideasdeveloper.bms.server.modules.SettingsTable
 import com.ideasdeveloper.bms.server.modules.ModuleJob
@@ -106,6 +108,7 @@ object CrmServerModule : ServerModule {
         "modules/crm/migrations/V023__translate_staff_notes.sql",
         "modules/crm/migrations/V024__import_job_actor.sql",
         "modules/crm/migrations/V025__stage_color.sql",
+        "modules/crm/migrations/V026__list_columns.sql",
     )
 
     override val runtimeTables = listOf(
@@ -168,6 +171,9 @@ object CrmServerModule : ServerModule {
 
     override val mcp: ModuleMcp
         get() = CrmMcpTools.mcp
+
+    override val navigation: ModuleNavigation
+        get() = CrmNavigation
 
     override val customerTimeline: CustomerTimeline
         get() = CrmCustomerTimeline.timeline
@@ -268,8 +274,8 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.41.0",
-        minCoreVersion = "0.18.0",
+        version = "0.42.0",
+        minCoreVersion = "0.19.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,
         permissions = listOf(

@@ -202,6 +202,10 @@ class ModuleRenderContext(
     val uploadFile: suspend (route: String, file: PickedFile) -> UiFileRef = { _, _ -> throw ModuleException(tr("Este host no puede subir archivos.")) },
     // Descarga y guarda un adjunto; devuelve el mensaje para el usuario.
     val downloadFile: suspend (route: String, file: UiFileRef) -> String = { _, _ -> tr("Este host no puede descargar archivos.") },
+    // Guarda el orden de columnas y grupos de una tabla agrupada (UiGroupedTable.prefsId) y recarga la pantalla; devuelve el
+    // mensaje de error o null si se guardo. Las listas vacias vuelven al orden por defecto.
+    val saveTablePrefs: suspend (prefsId: String, columns: List<String>, groups: List<String>) -> String? =
+        { _, _, _ -> tr("Este host no puede guardar el orden de la tabla.") },
 )
 
 @Composable

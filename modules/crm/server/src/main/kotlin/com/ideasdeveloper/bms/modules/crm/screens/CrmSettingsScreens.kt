@@ -236,6 +236,7 @@ internal object CrmSettingsScreens {
         }
 
         nodes += customFieldsCard(context, params, submitted)
+        nodes += CrmListColumns.card(context, submitted)
         nodes += CrmAdminScreens.digestCard(context)
 
         val stageRows = context.stages.map { stage ->

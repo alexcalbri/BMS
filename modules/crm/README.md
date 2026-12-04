@@ -53,7 +53,7 @@ Menu (0.18.0): **Nuevo lead - Leads - Sin calificar - Seguimientos - Configuraci
 | Screen | Permission | Content |
 | --- | --- | --- |
 | `new` | `crm.leads.manage` | New lead (first in the menu). Email and phone are optional (Clientes V005). While name, email or phone are typed the form suggests existing customers (`GET /modules/crm/ui/suggest/customers`, same permission); choosing one fills the contact and links that customer. Since 0.27.1 the suggestions never show the customer code (the WiFi portal credential) and, without `crm.leads.all`, only offer customers with at least one lead inside the user's scope (the same predicate as the lead list, `CrmRepository.customerScopeSql`); a `customerId` outside that scope is rejected when creating the lead ("Ese cliente ya no esta disponible."). Clientes permissions are not consulted from the CRM. Otherwise an existing customer with the same email, or else the same phone (compared by digits, at least 7), is reused; only an email or phone it lacked is added. Without a match a `prospect` customer of type `crm` is created. |
-| `leads` | `crm.view` | **Leads** (0.18.0): one item with a **Pipeline / Lista** selector. Both views share the filters (interest, "Mis leads" in the responsible dropdown, search and **Mostrar archivados**); the selector buttons send the filter form along. The last view of each user is remembered in `crm_user_settings.leads_view` (V016; the server owner has no user row, so it only lasts while `view` is sent). **Pipeline**: metrics and a kanban board (`UiBoard`; dragging a card changes its stage); with **Mostrar archivados** an **Archivados** column follows the last stage. **Lista** (0.41.0): a grouped table (`UiGroupedTable`, needs app 0.16.0; `screens/CrmLeadTable.kt`), see "List as a table" below. |
+| `leads` | `crm.view` | **Leads** (0.18.0): one item with a **Pipeline / Lista** selector. Both views share the filters (interest, "Mis leads" in the responsible dropdown, search and **Mostrar archivados**); the selector buttons send the filter form along. The last view of each person is remembered by the Core's generic preferences (`ModulePreferences`, key `crm.leads_view`, tenant V024: per company user, and per server person for the server owner, who has no user row); `crm_user_settings.leads_view` (V016) is only read as a fallback for a user who has not chosen since. **Pipeline**: metrics and a kanban board (`UiBoard`; dragging a card changes its stage); with **Mostrar archivados** an **Archivados** column follows the last stage. **Lista** (0.41.0): a grouped table (`UiGroupedTable`, needs app 0.16.0; `screens/CrmLeadTable.kt`), see "List as a table" below. |
 | `reception` | `crm.reception` or `crm.assign` | **Sin calificar** (0.16.0, rule changed in 0.19.0): leads with nobody assigned and, with interests on, without interest; a lead leaves as soon as it has at least one assigned user **or** an interest. Pending assigned-user suggestions show as "Sugerido: <name>" with Aprobar / Descartar buttons (`crm.assign`); approving adds the person to the assigned users. |
 | `followups` | `crm.view` | Open leads with follow-up overdue, today or in the next 7 days. |
 | `settings` | `crm.settings` | **Configuracion**: a row of tabs (buttons; each tab is its own screen id, so the old routes open their tab). A tab with its own permission hides without it (today all use `crm.settings`). |
@@ -93,8 +93,14 @@ stages, coloured with the color the company chose for the stage (`crm_stages.col
 the server (`group.more` = `leads` with `view=list` and `fStage=<stage>`). With **Mostrar archivados** an **Archivados** group (grey) follows the last stage, and the stage
 filter offers an **Archivados** option that lists every archived lead on its own. A text search in the list also brings the archived leads that match (grouped under **Archivados**, marked, with "Restaurar" offered to `crm.leads.manage`) even with the checkbox off; the other filters alone never do, and the pipeline and the MCP tools are not affected. With a stage chosen there is one group with the page of the list (50 leads, the archived ones of that
 stage mixed in and marked) and the pager below. Columns: Lead (with the badges Por revisar, Sugerido, Archivado and Mencionado), Etapa (status), Responsables (people),
-Interes (or Mensaje without interests), Origen, Idioma, Alta, Seguimiento (red when overdue, orange when today, only in open stages), Valor estimado and the two stay dates of
-the CRM when they are set.
+Interes (the name of the interest; only when the company works with interests: the switch is on or its catalog has some), Mensaje (always its own column), Origen, Idioma, Alta, Seguimiento (red when overdue, orange when today, only in open stages), Valor estimado and the two stay dates of
+the CRM when they are set. Each column key keeps one meaning (`interest` is never the message).
+
+- **Order of columns and stages (Core 0.19.0, S1)**: the table declares `prefsId = "leads"` and the first column (`name`) `fixed = true`; the Core prefixes the id with the module's
+  (`crm.leads`), keeps each user's order (`GET/PUT /ui/table-prefs/{prefsId}`) and serves `columns` and `groups` already ordered. The CRM writes no code for that. The company's default
+  order of the columns is `crm_settings.list_columns` (V026: keys separated by commas; '' = the CRM's own order), edited in Configuracion > General > "Orden de columnas de la lista"
+  (one dropdown per column, `CrmListColumns`); a user's own order wins over it.
+- **Responsables** shows every assignee of the lead; one that can no longer open the CRM shows as "?" with "Usuario sin acceso al CRM".
 
 - **Permissions are the ones of the list before**: the query is the same (scope, mentions, archived), the leads seen only through a mention are read-only (`editable = false`
   in the stage cell, `selectable = false`), archived leads do not change stage, and without `crm.leads.manage` the table has no `edit` and no `actions`.
@@ -1101,6 +1107,17 @@ JSON contract or database table changes, and the extensions are not touched.
   stays where it was. Frozen for the extensions: `CrmExit`, `CrmTemplateMailer`, `CrmSecrets` and everything they use.
 - Characterization tests (`CrmContractSnapshotTest`) pin the JSON of the screens integrations, lead, rooms and properties, the
   names of the MCP tools and the result of `get_integrations`.
+
+## 0.42.0 (needs Core 0.19.0): the CRM in the sidebar of the app
+
+- **Interests under Leads**: in the sidebar (only there, not in the menu of the screens) "Leads" carries `UiNavItem.children`: "Todos" and one entry per interest the user may use
+  (the interests of their scope with the switch on; every interest with it off; none when there are none), each `UiNavigate("leads", fInterest = <name>)`. They send no `view`: the list or the
+  pipeline is the one the user last chose.
+- The columns of the list (`message` apart from `interest`, `fixed` name, `prefsId`) and their default order: see "List as a table". `screen-leads-table.json` changes only by `fixed`, `prefsId` and the `message` column.
+
+`CrmServerModule.navigation` (`CrmNavigation`) gives the sidebar of the app (`GET /modules/navigation`) the items of the CRM menu for the user: the
+same sections `CrmScreens.menuItems` puts in every screen (own sections the user may open plus the ones of the active extensions), so there is one
+place that decides them. Nothing else changes: the JSON of the screens and the MCP tools stay as they are (`CrmContractSnapshotTest`).
 
 ## 0.41.0 (needs Core 0.18.0 and app 0.16.0): the list of Leads is a table
 

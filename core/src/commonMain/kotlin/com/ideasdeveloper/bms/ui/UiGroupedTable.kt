@@ -76,7 +76,18 @@ data class UiDataColumn(
     val width: Int = 160,
     // Solo kind=status: como se cambia. Nulo = solo lectura.
     val edit: UiCellEdit? = null,
-)
+    // Verdadero en la primera columna (el nombre): no se mueve ni se oculta al reordenar o en pantallas estrechas. Nulo = movible. Core 0.19.0.
+    val fixed: Boolean? = null,
+) {
+    // The shapes packages compiled before [fixed] call (CRM_EXTENSION_API.md 2.5): kept for them, hidden from new code.
+    @Deprecated("Kept for packages compiled before fixed existed.", level = DeprecationLevel.HIDDEN)
+    constructor(key: String, label: String, kind: String = UiColumnKind.Text, width: Int = 160, edit: UiCellEdit? = null) :
+        this(key, label, kind, width, edit, null)
+
+    @Deprecated("Kept for packages compiled before fixed existed.", level = DeprecationLevel.HIDDEN)
+    fun copy(key: String = this.key, label: String = this.label, kind: String = this.kind, width: Int = this.width, edit: UiCellEdit? = this.edit): UiDataColumn =
+        UiDataColumn(key, label, kind, width, edit, fixed)
+}
 
 @Serializable
 data class UiDataCell(
@@ -124,6 +135,12 @@ data class UiDataGroup(
  * lote (mismo contrato que UiBoard: la app anade "cards" = ids separados por coma y "value"). Cada grupo muestra al
  * principio [pageSize] filas; "Ver mas" muestra las siguientes [pageSize] ya enviadas y, cuando se acaban y el grupo
  * tiene [UiDataGroup.more], ejecuta esa accion. Necesita app 0.16.0: el modulo que la usa sube su minAppVersion.
+ *
+ * [prefsId] (Core 0.19.0): con valor, la tabla admite que cada usuario reordene columnas y grupos. El modulo declara una clave local
+ * estable de la tabla (p. ej. "leads", letras minusculas, cifras y "_"); el Core la antepone con el id del modulo al servir la
+ * pantalla ("<modulo>.<clave>"), guarda por usuario el orden elegido (GET/PUT /ui/table-prefs/{prefsId}) y entrega [columns] y
+ * [groups] YA ordenados: la columna [UiDataColumn.fixed] siempre primera, el resto segun la preferencia (lo nuevo al final) y el
+ * orden de [columns] es la prioridad para ocultar en pantallas estrechas. Nulo = la tabla no se reordena.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -134,5 +151,19 @@ data class UiGroupedTable(
     val pageSize: Int = 25,
     val actions: List<UiBoardAction> = emptyList(),
     val emptyText: String = "Sin datos.",
+    val prefsId: String? = null,
     @EncodeDefault override val type: String = "groupedTable",
-) : UiNode
+) : UiNode {
+    // The shape packages compiled before [prefsId] call (CRM_EXTENSION_API.md 2.5): kept for them, hidden from new code.
+    @Deprecated("Kept for packages compiled before prefsId existed.", level = DeprecationLevel.HIDDEN)
+    constructor(
+        columns: List<UiDataColumn>, groups: List<UiDataGroup>, pageSize: Int = 25, actions: List<UiBoardAction> = emptyList(),
+        emptyText: String = "Sin datos.", type: String = "groupedTable",
+    ) : this(columns, groups, pageSize, actions, emptyText, null, type)
+
+    @Deprecated("Kept for packages compiled before prefsId existed.", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        columns: List<UiDataColumn> = this.columns, groups: List<UiDataGroup> = this.groups, pageSize: Int = this.pageSize,
+        actions: List<UiBoardAction> = this.actions, emptyText: String = this.emptyText, type: String = this.type,
+    ): UiGroupedTable = UiGroupedTable(columns, groups, pageSize, actions, emptyText, prefsId, type)
+}

@@ -34,6 +34,7 @@ import com.ideasdeveloper.bms.ui.UiText
 import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
 import java.time.ZoneId
+import java.util.UUID
 
 /**
  * The list view of "Leads" as a grouped table (UiGroupedTable, app 0.16.0): one group per stage (the first [PerGroup] leads of each, "Ver mas"
@@ -135,6 +136,8 @@ internal object CrmLeadTable {
                     removeOwnerOptions = context.users + CrmBulkActions.legacyOf(context, shown),
                 ),
                 emptyText = tr("No hay leads con estos filtros."),
+                // Each user's order of columns and stages is the Core's (it prefixes this key with the module's id).
+                prefsId = "leads",
             ),
             pager,
         )
@@ -142,25 +145,43 @@ internal object CrmLeadTable {
 
     // ---- Columns and rows ----
 
+    /** One column of the list: [label] is the Spanish text (translated when it is shown; a field of the company keeps its own name). */
+    internal class ColumnSpec(val key: String, val label: String, val kind: String, val width: Int, val fixed: Boolean = false)
+
+    /**
+     * The columns the list can show, in the CRM's own order. "Interes" (the name of the interest) appears when the company uses interests
+     * (the switch is on, or the catalog has some) and "Mensaje" is always its own column, so a key always means the same thing.
+     */
+    internal fun specs(context: CrmScreens.Context): List<ColumnSpec> {
+        val stay = CrmStay.effective(context.stay, context.fields)
+        return buildList {
+            add(ColumnSpec("name", msg("Lead"), UiColumnKind.Text, 240, fixed = true))
+            add(ColumnSpec("stage", msg("Etapa"), UiColumnKind.Status, 150))
+            add(ColumnSpec("owners", msg("Responsables"), UiColumnKind.People, 130))
+            if (context.interestsInUse) add(ColumnSpec("interest", msg("Interes"), UiColumnKind.Text, 200))
+            add(ColumnSpec("message", msg("Mensaje"), UiColumnKind.Text, 200))
+            add(ColumnSpec("source", msg("Origen"), UiColumnKind.Text, 130))
+            add(ColumnSpec("language", msg("Idioma"), UiColumnKind.Text, 90))
+            add(ColumnSpec("created", msg("Alta"), UiColumnKind.Date, 110))
+            add(ColumnSpec("followUp", msg("Seguimiento"), UiColumnKind.Date, 130))
+            add(ColumnSpec("value", msg("Valor estimado"), UiColumnKind.Money, 130))
+            listOf(stay.startKey, stay.endKey).forEach { key ->
+                context.fields.firstOrNull { it.key == key }?.let { add(ColumnSpec(stayKey(key), it.label, UiColumnKind.Date, 130)) }
+            }
+        }
+    }
+
+    // The columns in the company's order (Configuracion); each user's own order is applied by the Core on top (prefsId).
     private fun columns(context: CrmScreens.Context, keep: Map<String, String>): List<UiDataColumn> {
         val stageEdit = UiCellEdit(
             request = UiRequest(CrmScreens.UiRoute + "/pipeline", params = keep + ("op" to "move") + ("from" to "list")),
             options = context.stages.map { UiStatusOption(it.id.toString(), context.stageLabel(it.name), CrmStageColors.of(it)) },
             rowParam = "card", valueParam = "column",
         ).takeIf { context.permissions.has(CrmScreens.Manage) }
-        val stay = CrmStay.effective(context.stay, context.fields)
-        return listOf(
-            UiDataColumn("name", tr("Lead"), UiColumnKind.Text, width = 240),
-            UiDataColumn("stage", tr("Etapa"), UiColumnKind.Status, width = 150, edit = stageEdit),
-            UiDataColumn("owners", tr("Responsables"), UiColumnKind.People, width = 130),
-            UiDataColumn("interest", if (context.interestsEnabled) tr("Interes") else tr("Mensaje"), UiColumnKind.Text, width = 200),
-            UiDataColumn("source", tr("Origen"), UiColumnKind.Text, width = 130),
-            UiDataColumn("language", tr("Idioma"), UiColumnKind.Text, width = 90),
-            UiDataColumn("created", tr("Alta"), UiColumnKind.Date, width = 110),
-            UiDataColumn("followUp", tr("Seguimiento"), UiColumnKind.Date, width = 130),
-            UiDataColumn("value", tr("Valor estimado"), UiColumnKind.Money, width = 130),
-        ) + listOf(stay.startKey, stay.endKey).mapNotNull { key ->
-            context.fields.firstOrNull { it.key == key }?.let { UiDataColumn(stayKey(key), it.label, UiColumnKind.Date, width = 130) }
+        val ordered = CrmListColumns.order(specs(context), CrmListColumns.load(context.tenant), { it.key }, { it.fixed })
+        return ordered.map { spec ->
+            val label = if (spec.key.startsWith("stay:")) spec.label else tr(spec.label)
+            UiDataColumn(spec.key, label, spec.kind, width = spec.width, edit = stageEdit.takeIf { spec.key == "stage" }, fixed = true.takeIf { spec.fixed })
         }
     }
 
@@ -177,14 +198,15 @@ internal object CrmLeadTable {
                 // An archived lead stays put, and one seen through a mention is read-only: the app does not open the menu for them.
                 editable = lead.archivedAt == null && access.canWrite,
             ),
-            "owners" to UiDataCell(people = lead.ownerUserIds.filter { context.names.knows(it) }.map { id -> context.names.user(id).let { UiPerson(id.toString(), it, CrmAssignees.initials(it)) } }),
-            "interest" to interest(context, lead),
+            "owners" to UiDataCell(people = lead.ownerUserIds.map { owner(context, it) }),
+            "message" to UiDataCell(lead.message.replace('\n', ' ').let { if (it.length > 90) it.take(87) + "..." else it }),
             "source" to UiDataCell(lead.source),
             "language" to UiDataCell(lead.language),
             "created" to UiDataCell(lead.createdAt.atZone(ZoneId.systemDefault()).toLocalDate().toString()),
             "followUp" to followUp(context, lead, stage),
             "value" to UiDataCell(lead.estimatedValue?.toPlainString().orEmpty()),
         )
+        if (context.interestsInUse) cells["interest"] = interest(context, lead)
         listOf(stay.startKey, stay.endKey).filter { key -> context.fields.any { it.key == key } }
             .forEach { key -> cells[stayKey(key)] = UiDataCell(CrmFields.display(lead.customFields[key])) }
         return UiDataRow(
@@ -194,6 +216,11 @@ internal object CrmLeadTable {
         )
     }
 
+    // Everybody assigned to the lead. One that can no longer open the CRM (deactivated, permission removed) still counts: it shows as "?" with that name.
+    private fun owner(context: CrmScreens.Context, id: UUID): UiPerson =
+        if (context.names.knows(id)) context.names.user(id).let { UiPerson(id.toString(), it, CrmAssignees.initials(it)) }
+        else UiPerson(id.toString(), tr("Usuario sin acceso al CRM"), "?")
+
     private fun nameBadges(context: CrmScreens.Context, lead: CrmLead, access: CrmMentions.LeadAccess): List<UiBadge> = buildList {
         if (lead.reviewReason.isNotEmpty()) add(UiBadge(tr("Por revisar"), UiTone.Danger))
         lead.suggestedOwnerUserId?.let { add(UiBadge(tr("Sugerido: {0}", context.names.user(it)), UiTone.Info)) }
@@ -202,9 +229,9 @@ internal object CrmLeadTable {
         if (access == CrmMentions.LeadAccess.ReadNotes) add(UiBadge(tr(CrmScreens.MentionedBadge), UiTone.Info))
     }
 
+    // Only called when the company uses interests. A lead with none is flagged only while the switch is on (then it waits in Recepcion).
     private fun interest(context: CrmScreens.Context, lead: CrmLead): UiDataCell = when {
-        !context.interestsEnabled -> UiDataCell(lead.message.replace('\n', ' ').let { if (it.length > 90) it.take(87) + "..." else it })
-        lead.interestId == null -> UiDataCell(tr(CrmForms.NoInterest), tone = UiTone.Warning)
+        lead.interestId == null -> if (context.interestsEnabled) UiDataCell(tr(CrmForms.NoInterest), tone = UiTone.Warning) else UiDataCell()
         else -> UiDataCell(context.names.interest(lead.interestId))
     }
 

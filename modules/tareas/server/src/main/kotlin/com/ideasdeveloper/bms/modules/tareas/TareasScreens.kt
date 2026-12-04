@@ -143,15 +143,15 @@ object TareasScreens {
 
     // ---- navigation ----
 
-    fun navigation(scope: TareasScope, selected: String, import: Boolean = false): UiNavigation = UiNavigation(
-        title = tr(TareasModule.displayName),
-        items = listOfNotNull(
-            UiNavItem("mine", tr("Mis tareas"), UiNavigate("mine")),
-            UiNavItem("boards", tr("Tableros"), UiNavigate("boards")),
-            UiNavItem("admin", tr("Administrar"), UiNavigate("admin")).takeIf { scope.admin },
-            UiNavItem("importar", tr("Importar"), UiNavigate("importar")).takeIf { import },
-        ),
-        selected = selected,
+    fun navigation(scope: TareasScope, selected: String, import: Boolean = false): UiNavigation =
+        UiNavigation(title = tr(TareasModule.displayName), items = navigationItems(scope, import), selected = selected)
+
+    // Also the module's entry of the app's sidebar (TareasNavigation).
+    fun navigationItems(scope: TareasScope, import: Boolean = false): List<UiNavItem> = listOfNotNull(
+        UiNavItem("mine", tr("Mis tareas"), UiNavigate("mine")),
+        UiNavItem("boards", tr("Tableros"), UiNavigate("boards")),
+        UiNavItem("admin", tr("Administrar"), UiNavigate("admin")).takeIf { scope.admin },
+        UiNavItem("importar", tr("Importar"), UiNavigate("importar")).takeIf { import },
     )
 
     private fun screen(context: Context, title: String, selected: String, notice: UiNotice?, body: List<UiNode>) =

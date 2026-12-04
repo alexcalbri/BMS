@@ -78,14 +78,16 @@ import com.ideasdeveloper.bms.ui.UiTone
 // Medidas de la tabla en dp: la fila mide 38 con raton y 48 en pantallas tactiles (objetivos de toque de 44 o mas).
 @Immutable
 private class TableMetrics(
+    // Columnas que caben (la fija primero) y su ancho: la tabla ocupa todo el ancho disponible.
+    val columns: List<UiDataColumn>,
     val widths: List<Int>,
+    val width: Int,
     val selectable: Boolean,
     val viewport: Int,
     val touch: Boolean,
 ) {
     val rowHeight: Int = if (touch) 48 else 38
     val headerHeight: Int = if (touch) 40 else 34
-    val width: Int = tableWidth(widths, selectable)
     // El titulo de grupo y "Ver mas" se quedan en el borde visible: nunca mas anchos que la ventana.
     val pinnedWidth: Int = minOf(viewport, width)
     val startWidth: Int = GroupStripDp + (if (selectable) SelectColumnDp else 0) + (widths.firstOrNull() ?: 0)
@@ -136,10 +138,18 @@ internal fun ModuleGroupedTable(node: UiGroupedTable, context: ModuleRenderConte
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val viewport = maxWidth.value.toInt()
         val touch = !showsHorizontalScrollbar
-        val widths = remember(node.columns, viewport, selectable) { columnWidths(node.columns, viewport, selectable) }
-        val metrics = remember(widths, selectable, viewport, touch) { TableMetrics(widths, selectable, viewport, touch) }
+        // Columnas que caben segun el ancho (el orden en que llegan es la prioridad) y ancho de cada una.
+        val layout = remember(node.columns, viewport, selectable) { layoutColumns(node.columns, viewport, selectable) }
+        val metrics = remember(layout, selectable, viewport, touch) {
+            TableMetrics(layout.columns, layout.widths, maxOf(layout.width, viewport), selectable, viewport, touch)
+        }
         val scroll = rememberScrollState()
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (node.prefsId != null) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    TableOrderButton(node, pinnedColumn(node.columns), context)
+                }
+            }
             if (hasActions) GroupedSelectionBar(node.actions, selection, context, onRun)
             HorizontalScrollArea(state = scroll) {
                 Column(modifier = Modifier.width(metrics.width.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -209,12 +219,12 @@ private fun GroupBlock(
         Row(Modifier.width(metrics.width.dp).height(metrics.headerHeight.dp).background(colors.surfaceAlt)) {
             PinnedStart(metrics, scroll, colors.surfaceAlt, fill.fill) {
                 if (metrics.selectable) Spacer(Modifier.width(SelectColumnDp.dp))
-                table.columns.firstOrNull()?.let { HeaderCell(it, metrics.widths[0], colors) }
+                metrics.columns.firstOrNull()?.let { HeaderCell(it, metrics.widths[0], colors) }
             }
-            table.columns.forEachIndexed { index, column -> if (index > 0) HeaderCell(column, metrics.widths[index], colors) }
+            metrics.columns.forEachIndexed { index, column -> if (index > 0) HeaderCell(column, metrics.widths[index], colors) }
         }
         group.rows.take(visible).forEach { row ->
-            key(row.id) { GroupedRow(row, table.columns, fill, metrics, scroll, selection, context) }
+            key(row.id) { GroupedRow(row, metrics.columns, fill, metrics, scroll, selection, context) }
         }
         val step = moreStep(group, visible, table.pageSize)
         if (step != MoreStep.None) {

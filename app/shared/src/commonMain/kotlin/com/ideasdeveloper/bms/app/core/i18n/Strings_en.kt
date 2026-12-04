@@ -17,6 +17,7 @@ private fun buildEnglishStrings(): Map<String, String> {
     map.putAll(englishSecurityPart())
     map.putAll(englishAssistantPart())
     map.putAll(englishTablePart())
+    map.putAll(englishShellPart())
     return map
 }
 

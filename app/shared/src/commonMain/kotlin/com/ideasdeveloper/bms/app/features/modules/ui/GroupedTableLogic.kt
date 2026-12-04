@@ -9,7 +9,8 @@ import com.ideasdeveloper.bms.ui.UiDataRow
 import com.ideasdeveloper.bms.ui.UiRequest
 import com.ideasdeveloper.bms.ui.UiStatusOption
 
-// Logica pura de la tabla agrupada (sin Compose): paginacion local, seleccion, edicion de estados y anchos.
+// Logica pura de la tabla agrupada (sin Compose): paginacion local, seleccion y edicion de estados. Los anchos y las
+// columnas visibles estan en GroupedTableLayout.kt.
 
 // Franja de color del grupo a la izquierda y columna de casillas, en dp.
 internal const val GroupStripDp = 6
@@ -80,21 +81,3 @@ internal fun isStatusEditable(column: UiDataColumn, cell: UiDataCell?): Boolean 
 // Peticion de cambiar el estado: la del servidor mas la fila y el valor en los parametros que ella declara.
 internal fun statusEditRequest(edit: UiCellEdit, row: UiDataRow, option: UiStatusOption): UiRequest =
     edit.request.copy(params = edit.request.params + mapOf(edit.rowParam to row.id, edit.valueParam to option.value))
-
-// Anchos en dp de las columnas. Declarados por el servidor, salvo en pantallas estrechas, donde la primera columna
-// (la que se queda fija) no pasa de la mitad de lo que queda tras las casillas para dejar sitio al resto.
-internal fun columnWidths(columns: List<UiDataColumn>, viewportDp: Int, selectable: Boolean): List<Int> {
-    val widths = columns.map { it.width.coerceAtLeast(56) }.toMutableList()
-    if (widths.isNotEmpty() && viewportDp < NarrowViewportDp) {
-        val room = viewportDp - GroupStripDp - (if (selectable) SelectColumnDp else 0)
-        widths[0] = minOf(widths[0], maxOf(MinFirstColumnDp, room / 2))
-    }
-    return widths
-}
-
-internal const val NarrowViewportDp = 600
-internal const val MinFirstColumnDp = 120
-
-// Ancho total de la tabla: franja + casillas + columnas.
-internal fun tableWidth(widths: List<Int>, selectable: Boolean): Int =
-    GroupStripDp + (if (selectable) SelectColumnDp else 0) + widths.sum()

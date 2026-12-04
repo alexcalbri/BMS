@@ -507,6 +507,22 @@ draw itself with the same colors: `bms-theme=light|dark` and
 `bms-danger` as `#RRGGBB`. Keep them (for example in CSS variables) for the
 rest of the session.
 
+### The app's sidebar (`ServerModule.navigation`, Core 0.19.0)
+
+The app draws a sidebar with one group per module that is installed, enabled in the company and usable by the user, and the module's functions
+inside. It asks `GET /modules/navigation` (see `UiSidebar` in `core/.../ui/UiSidebar.kt`) and never names a module. A module
+without anything declared appears with one item, its home screen. To list its own functions, override `navigation` with a getter:
+
+```kotlin
+override val navigation: ModuleNavigation
+    get() = ExampleNavigation   // items(tenant, access): the same UiNavItem list the module puts in its UiNavigation
+```
+
+`items(tenant, access)` gets the connection and the permissions of the company being read (`access.permissions("example")`), and returns the items
+the user may open now, with the same rules as the screens: reuse the function that builds the menu of the screens, do not copy its checks. An
+empty list leaves the module out (no empty groups). A module that throws or takes more than 2 seconds is left out and logged; it never breaks
+the other modules. Return only names and screens (no business data). Set `minCoreVersion` to 0.19.0: an older Core does not know the member.
+
 ## Colors and themes
 
 The app has two built-in themes that every user picks in **Ajustes >

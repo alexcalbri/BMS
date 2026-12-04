@@ -55,6 +55,7 @@ import com.ideasdeveloper.bms.app.features.auth.data.isServerOwner
 import com.ideasdeveloper.bms.app.core.version.isCoreAtLeast
 import com.ideasdeveloper.bms.app.features.activitylog.data.ActivityLogApi
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedScreen
+import com.ideasdeveloper.bms.app.features.shell.ui.adminEntries
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedTopBar
 import com.ideasdeveloper.bms.app.features.shell.ui.toComposeColor
 import com.ideasdeveloper.bms.navigation.NavRoute
@@ -70,10 +71,10 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     // La sesion paso a otra empresa del mismo business owner (la app recarga su configuracion).
     onCompanySwitched: () -> Unit = {},
+    // Con la barra lateral de la app los modulos se abren desde ella: la rejilla ya no los repite y en su lugar va este
+    // contenido (el «Inicio»). Las tarjetas de administracion pasan al menu de la cuenta.
+    homeContent: (@Composable () -> Unit)? = null,
 ) {
-    // Determina si el usuario puede entrar a la administracion de empresa.
-    // El administrador del servidor entra por su permiso; el dueno siempre puede.
-    val canSeeEmpresa = session?.role == "business_owner" || session.can(ServerPermission.CompaniesView)
     // Los modulos del espacio del servidor se usan con permisos implicitos completos: solo el dueno, nunca un administrador.
     val enabledModules = if (session?.role == "server_admin") emptyList() else session?.enabledModules.orEmpty()
     // Carga la identidad visual de la empresa para pintar el dashboard; cambia al cambiar de empresa.
@@ -278,36 +279,14 @@ fun DashboardScreen(
 
             // Reune las tarjetas de acceso y las reparte en una o dos columnas segun el ancho de la ventana.
             val cards = buildList {
-                if (canSeeEmpresa) {
-                    add(DashboardCardData(tr("Empresa"), tr("Administra la configuracion base de la empresa"), "E", "empresa"))
+                // Con la barra lateral estas entradas van en el menu de la cuenta y el inicio ya no las muestra.
+                if (homeContent == null) {
+                    adminEntries(session, serverAdminsSupported, assistantSupported, activityLogAvailable).forEach {
+                        add(DashboardCardData(it.title, it.description, it.iconText, it.moduleId))
+                    }
                 }
-                if (session.can(ServerPermission.ModulesView) || session.can(ServerPermission.ExtensionsInstall)) {
-                    add(DashboardCardData(tr("Modulos del servidor"), tr("Administra los modulos instalados en este servidor"), "M", "server-modules"))
-                }
-                if (session.can(ServerPermission.Workspace)) {
-                    add(DashboardCardData(tr("Empresa del servidor"), tr("Configura la empresa del servidor y su personal sin crear una empresa"), "S", "server-staff"))
-                }
-                if (session.can(ServerPermission.LogsView)) {
-                    add(DashboardCardData(tr("Errores del servidor"), tr("Consulta los errores recientes del servidor para diagnosticar fallos"), "!", "server-logs"))
-                }
-                if (session.can(ServerPermission.CoreUpdate)) {
-                    add(DashboardCardData(tr("Actualizar servidor"), tr("Actualiza el Core y la webapp del servidor desde la app"), "U", "server-update"))
-                }
-                // Administradores y auditoria existen desde el Core 0.11.0; los administradores solo los gestiona el dueno.
-                if (serverAdminsSupported && session.isServerOwner) {
-                    add(DashboardCardData(tr("Administradores del servidor"), tr("Crea administradores con permisos limitados y elige a que empresas llegan"), "A", "server-admins"))
-                }
-                if (serverAdminsSupported && session.can(ServerPermission.AuditView)) {
-                    add(DashboardCardData(tr("Registro de auditoria"), tr("Consulta quien hizo que en el servidor y en las empresas"), "R", "server-audit"))
-                }
-                if (assistantSupported && session.can(ServerPermission.AssistantManage)) {
-                    add(DashboardCardData(tr("Asistente del servidor"), tr("Activa el asistente, su clave, modelo, limites y uso por empresa"), "IA", "server-assistant"))
-                }
-                if (activityLogAvailable) {
-                    add(DashboardCardData(tr("Registro de actividad"), tr("Consulta quien hizo que y cuando en la empresa"), "L", "company-activity"))
-                }
-                // Modulos activos recibidos desde el servidor.
-                enabledModules
+                // Modulos activos recibidos desde el servidor (con la barra lateral van en ella).
+                if (homeContent == null) enabledModules
                     .filter { it != "empresa" && it != "server-modules" && it != "server-staff" && it != "server-logs" && it != "server-update" && it != "server-admins" && it != "server-audit" && it != "company-activity" && it != "assistant" && it != "server-assistant" }
                     .forEach { moduleId ->
                         val module = moduleId.toDashboardModule()
@@ -315,7 +294,11 @@ fun DashboardScreen(
                     }
             }
             val gap = if (AdaptiveLayout.roomy) AdaptiveLayout.gap else 12.dp
-            AdaptiveGrid(minItemWidth = 320.dp, gap = gap, modifier = Modifier.fillMaxWidth()) {
+            if (homeContent != null) {
+                homeContent()
+                if (cards.isNotEmpty()) Spacer(modifier = Modifier.height(16.dp))
+            }
+            if (cards.isNotEmpty()) AdaptiveGrid(minItemWidth = 320.dp, gap = gap, modifier = Modifier.fillMaxWidth()) {
                 cards.forEach { card ->
                     DashboardActionCard(
                         title = card.title,

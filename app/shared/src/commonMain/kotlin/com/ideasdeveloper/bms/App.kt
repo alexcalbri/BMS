@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.intl.Locale
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.savedstate.read
 import kotlinx.coroutines.CancellationException
@@ -71,7 +72,14 @@ import com.ideasdeveloper.bms.app.features.modules.ui.ModuleDeepLinks
 import com.ideasdeveloper.bms.app.features.notifications.ui.LocalNotificationNavigator
 import com.ideasdeveloper.bms.app.features.notifications.ui.NotificationCenter
 import com.ideasdeveloper.bms.app.features.settings.ui.SettingsScreen
+import com.ideasdeveloper.bms.app.features.shell.ui.AppShellLayout
 import com.ideasdeveloper.bms.app.features.shell.ui.ConfirmDialog
+import com.ideasdeveloper.bms.app.features.shell.ui.SidebarController
+import com.ideasdeveloper.bms.app.features.shell.ui.SidebarHome
+import com.ideasdeveloper.bms.app.features.shell.ui.SidebarPhase
+import com.ideasdeveloper.bms.ui.UiAction
+import com.ideasdeveloper.bms.ui.UiNavigate
+import com.ideasdeveloper.bms.ui.UiOpenModule
 import com.ideasdeveloper.bms.navigation.NavRoute
 import com.ideasdeveloper.bms.navigation.NavRoute.Companion.routeName
 
@@ -95,6 +103,12 @@ fun App(initialServerUrl: String = "") {
         var assistantOpenConversation by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
         remember { CompanyIdentityStore.restore() }
+        // Barra lateral de navegacion (Core 0.19.0): su estado vive aqui, por encima de la navegacion, y se recrea con otro usuario.
+        val backEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = backEntry?.destination?.route
+        val sidebarController = remember(currentSession?.userId) { SidebarController(currentSession?.userId.orEmpty()) }
+        // Con el cambio de contrasena o la verificacion en dos pasos pendientes no se pide ni se muestra el menu.
+        val shellSession = currentSession?.takeIf { !it.mustChangePassword && !it.twoFactorSetupRequired }
         var clientConfiguration by remember { mutableStateOf(ClientConfigurationStore.load()) }
         // Trae los temas de los modulos instalados en el servidor configurado.
         LaunchedEffect(clientConfiguration?.serverUrl) { ThemeStore.refresh(clientConfiguration?.serverUrl) }
@@ -117,6 +131,24 @@ fun App(initialServerUrl: String = "") {
                 }
                 launchSingleTop = true
             }
+        }
+
+        // Abre la pantalla de un modulo. Desde otra pantalla de modulo la reemplaza (se vuelve a crear para tomar el enlace
+        // pendiente); desde cualquier otra no apila dos veces el mismo destino.
+        fun openModuleRoute(moduleId: String) {
+            val onModule = navController.currentDestination?.route == "module/{moduleId}"
+            navController.navigate("module/$moduleId") {
+                launchSingleTop = !onModule
+                if (onModule) popUpTo("module/{moduleId}") { inclusive = true }
+            }
+        }
+
+        // Una funcion de la barra lateral: abre su modulo ejecutando la accion (UiNavigate = pantalla y parametros);
+        // sin accion abre el modulo como siempre.
+        fun openSidebarFunction(moduleId: String, action: UiAction?) {
+            val navigate = action as? UiNavigate
+            if (navigate != null) ModuleDeepLinks.open(UiOpenModule(moduleId, navigate.screen, navigate.params)) else ModuleDeepLinks.clear()
+            openModuleRoute(moduleId)
         }
 
         // Cierra la sesion: primero avisa al servidor para invalidar el token (best-effort), luego limpia local.
@@ -216,204 +248,211 @@ fun App(initialServerUrl: String = "") {
                     assistantOpenRequest++
                 } else {
                     ModuleDeepLinks.open(action)
-                    // Desde otra pantalla de modulo la reemplaza (se vuelve a crear para tomar el enlace pendiente);
-                    // desde cualquier otra no apila dos veces el mismo destino.
-                    val onModule = navController.currentDestination?.route == "module/{moduleId}"
-                    navController.navigate("module/${action.moduleId}") {
-                        launchSingleTop = !onModule
-                        if (onModule) popUpTo("module/{moduleId}") { inclusive = true }
-                    }
+                    openModuleRoute(action.moduleId)
                 }
             },
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                NavHost(
-                    navController = navController,
-                    startDestination = if (restoredSession == null) "login" else "dashboard"
+                AppShellLayout(
+                    controller = sidebarController,
+                    showSidebar = shellSession != null && (currentRoute == "dashboard" || currentRoute == "module/{moduleId}"),
+                    atHome = currentRoute == "dashboard",
+                    serverUrl = clientConfiguration?.serverUrl,
+                    session = shellSession,
+                    onOpenFunction = { moduleId, action -> openSidebarFunction(moduleId, action) },
+                    onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
+                    onOpenAdmin = { moduleId -> navController.navigate("module/$moduleId") },
                 ) {
-                    composable("login") {
-                        LoginScreen(
-                            initialServerUrl = initialServerUrl,
-                            onLoginSuccess = {
-                                // Recarga la configuracion guardada por el login antes de entrar al dashboard.
-                                clientConfiguration = ClientConfigurationStore.load()
-                                navController.navigate("dashboard") {
-                                    popUpTo("login") {
-                                        inclusive = true
+                    NavHost(
+                        navController = navController,
+                        startDestination = if (restoredSession == null) "login" else "dashboard"
+                    ) {
+                        composable("login") {
+                            LoginScreen(
+                                initialServerUrl = initialServerUrl,
+                                onLoginSuccess = {
+                                    // Recarga la configuracion guardada por el login antes de entrar al dashboard.
+                                    clientConfiguration = ClientConfigurationStore.load()
+                                    navController.navigate("dashboard") {
+                                        popUpTo("login") {
+                                            inclusive = true
+                                        }
+                                        launchSingleTop = true
                                     }
-                                    launchSingleTop = true
-                                }
-                            },
-                        )
-                    }
-                    composable("dashboard") {
-                        // Muestra el punto de entrada autenticado con los modulos disponibles.
-                        DashboardScreen(
-                            session = currentSession,
-                            serverUrl = clientConfiguration?.serverUrl,
-                            onNavigateTo = { route -> navController.navigate(route.routeName()) },
-                            onLogout = ::requestLogout,
-                            // La configuracion guardada ahora apunta a la otra empresa.
-                            onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
-                        )
-                    }
-                    composable("module/{moduleId}") { backStackEntry ->
-                        val moduleId = backStackEntry.arguments?.read {
-                            getStringOrNull("moduleId")
-                        }.orEmpty()
-                        val moduleName = moduleId.toModuleTitle()
-                        // La administracion de Empresa usa pantallas propias para dueno del servidor y dueno del negocio.
-                        if (moduleId == "server-modules" && (currentSession.can(ServerPermission.ModulesView) || currentSession.can(ServerPermission.ExtensionsInstall))) {
-                            ServerModuleManagementScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "server-staff" && currentSession.can(ServerPermission.Workspace)) {
-                            ServerStaffScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "server-logs" && currentSession.can(ServerPermission.LogsView)) {
-                            ServerLogsScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "server-update" && currentSession.can(ServerPermission.CoreUpdate)) {
-                            ServerUpdateScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "server-admins" && currentSession.isServerOwner) {
-                            // Solo el dueno del servidor gestiona administradores.
-                            ServerAdminsScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "server-audit" && currentSession.can(ServerPermission.AuditView)) {
-                            AuditLogScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "server-assistant" && currentSession.can(ServerPermission.AssistantManage)) {
-                            AssistantServerScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                            )
-                        } else if (moduleId == "assistant") {
-                            // El chat ya no es una pantalla: es el boton flotante (AssistantFloatingHost). Esta ruta, por si algun
-                            // enlace antiguo la usa, abre su panel y deja la pantalla de la que se venia.
-                            OpenAssistantEffect(onOpen = { assistantOpenConversation = null; assistantOpenRequest++ }, onDone = { navController.popBackStack() })
-                        } else if (moduleId == "company-activity") {
-                            // Registro de actividad de la empresa: solo sesiones de empresa; el servidor decide con 403 si no hay permiso.
-                            if (currentSession.isServerLevel || currentSession?.companyCode == null) {
-                                ReturnToDashboardEffect(onReturn = ::openDashboard)
-                            } else {
-                                ActivityLogScreen(
-                                    serverUrl = clientConfiguration?.serverUrl,
-                                    session = currentSession,
-                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                    onLogout = ::requestLogout,
-                                    onReturnToDashboard = ::openDashboard,
-                                )
-                            }
-                        } else if (currentSession.isServerLevel && (moduleId in ServerOnlyScreens || (moduleId == "empresa" && !currentSession.can(ServerPermission.CompaniesView)))) {
-                            // Pantalla del servidor para la que la sesion ya no tiene permiso (por ejemplo, se lo quitaron): vuelve al inicio.
-                            ReturnToDashboardEffect(onReturn = ::openDashboard)
-                        } else if (moduleId == "empresa") {
-                            if (currentSession.isServerLevel) {
-                                CompanyProvisioningScreen(
-                                    serverUrl = clientConfiguration?.serverUrl,
-                                    session = currentSession,
-                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                    onLogout = ::requestLogout,
-                                    onReturnToDashboard = ::openDashboard,
-                                )
-                            } else {
-                                CompanyManagementScreen(
-                                    serverUrl = clientConfiguration?.serverUrl,
-                                    session = currentSession,
-                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                    onLogout = ::requestLogout,
-                                    onReturnToDashboard = ::openDashboard,
-                                )
-                            }
-                        } else {
-                            // Los demas modulos se renderizan desde metadata recibida del servidor.
-                            ServerDrivenModuleScreen(
-                                moduleId = moduleId,
-                                serverUrl = clientConfiguration?.serverUrl,
-                                session = currentSession,
-                                fallbackTitle = moduleName,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
-                                onLogout = ::requestLogout,
-                                onReturnToDashboard = ::openDashboard,
-                                onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
-                                onOpenModule = { action ->
-                                    ModuleDeepLinks.open(action)
-                                    navController.navigate("module/${action.moduleId}")
                                 },
-                                // Entrada "Extensiones" de la Configuracion del modulo.
-                                onOpenExtensions = { id -> navController.navigate(NavRoute.ModuleExtensions(id).routeName()) },
                             )
                         }
-                    }
-                    composable("module/{moduleId}/extensions") { backStackEntry ->
-                        val moduleId = backStackEntry.arguments?.read {
-                            getStringOrNull("moduleId")
-                        }.orEmpty()
-                        val serverOwner = currentSession.isServerLevel
-                        // El business owner trabaja en su empresa; el server owner en el espacio del servidor.
-                        val companyCode = currentSession?.companyCode ?: currentSession?.workspaceCompanyCode
-                        if (companyCode != null) {
-                            ExtensionsScreen(
-                                serverUrl = clientConfiguration?.serverUrl,
+                        composable("dashboard") {
+                            // Muestra el punto de entrada autenticado con los modulos disponibles.
+                            DashboardScreen(
                                 session = currentSession,
-                                target = ExtensionTarget(companyCode, asServerOwner = serverOwner),
-                                companyName = null,
-                                moduleId = moduleId,
-                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                serverUrl = clientConfiguration?.serverUrl,
+                                onNavigateTo = { route -> navController.navigate(route.routeName()) },
                                 onLogout = ::requestLogout,
-                                // Vuelve al modulo (su Configuracion), no al inicio.
-                                onClose = { navController.popBackStack() },
+                                // La configuracion guardada ahora apunta a la otra empresa.
+                                onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
+                                // Con la barra lateral los modulos se abren desde ella y el inicio muestra su propio contenido.
+                                homeContent = if (sidebarController.phase == SidebarPhase.Ready) ({ SidebarHome() }) else null,
                             )
                         }
-                    }
-                    composable("settings") {
-                        SettingsScreen(
-                            configuration = clientConfiguration,
-                            session = currentSession,
-                            onLogout = ::requestLogout,
-                            onReturnToDashboard = ::openDashboard,
-                            onClearLocalConfiguration = {
-                                // Captura la URL antes de borrarla para que logout avise al servidor.
-                                val serverUrl = clientConfiguration?.serverUrl
-                                ClientConfigurationStore.clear()
-                                CompanyIdentityStore.clear()
-                                clientConfiguration = null
-                                logout(serverUrl)
-                            },
-                        )
+                        composable("module/{moduleId}") { backStackEntry ->
+                            val moduleId = backStackEntry.arguments?.read {
+                                getStringOrNull("moduleId")
+                            }.orEmpty()
+                            val moduleName = moduleId.toModuleTitle()
+                            // La administracion de Empresa usa pantallas propias para dueno del servidor y dueno del negocio.
+                            if (moduleId == "server-modules" && (currentSession.can(ServerPermission.ModulesView) || currentSession.can(ServerPermission.ExtensionsInstall))) {
+                                ServerModuleManagementScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-staff" && currentSession.can(ServerPermission.Workspace)) {
+                                ServerStaffScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-logs" && currentSession.can(ServerPermission.LogsView)) {
+                                ServerLogsScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-update" && currentSession.can(ServerPermission.CoreUpdate)) {
+                                ServerUpdateScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-admins" && currentSession.isServerOwner) {
+                                // Solo el dueno del servidor gestiona administradores.
+                                ServerAdminsScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-audit" && currentSession.can(ServerPermission.AuditView)) {
+                                AuditLogScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-assistant" && currentSession.can(ServerPermission.AssistantManage)) {
+                                AssistantServerScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "assistant") {
+                                // El chat ya no es una pantalla: es el boton flotante (AssistantFloatingHost). Esta ruta, por si algun
+                                // enlace antiguo la usa, abre su panel y deja la pantalla de la que se venia.
+                                OpenAssistantEffect(onOpen = { assistantOpenConversation = null; assistantOpenRequest++ }, onDone = { navController.popBackStack() })
+                            } else if (moduleId == "company-activity") {
+                                // Registro de actividad de la empresa: solo sesiones de empresa; el servidor decide con 403 si no hay permiso.
+                                if (currentSession.isServerLevel || currentSession?.companyCode == null) {
+                                    ReturnToDashboardEffect(onReturn = ::openDashboard)
+                                } else {
+                                    ActivityLogScreen(
+                                        serverUrl = clientConfiguration?.serverUrl,
+                                        session = currentSession,
+                                        onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                        onLogout = ::requestLogout,
+                                        onReturnToDashboard = ::openDashboard,
+                                    )
+                                }
+                            } else if (currentSession.isServerLevel && (moduleId in ServerOnlyScreens || (moduleId == "empresa" && !currentSession.can(ServerPermission.CompaniesView)))) {
+                                // Pantalla del servidor para la que la sesion ya no tiene permiso (por ejemplo, se lo quitaron): vuelve al inicio.
+                                ReturnToDashboardEffect(onReturn = ::openDashboard)
+                            } else if (moduleId == "empresa") {
+                                if (currentSession.isServerLevel) {
+                                    CompanyProvisioningScreen(
+                                        serverUrl = clientConfiguration?.serverUrl,
+                                        session = currentSession,
+                                        onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                        onLogout = ::requestLogout,
+                                        onReturnToDashboard = ::openDashboard,
+                                    )
+                                } else {
+                                    CompanyManagementScreen(
+                                        serverUrl = clientConfiguration?.serverUrl,
+                                        session = currentSession,
+                                        onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                        onLogout = ::requestLogout,
+                                        onReturnToDashboard = ::openDashboard,
+                                    )
+                                }
+                            } else {
+                                // Los demas modulos se renderizan desde metadata recibida del servidor.
+                                ServerDrivenModuleScreen(
+                                    moduleId = moduleId,
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    fallbackTitle = moduleName,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                    onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
+                                    onOpenModule = { action ->
+                                        ModuleDeepLinks.open(action)
+                                        navController.navigate("module/${action.moduleId}")
+                                    },
+                                    // Entrada "Extensiones" de la Configuracion del modulo.
+                                    onOpenExtensions = { id -> navController.navigate(NavRoute.ModuleExtensions(id).routeName()) },
+                                )
+                            }
+                        }
+                        composable("module/{moduleId}/extensions") { backStackEntry ->
+                            val moduleId = backStackEntry.arguments?.read {
+                                getStringOrNull("moduleId")
+                            }.orEmpty()
+                            val serverOwner = currentSession.isServerLevel
+                            // El business owner trabaja en su empresa; el server owner en el espacio del servidor.
+                            val companyCode = currentSession?.companyCode ?: currentSession?.workspaceCompanyCode
+                            if (companyCode != null) {
+                                ExtensionsScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    target = ExtensionTarget(companyCode, asServerOwner = serverOwner),
+                                    companyName = null,
+                                    moduleId = moduleId,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    // Vuelve al modulo (su Configuracion), no al inicio.
+                                    onClose = { navController.popBackStack() },
+                                )
+                            }
+                        }
+                        composable("settings") {
+                            SettingsScreen(
+                                configuration = clientConfiguration,
+                                session = currentSession,
+                                onLogout = ::requestLogout,
+                                onReturnToDashboard = ::openDashboard,
+                                onClearLocalConfiguration = {
+                                    // Captura la URL antes de borrarla para que logout avise al servidor.
+                                    val serverUrl = clientConfiguration?.serverUrl
+                                    ClientConfigurationStore.clear()
+                                    CompanyIdentityStore.clear()
+                                    clientConfiguration = null
+                                    logout(serverUrl)
+                                },
+                            )
+                        }
                     }
                 }
                 // Boton flotante del asistente sobre todas las pantallas de la sesion iniciada (se oculta si el servidor no lo

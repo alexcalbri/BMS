@@ -27,6 +27,10 @@ interface ServerModule {
     // (see ModuleMcp). Override it with a getter (`get() = ...`) so it is built when first read.
     val mcp: ModuleMcp?
         get() = null
+    // The functions of the module in the app's sidebar for a user (see ModuleNavigation); without it the module shows its home screen.
+    // Override it with a getter.
+    val navigation: ModuleNavigation?
+        get() = null
     // Names (without the module prefix) of tools in [mcp] that only make sense for an MCP agent, never offered to the in-app
     // assistant: they feed arguments only the agents' bridge implements (acting_company). The assistant leaves out the
     // sentences that name them too. Override it with a getter.
@@ -265,6 +269,20 @@ class ModuleRegistry(
             .map { RegisteredMcpTool(moduleId, module.definition.displayName, it) }
         RegisteredModuleMcp(moduleId, module.definition.displayName, mcp.instructions.trim(), tools).takeIf { tools.isNotEmpty() }
             ?.also { registered -> registered.agentOnlyTools = agentOnlyTools(module, registered.tools.map { it.tool.name }.toSet()) }
+    }
+
+    /**
+     * The navigation of an installed module, or null when it declares none or does not link with this Core (an
+     * older package); read on every request so an updated module is offered as it is now.
+     */
+    fun navigation(moduleId: String): ModuleNavigation? {
+        val module = modulesById[moduleId]?.takeIf { installedIds.contains(moduleId) } ?: return null
+        return try {
+            module.navigation
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "navigation", e)
+            null
+        }
     }
 
     // Customer history providers of installed modules whose permission the module declares.

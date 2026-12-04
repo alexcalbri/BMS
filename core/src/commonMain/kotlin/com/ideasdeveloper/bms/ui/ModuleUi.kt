@@ -105,8 +105,19 @@ data class UiNavigation(
     val selected: String = "",
 )
 
+/**
+ * A section of the module. [children] (Core 0.19.0): entries nested under it in the app's sidebar (GET /modules/navigation shows
+ * them as functions inside the function); null or empty = none. One level only: the children of a child are ignored.
+ */
 @Serializable
-data class UiNavItem(val id: String, val label: String, val action: UiAction)
+data class UiNavItem(val id: String, val label: String, val action: UiAction, val children: List<UiNavItem>? = null) {
+    // The shape packages compiled before [children] call (CRM_EXTENSION_API.md 2.5): kept for them, hidden from new code.
+    @Deprecated("Kept for packages compiled before children existed.", level = DeprecationLevel.HIDDEN)
+    constructor(id: String, label: String, action: UiAction) : this(id, label, action, null)
+
+    @Deprecated("Kept for packages compiled before children existed.", level = DeprecationLevel.HIDDEN)
+    fun copy(id: String = this.id, label: String = this.label, action: UiAction = this.action): UiNavItem = UiNavItem(id, label, action, children)
+}
 
 @Serializable
 data class UiNotice(val text: String, val tone: String = UiTone.Info)

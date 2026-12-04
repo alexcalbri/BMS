@@ -449,6 +449,11 @@ internal class ServerModuleInstaller(
                     } catch (failure: Exception) {
                         log.error("Assistant migration failed for company {}", companyCode, failure)
                     }
+                    try {
+                        tenantSchema.applyTablePrefsMigration(tenant)
+                    } catch (failure: Exception) {
+                        log.error("Table preferences migration failed for company {}", companyCode, failure)
+                    }
                     tenantSchema.grantRuntimeDefaults(tenant)
                     val enabled = tenant.prepareStatement("SELECT module_id FROM tenant_modules WHERE status = 'enabled'").use { query ->
                         query.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getString(1)) } }

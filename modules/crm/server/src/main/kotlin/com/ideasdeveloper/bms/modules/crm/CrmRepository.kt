@@ -7,6 +7,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
+import com.ideasdeveloper.bms.server.preferences.ModulePreferences
 import com.ideasdeveloper.bms.server.outbound.OutboundOrigin
 import com.ideasdeveloper.bms.server.modules.UserIdentity
 import kotlinx.serialization.json.JsonObject
@@ -227,22 +228,27 @@ object CrmRepository {
             query.executeQuery().use { rows -> rows.next() && rows.getBoolean(1) }
         }
 
-    // Last view of "Leads" the user used ("pipeline" or "list"); the pipeline until they choose.
-    fun leadsView(tenant: Connection, userId: UUID): String =
+    // Last view of "Leads" the person used ("pipeline" or "list"); the pipeline until they choose. Kept by the Core's generic preferences
+    // (ModulePreferences: per company user or per server person, the server owner included); crm_user_settings.leads_view, where it was kept
+    // before, is only read for a company user the generic one has nothing for yet.
+    fun leadsView(tenant: Connection, permissions: ModulePermissions): String {
+        ModulePreferences.get(tenant, permissions, LeadsViewKey)?.takeIf { it in CrmScreens.leadViewIds }?.let { return it }
+        val userId = permissions.userId?.takeUnless { permissions.serverOwner } ?: return CrmScreens.ViewPipeline
+        return leadsView(tenant, userId)
+    }
+
+    fun setLeadsView(tenant: Connection, permissions: ModulePermissions, value: String) {
+        ModulePreferences.set(tenant, permissions, LeadsViewKey, value)
+    }
+
+    private const val LeadsViewKey = "crm.leads_view"
+
+    // The old column (V016): the fallback for what the generic preference does not have yet.
+    private fun leadsView(tenant: Connection, userId: UUID): String =
         tenant.prepareStatement("SELECT leads_view FROM crm_user_settings WHERE user_id = ?").use { query ->
             query.setObject(1, userId)
             query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else CrmScreens.ViewPipeline }
         }
-
-    fun setLeadsView(tenant: Connection, userId: UUID, value: String) {
-        tenant.prepareStatement(
-            "INSERT INTO crm_user_settings (user_id, leads_view) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET leads_view = EXCLUDED.leads_view"
-        ).use { upsert ->
-            upsert.setObject(1, userId)
-            upsert.setString(2, value)
-            upsert.executeUpdate()
-        }
-    }
 
     fun setShowArchived(tenant: Connection, userId: UUID, value: Boolean) {
         tenant.prepareStatement(

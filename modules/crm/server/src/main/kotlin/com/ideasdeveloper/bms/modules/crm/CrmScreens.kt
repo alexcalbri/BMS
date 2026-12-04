@@ -134,7 +134,7 @@ object CrmScreens {
     const val ViewKey = "view"
     const val ViewPipeline = "pipeline"
     const val ViewList = "list"
-    private val leadViewIds = setOf(ViewPipeline, ViewList)
+    internal val leadViewIds = setOf(ViewPipeline, ViewList)
 
     /** The view sent with the request wins over the remembered one; none (or an unknown one) keeps the remembered one. */
     fun resolveLeadsView(param: String?, stored: String): String = param?.takeIf { it in leadViewIds } ?: stored.takeIf { it in leadViewIds } ?: ViewPipeline
@@ -202,6 +202,9 @@ object CrmScreens {
     ) : CrmScreenContext {
         val names = CrmNames(users, interests)
         val interestsEnabled get() = scope.interestsEnabled
+
+        // The company works with interests: the switch is on, or it has some in its catalog (switched off later, or created by an import).
+        val interestsInUse get() = interestsEnabled || interests.isNotEmpty()
         fun stage(id: UUID) = stages.firstOrNull { it.id == id }
 
         // Stage names as the viewer reads them (dynamic translation, I18N.md §8); the stored names stay the values. One call per request.
@@ -325,15 +328,36 @@ object CrmScreens {
     )
 
     // Menu items: the own sections, with the active extensions' sections (that the user may open) before "settings".
-    private fun menuItems(context: Context): List<UiNavItem> {
-        val own = menu(context.permissions, context.interestsEnabled)
-        val ownItems = sections.filter { it.id in own }.map { it.id to UiNavItem(it.id, tr(it.label), UiNavigate(it.id)) }
-        val extra = CrmScreenProviders.active(context.tenant).flatMap { provider ->
-            CrmScreenProviders.sections(provider).filter { it.inMenu && context.permissions.has(it.permission) }
+    private fun menuItems(context: Context): List<UiNavItem> = menuItems(context.tenant, context.permissions, context.interestsEnabled)
+
+    // Also the module's entry of the app's sidebar (CrmNavigation): the same items as the menu of every screen. Only the sidebar
+    // ([withSubmenus]) shows the interests under "Leads"; the menu of the screens does not change.
+    fun menuItems(tenant: Connection, permissions: ModulePermissions, interestsEnabled: Boolean, withSubmenus: Boolean = false): List<UiNavItem> {
+        val own = menu(permissions, interestsEnabled)
+        val ownItems = sections.filter { it.id in own }.map { section ->
+            val children = if (withSubmenus && section.id == "leads") leadsSubmenu(tenant, permissions, interestsEnabled) else null
+            section.id to UiNavItem(section.id, tr(section.label), UiNavigate(section.id), children)
+        }
+        val extra = CrmScreenProviders.active(tenant).flatMap { provider ->
+            CrmScreenProviders.sections(provider).filter { it.inMenu && permissions.has(it.permission) }
                 .map { UiNavItem(it.id, it.label, UiNavigate(it.id)) }
         }
         val settingsAt = ownItems.indexOfFirst { it.first == "settings" }.takeIf { it >= 0 } ?: ownItems.size
         return ownItems.map { it.second }.let { it.take(settingsAt) + extra + it.drop(settingsAt) }
+    }
+
+    /**
+     * Under "Leads": "Todos" and one entry per interest the user may use, each opening Leads filtered by it (the view, list or pipeline, is the
+     * one the user last chose). Null without interests: no submenu. The filter travels by the interest's name, as the dropdown of the list does.
+     */
+    private fun leadsSubmenu(tenant: Connection, permissions: ModulePermissions, interestsEnabled: Boolean): List<UiNavItem>? {
+        val interests = CrmRepository.interests(tenant)
+        if (!interestsEnabled && interests.isEmpty()) return null
+        // With the switch on, a user sees the interests of their scope; with it off there is no scope: every interest is a filter.
+        val usable = if (interestsEnabled) CrmRepository.scope(tenant, permissions).let { scope -> interests.filter { scope.seesAll || it.id in scope.interests } } else interests
+        if (usable.isEmpty()) return null
+        return listOf(UiNavItem("leads-all", tr("Todos"), UiNavigate("leads"))) +
+            usable.map { UiNavItem("leads-interest-${it.id}", it.name, UiNavigate("leads", mapOf("fInterest" to it.name))) }
     }
 
     // Tabs of Configuracion: a row of buttons (the module navigation has one level), the current one in primary.
@@ -483,15 +507,14 @@ object CrmScreens {
     }
 
     /**
-     * The view to show. The user's choice is remembered in crm_user_settings; the server owner has no user
-     * row, so it only lasts while the view is sent. An old route that forces a view does not change the choice.
+     * The view to show. The person's choice is remembered by the Core's generic preferences, for the users of the company and for the
+     * server owner alike. An old route that forces a view does not change the choice.
      */
     private fun leadsView(context: Context, forced: String?, params: Map<String, String>): String {
         if (forced != null) return forced
-        val userId = context.scope.userId
-        val stored = userId?.let { CrmRepository.leadsView(context.tenant, it) } ?: ViewPipeline
+        val stored = CrmRepository.leadsView(context.tenant, context.permissions)
         val chosen = resolveLeadsView(params[ViewKey], stored)
-        if (userId != null && chosen != stored) CrmRepository.setLeadsView(context.tenant, userId, chosen)
+        if (chosen != stored) CrmRepository.setLeadsView(context.tenant, context.permissions, chosen)
         return chosen
     }
 

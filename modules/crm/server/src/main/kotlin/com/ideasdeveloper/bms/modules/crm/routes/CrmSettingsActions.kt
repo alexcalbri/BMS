@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.ui.UiNotice
 import com.ideasdeveloper.bms.ui.UiScreen
 import com.ideasdeveloper.bms.ui.UiTone
 import com.ideasdeveloper.bms.modules.crm.screens.CrmAdminScreens
+import com.ideasdeveloper.bms.modules.crm.screens.CrmListColumns
 import com.ideasdeveloper.bms.modules.crm.screens.CrmAutomationScreens
 import com.ideasdeveloper.bms.modules.crm.automation.CrmAutomationStore
 import com.ideasdeveloper.bms.modules.crm.CrmExit
@@ -136,6 +137,14 @@ internal object CrmSettingsActions {
                 }
                 CrmExit.save(tenant, config, actor.activity)
                 show("automations", UiNotice(if (config.enabled) tr("Automatizacion de salida guardada.") else tr("Automatizacion de salida desactivada."), UiTone.Success), emptyMap())
+            }
+            "settings:listColumns" -> {
+                CrmListColumns.save(tenant, CrmListColumns.parse(context, values), actor.activity)
+                show("settings", UiNotice(tr("Orden de columnas guardado."), UiTone.Success), emptyMap())
+            }
+            "settings:listColumnsReset" -> {
+                CrmListColumns.save(tenant, emptyList(), actor.activity)
+                show("settings", UiNotice(tr("Orden de columnas restablecido."), UiTone.Success), emptyMap())
             }
             "settings:interests" -> {
                 val enabled = values["enabled"] == "true"

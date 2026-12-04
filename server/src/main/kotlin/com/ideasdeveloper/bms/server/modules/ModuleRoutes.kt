@@ -1,6 +1,8 @@
 package com.ideasdeveloper.bms.server.modules
 
 import com.ideasdeveloper.bms.server.i18n.I18n
+import com.ideasdeveloper.bms.server.tableprefs.TablePrefsService
+import com.ideasdeveloper.bms.server.tableprefs.installTablePrefsOrdering
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -24,7 +26,9 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 
-fun Route.moduleRoutes(registry: ModuleRegistry, access: ModuleAccessService) {
+fun Route.moduleRoutes(registry: ModuleRegistry, access: ModuleAccessService, tablePrefs: TablePrefsService? = null) {
+    // The grouped tables a module serves come in the order of the user (UiGroupedTable.prefsId, Core 0.19.0).
+    tablePrefs?.let { installTablePrefsOrdering(it) }
     route("/modules") {
         // The installed modules and their versions: only for a signed-in user (B7); the app does not use it before.
         get {

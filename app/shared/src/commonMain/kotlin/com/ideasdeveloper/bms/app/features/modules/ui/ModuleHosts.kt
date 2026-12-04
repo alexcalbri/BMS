@@ -50,8 +50,10 @@ import com.ideasdeveloper.bms.app.core.platform.prepareEmbeddedWebView
 import com.ideasdeveloper.bms.app.core.platform.saveBinaryFile
 import com.ideasdeveloper.bms.app.core.platform.saveTextFile
 import com.ideasdeveloper.bms.app.core.platform.supportsEmbeddedWebView
+import com.ideasdeveloper.bms.app.features.shell.ui.LocalSidebarShowsNavigation
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleException
+import com.ideasdeveloper.bms.app.features.modules.data.TablePrefsApi
 import com.ideasdeveloper.bms.ui.ModuleUiEntry
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiDownload
@@ -200,6 +202,19 @@ fun NativeModuleHost(
                     api.close()
                 }
             },
+            saveTablePrefs = { prefsId, columns, groups ->
+                val api = TablePrefsApi(context.serverUrl)
+                try {
+                    api.save(context.accessToken, context.companyCode, prefsId, columns, groups)
+                    // El servidor ya devuelve las columnas y los grupos en el orden del usuario: se recarga la pantalla actual.
+                    currentExecute(lastNavigation)
+                    null
+                } catch (exception: ModuleException) {
+                    exception.message
+                } finally {
+                    api.close()
+                }
+            },
             downloadFile = { route, file ->
                 val api = ModuleApi(context.serverUrl)
                 try {
@@ -253,7 +268,8 @@ fun ModuleScreenLayout(
     val colors = context.colors
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.background)) {
         val wide = maxWidth >= 840.dp
-        val navigation = screen?.navigation
+        // Con la barra lateral de la app, esas mismas funciones ya estan alli: no se duplica la navegacion del modulo.
+        val navigation = screen?.navigation.takeUnless { LocalSidebarShowsNavigation.current }
         val verticalState = rememberScrollState()
         val content: @Composable (Modifier) -> Unit = { contentModifier ->
             // El host va fuera del scroll vertical: la barra horizontal del pipeline queda pegada abajo.

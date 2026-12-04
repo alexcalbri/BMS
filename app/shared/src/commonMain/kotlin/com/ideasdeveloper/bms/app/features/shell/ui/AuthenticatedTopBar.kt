@@ -5,11 +5,13 @@ import com.ideasdeveloper.bms.app.core.theme.wcagLuminance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,12 +64,29 @@ fun AuthenticatedTopBar(
         label = "authenticated-menu-rotation",
     )
 
+    // Sobre el degradado, el circulo va del tono opuesto al texto para no restarle contraste.
+    val circleColor = remember(colors) {
+        if (colors.brandBackground) {
+            (if (colors.onScreen.wcagLuminance() > 0.5) Color.Black else Color.White).copy(alpha = 0.18f)
+        } else {
+            colors.onScreen.copy(alpha = 0.18f)
+        }
+    }
+    // En pantallas estrechas con barra lateral, el menu que la abre va al principio de la barra.
+    val sidebarToggle = LocalSidebarToggle.current
+    // Con barra lateral, las pantallas de administracion de empresa y servidor viven en este menu.
+    val adminMenu = LocalAdminMenu.current
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (sidebarToggle != null) {
+            SidebarMenuButton(circleColor, colors.onScreen, sidebarToggle)
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         // Muestra el logo provisional de la empresa o servidor.
         val logoBrush = remember(colors) {
             Brush.radialGradient(
@@ -135,15 +154,6 @@ fun AuthenticatedTopBar(
             }
         }
 
-        // Sobre el degradado, el circulo va del tono opuesto al texto para no restarle contraste.
-        val circleColor = remember(colors) {
-            if (colors.brandBackground) {
-                (if (colors.onScreen.wcagLuminance() > 0.5) Color.Black else Color.White).copy(alpha = 0.18f)
-            } else {
-                colors.onScreen.copy(alpha = 0.18f)
-            }
-        }
-
         // Centro de notificaciones: solo aparece con una sesion de empresa o del espacio del servidor.
         NotificationBell(circleColor = circleColor)
         Spacer(modifier = Modifier.width(8.dp))
@@ -181,6 +191,15 @@ fun AuthenticatedTopBar(
                         },
                     )
                 }
+                adminMenu?.entries?.forEach { entry ->
+                    DropdownMenuItem(
+                        text = { Text(entry.title) },
+                        onClick = {
+                            menuExpanded = false
+                            adminMenu.onOpen(entry.moduleId)
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(tr("Ajustes")) },
                     onClick = {
@@ -196,6 +215,25 @@ fun AuthenticatedTopBar(
                     },
                 )
             }
+        }
+    }
+}
+
+// Boton redondo con tres rayas que abre el menu lateral; las rayas se dibujan (no dependen de la tipografia).
+@Composable
+private fun SidebarMenuButton(circleColor: Color, lineColor: Color, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(48.dp)
+            .background(circleColor, CircleShape)
+            .semantics { contentDescription = tr("Abrir el menu") },
+    ) {
+        Column(
+            modifier = Modifier.clearAndSetSemantics {},
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            repeat(3) { Box(Modifier.width(18.dp).height(2.dp).background(lineColor, CircleShape)) }
         }
     }
 }
