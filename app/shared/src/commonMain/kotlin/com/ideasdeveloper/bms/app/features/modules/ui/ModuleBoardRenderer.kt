@@ -217,8 +217,7 @@ internal fun ModuleBoard(node: UiBoard, context: ModuleRenderContext) {
     val onRun = remember(context.onAction, selection) {
         { action: UiBoardAction, ids: List<String>, value: String?, bulk: Boolean ->
             if (ids.isNotEmpty()) {
-                val params = action.request.params + mapOf("cards" to ids.joinToString(",")) + (value?.let { mapOf("value" to it) } ?: emptyMap())
-                val request = action.request.copy(params = params)
+                val request = boardRunRequest(action, ids, value)
                 if (request.confirm != null) {
                     pendingRun = PendingBoardRun(request, bulk)
                 } else {
@@ -232,22 +231,13 @@ internal fun ModuleBoard(node: UiBoard, context: ModuleRenderContext) {
             }
         }
     }
-    pendingRun?.let { pending ->
-        AlertDialog(
-            onDismissRequest = { pendingRun = null },
-            text = { Text(pending.request.confirm.orEmpty()) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRun = null
-                    if (pending.bulk) {
-                        selection.clear()
-                        selecting = false
-                    }
-                    context.onAction(pending.request.copy(confirm = null))
-                }) { Text(tr("Continuar")) }
-            },
-            dismissButton = { TextButton(onClick = { pendingRun = null }) { Text(tr("Cancelar")) } },
-        )
+    BoardConfirmDialog(pendingRun, onDismiss = { pendingRun = null }) { pending ->
+        pendingRun = null
+        if (pending.bulk) {
+            selection.clear()
+            selecting = false
+        }
+        context.onAction(pending.request.copy(confirm = null))
     }
     val hasActions = node.actions.isNotEmpty()
 
@@ -292,11 +282,29 @@ internal fun ModuleBoard(node: UiBoard, context: ModuleRenderContext) {
 }
 
 // Accion de tablero que espera confirmacion; bulk indica si se aplica a la seleccion o a una sola tarjeta.
-private class PendingBoardRun(val request: UiRequest, val bulk: Boolean)
+internal class PendingBoardRun(val request: UiRequest, val bulk: Boolean)
+
+// Peticion de una accion en lote: los parametros de la accion mas "cards" (ids separados por coma) y, si hay, "value".
+internal fun boardRunRequest(action: UiBoardAction, ids: List<String>, value: String?): UiRequest =
+    action.request.copy(
+        params = action.request.params + mapOf("cards" to ids.joinToString(",")) + (value?.let { mapOf("value" to it) } ?: emptyMap()),
+    )
+
+// Pregunta de confirmacion de una accion en lote; sin accion en espera no dibuja nada.
+@Composable
+internal fun BoardConfirmDialog(pending: PendingBoardRun?, onDismiss: () -> Unit, onConfirm: (PendingBoardRun) -> Unit) {
+    if (pending == null) return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(pending.request.confirm.orEmpty()) },
+        confirmButton = { TextButton(onClick = { onConfirm(pending) }) { Text(tr("Continuar")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar")) } },
+    )
+}
 
 // Barra del modo seleccion: contador, acciones (con submenu si traen opciones) y "Cancelar".
 @Composable
-private fun BoardSelectionBar(
+internal fun BoardSelectionBar(
     actions: List<UiBoardAction>,
     selection: SnapshotStateMap<String, Boolean>,
     colors: ModuleColors,
@@ -329,7 +337,7 @@ private fun BoardSelectionBar(
 
 // Boton de una accion: sin opciones la ejecuta; con opciones abre un menu con ellas.
 @Composable
-private fun BoardActionButton(action: UiBoardAction, colors: ModuleColors, enabled: Boolean, onRun: (String?) -> Unit) {
+internal fun BoardActionButton(action: UiBoardAction, colors: ModuleColors, enabled: Boolean, onRun: (String?) -> Unit) {
     val color = if (action.tone == UiTone.Danger) colors.danger else colors.accentText
     val options = action.options
     var open by remember { mutableStateOf(false) }

@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.crm
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiFieldValues
+import com.ideasdeveloper.bms.ui.UiLabelColor
 import com.ideasdeveloper.bms.ui.UiTone
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -74,7 +75,34 @@ data class CrmLeadInput(
     val files: Map<String, List<UUID>> = emptyMap(),
 )
 
-data class CrmStageInput(val name: String, val kind: StageKind, val tone: StageTone, val position: Int)
+data class CrmStageInput(val name: String, val kind: StageKind, val tone: StageTone, val position: Int, val color: String? = null)
+
+// The color of a stage in the Leads table: the one the company chose (12 names of the app palette) or, automatic, the one of its tone.
+object CrmStageColors {
+    val Automatic = msg("Automatico")
+
+    private val labels = linkedMapOf(
+        UiLabelColor.Gray to msg("Gris"), UiLabelColor.Blue to msg("Azul"), UiLabelColor.Navy to msg("Azul marino"), UiLabelColor.Purple to msg("Morado"),
+        UiLabelColor.Pink to msg("Rosa"), UiLabelColor.Red to msg("Rojo"), UiLabelColor.Orange to msg("Naranja"), UiLabelColor.Yellow to msg("Amarillo"),
+        UiLabelColor.Lime to msg("Lima"), UiLabelColor.Green to msg("Verde"), UiLabelColor.Teal to msg("Verde azulado"), UiLabelColor.Brown to msg("Cafe"),
+    )
+
+    /** Options of the selector: Automatic first, then the 12 names (in the order of the palette). */
+    val options: List<String> = listOf(Automatic) + labels.values
+
+    fun label(color: String?): String = labels[color] ?: Automatic
+
+    /** The color to draw for [stage]. */
+    fun of(stage: CrmStage?): String = stage?.color?.takeIf { it in labels } ?: UiLabelColor.ofTone(stage?.tone?.id)
+
+    /** The id of a chosen option: null for Automatic or nothing sent; an unknown name is rejected. */
+    fun parse(label: String?): String? {
+        val text = label.orEmpty().trim()
+        if (text.isEmpty() || text == Automatic) return null
+        return labels.entries.firstOrNull { it.value == text }?.key
+            ?: throw CrmValidationException(tr("Ese color no esta entre los de la lista."))
+    }
+}
 
 object CrmForms {
     val NoInterest = msg("Sin interes (recepcion)")
@@ -152,7 +180,7 @@ object CrmForms {
         val tone = StageTone.fromLabel(values["tone"].orEmpty()) ?: StageTone.Neutral
         val position = values["position"].orEmpty().trim().ifEmpty { "0" }.toIntOrNull()?.takeIf { it in 0..999 }
             ?: throw CrmValidationException(tr("La posicion debe ser un numero entre 0 y 999."))
-        return CrmStageInput(name, kind, tone, position)
+        return CrmStageInput(name, kind, tone, position, CrmStageColors.parse(values["color"]))
     }
 
     fun parseInterestName(values: Map<String, String>): String {

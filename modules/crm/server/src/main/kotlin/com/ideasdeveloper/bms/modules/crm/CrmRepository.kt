@@ -69,42 +69,43 @@ object CrmRepository {
     }
 
     fun stages(tenant: Connection): List<CrmStage> =
-        tenant.prepareStatement("SELECT id, name, kind, tone, position FROM crm_stages ORDER BY position, name").use { query ->
+        tenant.prepareStatement("SELECT id, name, kind, tone, position, color FROM crm_stages ORDER BY position, name").use { query ->
             query.executeQuery().use { rows ->
                 buildList {
                     while (rows.next()) add(
                         CrmStage(
                             rows.getObject("id", UUID::class.java), rows.getString("name"),
-                            StageKind.fromId(rows.getString("kind")), StageTone.fromId(rows.getString("tone")), rows.getInt("position"),
+                            StageKind.fromId(rows.getString("kind")), StageTone.fromId(rows.getString("tone")), rows.getInt("position"), rows.getString("color"),
                         )
                     )
                 }
             }
         }
 
-    private val StageLabels = linkedMapOf("name" to "Nombre", "kind" to "Tipo", "tone" to "Color", "position" to "Posicion")
+    private val StageLabels = linkedMapOf("name" to "Nombre", "kind" to "Tipo", "tone" to "Color", "color" to "Color en la lista", "position" to "Posicion")
 
-    private fun stageValues(stage: CrmStage) = mapOf("name" to stage.name, "kind" to stage.kind.label, "tone" to stage.tone.label, "position" to stage.position)
+    private fun stageValues(stage: CrmStage) = mapOf("name" to stage.name, "kind" to stage.kind.label, "tone" to stage.tone.label, "color" to CrmStageColors.label(stage.color), "position" to stage.position)
 
     fun saveStage(tenant: Connection, id: UUID?, input: CrmStageInput, actor: ActivityActor) = CrmAudit.atomically(tenant) {
         val before = id?.let { stages(tenant).firstOrNull { stage -> stage.id == it } }
         val savedId = id ?: UUID.randomUUID()
         val sql = if (id == null) {
-            "INSERT INTO crm_stages (name, kind, tone, position, id) VALUES (?, ?, ?, ?, ?)"
+            "INSERT INTO crm_stages (name, kind, tone, position, color, id) VALUES (?, ?, ?, ?, ?, ?)"
         } else {
-            "UPDATE crm_stages SET name = ?, kind = ?, tone = ?, position = ? WHERE id = ?"
+            "UPDATE crm_stages SET name = ?, kind = ?, tone = ?, position = ?, color = ? WHERE id = ?"
         }
         tenant.prepareStatement(sql).use { statement ->
             statement.setString(1, input.name)
             statement.setString(2, input.kind.id)
             statement.setString(3, input.tone.id)
             statement.setInt(4, input.position)
-            statement.setObject(5, savedId)
+            statement.setString(5, input.color)
+            statement.setObject(6, savedId)
             if (statement.executeUpdate() != 1) throw CrmValidationException(tr("Esa etapa ya no existe."))
         }
         CrmAudit.saved(
             tenant, actor, "stage", savedId.toString(), input.name, "la etapa", before?.let(::stageValues),
-            mapOf("name" to input.name, "kind" to input.kind.label, "tone" to input.tone.label, "position" to input.position), StageLabels,
+            mapOf("name" to input.name, "kind" to input.kind.label, "tone" to input.tone.label, "color" to CrmStageColors.label(input.color), "position" to input.position), StageLabels,
         )
         // Leads keep their closing date in line with the kind of the stage they are in.
         if (id != null) tenant.prepareStatement(

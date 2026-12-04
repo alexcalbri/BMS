@@ -24,6 +24,9 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * Compatibility rule: clients ignore piece and action types they do not know, so a
  * newer server never breaks an older app. Add new types; never change existing ones.
+ * A new field in an existing class must be nullable with `= null`: the JSON omits it (explicitNulls = false), so
+ * the contract snapshots of the modules that do not use it stay byte for byte as they are. With encodeDefaults = true
+ * a field with any other default (an empty list, false...) is written and changes them.
  */
 
 val UiJson: Json = Json {
@@ -518,6 +521,7 @@ object UiNodeSerializer : JsonContentPolymorphicSerializer<UiNode>(UiNode::class
             "board" -> UiBoard.serializer()
             "list" -> UiList.serializer()
             "timeline" -> UiTimeline.serializer()
+            "groupedTable" -> UiGroupedTable.serializer()
             else -> UiUnknownNode.serializer()
         }
 }

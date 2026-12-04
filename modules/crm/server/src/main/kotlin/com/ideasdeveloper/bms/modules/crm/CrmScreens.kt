@@ -49,6 +49,7 @@ import com.ideasdeveloper.bms.modules.crm.screens.CrmAdminScreens
 import com.ideasdeveloper.bms.modules.crm.screens.CrmAutomationScreens
 import com.ideasdeveloper.bms.modules.crm.screens.CrmExitScreens
 import com.ideasdeveloper.bms.modules.crm.screens.CrmImportScreens
+import com.ideasdeveloper.bms.modules.crm.screens.CrmLeadTable
 import com.ideasdeveloper.bms.modules.crm.api.CrmExtensions
 import com.ideasdeveloper.bms.modules.crm.api.CrmField
 import com.ideasdeveloper.bms.modules.crm.api.CrmLead
@@ -75,7 +76,7 @@ object CrmScreens {
 
     val MentionedBadge = msg("Mencionado")
     private const val BoardPerStage = 30
-    private const val PageSize = 50
+    internal const val PageSize = 50
     private val AllOption = msg("Todos")
     private val MineOption = msg("Mis leads")
 
@@ -371,7 +372,7 @@ object CrmScreens {
     // Fields of the stage editor with the manual translation of the name, one per language ("stageName_en").
     const val StageTranslationPrefix = "stageName_"
 
-    private const val ShowArchivedKey = "showArchived"
+    internal const val ShowArchivedKey = "showArchived"
     private const val ArchivedColumn = "archived"
 
     // [keep]: the filters and page of the view, so the user comes back to the same place.
@@ -394,7 +395,7 @@ object CrmScreens {
         )
     }
 
-    private fun filterParams(params: Map<String, String>) = params.filterKeys { it in setOf("fInterest", "fOwner", "fStage", "q", ShowArchivedKey) }.filterValues { it.isNotBlank() }
+    internal fun filterParams(params: Map<String, String>) = params.filterKeys { it in setOf("fInterest", "fOwner", "fStage", "q", ShowArchivedKey) }.filterValues { it.isNotBlank() }
 
     /** The checkbox sent with the filters wins over the remembered one; none sent keeps the remembered one. */
     fun resolveShowArchived(param: String?, stored: Boolean): Boolean = param?.let { it == "true" } ?: stored
@@ -431,7 +432,8 @@ object CrmScreens {
             val owners = listOf(AllOption) + listOfNotNull(MineOption.takeIf { context.scope.userId != null }) + CrmForms.Unassigned + context.users.map { it.name }
             add(UiField("fOwner", tr("Asignado"), type = "dropdown", options = owners))
             if (withStage) {
-                val stageOptions = listOf(AllOption) + context.stages.map { it.name }
+                // With "Mostrar archivados" the table of the list also offers every archived lead on its own.
+                val stageOptions = listOf(AllOption) + context.stages.map { it.name } + listOfNotNull(CrmLeadTable.ArchivedOption.takeIf { archivedShown == true })
                 add(UiField("fStage", tr("Etapa"), type = "dropdown", options = stageOptions, optionLabels = context.optionLabels(stageOptions)))
             }
             if (archivedShown != null) add(UiField(ShowArchivedKey, tr("Mostrar archivados"), type = "boolean"))
@@ -476,7 +478,7 @@ object CrmScreens {
         return if (view == ViewPipeline) {
             listOf(summary(context), selector, filters) + pipelineBody(context, params, showArchived)
         } else {
-            listOf(selector, filters) + listBody(context, params, showArchived)
+            listOf(selector, filters) + CrmLeadTable.body(context, params, showArchived)
         }
     }
 
@@ -605,7 +607,7 @@ object CrmScreens {
         action = UiNavigate("lead", mapOf("id" to lead.id.toString())),
     )
 
-    private fun pager(screen: String, params: Map<String, String>, page: Int, total: Int, extra: Map<String, String> = emptyMap()): UiNode? {
+    internal fun pager(screen: String, params: Map<String, String>, page: Int, total: Int, extra: Map<String, String> = emptyMap()): UiNode? {
         val pages = (total + PageSize - 1) / PageSize
         if (pages <= 1) return null
         val keep = filterParams(params) + extra
@@ -626,32 +628,15 @@ object CrmScreens {
 
     /** What the list view shows for [params]; the bulk bar uses it to know which leads the checkboxes were drawn for. */
     fun listPage(context: Context, params: Map<String, String>, showArchived: Boolean = showArchived(context, params)): ListPage {
-        // Archived leads come mixed in, marked "Archivado".
-        val filter = filter(context, params).copy(includeArchived = showArchived, withMentions = true)
+        // Archived leads come mixed in, marked "Archivado" (with the checkbox, or when the search matches them).
+        val filter = filter(context, params).copy(includeArchived = archivedInList(params, showArchived), withMentions = true)
         val total = CrmRepository.count(context.tenant, context.scope, filter)
         val page = (params["page"]?.toIntOrNull() ?: 1).coerceIn(1, maxOf(1, (total + PageSize - 1) / PageSize))
         return ListPage(CrmRepository.leads(context.tenant, context.scope, filter, PageSize, (page - 1) * PageSize), total, page)
     }
 
-    private fun listBody(context: Context, params: Map<String, String>, showArchived: Boolean): List<UiNode> {
-        val listed = listPage(context, params, showArchived)
-        val (leads, total, page) = Triple(listed.leads, listed.total, listed.page)
-        // Checkboxes and restore buttons only for the leads the user may act on (never the ones seen through a mention).
-        val writable = listed.writable(context)
-        val keep = filterParams(params) + (ShowArchivedKey to showArchived.toString()) + ("page" to page.toString())
-        return listOfNotNull(
-            UiCard(
-                listOfNotNull(
-                    UiList(leads.map { listItem(context, it) }, emptyText = tr("No hay leads con estos filtros.")),
-                    pager("leads", params, page, total, mapOf(ViewKey to ViewList)),
-                ),
-                title = tr("{0} lead(s)", total),
-            ),
-            // Only with crm.leads.manage: one checkbox per lead of this page and the action.
-            CrmImportScreens.bulkCard(context, writable, page, total, keep - "page" + (ViewKey to ViewList)),
-            restoreCard(context, writable.filter { it.archivedAt != null }, "list", keep),
-        )
-    }
+    /** The list view shows archived leads with "Mostrar archivados" or when a text search is typed; filters alone never bring them. */
+    internal fun archivedInList(params: Map<String, String>, showArchived: Boolean): Boolean = showArchived || params["q"].orEmpty().isNotBlank()
 
     private fun reception(context: Context, params: Map<String, String>): List<UiNode> {
         val filter = CrmLeadFilter(unqualified = true)

@@ -63,9 +63,10 @@ expect val showsHorizontalScrollbar: Boolean
 @Composable
 fun HorizontalScrollArea(
     modifier: Modifier = Modifier,
+    // Estado del scroll: quien lo pasa puede leerlo (p. ej. para fijar una columna o un titulo al borde visible).
+    state: ScrollState = rememberScrollState(),
     content: @Composable () -> Unit,
 ) {
-    val state = rememberScrollState()
     val registry = LocalStickyScrollbars.current
     if (registry != null) {
         val entry = remember(state) { StickyScrollbarEntry(state) }

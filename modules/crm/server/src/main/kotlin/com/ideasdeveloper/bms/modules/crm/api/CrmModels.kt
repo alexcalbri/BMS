@@ -41,7 +41,8 @@ enum class StageTone(val id: String, val label: String) {
     }
 }
 
-data class CrmStage(val id: UUID, val name: String, val kind: StageKind, val tone: StageTone, val position: Int)
+// color: name of the palette of the app (UiLabelColor) the company chose for the stage in the Leads table; null = automatic (the one of the tone).
+data class CrmStage @JvmOverloads constructor(val id: UUID, val name: String, val kind: StageKind, val tone: StageTone, val position: Int, val color: String? = null)
 
 // A user that can be assigned to leads: active, business owner or holder of a CRM permission. [email] is the profile email.
 data class CrmUser(val id: UUID, val name: String, val email: String = "")

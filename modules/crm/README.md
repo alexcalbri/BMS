@@ -53,7 +53,7 @@ Menu (0.18.0): **Nuevo lead - Leads - Sin calificar - Seguimientos - Configuraci
 | Screen | Permission | Content |
 | --- | --- | --- |
 | `new` | `crm.leads.manage` | New lead (first in the menu). Email and phone are optional (Clientes V005). While name, email or phone are typed the form suggests existing customers (`GET /modules/crm/ui/suggest/customers`, same permission); choosing one fills the contact and links that customer. Since 0.27.1 the suggestions never show the customer code (the WiFi portal credential) and, without `crm.leads.all`, only offer customers with at least one lead inside the user's scope (the same predicate as the lead list, `CrmRepository.customerScopeSql`); a `customerId` outside that scope is rejected when creating the lead ("Ese cliente ya no esta disponible."). Clientes permissions are not consulted from the CRM. Otherwise an existing customer with the same email, or else the same phone (compared by digits, at least 7), is reused; only an email or phone it lacked is added. Without a match a `prospect` customer of type `crm` is created. |
-| `leads` | `crm.view` | **Leads** (0.18.0): one item with a **Pipeline / Lista** selector. Both views share the filters (interest, "Mis leads" in the responsible dropdown, search and **Mostrar archivados**); the selector buttons send the filter form along. The last view of each user is remembered in `crm_user_settings.leads_view` (V016; the server owner has no user row, so it only lasts while `view` is sent). **Pipeline**: metrics and a kanban board (`UiBoard`; dragging a card changes its stage); with **Mostrar archivados** an **Archivados** column follows the last stage. **Lista**: searchable list (`UiList`, pages of 50, stage filter) with archived leads mixed in; with `crm.leads.manage` an accordion **Acciones en lote** (one checkbox per lead of the page, plus mover, asignar, archivar, restaurar and eliminar; `CrmBulkActions`). |
+| `leads` | `crm.view` | **Leads** (0.18.0): one item with a **Pipeline / Lista** selector. Both views share the filters (interest, "Mis leads" in the responsible dropdown, search and **Mostrar archivados**); the selector buttons send the filter form along. The last view of each user is remembered in `crm_user_settings.leads_view` (V016; the server owner has no user row, so it only lasts while `view` is sent). **Pipeline**: metrics and a kanban board (`UiBoard`; dragging a card changes its stage); with **Mostrar archivados** an **Archivados** column follows the last stage. **Lista** (0.41.0): a grouped table (`UiGroupedTable`, needs app 0.16.0; `screens/CrmLeadTable.kt`), see "List as a table" below. |
 | `reception` | `crm.reception` or `crm.assign` | **Sin calificar** (0.16.0, rule changed in 0.19.0): leads with nobody assigned and, with interests on, without interest; a lead leaves as soon as it has at least one assigned user **or** an interest. Pending assigned-user suggestions show as "Sugerido: <name>" with Aprobar / Descartar buttons (`crm.assign`); approving adds the person to the assigned users. |
 | `followups` | `crm.view` | Open leads with follow-up overdue, today or in the next 7 days. |
 | `settings` | `crm.settings` | **Configuracion**: a row of tabs (buttons; each tab is its own screen id, so the old routes open their tab). A tab with its own permission hides without it (today all use `crm.settings`). |
@@ -85,6 +85,23 @@ Old routes that still open (`CrmScreens.canonical`, `forcedView`, `settingsTabOf
 Routes: `GET /modules/crm/ui/{screen}` and `POST /modules/crm/ui/{screen}?op=...`
 (`move`, `create`, `save`, `restore`, `note`, `delete`, `bulk` on `leads`, `interests`, `interestSave`,
 `interestDelete`, `userInterests`, `stageSave`, `stageDelete`, `template`, `digest`, `exitSave`).
+
+## List as a table (0.41.0, needs Core 0.18.0 and app 0.16.0)
+
+The **Lista** view of `leads` is a `UiGroupedTable` (the pipeline is not touched). Without a stage in the filters there is one group per stage, in the order of the
+stages, coloured with the color the company chose for the stage (`crm_stages.color`, V025: one of the 12 names of `UiLabelColor`, picked in Settings > Etapas > "Color en la lista" or with `save_stage`; NULL = automatic, `UiLabelColor.ofTone` of the stage tone; the pipeline does not use it), with the first 25 leads of each and its real total; **Ver mas** shows the next ones already sent and then asks
+the server (`group.more` = `leads` with `view=list` and `fStage=<stage>`). With **Mostrar archivados** an **Archivados** group (grey) follows the last stage, and the stage
+filter offers an **Archivados** option that lists every archived lead on its own. A text search in the list also brings the archived leads that match (grouped under **Archivados**, marked, with "Restaurar" offered to `crm.leads.manage`) even with the checkbox off; the other filters alone never do, and the pipeline and the MCP tools are not affected. With a stage chosen there is one group with the page of the list (50 leads, the archived ones of that
+stage mixed in and marked) and the pager below. Columns: Lead (with the badges Por revisar, Sugerido, Archivado and Mencionado), Etapa (status), Responsables (people),
+Interes (or Mensaje without interests), Origen, Idioma, Alta, Seguimiento (red when overdue, orange when today, only in open stages), Valor estimado and the two stay dates of
+the CRM when they are set.
+
+- **Permissions are the ones of the list before**: the query is the same (scope, mentions, archived), the leads seen only through a mention are read-only (`editable = false`
+  in the stage cell, `selectable = false`), archived leads do not change stage, and without `crm.leads.manage` the table has no `edit` and no `actions`.
+- **Stage**: the status cell opens a menu and runs `pipeline op=move` with `from=list` (`card` = lead id, `column` = stage id), the same route and checks as dragging a card.
+- **Batch actions**: `CrmBoardActions.declared` with `from=list` and `remove_owner` (**Quitar asignado...**, with `crm.assign` or see-all like the other assignments; it also offers the assigned users that
+  lost their access). `pipeline op=move` and `op=action` answer with the list (same filters, `view=list`) when `from=list` comes in; without it they go back to the pipeline as always.
+- The accordion **Acciones en lote** (`bulkCard`) and the restore card are no longer drawn in the list (the route `leads op=bulk` stays).
 
 ## Permissions
 
@@ -1084,6 +1101,11 @@ JSON contract or database table changes, and the extensions are not touched.
   stays where it was. Frozen for the extensions: `CrmExit`, `CrmTemplateMailer`, `CrmSecrets` and everything they use.
 - Characterization tests (`CrmContractSnapshotTest`) pin the JSON of the screens integrations, lead, rooms and properties, the
   names of the MCP tools and the result of `get_integrations`.
+
+## 0.41.0 (needs Core 0.18.0 and app 0.16.0): the list of Leads is a table
+
+`minAppVersion` is now 0.16.0 (the app that draws `UiGroupedTable`): an older app opens no CRM screen and shows "Este modulo necesita la app 0.16.0 o superior".
+See "List as a table". The JSON of the pipeline, the lead, the settings and the MCP tools does not change (`CrmContractSnapshotTest`); `screen-leads-table.json` pins the new list.
 
 ## 0.40.0 (needs Core 0.17.0): the integrations leave the CRM
 

@@ -26,6 +26,7 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
 import com.ideasdeveloper.bms.modules.crm.CrmFields
 import com.ideasdeveloper.bms.modules.crm.CrmMail
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
+import com.ideasdeveloper.bms.modules.crm.CrmStageColors
 import com.ideasdeveloper.bms.modules.crm.CrmStay
 import com.ideasdeveloper.bms.modules.crm.CrmTemplates
 import com.ideasdeveloper.bms.modules.crm.mail.CrmTexts
@@ -255,8 +256,8 @@ internal object CrmSettingsScreens {
         val translationLanguages = CrmTexts.otherLanguages(context.permissions.companyCode)
         val manualNames = editingStage?.let { stage -> translationLanguages.associateWith { CrmTexts.manual(context.tenant, listOf(stage.name), it)[stage.name].orEmpty() } }.orEmpty()
         val translationKeys = translationLanguages.map { "$StageTranslationPrefix$it" }
-        val stageValues = editingStage?.let { mapOf("name" to it.name, "kind" to it.kind.label, "tone" to it.tone.label, "position" to it.position.toString()) + manualNames.mapKeys { "$StageTranslationPrefix${it.key}" } }
-            ?: mapOf("kind" to StageKind.Open.label, "tone" to StageTone.Neutral.label, "position" to ((context.stages.maxOfOrNull { it.position } ?: -1) + 1).toString())
+        val stageValues = editingStage?.let { mapOf("name" to it.name, "kind" to it.kind.label, "tone" to it.tone.label, "color" to CrmStageColors.label(it.color), "position" to it.position.toString()) + manualNames.mapKeys { "$StageTranslationPrefix${it.key}" } }
+            ?: mapOf("kind" to StageKind.Open.label, "tone" to StageTone.Neutral.label, "color" to CrmStageColors.Automatic, "position" to ((context.stages.maxOfOrNull { it.position } ?: -1) + 1).toString())
         val stageParams = mapOf("op" to "stageSave") + listOfNotNull(editingStage?.let { "id" to it.id.toString() })
         nodes += UiCard(
             stageRows + UiForm(
@@ -265,6 +266,11 @@ internal object CrmSettingsScreens {
                     UiField("name", tr("Nombre"), required = true, section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
                     UiField("kind", tr("Tipo"), type = "dropdown", options = StageKind.entries.map { it.label }, help = tr("Ganada y Perdida cierran el lead."), section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
                     UiField("tone", tr("Color"), type = "dropdown", options = StageTone.entries.map { it.label }, section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
+                    UiField(
+                        "color", tr("Color en la lista"), type = "dropdown", options = CrmStageColors.options,
+                        help = tr("Color de la etapa en la tabla de Leads. Automatico usa el color de arriba."),
+                        section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name),
+                    ),
                     UiField("position", tr("Posicion"), type = "number", help = tr("Orden en el pipeline, de izquierda a derecha."), section = if (editingStage == null) tr("Nueva etapa") else tr("Editar {0}", editingStage.name)),
                 ) + translationLanguages.map { language ->
                     UiField(

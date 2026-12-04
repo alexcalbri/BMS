@@ -29,51 +29,63 @@ import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.modules.crm.restoreCheck
 
+/**
+ * Where "pipeline:move" and "pipeline:action" come back to: the pipeline, as always, or (with from=list, which the table of the
+ * list view sends) the list view, with the same filters. [consumed] are the parameters of the action itself.
+ */
+private fun CrmActionRequest.back(notice: UiNotice, consumed: Set<String>): UiScreen =
+    if (params["from"] == "list") show("leads", notice, params - consumed - "from" + (CrmScreens.ViewKey to CrmScreens.ViewList))
+    else show("pipeline", notice, params - consumed)
+
 /** Las acciones de pantalla de los leads (tablero, alta, ficha, notas, envios, elementos y reservas); [handle] devuelve nulo si la accion no es de este grupo. */
 internal object CrmLeadActions {
     fun handle(request: CrmActionRequest, key: String): UiScreen? = with(request) {
         when (key) {
             "pipeline:move" -> {
-                val lead = visibleLead("card") ?: return show(
-                    "pipeline",
+                val moved = setOf("op", "card", "column")
+                val lead = visibleLead("card") ?: return back(
                     UiNotice(
                         if (readableLead("card") != null) tr("Ves ese lead porque te mencionaron: puedes leerlo y responder con notas, no moverlo.") else tr("Ese lead ya no esta disponible."),
                         UiTone.Warning,
                     ),
-                    params - setOf("op", "card", "column"),
+                    moved,
                 )
                 // The "Archivados" column is not a stage: archived leads stay put.
                 if (lead.archivedAt != null || params["column"] == "archived") {
-                    return show("pipeline", UiNotice(tr("{0} esta archivado: no se mueve entre etapas.", lead.name), UiTone.Warning), params - setOf("op", "card", "column"))
+                    return back(UiNotice(tr("{0} esta archivado: no se mueve entre etapas.", lead.name), UiTone.Warning), moved)
                 }
-                val stage = uuid("column")?.let { context.stage(it) } ?: return show("pipeline", UiNotice(tr("Esa etapa ya no existe."), UiTone.Warning), params - setOf("op", "card", "column"))
+                val stage = uuid("column")?.let { context.stage(it) } ?: return back(UiNotice(tr("Esa etapa ya no existe."), UiTone.Warning), moved)
                 // With rooms chosen in the reservations extension the lead is won by confirming the reservation, not by dragging it.
                 if (CrmRepository.wonNeedsReservation(tenant, lead.id, stage)) {
-                    return show("pipeline", UiNotice(tr("{0} tiene habitaciones asignadas: confirma la reserva desde su ficha.", lead.name), UiTone.Warning), params - setOf("op", "card", "column"))
+                    return back(UiNotice(tr("{0} tiene habitaciones asignadas: confirma la reserva desde su ficha.", lead.name), UiTone.Warning), moved)
                 }
                 CrmRepository.moveLead(tenant, lead, stage, context.stages, actor)
-                show("pipeline", UiNotice(tr("{0} paso a {1}.", lead.name, stage.name), UiTone.Success), params - setOf("op", "card", "column"))
+                back(UiNotice(tr("{0} paso a {1}.", lead.name, stage.name), UiTone.Success), moved)
             }
             "pipeline:action" -> {
-                val back = params - setOf("op", "action", "cards", "value")
-                fun notice(text: String, tone: String) = show("pipeline", UiNotice(text, tone), back)
+                fun notice(text: String, tone: String) = back(UiNotice(text, tone), setOf("op", "action", "cards", "value"))
                 try {
                     val actionId = params["action"].orEmpty()
-                    // Only the actions the board offers this user (same rule as its declaration).
+                    // Only the actions the board offers this user (same rule as its declaration; "remove_owner" is the list's, with the same permission as the others of assigning).
                     val offered = CrmBoardActions.available(
                         canManage = permissions.has(CrmScreens.Manage), canAssign = context.canAssign,
                         canDelete = permissions.has(CrmScreens.Delete), isUser = context.users.any { it.id == context.scope.userId },
-                        archivedColumn = true,
+                        archivedColumn = true, removeOwner = true,
                     )
                     if (actionId !in offered) throw CrmActionNotice(tr("Elige la accion."))
                     val cards = CrmBoardActions.parseCards(params["cards"])
-                    val value = CrmBoardActions.checkValue(
-                        actionId, params["value"],
-                        if (actionId == CrmBoardActions.Move) context.stages.map { it.name } else context.users.map { it.name },
-                    )
                     // Leads outside the user's scope (or gone) are never touched: CrmBulkActions leaves out the mention-only ones.
                     val found = cards.ids.mapNotNull { CrmRepository.lead(tenant, it) }
                         .filter { context.readAccess(it).canRead }
+                    val value = CrmBoardActions.checkValue(
+                        actionId, params["value"],
+                        when (actionId) {
+                            CrmBoardActions.Move -> context.stages.map { it.name }
+                            // Removing also accepts the assigned users that no longer have access (they are offered in the list).
+                            CrmBoardActions.RemoveOwner -> (context.users + CrmBulkActions.legacyOf(context, found)).map { it.name }
+                            else -> context.users.map { it.name }
+                        },
+                    )
                     var rejected = cards.invalid + (cards.ids.size - found.size)
                     val requested = when (actionId) {
                         // Archived leads stay put (they are not in a stage).

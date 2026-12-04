@@ -8,6 +8,7 @@ import com.ideasdeveloper.bms.ui.UiTone
 import java.util.UUID
 import com.ideasdeveloper.bms.modules.crm.CrmActionNotice
 import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 import com.ideasdeveloper.bms.modules.crm.screens.CrmImportScreens
 
 /**
@@ -19,6 +20,7 @@ object CrmBoardActions {
     const val Move = "move"
     const val AssignMe = "assign_me"
     const val Assign = "assign"
+    const val RemoveOwner = "remove_owner"
     const val Unassign = "unassign"
     const val Archive = "archive"
     const val Restore = "restore"
@@ -28,6 +30,7 @@ object CrmBoardActions {
     private val bulk = mapOf(
         Move to CrmImportScreens.ActionStage,
         Assign to CrmImportScreens.ActionAddOwner,
+        RemoveOwner to CrmImportScreens.ActionRemoveOwner,
         Unassign to CrmImportScreens.ActionClearOwners,
         Archive to CrmImportScreens.ActionArchive,
         Restore to CrmImportScreens.ActionRestore,
@@ -51,7 +54,7 @@ object CrmBoardActions {
 
     /** The value an action with options needs: it must be one of [allowed]; the others take none. */
     fun checkValue(id: String, value: String?, allowed: Collection<String>): String {
-        if (id != Move && id != Assign) return ""
+        if (id != Move && id != Assign && id != RemoveOwner) return ""
         val chosen = value.orEmpty().trim()
         if (chosen.isEmpty() || chosen !in allowed) throw CrmActionNotice(if (id == Move) tr("Elige la etapa.") else tr("Elige el usuario."))
         return chosen
@@ -60,27 +63,32 @@ object CrmBoardActions {
     /**
      * Ids of the actions the user may run. The route already asks crm.leads.manage; assigning needs the assign
      * permission (or seeing every lead), deleting crm.leads.delete, "Asignarme" a user row, restoring the archived column.
+     * [removeOwner] adds "Quitar asignado" (the table of the list view; the pipeline board does not offer it) with the permission of assigning.
      */
-    fun available(canManage: Boolean, canAssign: Boolean, canDelete: Boolean, isUser: Boolean, archivedColumn: Boolean): List<String> {
+    fun available(canManage: Boolean, canAssign: Boolean, canDelete: Boolean, isUser: Boolean, archivedColumn: Boolean, removeOwner: Boolean = false): List<String> {
         if (!canManage) return emptyList()
         return buildList {
             add(Move)
             if (canAssign && isUser) add(AssignMe)
-            if (canAssign) { add(Assign); add(Unassign) }
+            if (canAssign) { add(Assign); if (removeOwner) add(RemoveOwner); add(Unassign) }
             add(Archive)
             if (archivedColumn) add(Restore)
             if (canDelete) add(Delete)
         }
     }
 
-    /** The actions the board declares for the user; [keep] are the filters of the view, sent back with the request. */
-    fun declared(context: CrmScreens.Context, keep: Map<String, String>, archivedColumn: Boolean): List<UiBoardAction> {
+    /**
+     * The actions the board declares for the user; [keep] are the filters of the view, sent back with the request.
+     * [removeOwnerOptions] (the list view) adds "Quitar asignado a..." with those users; null: not offered (the pipeline).
+     */
+    fun declared(context: CrmScreens.Context, keep: Map<String, String>, archivedColumn: Boolean, removeOwnerOptions: List<CrmUser>? = null): List<UiBoardAction> {
         val ids = available(
             canManage = context.permissions.has(CrmScreens.Manage),
             canAssign = context.canAssign,
             canDelete = context.permissions.has(CrmScreens.Delete),
             isUser = context.users.any { it.id == context.scope.userId },
             archivedColumn = archivedColumn,
+            removeOwner = removeOwnerOptions != null,
         )
         fun request(id: String, confirm: String? = null) =
             UiRequest(CrmScreens.UiRoute + "/pipeline", params = keep + ("op" to "action") + ("action" to id), confirm = confirm)
@@ -89,6 +97,7 @@ object CrmBoardActions {
                 Move -> UiBoardAction(id, tr("Mover a..."), request(id), options = context.stages.map { UiFieldOption(it.name, context.stageLabel(it.name)) })
                 AssignMe -> UiBoardAction(id, tr("Asignarme"), request(id))
                 Assign -> UiBoardAction(id, tr("Asignar a..."), request(id), options = context.users.map { UiFieldOption(it.name, it.name) })
+                RemoveOwner -> UiBoardAction(id, tr("Quitar asignado..."), request(id), options = removeOwnerOptions.orEmpty().map { UiFieldOption(it.name, it.name) })
                 Unassign -> UiBoardAction(id, tr("Quitar asignados"), request(id))
                 Archive -> UiBoardAction(id, tr("Archivar"), request(id))
                 Restore -> UiBoardAction(id, tr("Restaurar"), request(id))

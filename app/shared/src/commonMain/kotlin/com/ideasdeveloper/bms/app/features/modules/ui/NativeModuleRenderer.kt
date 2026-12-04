@@ -123,6 +123,7 @@ import com.ideasdeveloper.bms.ui.UiDivider
 import com.ideasdeveloper.bms.ui.UiField
 import com.ideasdeveloper.bms.ui.UiForm
 import com.ideasdeveloper.bms.ui.UiGrid
+import com.ideasdeveloper.bms.ui.UiGroupedTable
 import com.ideasdeveloper.bms.ui.UiImage
 import com.ideasdeveloper.bms.ui.UiList
 import com.ideasdeveloper.bms.ui.UiMetric
@@ -226,6 +227,7 @@ fun ModuleNode(node: UiNode, context: ModuleRenderContext) {
         is UiDivider -> HorizontalDivider(color = context.colors.border)
         is UiSpacer -> Spacer(Modifier.height(node.size.dp))
         is UiBoard -> ModuleBoard(node, context)
+        is UiGroupedTable -> ModuleGroupedTable(node, context)
         is UiList -> ModuleList(node, context)
         is UiTimeline -> ModuleTimeline(node, context.colors)
         // Piezas de un servidor mas nuevo: se omiten para no romper la pantalla.
@@ -238,7 +240,7 @@ private fun isFlowCard(node: UiNode): Boolean =
     node is UiCard && node.children.none { it.isWideNode() } && node.actions.none { it.isWideNode() }
 
 private fun UiNode.isWideNode(): Boolean = when (this) {
-    is UiTable, is UiBoard, is UiForm, is UiBarChart, is UiTimeline, is UiGrid, is UiImage -> true
+    is UiTable, is UiBoard, is UiGroupedTable, is UiForm, is UiBarChart, is UiTimeline, is UiGrid, is UiImage -> true
     is UiCard -> children.any { it.isWideNode() }
     is UiColumn -> children.any { it.isWideNode() }
     is UiRow -> children.any { it.isWideNode() }

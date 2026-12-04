@@ -23,6 +23,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmForms
 import com.ideasdeveloper.bms.modules.crm.CrmMail
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
 import com.ideasdeveloper.bms.modules.crm.CrmScreens
+import com.ideasdeveloper.bms.modules.crm.CrmStageColors
 import com.ideasdeveloper.bms.modules.crm.CrmTemplates
 import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
@@ -50,6 +51,7 @@ object CrmSettingsMcpTools {
         "name" to McpSchema.string("Nombre de la etapa, hasta 60 caracteres."),
         "kind" to McpSchema.string("Tipo: open (abierta), won (ganada) o lost (perdida).", StageKind.entries.map { it.id }),
         "tone" to McpSchema.string("Color.", StageTone.entries.map { it.label }),
+        "color" to McpSchema.string("Color de la etapa en la tabla de Leads (los 12 nombres de la paleta de la app); Automatico usa el del tono.", CrmStageColors.options),
         "position" to McpSchema.integer("Orden en el embudo; menor aparece antes.", 0, 999),
     )
 
@@ -288,6 +290,7 @@ object CrmSettingsMcpTools {
                         put("name", stage.name)
                         put("kind", stage.kind.id)
                         put("tone", stage.tone.label)
+                        put("color", CrmStageColors.label(stage.color))
                         put("position", stage.position)
                         put("leads", CrmRepository.stageLeadCount(tenant, stage.id))
                     })
@@ -497,6 +500,7 @@ object CrmSettingsMcpTools {
             "name" to existing?.name.orEmpty(),
             "kind" to (existing?.kind ?: StageKind.Open).label,
             "tone" to (existing?.tone ?: StageTone.Neutral).label,
+            "color" to CrmStageColors.label(existing?.color),
             "position" to (existing?.position ?: ((context.stages.maxOfOrNull { it.position } ?: -1) + 1).coerceAtMost(999)).toString(),
         )
         if (call.has("name")) values["name"] = call.string("name", 100)
@@ -509,6 +513,11 @@ object CrmSettingsMcpTools {
             val tone = call.string("tone", 20)
             values["tone"] = StageTone.entries.firstOrNull { it.label.equals(tone, ignoreCase = true) }?.label
                 ?: throw McpToolException("'tone' debe ser ${StageTone.entries.joinToString { it.label }}.")
+        }
+        if (call.has("color")) {
+            val color = call.string("color", 20)
+            values["color"] = CrmStageColors.options.firstOrNull { it.equals(color, ignoreCase = true) }
+                ?: throw McpToolException("'color' debe ser ${CrmStageColors.options.joinToString()}.")
         }
         if (call.has("position")) values["position"] = call.int("position", 0, 0..999).toString()
         val input = validated { CrmForms.parseStage(values) }

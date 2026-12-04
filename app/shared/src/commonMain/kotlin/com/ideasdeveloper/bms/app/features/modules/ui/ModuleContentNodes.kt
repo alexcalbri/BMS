@@ -316,7 +316,7 @@ internal fun ModuleButton(node: UiButton, context: ModuleRenderContext) {
 
 
 @Composable
-private fun ModuleBadge(badge: UiBadge, colors: ModuleColors) {
+internal fun ModuleBadge(badge: UiBadge, colors: ModuleColors) {
     val tone = colors.tone(badge.tone)
     Text(
         badge.label,

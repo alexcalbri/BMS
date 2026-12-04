@@ -3,9 +3,9 @@
   "displayName": "CRM",
   "description": "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
   "activityActorNames": ["Sitio web", "Correo", "WhatsApp", "Messenger", "Instagram"],
-  "version": "0.40.0",
-  "minCoreVersion": "0.17.0",
-  "minAppVersion": "0.7.0",
+  "version": "0.41.0",
+  "minCoreVersion": "0.18.0",
+  "minAppVersion": "0.16.0",
   "extensionApiSince": "0.40.0",
   "extensionPermissions": ["crm.leads.create", "crm.leads.update", "crm.fields.create", "crm.messages.write", "crm.items.write", "crm.reservations.write", "crm.leads.export"]
 }
