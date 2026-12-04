@@ -126,7 +126,7 @@ object HotspotServerModule : ServerModule {
         id = HotspotModule.id,
         displayName = HotspotModule.displayName,
         description = "Portal cautivo WiFi con acceso por formulario, codigo de cliente validado por etapa CRM y codigo de usuario revocable.",
-        version = "0.17.0",
+        version = "0.18.0",
         minCoreVersion = "0.17.0",
         supportsExtensions = true,
         permissions = listOf(
@@ -164,6 +164,13 @@ object HotspotServerModule : ServerModule {
                 HotspotMailMigration.Outcome.Absent -> Unit
             }
         },
+        // Idempotent: the network controllers' secrets that are still in plain text (saved before 0.18.0) are sealed; without the master key it does nothing.
+        // The jobs start before routes() hands HotspotSecrets its box: until then they wait (otherwise they would report a missing master key that is there).
+        ModuleJob(id = "secrets-seal", interval = Duration.ofMinutes(5)) { context ->
+            if (HotspotSecrets.box == null) return@ModuleJob
+            val sealed = HotspotSecrets.sealPending(context.tenant, context.access.secrets, context.companyCode)
+            if (sealed > 0) log.info("Hotspot {}: {} secreto(s) del controlador de red sellados.", context.companyCode, sealed)
+        },
         ModuleJob(
             id = "code-sessions",
             interval = Duration.ofMinutes(1),
@@ -176,6 +183,7 @@ object HotspotServerModule : ServerModule {
                 }
             },
         ) { context ->
+            if (HotspotSecrets.box == null) return@ModuleJob
             val now = Instant.now()
             val settings = HotspotSettingsRepository.load(context.tenant)
             HotspotCrmPipeline.enforceAccess(context.tenant, settings, LocalDate.now(), now, HotspotActivity.crmCheckActor())
@@ -183,12 +191,15 @@ object HotspotServerModule : ServerModule {
         },
         // A controller may authorize guests for every SSID of the site; a device that changes network must log in there.
         ModuleJob(id = "network-guard", interval = Duration.ofMinutes(1)) { context ->
+            if (HotspotSecrets.box == null) return@ModuleJob
             val settings = HotspotSettingsRepository.load(context.tenant)
             HotspotNetworkGuard.run(context.tenant, context.companyCode, settings, HotspotIntegrations.controller(context.tenant))
         },
     )
 
     override fun routes(route: Route, access: ModuleAccessService) {
+        // The secrets of the network controllers are sealed with the key of each company database (HotspotSecrets).
+        HotspotSecrets.box = access.secrets
         HotspotPortal(access).install(route)
         val userAccess = HotspotAccess(access)
 
@@ -436,10 +447,12 @@ object HotspotServerModule : ServerModule {
             values = JsonObject(values + ("crmStageId" to JsonPrimitive(stageId?.toString().orEmpty())))
         }
         val submitted = values.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }
+        // What the user typed is kept so the error can be corrected without retyping, except the secrets: they are never sent back.
+        val secretKeys = active?.let(HotspotModuleExtensions::providerFor)?.fields.orEmpty().filter { it.secret }.map { it.key }.toSet()
         fun failed(message: String): UiScreen {
-            // Keep what the user typed so the error can be corrected without retyping.
             val (status, _) = domainState(access, permissions.companyCode, current.domain)
-            val shown = HotspotSettingsRepository.toFormValues(current, status, HotspotMail.smtp(tenant, access.serverMail, access.secrets) != null, activeController = active) + submitted
+            val shown = HotspotSettingsRepository.toFormValues(current, status, HotspotMail.smtp(tenant, access.serverMail, access.secrets) != null, activeController = active) +
+                submitted.filterKeys { it !in secretKeys }
             return render(access, tenant, permissions, screen, emptyMap(), UiNotice(message, UiTone.Danger), shown)
         }
         val updated = try {
@@ -455,7 +468,13 @@ object HotspotServerModule : ServerModule {
         if (!registerDomain(access, permissions.companyCode, updated.domain)) {
             return failed(tr("Ese dominio ya esta registrado en este servidor."))
         }
-        HotspotActivity.saveSettings(tenant, permissions.activityActor, current, updated)
+        try {
+            HotspotActivity.saveSettings(tenant, permissions.activityActor, current, updated)
+        } catch (failure: HotspotValidationException) {
+            // The save was refused after the domain was registered: put the previous domain back so the portal keeps answering.
+            if (updated.domain != current.domain) registerDomain(access, permissions.companyCode, current.domain)
+            return failed(failure.message.orEmpty())
+        }
         val now = Instant.now()
         HotspotCrmPipeline.enforceAccess(tenant, updated, LocalDate.now(), now, permissions.activityActor)
         HotspotCodeSessions.expire(tenant, updated, HotspotIntegrations.controller(tenant), now)

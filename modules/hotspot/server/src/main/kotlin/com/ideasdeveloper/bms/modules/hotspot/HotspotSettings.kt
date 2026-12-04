@@ -48,6 +48,9 @@ data class HotspotSettings(
     // Values of the fields the network controller extensions declare (form key -> value, secrets included), read from their columns.
     // Only the columns that exist are here; nothing outside these keys is ever written for a controller.
     val controllerValues: Map<String, String?> = emptyMap(),
+    // Secret fields whose stored value is sealed and could not be opened (form key -> the stored sealed value): the controller sees them
+    // as empty, and a save writes the stored value back instead of erasing it.
+    val unreadableSecrets: Map<String, String> = emptyMap(),
 ) {
     // Pages opened after connecting; the setting holds them separated by commas.
     val successUrls: List<String>
@@ -59,7 +62,7 @@ data class HotspotSettings(
         GuestLimits(accessMinutes, dataLimitMb, rxKbps, txKbps),
     )
 
-    // Never prints the controller's values: they can be secrets (API keys).
+    // Never prints the controller's values: they can be secrets (API keys), opened or sealed.
     override fun toString(): String = "HotspotSettings(domain=$domain, networkName=$networkName)"
 }
 
@@ -75,8 +78,13 @@ object HotspotSettingsRepository {
             if (!rows.next()) throw IllegalStateException("hotspot_settings is empty")
             val columns = (1..rows.metaData.columnCount).map { rows.metaData.getColumnName(it) }.toSet()
             // The controllers' columns that exist (a declared column that is missing is ignored, so it is never written).
-            val own = HotspotModuleExtensions.fields().filter { it.column in columns && it.column !in ReservedSettingsColumns }.associate { it.key to rows.getString(it.column) }
-            rows.toSettings().copy(controllerValues = own)
+            val fields = HotspotModuleExtensions.fields().filter { it.column in columns && it.column !in ReservedSettingsColumns }
+            // A secret is opened here (the stored one is sealed with the company's data key); a legacy plain value is used as it is.
+            val opened = fields.associate { it.key to if (it.secret) HotspotSecrets.open(connection, it.key, rows.getString(it.column)) else HotspotSecrets.Opened(rows.getString(it.column)) }
+            rows.toSettings().copy(
+                controllerValues = opened.mapValues { it.value.value },
+                unreadableSecrets = opened.mapNotNull { (key, value) -> value.unreadableRaw?.let { key to it } }.toMap(),
+            )
         }
     }
 
@@ -104,8 +112,12 @@ object HotspotSettingsRepository {
                 ?: throw HotspotValidationException(tr("El valor de {0} no es valido.", key))
         }
         // Empty or the unchanged mask keeps the saved secret.
-        fun secret(key: String, fallback: String?): String? =
-            text(key)?.takeIf { it.isNotBlank() && it != SecretMask } ?: fallback
+        // The "unreadable" notice of the form also keeps it. A typed value is never a sealed one (rejected before anything else is saved).
+        fun secret(key: String, fallback: String?): String? {
+            val typed = text(key)?.takeIf { it.isNotBlank() && it != SecretMask && !HotspotSecrets.isUnreadableFormText(it) }
+            if (typed != null) HotspotSecrets.rejectSealedPrefix(typed)
+            return typed ?: fallback
+        }
 
         val merged = HotspotSettings(
             domain = optional("domain", current.domain)?.lowercase()?.removeSuffix("."),
@@ -144,6 +156,8 @@ object HotspotSettingsRepository {
             newCustomersPerHour = number("newCustomersPerHour", current.newCustomersPerHour, 10..100000, msg("El maximo de clientes nuevos por hora")),
             portalColors = current.portalColors,
             controllerValues = controllerValues(current, activeController, ::optional, ::secret),
+            // An unreadable secret stays so until a new value is typed.
+            unreadableSecrets = current.unreadableSecrets,
         )
         if (merged.crmAccessEnabled && merged.crmStageId == null) {
             throw HotspotValidationException(tr("Selecciona el estado del embudo del CRM que permite el acceso."))
@@ -167,7 +181,10 @@ object HotspotSettingsRepository {
         val fields = activeController?.let(HotspotModuleExtensions::providerFor)?.fields.orEmpty()
         return current.controllerValues + fields.filter { it.key in current.controllerValues }.associate { field ->
             val stored = current.controllerValues[field.key]
-            field.key to if (field.secret) secret(field.key, stored) else optional(field.key, stored)
+            val next = if (field.secret) secret(field.key, stored) else optional(field.key, stored)
+            // A new secret can only be saved sealed: without the master key it is refused here, before anything else is saved.
+            if (field.secret && next != stored && !next.isNullOrBlank()) HotspotSecrets.requireKey()
+            field.key to next
         }
     }
 
@@ -190,6 +207,15 @@ object HotspotSettingsRepository {
         // The controllers' own columns: names come from validated declarations (HotspotModuleExtensions), never from a request.
         val controllerColumns = HotspotModuleExtensions.fields().filter { it.key in settings.controllerValues && it.column !in ReservedSettingsColumns }
             .distinctBy { it.column }
+        // Secrets go sealed with the company's data key; the rest as they are. Computed before the UPDATE so a refusal changes nothing.
+        val controllerValues = controllerColumns.map { column ->
+            val value = settings.controllerValues[column.key]
+            if (!column.secret || value.isNullOrBlank()) {
+                if (column.secret) settings.unreadableSecrets[column.key] ?: value else value
+            } else {
+                HotspotSecrets.seal(connection, value) { storedRaw(connection, column.column) }
+            }
+        }
         connection.prepareStatement(
             """
             UPDATE hotspot_settings SET
@@ -204,7 +230,7 @@ object HotspotSettingsRepository {
             WHERE id = 1
             """.trimIndent()
         ).use { update ->
-            (controllerColumns.map { settings.controllerValues[it.key] } + listOf<Any?>(
+            (controllerValues + listOf<Any?>(
                 settings.domain, settings.networkName, settings.portalTitle, settings.portalSubtitle, settings.logoUrl,
                 settings.consentText, settings.termsUrl, settings.privacyUrl,
                 settings.footerText, settings.successUrl,
@@ -216,6 +242,12 @@ object HotspotSettingsRepository {
             update.executeUpdate()
         }
     }
+
+    // The value as it is stored in [column] (sealed or legacy plain). [column] comes from a validated declaration, never from a request.
+    private fun storedRaw(connection: Connection, column: String): String? =
+        connection.prepareStatement("SELECT $column FROM hotspot_settings WHERE id = 1").use { query ->
+            query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
 
     // Placeholder shown instead of a saved secret; sending it back unchanged keeps the secret.
     private const val SecretMask = "********"
@@ -236,7 +268,13 @@ object HotspotSettingsRepository {
             "domain" to settings.domain.orEmpty(),
             "portalUrl" to settings.domain?.let { "$it/guest/s/default/" }.orEmpty(),
             "domainStatus" to domainStatus,
-        ) + own.associate { it.key to if (it.secret) masked(settings.controllerValues[it.key]) else settings.controllerValues[it.key].orEmpty() } + mapOf(
+        ) + own.associate {
+            it.key to when {
+                !it.secret -> settings.controllerValues[it.key].orEmpty()
+                it.key in settings.unreadableSecrets -> HotspotSecrets.UnreadableFormText
+                else -> masked(settings.controllerValues[it.key])
+            }
+        } + mapOf(
             "accessMinutes" to settings.accessMinutes.toString(),
             "dataLimitMb" to settings.dataLimitMb.toString(),
             "rxKbps" to settings.rxKbps.toString(),

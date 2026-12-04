@@ -109,8 +109,8 @@ Tenant migrations through `V013__registrations_customer_idx.sql`
 | `hotspot_code_sessions` | One shared session per customer or user code (V005); `hotspot_accesses.session_id` links each device. |
 
 Central table `public_domains` (control migration V005) maps each portal domain
-to its company. The UniFi API key is stored in the
-tenant database and never returned to the client.
+to its company. The API key of the network controller is stored in the
+tenant database, sealed with the company's data key since 0.18.0 (see below), and never returned to the client.
 
 ## Shared sessions per code
 
@@ -456,3 +456,33 @@ Coordinated release (BOUNDARY_CLEANUP.md, L7 and L8). The module no longer has c
 - **What stays here on purpose** (closed list, `BoundaryExceptions`, checked by `PackageBoundaryTest`): the `unifi_message` column of `hotspot_accesses` (`ControllerMessageColumn`; the
   schema keeps its historic name) and two help texts that say "UniFi" in `HotspotScreens` ("(UniFi u otro)" and "UniFi Fabric"): changing them would change
   visible text, so they stay.
+
+## 0.18.0 (needs Core 0.17.0): secrets of the network controller sealed at rest
+
+The API key of the network controller (UniFi's `unifi_api_key`) was stored in plain text. Now every `settingFields` entry that the extension
+declares with `secret = true` is sealed by the hotspot with the data key of the company (`SecretBox`, `BMS_MASTER_KEY`), in the **same column**
+(no SQL migration). The hotspot does not name UniFi; the extension needs no code of its own to seal or open (`unifi` 2.1.0 only raises its
+`minModuleVersion` to 0.18.0, and 2.0.0 keeps working on this hotspot).
+
+- **Format**: `enc:v1:<base64>` (the format of `SecretBox`, also used by the CRM and monday), so it cannot be confused with a plain key.
+- **Save** (`HotspotSettingsRepository.save`): a secret is sealed before it is written; a plain value saved before is re-sealed on the next save.
+  Without the master key a new secret is refused with a clear message (nothing is saved in plain text); an unchanged plain one stays as it is.
+- **Read** (`load`): a sealed value is opened; a plain value (saved before 0.18.0) is used as it is. The controller receives the opened value
+  only inside `ControllerSettings`, whose text never shows values. A sealed value that cannot be opened (no master key, or another one) fails
+  closed: the controller reads it as empty (the portal does not authorize, the settings form shows a notice instead of the key, and the log says
+  so without the value, at most every five minutes), and a save of other settings writes the stored sealed value back instead of erasing it.
+- **One-time pass**: the job `secrets-seal` (every 5 minutes, idempotent, nothing to do once sealed) seals what is still in plain text. It does
+  nothing without the master key and never stops the module if it fails (it logs the error class, not the value).
+- **Never shown**: not in screens (the form shows the mask or empty), agent tools, the activity log (masked), `toString` or error messages.
+  A duplicated company still does not copy it (`copyOnly`).
+- **Rolling back to 0.17.0** reads the column as it is: a key already sealed is not a valid key for UniFi, so the portal stops authorizing until
+  the key is typed again in *Configuracion*. Plain keys keep working. `hotspot.api` only changed in documentation (`extensionApiSince` stays 0.17.0).
+- **A typed value that already starts with `enc:v1:` is refused** when it is typed (`merge`, before the domain or anything else is saved): the
+  form, the agent tool and `HotspotHost.store` of an extension all go through it, and `save` checks it again. The form and the tool turn a
+  refused save into a message (never a 500) and, if the domain had been registered already, put the previous one back. The answer of a failed
+  form never sends the typed key back.
+- **Another master key** (`BMS_MASTER_KEY` that does not open the company data key): a plain key saved before is kept as it is so other
+  settings still save; a new key is refused with a clear message.
+- **Older copies keep the plain key.** Backups, WAL and dead tuples from before 0.18.0 still hold it: rotate the key in UniFi if it ever lived
+  in plain text. A controller whose extension is no longer linked is not sealed by `secrets-seal` (it only knows the linked ones' columns).
+- The jobs `secrets-seal`, `code-sessions` and `network-guard` wait until `routes()` has handed the hotspot its secret box (they start earlier).

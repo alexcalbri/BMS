@@ -394,7 +394,12 @@ object HotspotMcpTools {
         if (!HotspotServerModule.registerDomain(call.access, call.permissions.companyCode, updated.domain)) {
             throw McpToolException("Ese dominio ya esta registrado en este servidor.")
         }
-        HotspotActivity.saveSettings(call.tenant, call.activityActor, current, updated)
+        try {
+            HotspotActivity.saveSettings(call.tenant, call.activityActor, current, updated)
+        } catch (failure: HotspotValidationException) {
+            if (updated.domain != current.domain) HotspotServerModule.registerDomain(call.access, call.permissions.companyCode, current.domain)
+            throw McpToolException(failure.message.orEmpty())
+        }
         return buildJsonObject {
             put("saved", true)
             put("changed", JsonArray(values.keys.sorted().map(::JsonPrimitive)))

@@ -81,7 +81,11 @@ data class ControllerSettingField(
     val key: String,
     /** Columna heredada de hotspot_settings: "<id>_console_id". Debe empezar por "<id>_" y existir. */
     val column: String,
-    /** Con mascara "********": vacio o la mascara conserva lo guardado y el valor nunca se devuelve al cliente. */
+    /**
+     * Con mascara "********": vacio o la mascara conserva lo guardado y el valor nunca se devuelve al cliente. Desde el hotspot 0.18.0 el
+     * hotspot tambien lo guarda sellado con la llave de datos de la empresa (en la misma columna) y lo abre al leer: el controlador solo
+     * recibe el valor abierto en [ControllerSettings] y no necesita sellar nada. Sin llave maestra el hotspot no guarda un valor nuevo.
+     */
     val secret: Boolean = false,
 )
 

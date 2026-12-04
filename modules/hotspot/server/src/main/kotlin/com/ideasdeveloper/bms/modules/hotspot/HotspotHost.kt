@@ -31,7 +31,11 @@ internal class HotspotHost(private val controllerId: String) : HotspotController
         } catch (failure: HotspotValidationException) {
             throw HotspotControllerValidation(failure.message.orEmpty())
         }
-        HotspotActivity.saveSettings(tenant, actor, current, updated)
+        try {
+            HotspotActivity.saveSettings(tenant, actor, current, updated)
+        } catch (failure: HotspotValidationException) {
+            throw HotspotControllerValidation(failure.message.orEmpty())
+        }
         return updated.forController(controller)
     }
 

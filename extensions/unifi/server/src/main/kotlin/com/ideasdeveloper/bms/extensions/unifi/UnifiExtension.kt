@@ -35,8 +35,8 @@ object UnifiExtension : ServerExtension, NetworkControllerProvider {
         module = "hotspot",
         displayName = "UniFi",
         description = "Controlador de red UniFi: autoriza y desconecta a los visitantes del portal en una consola UniFi a traves de UniFi Site Manager (api.ui.com) y lista sus redes WiFi.",
-        version = "2.0.0",
-        minModuleVersion = "0.17.0", // the hotspot with its hotspot.api (BOUNDARY_CLEANUP.md)
+        version = "2.1.0",
+        minModuleVersion = "0.18.0", // the hotspot that seals the secret fields (0.18.0) on top of its hotspot.api (BOUNDARY_CLEANUP.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
             "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/unifi",
@@ -88,14 +88,17 @@ object UnifiController : NetworkController {
 
     override fun wifiNetworks(settings: ControllerSettings): List<String> {
         if (!settings.configured) throw NetworkControllerException(tr("Configura la consola y el sitio de UniFi primero."))
-        val key = listOf(settings.apiKey!!, settings.consoleId!!, settings.siteId!!)
+        val apiKey = settings.apiKey!!
+        // The map never holds the key itself (only a hash of it), so a stale entry does not keep the opened key in memory.
+        val key = listOf(sha256(apiKey), settings.consoleId!!, settings.siteId!!)
         val now = System.currentTimeMillis()
-        ssidCache[key]?.let { (readAt, ssids) -> if (now - readAt < SsidCacheMillis) return ssids }
-        return UnifiOptions.source.wifiNetworks(key[0], key[1], key[2]).also { ssids ->
-            ssidCache.entries.removeIf { now - it.value.first >= SsidCacheMillis }
-            ssidCache[key] = now to ssids
-        }
+        ssidCache.entries.removeIf { now - it.value.first >= SsidCacheMillis }
+        ssidCache[key]?.let { (_, ssids) -> return ssids }
+        return UnifiOptions.source.wifiNetworks(apiKey, key[1], key[2]).also { ssids -> ssidCache[key] = now to ssids }
     }
+
+    private fun sha256(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
 /** Punto de entrada que el servidor instancia al cargar el paquete de la extension (ServiceLoader). */
