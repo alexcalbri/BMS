@@ -86,6 +86,11 @@ internal fun AppShellLayout(
         if (serverUrl == null || token == null) return@LaunchedEffect
         controller.loadForSession()
     }
+    // Los resumenes del inicio se piden en cuanto hay conexion, sin esperar al arbol de la barra lateral.
+    val link = controller.connection
+    LaunchedEffect(link?.serverUrl, link?.companyCode, link?.accessToken, controller.chosen, controller.homeReload, controller.switching) {
+        controller.loadHome()
+    }
     // La funcion marcada es la de la ultima pulsacion; al volver al inicio ya no hay ninguna.
     LaunchedEffect(atHome) { if (atHome) controller.activeId = null }
     LaunchedEffect(showSidebar) { if (!showSidebar) drawerOpen = false }

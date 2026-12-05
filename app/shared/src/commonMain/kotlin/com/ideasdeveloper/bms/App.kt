@@ -96,10 +96,14 @@ fun App(initialServerUrl: String = "") {
     // Idioma del dispositivo: solo se usa mientras no haya idioma guardado ni sesion.
     val deviceLanguageTag = Locale.current.language
     remember(deviceLanguageTag) { AppLanguage.useDeviceLanguage(deviceLanguageTag) }
+    // Restaura la sesion y la identidad visual ANTES de que BMSTheme lea la marca: asi el primer frame ya sale con los colores
+    // de la empresa y no se recompone todo el arbol (LocalAppColors es estatico). Los dos pasos son idempotentes.
+    val restoredSession = remember {
+        SessionStore.restore().also { CompanyIdentityStore.restore() }
+    }
     BMSTheme {
-        // Restaura la sesion, identidad visual y configuracion local antes de construir rutas.
+        // Configuracion local y rutas.
         val navController = rememberNavController()
-        val restoredSession = remember { SessionStore.restore() }
         val session by SessionStore.session.collectAsState()
         // Tras cerrar o vencer la sesion no se vuelve a usar la restaurada al iniciar.
         val currentSession = session
@@ -109,7 +113,6 @@ fun App(initialServerUrl: String = "") {
         var assistantOpenRequest by remember { mutableStateOf(0) }
         var assistantOpenConversation by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
-        remember { CompanyIdentityStore.restore() }
         // Barra lateral de navegacion (Core 0.19.0): su estado vive aqui, por encima de la navegacion, y se recrea con otro usuario.
         val backEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backEntry?.destination?.route
@@ -343,6 +346,7 @@ fun App(initialServerUrl: String = "") {
                                 onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
                                 // Con la barra lateral los modulos se abren desde ella y el inicio muestra su propio contenido.
                                 homeContent = if (sidebarController.phase == SidebarPhase.Ready) ({ SidebarHome(sidebarController) }) else null,
+                                viewingAll = sidebarController.viewingAll,
                             )
                         }
                         composable("module/{moduleId}") { backStackEntry ->

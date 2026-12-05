@@ -8,9 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.compositionLocalOf
 import com.ideasdeveloper.bms.app.core.i18n.tr
-import com.ideasdeveloper.bms.app.core.version.VersionApi
 import com.ideasdeveloper.bms.app.core.version.isCoreAtLeast
-import com.ideasdeveloper.bms.app.features.activitylog.data.ActivityLogApi
+import com.ideasdeveloper.bms.app.features.shell.data.StartupProbes
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
 import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
 import com.ideasdeveloper.bms.app.features.auth.data.can
@@ -77,22 +76,12 @@ internal fun rememberAdminEntries(serverUrl: String?, session: LoginResponse?, e
         if (!enabled) return@LaunchedEffect
         val code = active.companyCode
         if (code != null && !active.isServerLevel) {
-            val api = ActivityLogApi(url)
-            try {
-                if (api.supported()) activityLogAvailable = active.role == "business_owner" || api.canReadCompany(active.accessToken, code)
-            } finally {
-                api.close()
-            }
+            activityLogAvailable = StartupProbes.activityLogAvailable(url, active, code)
         }
     }
     LaunchedEffect(enabled, serverUrl, session?.role, session?.serverPermissions) {
         if (!enabled || serverUrl.isNullOrBlank() || session?.isServerLevel != true) return@LaunchedEffect
-        val api = VersionApi(serverUrl)
-        val version = try {
-            api.version(session?.accessToken)
-        } finally {
-            api.close()
-        }
+        val version = StartupProbes.version(serverUrl, session)
         serverAdminsSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 11, 0) } == true
         assistantSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 14, 0) } == true
     }

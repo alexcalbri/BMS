@@ -46,14 +46,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.ideasdeveloper.bms.app.core.version.ClientVersion
-import com.ideasdeveloper.bms.app.core.version.VersionApi
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
 import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
 import com.ideasdeveloper.bms.app.features.auth.data.can
 import com.ideasdeveloper.bms.app.features.auth.data.isServerLevel
 import com.ideasdeveloper.bms.app.features.auth.data.isServerOwner
 import com.ideasdeveloper.bms.app.core.version.isCoreAtLeast
-import com.ideasdeveloper.bms.app.features.activitylog.data.ActivityLogApi
+import com.ideasdeveloper.bms.app.features.shell.data.StartupProbes
+import com.ideasdeveloper.bms.app.features.shell.ui.showsAllCompaniesHeader
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedScreen
 import com.ideasdeveloper.bms.app.features.shell.ui.adminEntries
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedTopBar
@@ -74,12 +74,16 @@ fun DashboardScreen(
     // Con la barra lateral de la app los modulos se abren desde ella: la rejilla ya no los repite y en su lugar va este
     // contenido (el «Inicio»). Las tarjetas de administracion pasan al menu de la cuenta.
     homeContent: (@Composable () -> Unit)? = null,
+    // La barra lateral muestra «Todas» (la sesion sigue siendo la de una empresa): el encabezado lo dice en lugar de nombrar esa empresa.
+    viewingAll: Boolean = false,
 ) {
     // Los modulos del espacio del servidor se usan con permisos implicitos completos: solo el dueno, nunca un administrador.
     val enabledModules = if (session?.role == "server_admin") emptyList() else session?.enabledModules.orEmpty()
     // Carga la identidad visual de la empresa para pintar el dashboard; cambia al cambiar de empresa.
     val savedIdentity by CompanyIdentityStore.identity.collectAsState()
     val companyIdentity = savedIdentity ?: CompanyIdentityStore.current()
+    val allCompaniesView = showsAllCompaniesHeader(viewingAll, observing = session?.viewAs != null)
+    val headerName = if (allCompaniesView) tr("Todas las empresas") else companyIdentity.name
     val scope = rememberCoroutineScope()
     val companyCode = session?.companyCode
     // Pasar a otra empresa: el dueno, el administrador con permiso de entrar y el business owner (tambien dentro de una empresa a la que entro el servidor).
@@ -171,20 +175,14 @@ fun DashboardScreen(
         val active = session ?: return@LaunchedEffect
         val code = active.companyCode ?: return@LaunchedEffect
         if (active.isServerLevel) return@LaunchedEffect
-        val api = ActivityLogApi(url)
-        try {
-            if (api.supported()) {
-                activityLogAvailable = active.role == "business_owner" || api.canReadCompany(active.accessToken, code)
-            }
-        } finally {
-            api.close()
-        }
+        // La barra lateral hace la misma consulta: StartupProbes la hace una sola vez por sesion.
+        activityLogAvailable = StartupProbes.activityLogAvailable(url, active, code)
     }
 
     LaunchedEffect(serverUrl, session?.role, session?.serverPermissions) {
         if (session.isServerLevel && !serverUrl.isNullOrBlank()) {
             // El servidor solo da las novedades de Core y modulos a quien las pide con su sesion.
-            val version = VersionApi(serverUrl).use { it.version(session?.accessToken) }
+            val version = StartupProbes.version(serverUrl, session)
             serverAdminsSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 11, 0) } == true
             assistantSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 14, 0) } == true
             // El aviso de actualizaciones y su boton son para quien puede actualizar el Core.
@@ -208,7 +206,7 @@ fun DashboardScreen(
         topBar = {
             // Renderiza la barra superior autenticada con acceso a ajustes y cierre de sesion.
             AuthenticatedTopBar(
-                title = companyIdentity.name,
+                title = headerName,
                 subtitle = tr("Dashboard principal"),
                 primaryColor = primaryColor,
                 onSettings = { onNavigateTo(NavRoute.Settings) },
@@ -234,13 +232,13 @@ fun DashboardScreen(
             )
 
             Text(
-                text = companyIdentity.name,
+                text = headerName,
                 fontSize = 16.sp,
                 color = AppTheme.colors.onScreenMuted,
                 modifier = Modifier.padding(vertical = 8.dp).padding(bottom = 24.dp)
             )
 
-            if (session?.serverOwnerAccess == true) {
+            if (session?.serverOwnerAccess == true && !allCompaniesView) {
                 Text(
                     text = tr("Entraste como dueno del servidor: lo que hagas aqui queda a nombre del business owner de la empresa."),
                     color = AppTheme.colors.onScreen,
@@ -328,14 +326,6 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
         if (newer[i] != old[i]) return newer[i] > old[i]
     }
     return false
-}
-
-private suspend inline fun <T> VersionApi.use(block: suspend (VersionApi) -> T): T {
-    return try {
-        block(this)
-    } finally {
-        close()
-    }
 }
 
 // Convierte cualquier id tecnico recibido desde el servidor en textos genericos para el dashboard.

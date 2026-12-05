@@ -50,6 +50,12 @@ internal class SidebarController(userId: String) {
     var connection by mutableStateOf<SidebarConnection?>(null)
         private set
 
+    // Resumenes del inicio: se piden desde AppShellLayout en cuanto hay conexion, en paralelo con el arbol de la barra, y SidebarHome solo los muestra.
+    val home = HomeSummariesController()
+
+    // Sube para volver a pedir los resumenes (reintentar, tras guardar la eleccion).
+    var homeReload by mutableStateOf(0)
+
     var phase by mutableStateOf(SidebarPhase.Loading)
         private set
     var nodes by mutableStateOf<List<UiSidebarNode>>(emptyList())
@@ -156,6 +162,13 @@ internal class SidebarController(userId: String) {
         val link = connection ?: return
         if (phase == SidebarPhase.Ready && (viewingAll || treeCompany == link.companyCode)) return
         load()
+    }
+
+    /** Pide los resumenes del inicio de la vista elegida. Durante un cambio de empresa no pide nada (seria de la anterior); al terminar se vuelve a pedir. */
+    suspend fun loadHome() {
+        if (switching) return
+        val current = connection ?: return
+        home.load(current, summariesQuery(chosen))
     }
 
     // Guarda la vista elegida (nula = la empresa de la sesion) por usuario y dispositivo.

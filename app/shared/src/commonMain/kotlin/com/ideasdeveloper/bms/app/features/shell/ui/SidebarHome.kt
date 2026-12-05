@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -50,24 +49,14 @@ private val CardMinWidth = 240.dp
 @Composable
 internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
-    val state = remember { HomeSummariesController() }
+    val state = controller.home
     val opener = LocalSummaryOpener.current
-    // Sube para volver a pedir (reintentar, tras guardar la eleccion).
-    var reload by remember { mutableStateOf(0) }
     var breakdown by remember { mutableStateOf<UiSummaryItem?>(null) }
     var configuring by remember { mutableStateOf(false) }
-    val link = controller.connection
-    val chosen = controller.chosen
-    val switching = controller.switching
     // «Configurar» guarda la eleccion (PUT): durante «ver como» (solo lectura) no se ofrece.
     val session by SessionStore.session.collectAsState()
     val canConfigure = !viewAsReadOnly(session)
-    // Durante un cambio de empresa no se pide nada (seria de la empresa anterior); al terminar la conexion ya es la nueva y se pide.
-    LaunchedEffect(link?.serverUrl, link?.companyCode, link?.accessToken, chosen, reload, switching) {
-        if (switching) return@LaunchedEffect
-        val current = controller.connection ?: return@LaunchedEffect
-        state.load(current, summariesQuery(chosen))
-    }
+    // Los resumenes los pide AppShellLayout (controller.loadHome) en cuanto hay conexion; aqui solo se muestran.
     val summaries = state.summaries
 
     fun openItem(item: UiSummaryItem) {
@@ -81,7 +70,7 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
     suspend fun saveSelection(ids: List<String>): String? {
         val current = controller.connection ?: return tr("No se pudo guardar la eleccion.")
         val message = state.save(current, ids)
-        if (message == null) reload++
+        if (message == null) controller.homeReload++
         return message
     }
 
@@ -107,7 +96,7 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
                 Text(tr("Bienvenido. Elige una funcion en el menu para empezar."), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             HomeSummariesPhase.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(state.errorMessage ?: tr("No se pudieron cargar los resumenes."), color = colors.danger, fontSize = 13.sp)
-                Button(onClick = { reload++ }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
+                Button(onClick = { controller.homeReload++ }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
             }
             HomeSummariesPhase.Ready -> {
                 if (summaries != null) HomeReady(summaries, enabled = !controller.switching, canConfigure = canConfigure, onOpen = { openItem(it) }, onConfigure = { configuring = true })
@@ -143,7 +132,7 @@ private fun HomeLoading() {
 @Composable
 private fun HomeReady(summaries: UiHomeSummaries, enabled: Boolean, canConfigure: Boolean, onOpen: (UiSummaryItem) -> Unit, onConfigure: () -> Unit) {
     val colors = AppTheme.colors
-    val items = orderedItems(summaries)
+    val items = remember(summaries) { orderedItems(summaries) }
     if (items.isEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("No hay resumenes que mostrar."), color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -155,7 +144,7 @@ private fun HomeReady(summaries: UiHomeSummaries, enabled: Boolean, canConfigure
     if (showsPartialNotice(summaries)) {
         Text(tr("Datos parciales: alguna empresa no respondio a tiempo."), color = colors.muted, fontSize = 13.sp)
     }
-    val moduleNames = summaries.catalog.associate { it.id to it.moduleName }
+    val moduleNames = remember(summaries) { summaries.catalog.associate { it.id to it.moduleName } }
     AdaptiveGrid(minItemWidth = CardMinWidth, gap = 12.dp, modifier = Modifier.widthIn(max = GridMaxWidth).fillMaxWidth()) {
         items.forEach { item ->
             key(item.id) {

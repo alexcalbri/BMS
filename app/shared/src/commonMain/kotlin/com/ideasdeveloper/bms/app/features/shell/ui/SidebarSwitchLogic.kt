@@ -41,6 +41,13 @@ internal fun selectorPick(optionId: String, viewingAll: Boolean, sessionCompany:
 internal fun homeRightAfterSessionSwitch(pick: SelectorPick): Boolean = pick is SelectorPick.Switch
 
 /**
+ * «Todas» solo cambia la vista (datos y resumenes), no la sesion: la identidad y el aviso de la empresa de la sesion no dicen nada de
+ * lo que se ve. Con «Todas» el encabezado nombra todas las empresas y no muestra el aviso de entrada de dueno del servidor. Una
+ * observacion («ver como») sigue mostrando la empresa observada.
+ */
+internal fun showsAllCompaniesHeader(viewingAll: Boolean, observing: Boolean): Boolean = viewingAll && !observing
+
+/**
  * Lo recordado entre sesiones del selector. Solo «Todas» se recuerda (no toca la sesion): una empresa concreta ya la recuerda la
  * propia sesion, asi que al arrancar el selector muestra la de la sesion y nunca cambia de empresa por si solo. Cualquier otro
  * valor guardado (versiones anteriores guardaban el codigo de empresa) se ignora.

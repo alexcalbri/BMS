@@ -17,6 +17,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.ideasdeveloper.bms.app.features.server.data.createServerWorkspace
 
+private const val PollIntervalMs = 20_000L
+
 // Estado del asistente que vive por encima de las pantallas (lo crea el anfitrion del boton flotante, montado en App):
 // el estado del servidor, la lista de conversaciones, el borrador y el chat en curso. Como no depende de la pantalla
 // abierta, cerrar el panel o navegar no corta la respuesta que va llegando ni pierde lo escrito. Se descarta al cerrar
@@ -97,13 +99,14 @@ internal class AssistantController(
         startPolling()
     }
 
-    // Consulta periodica de la atencion pendiente mientras el estado dice que el asistente se ve. 20 s; tras fallos seguidos
-    // 60 s; un 404 (Core anterior) la detiene sin avisar y queda solo lo local. No hay gancho de segundo plano en el proyecto
-    // (la campana de notificaciones tampoco lo usa): sigue mientras la sesion esta abierta.
+    // Consulta periodica de la atencion pendiente mientras el estado dice que el asistente se ve (tambien con la pestana oculta, para que el aviso aparezca sin volver). El primer
+    // intento llega a los 20 s (para no competir con la carga de la pantalla principal; open() y markRead() consultan al instante);
+    // despues cada 20 s y, tras fallos seguidos, cada 60 s. Un 404 (Core anterior) la detiene sin avisar y queda solo lo local.
     private fun startPolling() {
         if (pollJob != null) return
         pollJob = scope.launch {
             var failures = 0
+            delay(PollIntervalMs)
             while (true) {
                 if (visible) {
                     when (refreshAttention()) {
@@ -112,7 +115,7 @@ internal class AssistantController(
                         false -> failures++
                     }
                 }
-                delay(if (failures >= 2) 60_000L else 20_000L)
+                delay(if (failures >= 2) 60_000L else PollIntervalMs)
             }
         }
     }

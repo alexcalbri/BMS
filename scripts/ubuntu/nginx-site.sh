@@ -95,6 +95,35 @@ bms_nginx_location() {
     printf '    }\n'
 }
 
+# Compresion (solo en los estaticos de la web, nunca en los proxies: no se comprimen las respuestas JSON de la API ni el
+# streaming SSE del asistente; asi ademas no hay riesgo BREACH con tokens en respuestas HTTPS). Va dentro del location
+# y no en http {}: el "gzip on" del nginx.conf de Ubuntu no se duplica y vale igual en cualquier version.
+bms_nginx_gzip() {
+    local indent=$1
+    printf '%sgzip on;\n' "$indent"
+    printf '%sgzip_vary on;\n' "$indent"
+    printf '%sgzip_comp_level 5;\n' "$indent"
+    printf '%sgzip_min_length 1024;\n' "$indent"
+    printf '%sgzip_types application/javascript text/javascript application/wasm text/css application/json image/svg+xml;\n' "$indent"
+}
+
+# Location de estaticos: [match] [scheme] [Cache-Control] [wasm: fuerza el tipo application/wasm]. Los add_header se
+# repiten aqui porque uno en el location anula la herencia del server.
+# shellcheck disable=SC2016 # Nginx variables, written literally
+bms_nginx_static_location() {
+    local match=$1 scheme=$2 cache=$3 kind=${4:-}
+    printf '    location %s {\n' "$match"
+    if [[ $kind == wasm ]]; then
+        printf '        types { application/wasm wasm; }\n'
+    else
+        printf '        try_files $uri $uri/ /index.html;\n'
+    fi
+    bms_nginx_gzip '        '
+    bms_nginx_headers "$scheme" '        '
+    printf '        add_header Cache-Control "%s" always;\n' "$cache"
+    printf '    }\n'
+}
+
 # The body of the application server block (everything after listen/server_name/TLS).
 bms_nginx_app_body() {
     local scheme=$1 web_root=$2 port=$3
@@ -142,16 +171,15 @@ NGINX
     location ~ \.map$ {
         return 404;
     }
-    location / {
-        try_files $uri $uri/ /index.html;
-        # Se repiten aqui porque un add_header en el location anula la herencia del server.
 NGINX
-    bms_nginx_headers "$scheme" '        '
-    cat <<'NGINX'
-        add_header Cache-Control "no-cache" always;
-    }
-}
-NGINX
+    # El WebAssembly de Skia (skiko): Nginx 1.18 (Ubuntu 22.04) no trae application/wasm en mime.types; sin el tipo el
+    # navegador no compila en streaming y no se comprime. Dos ubicaciones, la primera que case gana: el .wasm con
+    # nombre de solo hash hexadecimal (webpack lo nombra por su contenido) es inmutable; cualquier otro .wasm
+    # (por ejemplo skiko.wasm sin hash) se revalida como el resto.
+    bms_nginx_static_location '~ "^/[0-9a-f]{16,}\.wasm$"' "$scheme" 'public, max-age=31536000, immutable' wasm
+    bms_nginx_static_location '~ "^/[^/]+\.wasm$"' "$scheme" no-cache wasm
+    bms_nginx_static_location / "$scheme" no-cache
+    printf '}\n'
 }
 
 # True when this Nginx has HTTP/3 (QUIC); Ubuntu 24.04's 1.24 does not.
@@ -288,6 +316,7 @@ bms_nginx_unknown_lines() {
 ^add_header (X-Content-Type-Options|X-Frame-Options|Referrer-Policy|Content-Security-Policy|Strict-Transport-Security|Alt-Svc|Cache-Control) .+ always;$
 ^location (/auth/|/companies|/companies/me/assistant/|/server|= /version|/notifications|/home/summaries|/ui/table-prefs/|/\.well-known/oauth-|/modules|/|= /companies/me/backups/import|= /server/extensions/upload|= /modules/crm/ui/import) \{$
 ^location ~ \\\.map\$ \{$
+^location ~ "\^/(\[0-9a-f\]\{16,\}|\[\^/\]\+)\\\.wasm\$" \{$
 ^location ~ "\^/modules/\[a-z\]\[a-z0-9_\]\{0,62\}/ui/(files|import)\$" \{$
 ^location /\.well-known/acme-challenge/ \{ root [^;]+; \}$
 ^location / \{ return (301 https://[^ ]+\$request_uri|503); \}$
@@ -299,6 +328,12 @@ bms_nginx_unknown_lines() {
 ^proxy_cache off;$
 ^proxy_(send|read)_timeout [0-9]+s;$
 ^try_files \$uri \$uri/ /index\.html;$
+^gzip on;$
+^gzip_vary on;$
+^gzip_comp_level [1-9];$
+^gzip_min_length [0-9]+;$
+^gzip_types [a-z/+. -]+;$
+^types \{ application/wasm wasm; \}$
 ^return 404;$
 RE
 )

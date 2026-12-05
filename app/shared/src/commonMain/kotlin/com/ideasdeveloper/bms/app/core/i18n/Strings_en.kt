@@ -33,6 +33,7 @@ private fun englishPart0(): Map<String, String> = mapOf(
     "No se pudo exportar el registro de actividad." to "Could not export the activity log.",
     "Exportar CSV" to "Export CSV",
     "Todas" to "All",
+    "Todas las empresas" to "All companies",
     "Todos" to "All",
     "Persona real: {0} (desde el servidor)" to "Actual person: {0} (from the server)",
     "Persona: {0}" to "Person: {0}",
