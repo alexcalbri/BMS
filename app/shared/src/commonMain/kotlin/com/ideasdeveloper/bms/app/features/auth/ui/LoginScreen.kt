@@ -126,7 +126,7 @@ fun LoginScreen(
             val version = VersionApi(serverUrl).use { it.version() }
             versionMessage = version?.latestAppVersion
                 ?.takeIf { it.isNotBlank() && it != ClientVersion }
-                ?.let { tr("Nueva version de la app disponible: {0}", it) }
+                ?.let { tr("Nueva versión de la app disponible: {0}", it) }
         }
     }
 
@@ -174,7 +174,7 @@ fun LoginScreen(
             // Aviso cuando la app regreso aqui porque la sesion vencio o el servidor la rechazo.
             if (sessionExpired) {
                 Text(
-                    text = tr("Tu sesion expiro. Inicia sesion de nuevo para continuar."),
+                    text = tr("Tu sesión expiró. Inicia sesión de nuevo para continuar."),
                     color = AppTheme.colors.onScreen,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 8.dp),

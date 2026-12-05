@@ -49,10 +49,10 @@ internal fun requireOwnerInScope(actor: ServerActor, service: CompanyProvisionin
 }
 
 internal fun SQLException.toProvisioningMessage(): String =
-    tr("No se pudo completar la provision de la empresa. PostgreSQL {0}: {1}", sqlState.orEmpty(), message.orEmpty())
+    tr("No se pudo completar la provisión de la empresa. PostgreSQL {0}: {1}", sqlState.orEmpty(), message.orEmpty())
 
 internal fun SQLException.toModuleMessage(): String =
-    tr("No se pudo actualizar el modulo. PostgreSQL {0}: {1}", sqlState.orEmpty(), message.orEmpty())
+    tr("No se pudo actualizar el módulo. PostgreSQL {0}: {1}", sqlState.orEmpty(), message.orEmpty())
 
 internal fun SQLException.toCompanyMessage(): String =
     tr("No se pudo actualizar la empresa. PostgreSQL {0}: {1}", sqlState.orEmpty(), message.orEmpty())

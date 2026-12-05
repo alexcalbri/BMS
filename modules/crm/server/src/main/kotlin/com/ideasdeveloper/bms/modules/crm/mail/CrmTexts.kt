@@ -75,6 +75,9 @@ object CrmTexts {
         }
     }
 
+    /** The base language of the company (companies.default_language): the language its stage names and field names are stored in. */
+    fun baseLanguage(companyCode: String): String = companyLanguage(companyCode)
+
     private fun companyLanguage(companyCode: String): String =
         runCatching { CrmCustomerEvents.access?.companyLanguage(companyCode) }.getOrNull() ?: I18n.Source
 

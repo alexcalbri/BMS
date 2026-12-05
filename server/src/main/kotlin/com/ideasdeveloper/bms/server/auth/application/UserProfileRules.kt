@@ -28,7 +28,7 @@ object UserProfileRules {
         hasControlCharacters(name) -> tr("el nombre no puede tener caracteres de control.")
         !validName(name) -> tr("escribe un nombre de 2 a {0} caracteres.", MaxNameLength)
         checkReserved && reservedProblem(name, currentName) != null -> reservedProblem(name, currentName)
-        !validEmail(email) -> tr("escribe un correo valido.")
+        !validEmail(email) -> tr("escribe un correo válido.")
         else -> null
     }
 
@@ -38,9 +38,9 @@ object UserProfileRules {
         currentName != null && sameName(name, currentName) -> null
         // The activity log adds these itself ("Agente de Ana", "Luis (desde el servidor)"): a name may not fake them.
         com.ideasdeveloper.bms.server.activity.ActivityNames.hasOwnMarker(name) ->
-            tr("el nombre no puede contener \"Agente de\", \"desde el servidor\", \"Importacion (\", \"Automatizacion\" ni \"Tarea programada\".")
+            tr("el nombre no puede contener \"Agente de\", \"desde el servidor\", \"Importación (\", \"Automatización\" ni \"Tarea programada\".")
         // The name of one of the log's own actors (the system, an integration a package declared): it would pass for it.
-        else -> tr("ese nombre esta reservado para una integracion o para el sistema; elige otro.")
+        else -> tr("ese nombre está reservado para una integración o para el sistema; elige otro.")
     }
 
     private fun sameName(a: String, b: String): Boolean =

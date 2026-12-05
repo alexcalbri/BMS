@@ -44,7 +44,7 @@ internal fun SummaryBreakdownDialog(item: UiSummaryItem, partial: Boolean, onOpe
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(tr("Total: {0}", summaryValueText(item.value)), color = colors.text, fontWeight = FontWeight.SemiBold)
-                if (partial) Text(tr("Datos parciales: alguna empresa no respondio a tiempo."), color = colors.muted, fontSize = 13.sp)
+                if (partial) Text(tr("Datos parciales: alguna empresa no respondió a tiempo."), color = colors.muted, fontSize = 13.sp)
                 rows.forEach { row ->
                     key(row.companyCode) {
                         HorizontalDivider()

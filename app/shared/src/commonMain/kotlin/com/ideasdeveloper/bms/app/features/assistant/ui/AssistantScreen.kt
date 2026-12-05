@@ -74,8 +74,8 @@ internal fun AssistantPanelBody(
     }
     deleting?.let { target ->
         ConfirmDialog(
-            title = tr("Eliminar conversacion"),
-            message = tr("Se eliminara la conversacion \"{0}\" con sus mensajes y confirmaciones pendientes. No se puede deshacer.", target.title),
+            title = tr("Eliminar conversación"),
+            message = tr("Se eliminará la conversación \"{0}\" con sus mensajes y confirmaciones pendientes. No se puede deshacer.", target.title),
             confirmLabel = tr("Eliminar"),
             onConfirm = {
                 deleting = null
@@ -92,7 +92,7 @@ internal fun AssistantPanelBody(
     } else if (current == null || !current.visible) {
         Column(modifier = modifier.padding(AdaptiveLayout.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                error ?: current?.message?.takeIf { it.isNotBlank() } ?: tr("El asistente no esta disponible para tu usuario."),
+                error ?: current?.message?.takeIf { it.isNotBlank() } ?: tr("El asistente no está disponible para tu usuario."),
                 color = if (error != null) colors.danger else colors.text,
             )
             if (error != null) {
@@ -183,7 +183,7 @@ private fun UnavailableNotice(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            status.message?.takeIf { it.isNotBlank() } ?: tr("El asistente no esta disponible ahora."),
+            status.message?.takeIf { it.isNotBlank() } ?: tr("El asistente no está disponible ahora."),
             color = colors.text,
         )
         createError?.let { Text(it, color = colors.danger) }
@@ -235,7 +235,7 @@ private fun ConversationListPanel(
         error?.let { Text(it, color = colors.danger) }
         if (conversations.isEmpty() && error == null) {
             Text(
-                if (showArchived) tr("No hay conversaciones archivadas.") else tr("Todavia no hay conversaciones. Empieza una nueva."),
+                if (showArchived) tr("No hay conversaciones archivadas.") else tr("Todavía no hay conversaciones. Empieza una nueva."),
                 color = colors.muted,
             )
         }
@@ -253,7 +253,7 @@ private fun ConversationListPanel(
             }
             if (canLoadMore) {
                 item(key = "more") {
-                    TextButton(onClick = onLoadMore) { Text(tr("Cargar mas"), color = colors.accentText) }
+                    TextButton(onClick = onLoadMore) { Text(tr("Cargar más"), color = colors.accentText) }
                 }
             }
         }
@@ -282,14 +282,14 @@ private fun ConversationRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                conversation.title.ifBlank { tr("Conversacion nueva") },
+                conversation.title.ifBlank { tr("Conversación nueva") },
                 color = colors.text,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             val caption = when {
-                conversation.state == "awaiting_confirmation" || conversation.pendingConfirmations > 0 -> tr("Espera tu aprobacion")
+                conversation.state == "awaiting_confirmation" || conversation.pendingConfirmations > 0 -> tr("Espera tu aprobación")
                 conversation.state == "running" -> tr("Respondiendo...")
                 attention -> tr("Respuesta nueva")
                 conversation.state == "closed" -> tr("Cerrada")
@@ -337,12 +337,12 @@ private fun RenameDialog(current: String, onSave: (String) -> Unit, onDismiss: (
     var title by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Renombrar conversacion")) },
+        title = { Text(tr("Renombrar conversación")) },
         text = {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it.take(80) },
-                label = { Text(tr("Titulo")) },
+                label = { Text(tr("Título")) },
                 singleLine = true,
                 colors = appFieldColors(),
                 modifier = Modifier.fillMaxWidth(),

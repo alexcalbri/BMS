@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +44,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ideasdeveloper.bms.app.core.company.CompanyIdentityStore
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.layout.showsHorizontalScrollbar
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import com.ideasdeveloper.bms.ui.UiSidebarNode
 import com.ideasdeveloper.bms.ui.UiSidebarNodeType
-import com.ideasdeveloper.bms.ui.UiSidebarSelector
+import com.ideasdeveloper.bms.ui.UiSidebarOption
 import kotlinx.coroutines.launch
 
 // Alto minimo de una fila: 44dp (objetivo tactil) en pantallas tactiles y 36dp con raton.
@@ -77,13 +79,26 @@ internal fun AppSidebarPanel(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        controller.selector?.let { selector ->
-            CompanySelector(selector, controller.selected, busy = controller.switching, onSelect = onSelectCompany)
+        // El servidor solo manda el selector si el usuario ve mas de una empresa; quien puede volver a «Servidor» lo necesita igual.
+        val selector = controller.selector
+        if (selector != null || controller.serverEntry != null) {
+            val sessionCode = controller.connection?.companyCode
+            val identity by CompanyIdentityStore.identity.collectAsState()
+            // Sin selector la unica empresa es la de la sesion: su nombre sale del arbol, de la identidad o, al final, de su codigo.
+            val sessionLabel = sessionCode?.let { code -> companyLabel(controller.nodes, code) ?: identity?.takeIf { it.code == code }?.name ?: code }
+            CompanySelector(
+                options = selector?.options.orEmpty(),
+                selected = controller.selected,
+                fallbackLabel = sessionLabel,
+                serverName = controller.serverEntry,
+                busy = controller.switching,
+                onSelect = onSelectCompany,
+            )
         }
         when (controller.phase) {
             SidebarPhase.Loading -> LoadingIndicator()
             SidebarPhase.Failed -> Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(controller.errorMessage ?: tr("No se pudo cargar el menu."), color = colors.danger, fontSize = 13.sp)
+                Text(controller.errorMessage ?: tr("No se pudo cargar el menú."), color = colors.danger, fontSize = 13.sp)
                 Button(onClick = { scope.launch { controller.load() } }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
             }
             SidebarPhase.Ready -> SidebarNodes(controller.nodes, 0, controller, onFunction)
@@ -225,13 +240,21 @@ private fun LazyCompanyBody(node: UiSidebarNode, depth: Int, controller: Sidebar
     }
 }
 
-// Selector de empresa: cada empresa y «Todas». Solo se dibuja si el servidor mando el selector.
+// Selector de empresa: cada empresa y «Todas», mas «Servidor» si la sesion puede volver a el. Sin opciones del servidor solo muestra
+// la empresa de la sesion ([fallbackLabel]) y «Servidor».
 @Composable
-private fun CompanySelector(selector: UiSidebarSelector, selected: String?, busy: Boolean, onSelect: (String) -> Unit) {
+private fun CompanySelector(
+    options: List<UiSidebarOption>,
+    selected: String?,
+    fallbackLabel: String?,
+    serverName: String?,
+    busy: Boolean,
+    onSelect: (String) -> Unit,
+) {
     val colors = AppTheme.colors
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
-    val current = selector.options.firstOrNull { it.id == selected }
+    val current = options.firstOrNull { it.id == selected }
     Column(modifier = Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(tr("Empresa"), color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Box {
@@ -246,7 +269,7 @@ private fun CompanySelector(selector: UiSidebarSelector, selected: String?, busy
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(current?.label ?: tr("Empresa"), color = colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(current?.label ?: fallbackLabel ?: tr("Empresa"), color = colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.accentText)
                 } else {
@@ -254,7 +277,21 @@ private fun CompanySelector(selector: UiSidebarSelector, selected: String?, busy
                 }
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                selector.options.forEach { option ->
+                if (serverName != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(serverName)
+                                if (serverName != tr("Servidor")) Text(tr("Servidor"), color = colors.muted, fontSize = 12.sp)
+                            }
+                        },
+                        onClick = {
+                            open = false
+                            onSelect(ServerOptionId)
+                        },
+                    )
+                }
+                options.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(option.label, fontWeight = if (option.id == selected) FontWeight.Bold else FontWeight.Normal) },
                         onClick = {

@@ -68,7 +68,7 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
     }
 
     suspend fun saveSelection(ids: List<String>): String? {
-        val current = controller.connection ?: return tr("No se pudo guardar la eleccion.")
+        val current = controller.connection ?: return tr("No se pudo guardar la elección.")
         val message = state.save(current, ids)
         if (message == null) controller.homeReload++
         return message
@@ -93,9 +93,9 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
         when (state.phase) {
             HomeSummariesPhase.Loading -> HomeLoading()
             HomeSummariesPhase.Unsupported ->
-                Text(tr("Bienvenido. Elige una funcion en el menu para empezar."), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                Text(tr("Bienvenido. Elige una función en el menú para empezar."), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             HomeSummariesPhase.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(state.errorMessage ?: tr("No se pudieron cargar los resumenes."), color = colors.danger, fontSize = 13.sp)
+                Text(state.errorMessage ?: tr("No se pudieron cargar los resúmenes."), color = colors.danger, fontSize = 13.sp)
                 Button(onClick = { controller.homeReload++ }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
             }
             HomeSummariesPhase.Ready -> {
@@ -135,14 +135,14 @@ private fun HomeReady(summaries: UiHomeSummaries, enabled: Boolean, canConfigure
     val items = remember(summaries) { orderedItems(summaries) }
     if (items.isEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("No hay resumenes que mostrar."), color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (canConfigure) Text(tr("Elige cuales quieres ver con Configurar."), color = colors.muted, fontSize = 13.sp)
+            Text(tr("No hay resúmenes que mostrar."), color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (canConfigure) Text(tr("Elige cuáles quieres ver con Configurar."), color = colors.muted, fontSize = 13.sp)
             if (canConfigure && summaries.catalog.isNotEmpty()) Button(onClick = onConfigure, enabled = enabled, colors = accentButtonColors()) { Text(tr("Configurar")) }
         }
         return
     }
     if (showsPartialNotice(summaries)) {
-        Text(tr("Datos parciales: alguna empresa no respondio a tiempo."), color = colors.muted, fontSize = 13.sp)
+        Text(tr("Datos parciales: alguna empresa no respondió a tiempo."), color = colors.muted, fontSize = 13.sp)
     }
     val moduleNames = remember(summaries) { summaries.catalog.associate { it.id to it.moduleName } }
     AdaptiveGrid(minItemWidth = CardMinWidth, gap = 12.dp, modifier = Modifier.widthIn(max = GridMaxWidth).fillMaxWidth()) {

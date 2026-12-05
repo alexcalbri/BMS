@@ -215,7 +215,7 @@ class TwoFactorEmailRecovery(
         }
         runCatching {
             I18n.withLanguage(language) {
-                notify(companyCode, userId, tr("Recuperacion del acceso iniciada"), tr("Alguien inicio la recuperacion del acceso por correo. Si no fuiste tu, cancelala en Verificacion en dos pasos."))
+                notify(companyCode, userId, tr("Recuperación del acceso iniciada"), tr("Alguien inició la recuperación del acceso por correo. Si no fuiste tú, cancélala en Verificación en dos pasos."))
             }
         }.onFailure { log.warn("Recovery start notification for {} failed", account.username, it) }
     }
@@ -226,12 +226,12 @@ class TwoFactorEmailRecovery(
         val link = publicBase?.let { base -> base.trimEnd('/') + "/auth/two-factor/recovery-cancel?t=" + token + (companyCode?.let { "&c=" + URLEncoder.encode(it, Charsets.UTF_8) } ?: "") }
         return try {
             mailTo(settings, email, language) {
-                tr("Se inicio la recuperacion del acceso a tu cuenta de BMS") to (
+                tr("Se inició la recuperación del acceso a tu cuenta de BMS") to (
                     tr("Hola {0}:", username) + "\n\n" +
-                        tr("El {0}, desde la direccion {1}, alguien que conoce tu contrasena inicio la recuperacion del acceso a tu cuenta {2} porque no puede usar la verificacion en dos pasos.", stamp.format(startedAt), address, username) + "\n\n" +
-                        tr("El {0} enviaremos a este correo un codigo que permite entrar una vez y desactiva la verificacion en dos pasos.", stamp.format(due)) + "\n\n" +
-                        (if (link != null) tr("Si no fuiste tu, cancela la recuperacion con este enlace y cambia tu contrasena:") + "\n\n    " + link + "\n"
-                        else tr("Si no fuiste tu, inicia sesion en la app y cancela la recuperacion en tu cuenta, seccion Verificacion en dos pasos, y cambia tu contrasena.") + "\n")
+                        tr("El {0}, desde la dirección {1}, alguien que conoce tu contraseña inició la recuperación del acceso a tu cuenta {2} porque no puede usar la verificación en dos pasos.", stamp.format(startedAt), address, username) + "\n\n" +
+                        tr("El {0} enviaremos a este correo un código que permite entrar una vez y desactiva la verificación en dos pasos.", stamp.format(due)) + "\n\n" +
+                        (if (link != null) tr("Si no fuiste tú, cancela la recuperación con este enlace y cambia tu contraseña:") + "\n\n    " + link + "\n"
+                        else tr("Si no fuiste tú, inicia sesión en la app y cancela la recuperación en tu cuenta, sección Verificación en dos pasos, y cambia tu contraseña.") + "\n")
                     )
             }
             true
@@ -303,8 +303,8 @@ class TwoFactorEmailRecovery(
             if (settings != null && email != null) {
                 runCatching {
                     mailTo(settings, email, language(connection, companyCode, userId)) {
-                        tr("Se cancelo la recuperacion del acceso a tu cuenta de BMS") to
-                            (tr("Hola {0}:", account.username) + "\n\n" + tr("La recuperacion del acceso por correo que estaba en curso se cancelo porque la cuenta inicio sesion con la verificacion en dos pasos.") + "\n")
+                        tr("Se canceló la recuperación del acceso a tu cuenta de BMS") to
+                            (tr("Hola {0}:", account.username) + "\n\n" + tr("La recuperación del acceso por correo que estaba en curso se canceló porque la cuenta inició sesión con la verificación en dos pasos.") + "\n")
                     }
                 }.onFailure { log.warn("Recovery cancel notice for {} could not be mailed", account.username, it) }
             }
@@ -523,11 +523,11 @@ class TwoFactorEmailRecovery(
             val language = language(connection, companyCode, userId)
             try {
                 mailTo(settings, account.email!!, language) {
-                    tr("Tu codigo para recuperar el acceso a BMS") to (
+                    tr("Tu código para recuperar el acceso a BMS") to (
                         tr("Hola {0}:", account.username) + "\n\n" +
-                            tr("Este es el codigo para recuperar el acceso a la cuenta {0}. Escribelo en la app al iniciar sesion, en la verificacion en dos pasos, opcion \"Tengo el codigo del correo\":", account.username) +
+                            tr("Este es el código para recuperar el acceso a la cuenta {0}. Escríbelo en la app al iniciar sesión, en la verificación en dos pasos, opción \"Tengo el código del correo\":", account.username) +
                             "\n\n    " + code + "\n\n" +
-                            tr("Vence en {0} horas y sirve una vez. Al usarlo se desactiva la verificacion en dos pasos y tendras que configurarla de nuevo. Si no pediste esta recuperacion, cambia tu contrasena.", CodeLifetime.toHours()) + "\n"
+                            tr("Vence en {0} horas y sirve una vez. Al usarlo se desactiva la verificación en dos pasos y tendrás que configurarla de nuevo. Si no pediste esta recuperación, cambia tu contraseña.", CodeLifetime.toHours()) + "\n"
                         )
                 }
             } catch (failure: Exception) {

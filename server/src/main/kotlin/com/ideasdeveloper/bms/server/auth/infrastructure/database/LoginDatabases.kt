@@ -260,6 +260,7 @@ class LoginDatabases(
                     SELECT origin.database_name FROM companies origin JOIN companies target ON target.owner_group = origin.owner_group
                     WHERE origin.code = ? AND target.code = ? AND origin.is_active AND target.is_active
                       AND NOT origin.is_server_workspace AND NOT target.is_server_workspace
+                      AND NOT origin.group_suspended AND NOT target.group_suspended
                     """.trimIndent()
                 ).use { query ->
                     query.setString(1, origin); query.setString(2, companyCode)

@@ -180,7 +180,8 @@ internal object CrmLeadTable {
         ).takeIf { context.permissions.has(CrmScreens.Manage) }
         val ordered = CrmListColumns.order(specs(context), CrmListColumns.load(context.tenant), { it.key }, { it.fixed })
         return ordered.map { spec ->
-            val label = if (spec.key.startsWith("stay:")) spec.label else tr(spec.label)
+            // The date fields of the stay carry the name of the field as the viewer reads it.
+            val label = if (spec.key.startsWith("stay:")) context.fields.firstOrNull { it.key == spec.key.removePrefix("stay:") }?.let(context.fieldTexts::label) ?: spec.label else tr(spec.label)
             UiDataColumn(spec.key, label, spec.kind, width = spec.width, edit = stageEdit.takeIf { spec.key == "stage" }, fixed = true.takeIf { spec.fixed })
         }
     }

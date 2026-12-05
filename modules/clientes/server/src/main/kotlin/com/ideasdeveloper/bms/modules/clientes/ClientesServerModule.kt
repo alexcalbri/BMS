@@ -60,6 +60,8 @@ object ClientesServerModule : ServerModule {
         "modules/clientes/migrations/V010__link_origins_and_review_codes.sql",
         "modules/clientes/migrations/V011__customer_search_indexes.sql",
         "modules/clientes/migrations/V012__email_verification.sql",
+        "modules/clientes/migrations/V013__field_translations.sql",
+        "modules/clientes/migrations/V014__field_sections.sql",
     )
 
     override val runtimeTables = listOf("customer_activity", "customer_notes", "customer_history", "customer_link_jobs", "customer_merges", "customer_accounts", "customer_link_origins")
@@ -68,15 +70,15 @@ object ClientesServerModule : ServerModule {
     override val jobs: List<ModuleJob>
         get() = listOf(ClientesLinking.job)
 
-    // A duplicated company starts with the same custom customer fields, without customers.
-    override val duplicatedSettings = listOf(SettingsTable("customer_field_definitions"))
+    // A duplicated company starts with the same custom customer fields and their sections, without customers (sections first: fields point to them).
+    override val duplicatedSettings = listOf(SettingsTable("customer_field_sections"), SettingsTable("customer_field_definitions"))
 
     override val definition = ModuleDefinition(
         id = ClientesModule.id,
         displayName = ClientesModule.displayName,
         description = "Gestiona la identidad compartida de clientes.",
-        version = "0.15.0",
-        minCoreVersion = "0.14.0",
+        version = "0.16.0",
+        minCoreVersion = "0.23.0",
         locked = true,
         permissions = listOf(
             ModulePermissionDefinition("clientes.view", "Ver clientes", "Permite consultar la lista y ficha de clientes."),
@@ -107,7 +109,12 @@ object ClientesServerModule : ServerModule {
                     ModuleActionDefinition("delete", "Eliminar cliente", "/modules/clientes/customers/{id}", "DELETE", "clientes.delete"),
                     ModuleActionDefinition("restore", "Restaurar cliente", "/modules/clientes/customers/{id}/restore", "POST", "clientes.delete"),
                     ModuleActionDefinition("fields", "Administrar campos", "/modules/clientes/fields", "POST", "clientes.fields.manage"),
+                    ModuleActionDefinition("editField", "Editar campo", "/modules/clientes/fields/{id}", "PUT", "clientes.fields.manage"),
                     ModuleActionDefinition("deleteField", "Borrar campo", "/modules/clientes/fields/{id}", "DELETE", "clientes.fields.manage"),
+                    ModuleActionDefinition("createFieldSection", "Crear seccion de campos", "/modules/clientes/field-sections", "POST", "clientes.fields.manage"),
+                    ModuleActionDefinition("editFieldSection", "Editar seccion de campos", "/modules/clientes/field-sections/{id}", "PUT", "clientes.fields.manage"),
+                    ModuleActionDefinition("moveFieldSection", "Mover seccion de campos", "/modules/clientes/field-sections/{id}/move", "POST", "clientes.fields.manage"),
+                    ModuleActionDefinition("deleteFieldSection", "Borrar seccion de campos", "/modules/clientes/field-sections/{id}", "DELETE", "clientes.fields.manage"),
                 ),
             )
         ),
@@ -141,46 +148,8 @@ object ClientesServerModule : ServerModule {
         // Linked companies, duplicates to review and the company's log (server-driven, business owner).
         ClientesLinkScreens.routes(route, access)
         route.route("/modules/clientes") {
-            get("/fields") {
-                if (!call.requireModulePermission(access, ClientesModule.id, "clientes.view")) return@get
-                val answer = withContext(Dispatchers.IO) {
-                    tenantReply(access, call) { tenant -> json(HttpStatusCode.OK, CustomerFieldsResponse(loadFields(tenant))) }
-                }
-                answer(call)
-            }
-
-            post("/fields") {
-                val permissions = call.requirePermission(access, "clientes.fields.manage") ?: return@post
-                val request = call.receive<CreateCustomerFieldRequest>()
-                if (!validField(request)) {
-                    call.respond(HttpStatusCode.BadRequest, ClientesErrorResponse("INVALID_FIELD", tr("El campo dinamico no es valido.")))
-                    return@post
-                }
-                val answer = withContext(Dispatchers.IO) {
-                    tenantReply(access, call) { tenant ->
-                        if (loadFields(tenant).any { it.fieldKey == request.fieldKey.trim() }) {
-                            return@tenantReply failure(HttpStatusCode.Conflict, "FIELD_DUPLICATE", tr("Ya existe un campo con esa clave."))
-                        }
-                        val created = createFieldLogged(tenant, request, ClientesActivity.author(tenant, permissions, access))
-                        json(HttpStatusCode.Created, created)
-                    }
-                }
-                answer(call)
-            }
-
-            delete("/fields/{fieldId}") {
-                val permissions = call.requirePermission(access, "clientes.fields.manage") ?: return@delete
-                val fieldId = call.parameters["fieldId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-                    ?: return@delete call.respond(HttpStatusCode.BadRequest, ClientesErrorResponse("INVALID_FIELD", tr("Campo invalido.")))
-                val answer = withContext(Dispatchers.IO) {
-                    tenantReply(access, call) { tenant ->
-                        deleteFieldLogged(tenant, fieldId, ClientesActivity.author(tenant, permissions, access))
-                            ?: return@tenantReply failure(HttpStatusCode.NotFound, "FIELD_NOT_FOUND", tr("Campo no encontrado."))
-                        noContent()
-                    }
-                }
-                answer(call)
-            }
+            // Custom fields and their sections (ClientesFieldRoutes).
+            ClientesFieldRoutes.install(this, access)
 
             get("/customers") {
                 if (!call.requireModulePermission(access, ClientesModule.id, "clientes.view")) return@get
@@ -302,14 +271,14 @@ object ClientesServerModule : ServerModule {
     }
 
     // Blocking database work never runs in Ktor's coroutines: routes build their answer on an IO thread and send it afterwards.
-    private inline fun <reified T : Any> json(status: HttpStatusCode, body: T): ClientesReply = { respond(status, body) }
+    internal inline fun <reified T : Any> json(status: HttpStatusCode, body: T): ClientesReply = { respond(status, body) }
 
-    private fun noContent(): ClientesReply = { respond(HttpStatusCode.NoContent) }
+    internal fun noContent(): ClientesReply = { respond(HttpStatusCode.NoContent) }
 
-    private fun failure(status: HttpStatusCode, code: String, message: String): ClientesReply = { respond(status, ClientesErrorResponse(code, message)) }
+    internal fun failure(status: HttpStatusCode, code: String, message: String): ClientesReply = { respond(status, ClientesErrorResponse(code, message)) }
 
     // Opens the user's company database, runs [block] and closes it; answers 403 when it cannot be opened.
-    private fun tenantReply(access: ModuleAccessService, call: ApplicationCall, block: (Connection) -> ClientesReply): ClientesReply {
+    internal fun tenantReply(access: ModuleAccessService, call: ApplicationCall, block: (Connection) -> ClientesReply): ClientesReply {
         val connection = access.tenantConnection(call) ?: return failure(HttpStatusCode.Forbidden, "TENANT_UNAVAILABLE", tr("No se pudo abrir la empresa."))
         return connection.use(block)
     }
@@ -351,7 +320,7 @@ object ClientesServerModule : ServerModule {
     }
 
     // The user's permissions in Clientes when they hold [permissionId]; otherwise answers 401/403 and returns null.
-    private suspend fun ApplicationCall.requirePermission(access: ModuleAccessService, permissionId: String): ModulePermissions? {
+    internal suspend fun ApplicationCall.requirePermission(access: ModuleAccessService, permissionId: String): ModulePermissions? {
         val permissions = requireModuleAccess(access, ClientesModule.id) ?: return null
         if (!permissions.has(permissionId)) {
             respond(HttpStatusCode.Forbidden, ClientesErrorResponse("missing_permission", tr("No tienes permiso para usar esta funcion.")))
@@ -411,15 +380,12 @@ object ClientesServerModule : ServerModule {
         result
     }
 
-    internal fun createFieldLogged(tenant: Connection, request: CreateCustomerFieldRequest, author: ClientesAuthor): CustomerFieldResponse = ClientesLog.atomically(tenant) {
-        val created = insertField(tenant, request)
-        ClientesActivity.recordCompany(tenant, "field_created", fieldCreatedBody(created), author)
-        ClientesLog.record(
-            tenant, author.actor, ClientesLog.Field, created.id, created.label, ActivityActions.SettingsChanged,
-            "Creo el campo personalizado ${created.label} de clientes.", ActivityChanges.created(ClientesLog.fieldValues(created), ClientesLog.FieldLabels),
-        )
-        created
-    }
+    /**
+     * Creates a custom field for an agent (the MCP tool): its texts are NOT what the staff wrote in the field editor, so they are saved as base text
+     * and never go to the translator (see [ClientesFields.create], `writtenByStaff`); [env] is accepted for the callers that have one.
+     */
+    internal fun createFieldLogged(tenant: Connection, request: CreateCustomerFieldRequest, author: ClientesAuthor, env: ClientesFieldTexts.Env? = null): CustomerFieldResponse =
+        ClientesFields.create(tenant, request, env, author)
 
     internal fun deleteFieldLogged(tenant: Connection, fieldId: UUID, author: ClientesAuthor): CustomerFieldResponse? = ClientesLog.atomically(tenant) {
         val deleted = deleteField(tenant, fieldId) ?: return@atomically null
@@ -432,55 +398,19 @@ object ClientesServerModule : ServerModule {
         deleted
     }
 
-    private val fieldKeyPattern = Regex("[a-z][a-z0-9_]{0,62}")
-
+    /** Whether the key and type of the request are valid; a blank key is valid (it is made from the label). */
     internal fun validField(request: CreateCustomerFieldRequest): Boolean =
-        fieldKeyPattern.matches(request.fieldKey.trim()) && request.label.isNotBlank() && request.fieldType.trim() in ClientesModule.fieldTypes
-
-    // A field deleted earlier keeps its key (it is unique): creating it again brings the same row back with the new definition.
-    internal fun insertField(tenant: Connection, request: CreateCustomerFieldRequest): CustomerFieldResponse {
-        val fieldKey = request.fieldKey.trim()
-        val label = request.label.trim()
-        val fieldType = request.fieldType.trim()
-        val fieldId = tenant.prepareStatement(
-            """
-            INSERT INTO customer_field_definitions (id, field_key, label, field_type, control_type, is_required, display_order)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (field_key) DO UPDATE SET label = EXCLUDED.label, field_type = EXCLUDED.field_type,
-                control_type = EXCLUDED.control_type, is_required = EXCLUDED.is_required,
-                display_order = EXCLUDED.display_order, is_active = TRUE
-            WHERE customer_field_definitions.is_active = FALSE
-            RETURNING id
-            """.trimIndent()
-        ).use { insert ->
-            insert.setObject(1, UUID.randomUUID())
-            insert.setString(2, fieldKey)
-            insert.setString(3, label)
-            insert.setString(4, fieldType)
-            insert.setString(5, request.controlType.ifBlank { fieldType })
-            insert.setBoolean(6, request.required)
-            insert.setInt(7, request.displayOrder)
-            insert.executeQuery().use { rows -> if (rows.next()) rows.getObject(1, UUID::class.java) else null }
-        } ?: throw ClientesSharingException(tr("Ya existe un campo con la clave '{0}'.", fieldKey))
-        return CustomerFieldResponse(fieldId.toString(), fieldKey, label, fieldType, request.required, true, request.displayOrder)
-    }
+        (request.fieldKey.isBlank() || ClientesFields.validKey(request.fieldKey)) && request.label.isNotBlank() && request.fieldType.trim() in ClientesModule.fieldTypes
 
     /** Deactivates a custom field (its values stay in the customers). Null when it does not exist or is already inactive. */
-    internal fun deleteField(tenant: Connection, fieldId: UUID): CustomerFieldResponse? = tenant.prepareStatement(
-        """
-        UPDATE customer_field_definitions SET is_active = FALSE
-        WHERE id = ? AND is_active = TRUE
-        RETURNING id, field_key, label, field_type, is_required, is_active, display_order
-        """.trimIndent()
-    ).use { update ->
-        update.setObject(1, fieldId)
-        update.executeQuery().use { rows ->
-            if (rows.next()) {
-                CustomerFieldResponse(rows.getObject("id", UUID::class.java).toString(), rows.getString("field_key"), rows.getString("label"), rows.getString("field_type"), rows.getBoolean("is_required"), false, rows.getInt("display_order"))
-            } else {
-                null
-            }
+    internal fun deleteField(tenant: Connection, fieldId: UUID): CustomerFieldResponse? {
+        val deleted = tenant.prepareStatement("UPDATE customer_field_definitions SET is_active = FALSE WHERE id = ? AND is_active = TRUE").use { update ->
+            update.setObject(1, fieldId)
+            update.executeUpdate() == 1
         }
+        if (!deleted) return null
+        val sections = ClientesFieldSections.all(tenant)
+        return ClientesFields.byId(tenant, fieldId)?.let { ClientesFields.response(it, sections).copy(active = false) }
     }
 
     internal fun fieldCreatedBody(field: CustomerFieldResponse): String =
@@ -530,22 +460,8 @@ object ClientesServerModule : ServerModule {
         return missing?.let { ClientesErrorResponse("CUSTOMER_DYNAMIC_FIELD_REQUIRED", tr("El campo {0} es obligatorio.", it.label)) }
     }
 
-    internal fun loadFields(connection: Connection): List<CustomerFieldResponse> = connection.prepareStatement(
-        """
-        SELECT id, field_key, label, field_type, is_required, is_active, display_order
-        FROM customer_field_definitions
-        WHERE is_active = TRUE
-        ORDER BY display_order, field_key
-        """.trimIndent()
-    ).use { query ->
-        query.executeQuery().use { rows ->
-            buildList {
-                while (rows.next()) {
-                    add(CustomerFieldResponse(rows.getObject("id", UUID::class.java).toString(), rows.getString("field_key"), rows.getString("label"), rows.getString("field_type"), rows.getBoolean("is_required"), rows.getBoolean("is_active"), rows.getInt("display_order")))
-                }
-            }
-        }
-    }
+    /** The active custom fields in the base language (Spanish), section by section; what the logs, the validation and the agents read. */
+    internal fun loadFields(connection: Connection): List<CustomerFieldResponse> = ClientesFields.responses(connection)
 
     // Una copia oculta (de una empresa ya desvinculada) no bloquea un correo: solo cuentan los clientes visibles.
     internal const val EmailExistsSql =
@@ -612,13 +528,63 @@ object ClientesServerModule : ServerModule {
 data class CreateCustomerRequest(val displayName: String, val primaryEmail: String, val primaryPhone: String, val dynamicFields: JsonObject = JsonObject(emptyMap()))
 
 @Serializable
-data class CreateCustomerFieldRequest(val fieldKey: String, val label: String, val fieldType: String, val controlType: String = "", val required: Boolean = false, val displayOrder: Int = 0)
+data class CreateCustomerFieldRequest(
+    // Blank: made from the label (Spanish). Never changes afterwards.
+    val fieldKey: String = "",
+    // What the person wrote, in the language of their interface (the server translates it to Spanish, the base language).
+    val label: String,
+    val fieldType: String,
+    val controlType: String = "",
+    val required: Boolean = false,
+    val displayOrder: Int = 0,
+    // Absent or blank: "Datos del cliente".
+    val sectionId: String? = null,
+    // The name in other languages, by code ("es", "en"); absent: none written.
+    val labelTranslations: Map<String, String>? = null,
+    // Options of a select / multi_select field, one per entry in the language of the person; the other languages line by line.
+    val options: List<String> = emptyList(),
+    val optionsByLanguage: Map<String, List<String>> = emptyMap(),
+)
 
+/** Changes of a field: what is null stays as it is. The key and the type never change. */
 @Serializable
-data class CustomerFieldResponse(val id: String, val fieldKey: String, val label: String, val fieldType: String, val required: Boolean, val active: Boolean, val displayOrder: Int)
+data class UpdateCustomerFieldRequest(
+    val label: String? = null,
+    val labelTranslations: Map<String, String>? = null,
+    val required: Boolean? = null,
+    val displayOrder: Int? = null,
+    val sectionId: String? = null,
+    val options: List<String>? = null,
+    val optionsByLanguage: Map<String, List<String>> = emptyMap(),
+)
 
+/**
+ * A custom field. [label] and [optionLabels] are in the language of who reads (manual translation, else the automatic one, else the base
+ * text); [baseLabel], [options] (the values customers store, in Spanish), [labelTranslations] and [optionTranslations] are for the editor.
+ * [sectionId] and [section] say where it goes; [notice] is filled after a save when a name could not be translated to the base language.
+ */
 @Serializable
-data class CustomerFieldsResponse(val fields: List<CustomerFieldResponse>)
+data class CustomerFieldResponse(
+    val id: String,
+    val fieldKey: String,
+    val label: String,
+    val fieldType: String,
+    val required: Boolean,
+    val active: Boolean,
+    val displayOrder: Int,
+    val options: List<String> = emptyList(),
+    val optionLabels: List<String> = emptyList(),
+    val sectionId: String = "",
+    val section: String = "",
+    val baseLabel: String = "",
+    val labelTranslations: Map<String, String> = emptyMap(),
+    val optionTranslations: Map<String, Map<String, String>> = emptyMap(),
+    val notice: String = "",
+)
+
+/** [sections] come in order ("Datos del cliente" first); [fields] come section by section. */
+@Serializable
+data class CustomerFieldsResponse(val fields: List<CustomerFieldResponse>, val sections: List<CustomerFieldSectionResponse> = emptyList())
 
 @Serializable
 data class CustomerResponse(val id: String, val displayName: String, val primaryEmail: String, val primaryPhone: String, val status: String, val dynamicFields: JsonObject = JsonObject(emptyMap()), val customerType: String = "general", val customerCode: String = "", val emailStatus: String = "")
@@ -710,6 +676,6 @@ object CustomerQuery {
 }
 
 // What a route answers, built on an IO thread and sent afterwards.
-private typealias ClientesReply = suspend ApplicationCall.() -> Unit
+internal typealias ClientesReply = suspend ApplicationCall.() -> Unit
 
 class ClientesServerModuleProvider : ServerModuleProvider { override fun create(): ServerModule = ClientesServerModule }

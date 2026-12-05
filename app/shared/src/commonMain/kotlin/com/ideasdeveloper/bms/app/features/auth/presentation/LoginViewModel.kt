@@ -119,7 +119,7 @@ class LoginViewModel : ViewModel() {
                 _state.value = LoginUiState(
                     error = tr("Revisa la URL del servidor. Debe iniciar con http:// o https:// y no llevar rutas.")
                 )
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 _state.value = LoginUiState(
                     challenge = challenge,
                     error = tr("No se pudo completar el inicio de sesión."),
@@ -157,7 +157,7 @@ class LoginViewModel : ViewModel() {
                     // Incluye MAIL_NOT_CONFIGURED: el servidor no puede enviar correo.
                     _state.value = LoginUiState(challenge = challenge, error = exception.message)
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 _state.value = LoginUiState(challenge = challenge, error = tr("No se pudo completar el inicio de sesión."))
             } finally {
                 api?.close()
@@ -230,7 +230,7 @@ class LoginViewModel : ViewModel() {
                 _state.value = LoginUiState(
                     error = tr("Revisa la URL del servidor. Debe iniciar con http:// o https:// y no llevar rutas.")
                 )
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 _state.value = LoginUiState(
                     error = tr("No se pudo completar el inicio de sesión.")
                 )

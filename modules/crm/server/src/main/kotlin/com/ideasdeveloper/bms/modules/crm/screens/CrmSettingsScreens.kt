@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmReservationNames
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.Context
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.StageTranslationPrefix
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.UiRoute
+import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
@@ -42,10 +43,17 @@ internal object CrmSettingsScreens {
         val editing = params["field"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { id -> context.fields.firstOrNull { it.id == id } }
         val editingSection = params["section"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }?.let { id -> context.sections.firstOrNull { it.id == id && !it.isSystem } }
         val mapped = CrmStay.effective(context.stay, context.fields)
+        // The texts of the form are written in the language of who edits; the other languages of the company's form go in their own fields.
+        val texts = context.fieldTexts
+        val company = context.permissions.companyCode
+        val language = I18n.language()
+        val base = I18n.Source
+        val otherLanguages = I18n.Languages.filter { it != language }
+        val home = CrmFieldSections.home(context.sections)
         val rows = CrmFieldSections.ordered(context.fields, context.sections).map { field ->
             val detail = buildList {
                 add(tr(field.type.label))
-                add(tr(CrmFieldSections.title(field, context.sections)))
+                add(texts.sectionOf(field))
                 if (field.type == CrmFieldType.Dropdown) add(if (field.multiple) tr("varias opciones") else tr("una opcion"))
                 if (field.type == CrmFieldType.Button) add(CrmButtons.describe(field.config, templates, automations))
                 if (field.required) add(tr("obligatorio"))
@@ -54,16 +62,16 @@ internal object CrmSettingsScreens {
             }.joinToString(", ")
             UiRow(
                 listOfNotNull(
-                    UiText(tr("{0}. {1} ({2})", field.position, field.label, detail)),
+                    UiText(tr("{0}. {1} ({2})", field.position, texts.label(field), detail)),
                     UiButton(tr("Editar"), UiNavigate("settings", mapOf("field" to field.id.toString())), style = "secondary"),
                     UiButton(
                         tr("Eliminar"),
                         UiRequest(
                             UiRoute + "/settings", params = mapOf("op" to "fieldDelete", "id" to field.id.toString()),
                             confirm = if (CrmStay.isMapped(mapped, field.key)) {
-                                tr("Se elimina el campo {0} y lo que tenga en todos los leads. Es una fecha de estadia: Cambiar el mapeo puede borrar las fechas de estadia que usan {1}, el hotspot y la salida automatica. Continuar?", field.label, CrmReservationNames.system())
+                                tr("Se elimina el campo {0} y lo que tenga en todos los leads. Es una fecha de estadia: Cambiar el mapeo puede borrar las fechas de estadia que usan {1}, el hotspot y la salida automatica. Continuar?", texts.label(field), CrmReservationNames.system())
                             } else {
-                                tr("Se elimina el campo {0} y lo que tenga en todos los leads. Continuar?", field.label)
+                                tr("Se elimina el campo {0} y lo que tenga en todos los leads. Continuar?", texts.label(field))
                             },
                         ),
                         style = "danger",
@@ -71,25 +79,46 @@ internal object CrmSettingsScreens {
                 ),
             )
         }
-        val section = if (editing == null) tr("Nuevo campo") else tr("Editar {0}", editing.label)
+        val section = if (editing == null) tr("Nuevo campo") else tr("Editar {0}", texts.label(editing))
         val dropdown = UiFieldCondition("type", listOf(CrmFieldType.Dropdown.label))
         val isButton = UiFieldCondition("type", listOf(CrmFieldType.Button.label))
         // The "Obligatorio" checkbox makes no sense in a button: shown for every other type.
         val notButton = UiFieldCondition("type", CrmFieldType.entries.filter { it != CrmFieldType.Button }.map { it.label })
         val formFields = listOf(
-            UiField("label", tr("Nombre"), required = true, section = section),
+            UiField(
+                "label", tr("Nombre"), required = true, section = section,
+                help = if (language == base) "" else tr("Escribelo en tu idioma: se traduce solo al idioma base ({0}) si la empresa tiene un traductor configurado.", CrmTexts.languageName(base)),
+            ),
+        ) + otherLanguages.map { other ->
+            UiField(
+                CrmFields.labelKey(other),
+                if (other == base) tr("Nombre en {0} (idioma base)", CrmTexts.languageName(other)) else tr("Nombre en {0} (opcional)", CrmTexts.languageName(other)),
+                section = section,
+                help = if (other == base) tr("Es el nombre que guardan los leads y las claves. Vacio: se traduce de lo que escribiste arriba.") else tr("Se muestra a quien usa la app en ese idioma. Vacio: se traduce solo, si la empresa tiene un traductor configurado."),
+            )
+        } + listOf(
             UiField(
                 "type", tr("Tipo"), type = "dropdown", required = true, readOnly = editing != null, options = CrmFieldType.entries.map { it.label }, section = section,
                 help = if (editing != null) tr("El tipo no cambia despues de crear el campo.") else "",
             ),
             UiField(
-                "section", tr("Seccion de la ficha"), type = "dropdown", options = listOf(CrmFields.Section) + CrmFieldSections.sorted(context.sections).filter { s -> context.sections.any { it.id == s.id } }.map { it.name }, section = section,
-                help = tr("Los campos sin seccion van en {0}.", tr(CrmFields.Section)),
+                "section", tr("Seccion de la ficha"), type = "dropdown", section = section,
+                options = CrmFieldSections.sorted(context.sections).filter { s -> context.sections.any { it.id == s.id } }.map { it.name },
+                optionLabels = CrmFieldSections.sorted(context.sections).filter { s -> context.sections.any { it.id == s.id } }.map { texts.section(it) },
+                help = tr("Todo campo va en una seccion de la ficha. Si no eliges, va en {0}.", texts.section(home)),
             ),
             UiField(
                 "options", tr("Opciones de la lista"), type = "textarea", required = true, section = section, visibleWhen = dropdown,
                 help = tr("Una opcion por linea. Quitar una opcion no borra lo que ya tengan los leads, pero ya no se podra elegir."),
             ),
+        ) + otherLanguages.map { other ->
+            UiField(
+                CrmFields.optionsKey(other),
+                if (other == base) tr("Opciones en {0} (idioma base)", CrmTexts.languageName(other)) else tr("Opciones en {0} (opcional)", CrmTexts.languageName(other)),
+                type = "textarea", section = section, visibleWhen = dropdown,
+                help = tr("Una por linea, en el mismo orden que las de arriba; un renglon vacio deja esa opcion sin traduccion manual."),
+            )
+        } + listOf(
             UiField("multiple", tr("Permitir elegir varias opciones"), type = "boolean", section = section, visibleWhen = dropdown),
             UiField(
                 "buttonAction", tr("Que hace el boton"), type = "dropdown", options = listOf(CrmButtons.ActionTemplate, CrmButtons.ActionAutomations), section = section, visibleWhen = isButton,
@@ -104,20 +133,26 @@ internal object CrmSettingsScreens {
             UiField("required", tr("Obligatorio"), type = "boolean", section = section, visibleWhen = notButton),
             UiField("position", tr("Posicion"), type = "number", help = tr("Orden dentro de su seccion en la ficha del lead."), section = section),
         )
-        val values = editing?.let {
+        val values = editing?.let { field ->
             mapOf(
-                "label" to it.label, "type" to it.type.label, "options" to it.options.joinToString("\n"), "section" to CrmFieldSections.title(it, context.sections),
-                "multiple" to it.multiple.toString(), "required" to it.required.toString(), "position" to it.position.toString(),
-            ) + CrmButtons.formValues(it.config, templates, manual)
-        } ?: mapOf("type" to CrmFieldType.Text.label, "section" to CrmFields.Section, "position" to ((context.fields.maxOfOrNull { it.position } ?: -1) + 1).toString())
+                "label" to texts.label(field), "type" to field.type.label, "options" to field.options.joinToString("\n") { texts.option(field, it) }, "section" to CrmFieldSections.title(field, context.sections),
+                "multiple" to field.multiple.toString(), "required" to field.required.toString(), "position" to field.position.toString(),
+            ) + otherLanguages.associate { other -> CrmFields.labelKey(other) to if (other == base) field.label else field.labelTranslations[other].orEmpty() } +
+                otherLanguages.associate { other ->
+                    CrmFields.optionsKey(other) to if (other == base) field.options.joinToString("\n") else field.options.map { field.optionTranslations[it]?.get(other).orEmpty() }.takeIf { lines -> lines.any { it.isNotBlank() } }?.joinToString("\n").orEmpty()
+                } + CrmButtons.formValues(field.config, templates, manual)
+        } ?: mapOf("type" to CrmFieldType.Text.label, "section" to home.name, "position" to ((context.fields.maxOfOrNull { it.position } ?: -1) + 1).toString())
         val saveParams = mapOf("op" to "fieldSave") + listOfNotNull(editing?.let { "id" to it.id.toString() })
         val fieldsCard = UiCard(
-            listOf(UiText(tr("Campos propios de la empresa que aparecen en la ficha de cada lead, en la seccion que elijas (sin seccion: {0}). Las fechas de la estadia se eligen en Integraciones.", tr(CrmFields.Section)))) +
+            listOf(UiText(tr("Campos propios de la empresa que aparecen en la ficha de cada lead, en la seccion que elijas (sin elegir: {0}). Las fechas de la estadia se eligen en Integraciones.", texts.section(home)))) +
                 rows.ifEmpty { listOf(UiText(tr("Aun no hay campos personalizados."), tone = UiTone.Neutral)) } +
                 listOfNotNull(UiButton(tr("Nuevo campo"), UiNavigate("settings"), style = "secondary").takeIf { editing != null }) +
                 UiForm(
                     "customField", formFields,
-                    values + submitted.orEmpty().filterKeys { it in setOf("label", "type", "section", "options", "multiple", "required", "position", "buttonAction", "buttonTemplate", "buttonAutomations") },
+                    values + submitted.orEmpty().filterKeys {
+                        it in setOf("label", "type", "section", "options", "multiple", "required", "position", "buttonAction", "buttonTemplate", "buttonAutomations") ||
+                            otherLanguages.any { other -> it == CrmFields.labelKey(other) || it == CrmFields.optionsKey(other) }
+                    },
                     submit = UiButton(if (editing == null) tr("Agregar campo") else tr("Guardar campo"), UiRequest(UiRoute + "/settings", params = saveParams, formId = "customField")),
                     minFieldWidth = 220,
                 ),
@@ -128,7 +163,7 @@ internal object CrmSettingsScreens {
             val move = { direction: String -> UiRequest(UiRoute + "/settings", params = mapOf("op" to "sectionMove", "id" to item.id.toString(), "dir" to direction)) }
             UiRow(
                 listOfNotNull(
-                    UiText(tr("{0}. {1}{2} ({3} campos propios)", index + 1, tr(item.name), if (item.isSystem) tr(" (fija)") else "", context.fields.count { it.sectionId == item.id })),
+                    UiText(tr("{0}. {1}{2} ({3} campos propios)", index + 1, texts.section(item), if (item.isSystem) tr(" (fija)") else "", context.fields.count { CrmFieldSections.of(it, context.sections).id == item.id })),
                     // "Datos del cliente" is always first: it never moves and nothing goes before it.
                     UiButton(tr("Subir"), move("up"), style = "secondary").takeIf { index > 1 },
                     UiButton(tr("Bajar"), move("down"), style = "secondary").takeIf { index > 0 && index < ordered.lastIndex },
@@ -137,24 +172,39 @@ internal object CrmSettingsScreens {
                         tr("Eliminar"),
                         UiRequest(
                             UiRoute + "/settings", params = mapOf("op" to "sectionDelete", "id" to item.id.toString()),
-                            confirm = tr("Se elimina la seccion {0}; sus campos quedan en {1}, sin borrarlos. Continuar?", item.name, tr(CrmFields.Section)),
+                            confirm = tr("Se elimina la seccion {0}; sus campos pasan a {1}, sin borrarlos. Continuar?", texts.section(item), texts.section(home)),
                         ),
                         style = "danger",
                     ).takeIf { !item.isSystem },
                 ),
             )
         }
-        val sectionTitle = if (editingSection == null) tr("Nueva seccion") else tr("Renombrar {0}", editingSection.name)
-        val sectionValues = editingSection?.let { mapOf("sectionName" to it.name) }.orEmpty()
+        val sectionTitle = if (editingSection == null) tr("Nueva seccion") else tr("Renombrar {0}", texts.section(editingSection))
+        val sectionValues = editingSection?.let { item ->
+            mapOf("sectionName" to texts.section(item)) +
+                otherLanguages.associate { other -> CrmFieldSections.nameKey(other) to if (other == base) item.name else item.translations[other].orEmpty() }
+        }.orEmpty()
         val sectionParams = mapOf("op" to "sectionSave") + listOfNotNull(editingSection?.let { "id" to it.id.toString() })
         val sectionsCard = UiCard(
-            listOf(UiText(tr("La ficha del lead se arma con estas secciones, en este orden. Las fijas (Datos del cliente, Seguimiento, Mensaje y detalles, Documentos) no se borran ni se renombran; puedes poner campos propios en cualquiera de ellas o en las que crees. Datos del cliente siempre va primero. Los campos sin seccion van al final, en {0}.", tr(CrmFields.Section)))) +
+            listOf(UiText(tr("La ficha del lead se arma con estas secciones, en este orden. Las fijas (Datos del cliente, Seguimiento, Mensaje y detalles, Documentos) no se borran ni se renombran; puedes poner campos propios en cualquiera de ellas o en las que crees. Datos del cliente siempre va primero. Los campos de una seccion que se elimina pasan a {0}.", texts.section(home)))) +
                 sectionRows +
                 listOfNotNull(UiButton(tr("Nueva seccion"), UiNavigate("settings"), style = "secondary").takeIf { editingSection != null }) +
                 UiForm(
                     "fieldSection",
-                    listOf(UiField("sectionName", tr("Nombre"), required = true, section = sectionTitle)),
-                    sectionValues + submitted.orEmpty().filterKeys { it == "sectionName" },
+                    listOf(
+                        UiField(
+                            "sectionName", tr("Nombre"), required = true, section = sectionTitle,
+                            help = if (language == base) "" else tr("Escribelo en tu idioma: se traduce solo al idioma base ({0}) si la empresa tiene un traductor configurado.", CrmTexts.languageName(base)),
+                        ),
+                    ) + otherLanguages.map { other ->
+                        UiField(
+                            CrmFieldSections.nameKey(other),
+                            if (other == base) tr("Nombre en {0} (idioma base)", CrmTexts.languageName(other)) else tr("Nombre en {0} (opcional)", CrmTexts.languageName(other)),
+                            section = sectionTitle,
+                            help = if (other == base) tr("Es el nombre que guardan los campos. Vacio: se traduce de lo que escribiste arriba.") else tr("Se muestra a quien usa la app en ese idioma. Vacio: se traduce solo, si la empresa tiene un traductor configurado."),
+                        )
+                    },
+                    sectionValues + submitted.orEmpty().filterKeys { it == "sectionName" || otherLanguages.any { other -> it == CrmFieldSections.nameKey(other) } },
                     submit = UiButton(if (editingSection == null) tr("Agregar seccion (al final)") else tr("Guardar nombre"), UiRequest(UiRoute + "/settings", params = sectionParams, formId = "fieldSection")),
                     minFieldWidth = 220,
                 ),

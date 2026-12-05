@@ -189,7 +189,7 @@ fun ExtensionsScreen(
                         Column(modifier = Modifier.widthIn(max = ContentWidth.Content).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr("Extensiones de la empresa"), style = MaterialTheme.typography.titleLarge, color = colors.accentText)
                             Text(
-                                tr("Instala, configura y activa integraciones de los modulos de esta empresa. Desinstalar nunca borra clientes ni contactos."),
+                                tr("Instala, configura y activa integraciones de los módulos de esta empresa. Desinstalar nunca borra clientes ni contactos."),
                                 color = colors.muted,
                             )
                             error?.let { Text(it, color = colors.danger) }
@@ -227,7 +227,7 @@ fun ExtensionsScreen(
                     }
                     if (!loading && grouped.isEmpty() && error == null) {
                         item(key = "empty") {
-                            Text(tr("Los modulos activos de esta empresa no tienen extensiones disponibles."), color = colors.muted)
+                            Text(tr("Los módulos activos de esta empresa no tienen extensiones disponibles."), color = colors.muted)
                         }
                     }
                     items(grouped, key = { it.first }) { (module, list) ->
@@ -342,26 +342,26 @@ private fun ExtensionCard(
         Text(extension.description, color = colors.muted)
         Text(
             buildString {
-                append(tr("Version {0}", extension.version))
-                append(if (extension.sourceType == "bundled") tr(" · Incluida en el modulo") else tr(" · Paquete externo"))
-                extension.minModuleVersion?.let { append(tr(" · Requiere modulo {0} o superior", it)) }
+                append(tr("Versión {0}", extension.version))
+                append(if (extension.sourceType == "bundled") tr(" · Incluida en el módulo") else tr(" · Paquete externo"))
+                extension.minModuleVersion?.let { append(tr(" · Requiere módulo {0} o superior", it)) }
             },
             style = MaterialTheme.typography.bodySmall,
             color = colors.muted,
         )
         when {
             reactivable -> Text(
-                tr("Esta extension estaba suspendida, pero el paquete instalado ya es compatible con el modulo. Puedes reactivarla."),
+                tr("Esta extensión estaba suspendida, pero el paquete instalado ya es compatible con el módulo. Puedes reactivarla."),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.warning,
             )
             incompatible -> Text(
-                tr("Esta extension no es compatible con la version del modulo instalada. Puedes desinstalarla."),
+                tr("Esta extensión no es compatible con la versión del módulo instalada. Puedes desinstalarla."),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.danger,
             )
             !extension.moduleInstalled || !extension.moduleEnabled -> Text(
-                tr("Activa el modulo {0} en esta empresa para usar esta extension.", extension.module.moduleTitle()),
+                tr("Activa el módulo {0} en esta empresa para usar esta extensión.", extension.module.moduleTitle()),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.warning,
             )
@@ -440,7 +440,7 @@ private fun GroupPanel(
         }
         if (suspended) {
             Text(
-                tr("El grupo esta suspendido: no se puede aplicar ni desinstalar en varias empresas hasta que el dueno del servidor lo revise."),
+                tr("El grupo está suspendido: no se puede aplicar ni desinstalar en varias empresas hasta que el dueño del servidor lo revise."),
                 color = colors.warning,
             )
             if (canReview) {

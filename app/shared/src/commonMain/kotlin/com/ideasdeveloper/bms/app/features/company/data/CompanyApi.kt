@@ -74,7 +74,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -112,14 +112,14 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
 
     // Carga la configuracion SMTP de la empresa de la sesion business_owner.
     suspend fun mailSettings(accessToken: String, companyCode: String): CompanyMailForm =
-        call(tr("No se pudo cargar la configuracion de correo.")) {
+        call(tr("No se pudo cargar la configuración de correo.")) {
             client.get("$baseUrl/companies/me/mail") {
                 bearerAuth(accessToken)
                 header("X-Company-Code", companyCode)
@@ -128,7 +128,7 @@ class CompanyApi(serverUrl: String) {
 
     // Guarda el SMTP; el servidor responde 400 con un mensaje en espanol si algun dato no es valido.
     suspend fun updateMailSettings(accessToken: String, companyCode: String, input: CompanyMailInput): CompanyMailForm =
-        call(tr("No se pudo guardar la configuracion de correo.")) {
+        call(tr("No se pudo guardar la configuración de correo.")) {
             client.put("$baseUrl/companies/me/mail") {
                 bearerAuth(accessToken)
                 header("X-Company-Code", companyCode)
@@ -155,7 +155,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -178,7 +178,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -199,7 +199,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -221,7 +221,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -249,7 +249,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -278,7 +278,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -328,7 +328,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -357,7 +357,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -394,7 +394,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -431,7 +431,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -471,12 +471,12 @@ class CompanyApi(serverUrl: String) {
             if (response.status == HttpStatusCode.OK) return response.body()
             val error = runCatching { response.body<CompanyErrorResponse>() }.getOrNull()
             if (error?.code == "TWO_FACTOR_SETUP_REQUIRED") SessionStore.update { it.copy(twoFactorSetupRequired = true) }
-            throw CompanyException(error?.message ?: tr("El servidor no pudo completar la operacion."), status = response.status.value, code = error?.code)
+            throw CompanyException(error?.message ?: tr("El servidor no pudo completar la operación."), status = response.status.value, code = error?.code)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -504,12 +504,12 @@ class CompanyApi(serverUrl: String) {
                 throw CompanyException(error.message)
             }
 
-            throw CompanyException(tr("El servidor no pudo cambiar la contrasena."))
+            throw CompanyException(tr("El servidor no pudo cambiar la contraseña."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -539,7 +539,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -572,12 +572,12 @@ class CompanyApi(serverUrl: String) {
                 throw CompanyException(error.message)
             }
 
-            throw CompanyException(tr("El servidor no pudo actualizar el modulo."))
+            throw CompanyException(tr("El servidor no pudo actualizar el módulo."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -630,7 +630,7 @@ class CompanyApi(serverUrl: String) {
         userId: String,
         currentPassword: String,
         viaServer: Boolean,
-    ): TwoFactorResetResponse = call(tr("No se pudo desactivar la verificacion en dos pasos.")) {
+    ): TwoFactorResetResponse = call(tr("No se pudo desactivar la verificación en dos pasos.")) {
         val path = if (viaServer) {
             "$baseUrl/server/companies/${companyCode.encodeURLPathPart()}/users/${userId.encodeURLPathPart()}/two-factor/disable"
         } else {
@@ -665,7 +665,7 @@ class CompanyApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }

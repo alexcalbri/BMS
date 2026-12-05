@@ -33,7 +33,7 @@ fun Route.moduleRoutes(registry: ModuleRegistry, access: ModuleAccessService, ta
         // The installed modules and their versions: only for a signed-in user (B7); the app does not use it before.
         get {
             if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { access.hasSession(call) }) {
-                return@get call.respond(HttpStatusCode.Unauthorized, ModuleAccessErrorResponse("missing_session", tr("La sesion es requerida.")))
+                return@get call.respond(HttpStatusCode.Unauthorized, ModuleAccessErrorResponse("missing_session", tr("La sesión es requerida.")))
             }
             call.respond(HttpStatusCode.OK, registry.definitions.map { it.localized() })
         }
@@ -60,7 +60,7 @@ fun Route.moduleRoutes(registry: ModuleRegistry, access: ModuleAccessService, ta
         post("/{moduleId}/web-session") {
             val moduleId = call.parameters["moduleId"].orEmpty()
             val ui = registry.definition(moduleId)?.ui?.takeIf { it.type == "web" }
-                ?: return@post call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("no_web_ui", tr("El modulo no tiene interfaz web.")))
+                ?: return@post call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("no_web_ui", tr("El módulo no tiene interfaz web.")))
             val permissions = call.requireModuleAccess(access, moduleId) ?: return@post
             val ticket = ModuleWebTickets.issue(moduleId, permissions.companyCode, permissions.accessToken)
             call.respond(HttpStatusCode.OK, ModuleWebSessionResponse("/modules/$moduleId/web-entry?ticket=$ticket", ui.entry))
@@ -71,7 +71,7 @@ fun Route.moduleRoutes(registry: ModuleRegistry, access: ModuleAccessService, ta
             val ui = registry.definition(moduleId)?.ui?.takeIf { it.type == "web" && it.entry.startsWith("/modules/$moduleId/") }
                 ?: return@get call.respond(HttpStatusCode.NotFound)
             val session = ModuleWebTickets.consume(call.request.queryParameters["ticket"].orEmpty(), moduleId)
-                ?: return@get call.respond(HttpStatusCode.Unauthorized, ModuleAccessErrorResponse("invalid_ticket", tr("El enlace vencio. Abre el modulo de nuevo desde la app.")))
+                ?: return@get call.respond(HttpStatusCode.Unauthorized, ModuleAccessErrorResponse("invalid_ticket", tr("El enlace venció. Abre el módulo de nuevo desde la app.")))
             val secure = call.request.headers["X-Forwarded-Proto"] == "https" || call.request.origin.scheme == "https"
             listOf(
                 ModuleAccessService.TokenCookie to session.accessToken,

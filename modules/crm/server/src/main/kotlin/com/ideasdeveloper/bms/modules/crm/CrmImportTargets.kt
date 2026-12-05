@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.fields.answersTo
+
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiFieldValues
@@ -70,7 +72,7 @@ object CrmImportTargets {
      * CRM field for anything else with values, and nothing for empty columns.
      */
     fun propose(column: String, columnType: String?, hasValues: Boolean, crmFields: List<CrmField>, customerFields: List<CustomerField>): String {
-        crmFields.firstOrNull { it.type != CrmFieldType.Button && it.label.equals(column.trim(), ignoreCase = true) }?.let { return CrmPrefix + it.key }
+        crmFields.firstOrNull { it.type != CrmFieldType.Button && it.answersTo(column) }?.let { return CrmPrefix + it.key }
         customerFields.firstOrNull { it.label.equals(column.trim(), ignoreCase = true) }?.let { return CustomerPrefix + it.key }
         // [columnType] es el tipo que informo la fuente (solo las fuentes externas lo informan); "file" es una columna de archivos.
         if (columnType == "file") return Files
@@ -175,7 +177,7 @@ object CrmImportTargets {
                 created += tr("{0} (cliente)", label)
                 CustomerPrefix + field.key
             } else {
-                crmFields.firstOrNull { it.label.equals(label, ignoreCase = true) }?.let { return@mapValues CrmPrefix + it.key }
+                crmFields.firstOrNull { it.answersTo(label) }?.let { return@mapValues CrmPrefix + it.key }
                 val position = (crmFields.maxOfOrNull { it.position } ?: -1) + 1
                 val field = CrmFields.save(tenant, null, CrmFieldInput(label, finalType, options, finalMultiple, false, position.coerceAtMost(999)), crmFields, actor)
                 if (extensionId != null) {

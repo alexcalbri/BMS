@@ -26,7 +26,7 @@ object ModuleRequirementGate {
         if (ModuleVersion.compare(coreVersion, minimum) >= 0) return null
         return ModuleRequirementProblem(
             NeedsCore,
-            tr("Este modulo necesita el Core {0} o superior; el servidor tiene {1}. Actualiza el servidor primero.", minimum, coreVersion),
+            tr("Este módulo necesita el Core {0} o superior; el servidor tiene {1}. Actualiza el servidor primero.", minimum, coreVersion),
         )
     }
 
@@ -37,14 +37,14 @@ object ModuleRequirementGate {
         if (ModuleVersion.compare(current, minimum) >= 0) return null
         return ModuleRequirementProblem(
             NeedsApp,
-            tr("Este modulo necesita la app {0} o superior; tu app es {1}. Actualizala antes de instalar.", minimum, current),
+            tr("Este módulo necesita la app {0} o superior; tu app es {1}. Actualízala antes de instalar.", minimum, current),
         )
     }
 
     /** Aviso cuando hay minimo de app pero quien instala no manda su version. */
     fun missingAppVersionWarning(minAppVersion: String?, appVersion: String?): String? =
         if (!minAppVersion.isNullOrBlank() && appVersion.isNullOrBlank()) {
-            tr("No se pudo comprobar la version de la app; este modulo necesita la app {0} o superior.", minAppVersion)
+            tr("No se pudo comprobar la versión de la app; este módulo necesita la app {0} o superior.", minAppVersion)
         } else {
             null
         }

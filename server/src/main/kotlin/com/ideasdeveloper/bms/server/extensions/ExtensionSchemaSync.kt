@@ -209,8 +209,8 @@ internal class ExtensionSchemaSync(
         runCatching {
             service.notifyBusinessOwner(tenant, manifest.module) {
                 NotificationText(
-                    tr("Extension suspendida: {0}", trIn(I18n.extensionNamespace(manifest.id), manifest.displayName)),
-                    tr("No se pudo poner al dia la base de datos de la empresa para la version {0} ({1}). La extension queda desactivada; el servidor lo vuelve a intentar cada hora y al reiniciar.", manifest.version, reason),
+                    tr("Extensión suspendida: {0}", trIn(I18n.extensionNamespace(manifest.id), manifest.displayName)),
+                    tr("No se pudo poner al día la base de datos de la empresa para la versión {0} ({1}). La extensión queda desactivada; el servidor lo vuelve a intentar cada hora y al reiniciar.", manifest.version, reason),
                 )
             }
         }.onFailure { log.warn("Business owner of company {} not told about extension {}: {}", companyCode, manifest.id, it.message) }

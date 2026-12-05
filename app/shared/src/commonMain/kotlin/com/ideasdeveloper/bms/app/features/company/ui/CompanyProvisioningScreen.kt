@@ -125,8 +125,8 @@ fun CompanyProvisioningScreen(
             try {
                 companies = CompanyApi(activeServerUrl).use { api -> api.linkCompany(activeSession.accessToken, company.code, targetCode) }
                 linkingCompany = null
-                message = if (targetCode == null) tr("{0} ya no esta vinculada a otras empresas.", company.name)
-                else tr("{0} quedo vinculada con {1}: su business owner puede cambiar entre ellas sin volver a iniciar sesion.", company.name, targetCode)
+                message = if (targetCode == null) tr("{0} ya no está vinculada a otras empresas.", company.name)
+                else tr("{0} quedó vinculada con {1}: su business owner puede cambiar entre ellas sin volver a iniciar sesión.", company.name, targetCode)
             } catch (exception: CompanyException) {
                 error = exception.message
             } finally {
@@ -201,7 +201,7 @@ fun CompanyProvisioningScreen(
                             message = buildString {
                                 append(tr("Empresa {0} creada como copia de {1}", created.code, source.name))
                                 append(if (newOwner == null) tr("; su business owner entra con el mismo usuario y puede cambiar entre ambas.") else tr(" con el business owner {0}.", created.businessOwnerUsername))
-                                if (created.settingsNotCopied.isNotEmpty()) append(tr(" No se copio la configuracion de: {0}.", created.settingsNotCopied.joinToString()))
+                                if (created.settingsNotCopied.isNotEmpty()) append(tr(" No se copió la configuración de: {0}.", created.settingsNotCopied.joinToString()))
                             }
                             companies = CompanyApi(activeServerUrl).use { api -> api.listCompanies(activeSession.accessToken) }
                         } catch (exception: CompanyException) {
@@ -278,7 +278,7 @@ fun CompanyProvisioningScreen(
             AlertDialog(
                 onDismissRequest = { confirmReturnToDashboard = false },
                 title = { Text(tr("Salir sin guardar")) },
-                text = { Text(tr("Hay cambios sin guardar. Deseas volver al panel?")) },
+                text = { Text(tr("Hay cambios sin guardar. ¿¿Deseas volver al panel?")) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -344,7 +344,7 @@ fun CompanyProvisioningScreen(
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it.trim().lowercase() },
-                            label = { Text(tr("Codigo")) },
+                            label = { Text(tr("Código")) },
                             singleLine = true,
                             enabled = !isLoading,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
@@ -387,7 +387,7 @@ fun CompanyProvisioningScreen(
                         OutlinedTextField(
                             value = ownerPassword,
                             onValueChange = { ownerPassword = it },
-                            label = { Text(tr("Contrasena business owner")) },
+                            label = { Text(tr("Contraseña business owner")) },
                             singleLine = true,
                             enabled = !isLoading,
                             visualTransformation = PasswordVisualTransformation(),
@@ -396,14 +396,14 @@ fun CompanyProvisioningScreen(
                         OutlinedTextField(
                             value = ownerPasswordConfirmation,
                             onValueChange = { ownerPasswordConfirmation = it },
-                            label = { Text(tr("Confirmar contrasena")) },
+                            label = { Text(tr("Confirmar contraseña")) },
                             singleLine = true,
                             enabled = !isLoading,
                             visualTransformation = PasswordVisualTransformation(),
                             isError = ownerPasswordConfirmation.isNotEmpty() && ownerPassword != ownerPasswordConfirmation,
                             supportingText = {
                                 if (ownerPasswordConfirmation.isNotEmpty() && ownerPassword != ownerPasswordConfirmation) {
-                                    Text(tr("Las contrasenas no coinciden."))
+                                    Text(tr("Las contraseñas no coinciden."))
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -459,7 +459,7 @@ fun CompanyProvisioningScreen(
                                                 ),
                                             )
                                         }
-                                        message = tr("Empresa {0} creada. Ya puedes iniciar sesion con codigo {1}.", response.name, response.code)
+                                        message = tr("Empresa {0} creada. Ya puedes iniciar sesión con código {1}.", response.name, response.code)
                                         code = ""
                                         name = ""
                                         ownerUsername = ""
@@ -648,27 +648,27 @@ fun CompanyProvisioningScreen(
                             },
                             loadOwner = {
                                 val activeServerUrl = serverUrl ?: throw CompanyException(tr("Configura el servidor."))
-                                val activeSession = session ?: throw CompanyException(tr("Inicia sesion de nuevo."))
+                                val activeSession = session ?: throw CompanyException(tr("Inicia sesión de nuevo."))
                                 CompanyApi(activeServerUrl).use { api -> api.businessOwner(activeSession.accessToken, company.code) }
                             },
                             resetOwnerTwoFactor = { ownerUserId, currentPassword ->
                                 val activeServerUrl = serverUrl ?: throw CompanyException(tr("Configura el servidor."))
-                                val activeSession = session ?: throw CompanyException(tr("Inicia sesion de nuevo."))
+                                val activeSession = session ?: throw CompanyException(tr("Inicia sesión de nuevo."))
                                 CompanyApi(activeServerUrl).use { api ->
                                     // El id viene con el business owner; con un servidor anterior se busca en la lista de la empresa.
                                     val userId = ownerUserId ?: api.companyUsers(activeSession.accessToken, company.code).users.firstOrNull { it.isBusinessOwner }?.userId
-                                        ?: throw CompanyException(tr("No se encontro al business owner de la empresa."))
+                                        ?: throw CompanyException(tr("No se encontró al business owner de la empresa."))
                                     api.resetUserTwoFactor(activeSession.accessToken, company.code, userId, currentPassword, true)
                                 }
                             },
                             loadStorage = {
                                 val activeServerUrl = serverUrl ?: throw CompanyException(tr("Configura el servidor."))
-                                val activeSession = session ?: throw CompanyException(tr("Inicia sesion de nuevo."))
+                                val activeSession = session ?: throw CompanyException(tr("Inicia sesión de nuevo."))
                                 CompanyApi(activeServerUrl).use { api -> api.serverStorage(activeSession.accessToken).companies.firstOrNull { it.code == company.code } }
                             },
                             saveStorage = { quotaBytes ->
                                 val activeServerUrl = serverUrl ?: throw CompanyException(tr("Configura el servidor."))
-                                val activeSession = session ?: throw CompanyException(tr("Inicia sesion de nuevo."))
+                                val activeSession = session ?: throw CompanyException(tr("Inicia sesión de nuevo."))
                                 CompanyApi(activeServerUrl).use { api -> api.updateCompanyStorageQuota(activeSession.accessToken, company.code, quotaBytes) }
                             },
                             onSaveOwner = { request, onSaved ->
@@ -709,7 +709,7 @@ fun CompanyProvisioningScreen(
                                             companies = companies.map {
                                                 if (it.code == updated.code) updated else it
                                             }
-                                            message = tr("Modulo actualizado para {0}.", updated.name)
+                                            message = tr("Módulo actualizado para {0}.", updated.name)
                                         } catch (exception: CompanyException) {
                                             error = exception.message
                                         } finally {

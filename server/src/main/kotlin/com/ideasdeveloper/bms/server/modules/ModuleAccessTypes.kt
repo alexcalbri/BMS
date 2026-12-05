@@ -140,3 +140,16 @@ sealed class ModuleAccessDecision {
 data class ModuleAccessErrorResponse(val code: String, val message: String)
 
 internal data class ModuleUser(val id: UUID, val businessOwner: Boolean)
+
+// Clientes owns the customers table and always shows its own history rows.
+internal const val CustomersModuleId = "clientes"
+
+// Base modules that every company has without a tenant_modules row (company administration; its agent tools).
+internal val AlwaysEnabledModules = setOf("empresa")
+
+// Before Core resolves anyone (tests building permissions by hand): the kind and id, no name.
+internal fun fallbackActor(businessOwner: Boolean, serverOwner: Boolean, userId: UUID?): ActivityActor = when {
+    serverOwner -> ActivityActor.serverOwner(userId, "Dueno del servidor")
+    businessOwner -> ActivityActor.businessOwner(userId ?: UUID(0, 0), "Business owner")
+    else -> ActivityActor.user(userId ?: UUID(0, 0), "Usuario")
+}

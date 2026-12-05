@@ -109,13 +109,13 @@ private fun TableOrderDialog(table: UiGroupedTable, pinned: UiDataColumn?, conte
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    tr("La primera columna no se mueve. El orden de las columnas es su prioridad: en pantallas estrechas se ocultan las ultimas."),
+                    tr("La primera columna no se mueve. El orden de las columnas es su prioridad: en pantallas estrechas se ocultan las últimas."),
                     color = colors.muted,
                     fontSize = 13.sp,
                 )
                 OrderList(tr("Columnas"), columns, !saving, onMove = { from, to -> columns = columns.movedTo(from, to); reset = false })
                 OrderList(tr("Grupos"), groups, !saving, onMove = { from, to -> groups = groups.movedTo(from, to); reset = false })
-                if (reset) Text(tr("Al guardar se usara el orden por defecto."), color = colors.accentText, fontSize = 13.sp)
+                if (reset) Text(tr("Al guardar se usará el orden por defecto."), color = colors.accentText, fontSize = 13.sp)
                 TextButton(onClick = { reset = true }, enabled = !saving && !reset) { Text(tr("Restablecer"), color = colors.accentText) }
                 failure?.let { Text(it, color = colors.danger, fontSize = 13.sp) }
             }

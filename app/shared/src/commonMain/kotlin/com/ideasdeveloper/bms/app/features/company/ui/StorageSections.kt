@@ -54,7 +54,7 @@ private fun sizeText(bytes: Long): String {
 }
 
 // Cuota efectiva legible; 0 es sin limite.
-private fun quotaText(bytes: Long): String = if (bytes <= 0L) tr("sin limite") else sizeText(bytes)
+private fun quotaText(bytes: Long): String = if (bytes <= 0L) tr("sin límite") else sizeText(bytes)
 
 // GiB para el campo de texto: entero si es exacto y, si no, hasta dos decimales.
 private fun gibField(bytes: Long): String {
@@ -126,13 +126,13 @@ private fun ServerStorageContent(serverUrl: String?, accessToken: String?) {
         if (busy) Text(tr("Cargando..."), color = colors.muted)
     } else {
         Text(
-            tr("Cada empresa puede guardar archivos hasta su cuota. Aqui se fija la cuota por defecto; una empresa puede tener la suya al editarla."),
+            tr("Cada empresa puede guardar archivos hasta su cuota. Aquí se fija la cuota por defecto; una empresa puede tener la suya al editarla."),
             color = colors.muted,
         )
         OutlinedTextField(
             value = quotaInput,
             onValueChange = { quotaInput = it },
-            label = { Text(tr("Cuota por defecto por empresa (GiB, 0 = sin limite)")) },
+            label = { Text(tr("Cuota por defecto por empresa (GiB, 0 = sin límite)")) },
             singleLine = true,
             enabled = !busy,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -146,7 +146,7 @@ private fun ServerStorageContent(serverUrl: String?, accessToken: String?) {
                     val token = accessToken ?: return@Button
                     val bytes = parseGib(quotaInput)
                     if (bytes == null) {
-                        error = tr("Escribe una cuota valida en GiB (0 = sin limite, maximo 1 PiB).")
+                        error = tr("Escribe una cuota válida en GiB (0 = sin límite, máximo 1 PiB).")
                         message = null
                         return@Button
                     }
@@ -168,7 +168,7 @@ private fun ServerStorageContent(serverUrl: String?, accessToken: String?) {
             ) { Text(tr("Guardar cuota por defecto")) }
         }
         Text(
-            tr("Espacio libre minimo del disco de archivos: {0} (lo define el servidor)", sizeText(current.minFreeDiskBytes)),
+            tr("Espacio libre mínimo del disco de archivos: {0} (lo define el servidor)", sizeText(current.minFreeDiskBytes)),
             color = colors.muted,
         )
         if (current.freeDiskBytes != null && current.totalDiskBytes != null) {
@@ -233,7 +233,7 @@ fun CompanyStorageQuotaFields(
     OutlinedTextField(
         value = quotaInput,
         onValueChange = { quotaInput = it },
-        label = { Text(tr("Cuota propia (GiB; 0 = sin limite; vacio = la por defecto)")) },
+        label = { Text(tr("Cuota propia (GiB; 0 = sin límite; vacío = la por defecto)")) },
         singleLine = true,
         enabled = enabled && !busy,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -246,7 +246,7 @@ fun CompanyStorageQuotaFields(
                 val text = quotaInput.trim()
                 val bytes = if (text.isEmpty()) null else parseGib(text)
                 if (text.isNotEmpty() && bytes == null) {
-                    error = tr("Escribe una cuota valida en GiB (0 = sin limite, maximo 1 PiB).")
+                    error = tr("Escribe una cuota válida en GiB (0 = sin límite, máximo 1 PiB).")
                     message = null
                     return@Button
                 }

@@ -53,7 +53,7 @@ object ThemeStore {
             PersistentPreferences.set(ModuleThemesKey, UiJson.encodeToString(UiAppThemes.serializer(), UiAppThemes(themes)))
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Servidor antiguo sin /modules/themes o sin conexion: se quedan los temas guardados.
         } finally {
             client.close()

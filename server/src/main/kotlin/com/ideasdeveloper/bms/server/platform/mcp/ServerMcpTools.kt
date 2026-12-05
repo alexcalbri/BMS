@@ -162,7 +162,7 @@ object ServerMcpTools {
                         row("Business owner", "${call.requiredString("business_owner_name", 120)}, usuario ${call.requiredString("business_owner_username", 63)}"),
                         row("Correo del business owner", call.requiredString("business_owner_email", 254)),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             "Se crea una base de datos nueva para la empresa y el usuario del business owner (con todos los permisos de la empresa). " +
                                 "Nadie conoce su contrasena: la pone el business owner con \"Olvidaste tu contrasena\" en el login (el codigo llega a ese correo) " +
                                 "o el dueno del servidor se la pone desde la app. Quien controle ese correo controla la empresa.",
@@ -258,7 +258,7 @@ object ServerMcpTools {
                         row("Empresa", companyLabel(company)),
                         row("Estado ahora", if (company.isActive) "Activa" else "Desactivada"),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             if (activate) "Se reactiva: sus usuarios pueden entrar otra vez."
                             else "Se desactiva: nadie puede entrar a esta empresa, ni sus agentes de IA ni sus integraciones hasta que se reactive. Sus datos se conservan.",
                         ),
@@ -280,7 +280,7 @@ object ServerMcpTools {
                         row("Empresa que se elimina", companyLabel(company)),
                         row("Estado ahora", if (company.isActive) "Activa: no se puede eliminar hasta desactivarla; la herramienta se negara." else "Desactivada"),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             "Se elimina la empresa y su base de datos completa (${company.databaseName}): clientes, leads, usuarios, archivos y su registro de actividad. " +
                                 "No se puede deshacer.",
                         ),
@@ -307,7 +307,7 @@ object ServerMcpTools {
                         row("Empresa", companyLabel(company)),
                         row("Modulo", moduleLabel(call)),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             if (enable) "Se activa en la empresa y se preparan sus tablas; sus usuarios podran usarlo segun sus permisos."
                             else "Se desactiva en la empresa: sus usuarios dejan de verlo y sus agentes de IA de usarlo. Los datos del modulo no se borran.",
                         ),
@@ -344,7 +344,7 @@ object ServerMcpTools {
                         row("Modulo que se quita del servidor", "${module.displayName} (${module.moduleId}, version ${module.version})"),
                         // Not counted here: that would open the database of every company. The tool refuses a module that is still active somewhere.
                         row("Antes de quitarlo", "La herramienta se negara si el modulo esta activo en alguna empresa o en el espacio del servidor."),
-                        row("Que pasa", if (module.locked) "Es un modulo base: no se puede quitar." else "Se quita su codigo del servidor; para usarlo otra vez hay que instalarlo de nuevo desde el catalogo."),
+                        row("Qué pasa", if (module.locked) "Es un modulo base: no se puede quitar." else "Se quita su codigo del servidor; para usarlo otra vez hay que instalarlo de nuevo desde el catalogo."),
                     )
                 },
             ) { call ->
@@ -365,7 +365,7 @@ object ServerMcpTools {
                     listOf(
                         row("Modulo", moduleLabel(call)),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             if (call.boolean("enabled")) "Se activa en el espacio del servidor (el del dueno del servidor y su personal)."
                             else "Se desactiva en el espacio del servidor: dejan de verlo quienes trabajan alli. Los datos del modulo no se borran.",
                         ),

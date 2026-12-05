@@ -41,7 +41,7 @@ data class ExtensionUrlRequest(
 )
 
 internal val UploadDisabledMessage =
-    msg("La instalacion de extensiones por ZIP/URL esta deshabilitada; activala con EXTENSION_UPLOAD_ENABLED.")
+    msg("La instalación de extensiones por ZIP/URL está deshabilitada; actívala con EXTENSION_UPLOAD_ENABLED.")
 
 /**
  * Paquetes externos de extensiones, solo para el dueno del servidor.
@@ -96,22 +96,22 @@ private fun Route.extensionPackageRoutesFor(
             "PAYLOAD_TOO_LARGE" -> HttpStatusCode.PayloadTooLarge
             else -> HttpStatusCode.BadRequest
         }
-        respond(status, CompanyErrorResponse(failure.code, failure.message ?: tr("No se pudo completar la operacion.")))
+        respond(status, CompanyErrorResponse(failure.code, failure.message ?: tr("No se pudo completar la operación.")))
     }
 
     get("/server/extensions/catalog") {
-        call.owner(tr("Debes iniciar sesion como server_owner para consultar el catalogo de extensiones.")) ?: return@get
+        call.owner(tr("Debes iniciar sesión como server_owner para consultar el catálogo de extensiones.")) ?: return@get
         call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.catalog() })
     }
 
     get("/server/extensions/{id}/status") {
-        call.owner(tr("Debes iniciar sesion como server_owner para consultar extensiones.")) ?: return@get
+        call.owner(tr("Debes iniciar sesión como server_owner para consultar extensiones.")) ?: return@get
         val id = call.parameters["id"].orEmpty()
         call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.status(id) })
     }
 
     get("/server/extensions/{id}/inspect") {
-        call.owner(tr("Debes iniciar sesion como server_owner para revisar paquetes de extensiones.")) ?: return@get
+        call.owner(tr("Debes iniciar sesión como server_owner para revisar paquetes de extensiones.")) ?: return@get
         val id = call.parameters["id"].orEmpty()
         try {
             call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.inspect(id) })
@@ -121,7 +121,7 @@ private fun Route.extensionPackageRoutesFor(
     }
 
     post("/server/extensions/{id}/install") {
-        val role = call.owner(tr("Debes iniciar sesion como server_owner para instalar extensiones.")) ?: return@post
+        val role = call.owner(tr("Debes iniciar sesión como server_owner para instalar extensiones.")) ?: return@post
         val id = call.parameters["id"].orEmpty()
         try {
             call.respond(HttpStatusCode.Accepted, withContext(Dispatchers.IO) { service.install(id, role) })
@@ -131,7 +131,7 @@ private fun Route.extensionPackageRoutesFor(
     }
 
     post("/server/extensions/{id}/rebuild") {
-        val role = call.owner(tr("Debes iniciar sesion como server_owner para recompilar extensiones.")) ?: return@post
+        val role = call.owner(tr("Debes iniciar sesión como server_owner para recompilar extensiones.")) ?: return@post
         val id = call.parameters["id"].orEmpty()
         try {
             call.respond(HttpStatusCode.Accepted, withContext(Dispatchers.IO) { service.rebuild(id, role) })
@@ -141,12 +141,12 @@ private fun Route.extensionPackageRoutesFor(
     }
 
     post("/server/extensions/{id}/authorize-unsigned") {
-        val role = call.owner(tr("Debes iniciar sesion como server_owner para autorizar paquetes sin firma.")) ?: return@post
+        val role = call.owner(tr("Debes iniciar sesión como server_owner para autorizar paquetes sin firma.")) ?: return@post
         val id = call.parameters["id"].orEmpty()
         val request = try {
             call.receive<AuthorizeUnsignedRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         }
         try {
@@ -158,7 +158,7 @@ private fun Route.extensionPackageRoutesFor(
 
     // ZIP subido: revisa y guarda el archivo (no instala). Multipart con los campos id y file.
     post("/server/extensions/upload") {
-        call.uploadOwner(tr("Debes iniciar sesion como server_owner para subir paquetes de extensiones.")) ?: return@post
+        call.uploadOwner(tr("Debes iniciar sesión como server_owner para subir paquetes de extensiones.")) ?: return@post
         var id = ""
         var fileName: String? = null
         var bytes: ByteArray? = null
@@ -184,9 +184,9 @@ private fun Route.extensionPackageRoutesFor(
         when {
             tooLarge -> call.respond(
                 HttpStatusCode.PayloadTooLarge,
-                CompanyErrorResponse("PAYLOAD_TOO_LARGE", tr("El ZIP es demasiado grande (maximo {0} MB).", ExtensionPackageService.MaxZipBytes / 1024 / 1024)),
+                CompanyErrorResponse("PAYLOAD_TOO_LARGE", tr("El ZIP es demasiado grande (máximo {0} MB).", ExtensionPackageService.MaxZipBytes / 1024 / 1024)),
             )
-            id.isEmpty() || uploaded == null -> call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Indica el id de la extension y sube un archivo ZIP.")))
+            id.isEmpty() || uploaded == null -> call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Indica el id de la extensión y sube un archivo ZIP.")))
             else -> try {
                 call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.inspectZip(id, fileName, uploaded) })
             } catch (failure: ExtensionPackageServiceException) {
@@ -197,11 +197,11 @@ private fun Route.extensionPackageRoutesFor(
 
     // Paquete desde una URL https: la descarga (anclada anti-SSRF), la revisa y la guarda (no instala).
     post("/server/extensions/from-url") {
-        call.uploadOwner(tr("Debes iniciar sesion como server_owner para instalar paquetes desde una URL.")) ?: return@post
+        call.uploadOwner(tr("Debes iniciar sesión como server_owner para instalar paquetes desde una URL.")) ?: return@post
         val request = try {
             call.receive<ExtensionUrlRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido con id y url.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido con id y url.")))
             return@post
         }
         try {
@@ -213,12 +213,12 @@ private fun Route.extensionPackageRoutesFor(
 
     // Autoriza por hash un paquete sin firma ya revisado (ZIP o URL).
     post("/server/extensions/staged/{token}/authorize-unsigned") {
-        val role = call.uploadOwner(tr("Debes iniciar sesion como server_owner para autorizar paquetes sin firma.")) ?: return@post
+        val role = call.uploadOwner(tr("Debes iniciar sesión como server_owner para autorizar paquetes sin firma.")) ?: return@post
         val token =call.parameters["token"].orEmpty()
         val request = try {
             call.receive<AuthorizeUnsignedRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         }
         try {
@@ -230,7 +230,7 @@ private fun Route.extensionPackageRoutesFor(
 
     // Instala el paquete ya revisado (ZIP o URL); exige firma o hash autorizado.
     post("/server/extensions/staged/{token}/install") {
-        val role = call.uploadOwner(tr("Debes iniciar sesion como server_owner para instalar extensiones.")) ?: return@post
+        val role = call.uploadOwner(tr("Debes iniciar sesión como server_owner para instalar extensiones.")) ?: return@post
         val token =call.parameters["token"].orEmpty()
         try {
             call.respond(HttpStatusCode.Accepted, withContext(Dispatchers.IO) { service.installStaged(token, role) })
@@ -240,7 +240,7 @@ private fun Route.extensionPackageRoutesFor(
     }
 
     delete("/server/extensions/{id}") {
-        val role = call.owner(tr("Debes iniciar sesion como server_owner para quitar extensiones.")) ?: return@delete
+        val role = call.owner(tr("Debes iniciar sesión como server_owner para quitar extensiones.")) ?: return@delete
         val id = call.parameters["id"].orEmpty()
         try {
             call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.remove(id, role) })

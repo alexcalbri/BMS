@@ -53,8 +53,8 @@ internal fun viewAsReadOnly(session: LoginResponse?): Boolean = session?.viewAs 
  * Durante una observacion, una accion de modulo que escribe (una peticion que no es GET: guardar, borrar, mover...) no se ofrece: el
  * servidor la rechazaria con 403. Las acciones que solo leen (abrir una pantalla, filtrar, descargar) siguen como siempre.
  */
-internal fun viewAsBlocksAction(session: LoginResponse?, action: UiAction): Boolean =
-    viewAsReadOnly(session) && action is UiRequest && !action.method.equals("GET", ignoreCase = true)
+internal fun viewAsBlocksAction(readOnly: Boolean, action: UiAction): Boolean =
+    readOnly && action is UiRequest && !action.method.equals("GET", ignoreCase = true)
 
 /** Empresa observada: la de la sesion del observado o, si el servidor no la marca, la que se eligio al empezar desde el servidor. */
 internal fun observedCompanyCode(observedSessionCompany: String?, chosenServerCompany: String?): String? =
@@ -90,7 +90,7 @@ internal fun filterViewAsTargets(targets: List<ViewAsTarget>, query: String): Li
 
 /** Mensaje breve y neutro de los rechazos propios de una observacion; null si el codigo es otro. */
 internal fun viewAsErrorMessage(code: String?): String? = when (code) {
-    ViewAsIds.ReadOnly -> tr("Solo lectura: estas viendo como otro usuario.")
+    ViewAsIds.ReadOnly -> tr("Solo lectura: estás viendo como otro usuario.")
     ViewAsIds.Unavailable -> tr("No disponible mientras ves como otro usuario")
     else -> null
 }

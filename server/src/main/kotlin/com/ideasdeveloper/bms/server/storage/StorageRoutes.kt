@@ -60,19 +60,19 @@ class StorageAdmin(val central: DataSource, val quotas: StorageQuotas, val guard
 
 /** Storage quotas of the companies: the server owner only (ServerRoutePolicies), audited. */
 fun Route.storageRoutes(authorizer: ServerActorResolver, storage: StorageAdmin?) {
-    val notOwner = tr("Debes iniciar sesion como server_owner para gestionar el almacenamiento.")
+    val notOwner = tr("Debes iniciar sesión como server_owner para gestionar el almacenamiento.")
 
     get("/server/storage") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         call.serverActor(authorizer, notOwner) ?: return@get
-        val admin = storage ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("STORAGE_UNAVAILABLE", tr("El almacenamiento no esta disponible.")))
+        val admin = storage ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("STORAGE_UNAVAILABLE", tr("El almacenamiento no está disponible.")))
         call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { admin.server() })
     }
 
     put("/server/storage") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val actor = call.serverActor(authorizer, notOwner) ?: return@put
-        val admin = storage ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("STORAGE_UNAVAILABLE", tr("El almacenamiento no esta disponible.")))
+        val admin = storage ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("STORAGE_UNAVAILABLE", tr("El almacenamiento no está disponible.")))
         val request = runCatching { call.receive<DefaultQuotaRequest>() }.getOrNull()
             ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_QUOTA", tr("Debes enviar defaultQuotaBytes.")))
         try {
@@ -86,7 +86,7 @@ fun Route.storageRoutes(authorizer: ServerActorResolver, storage: StorageAdmin?)
     put("/companies/{code}/storage-quota") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val actor = call.serverActor(authorizer, notOwner) ?: return@put
-        val admin = storage ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("STORAGE_UNAVAILABLE", tr("El almacenamiento no esta disponible.")))
+        val admin = storage ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("STORAGE_UNAVAILABLE", tr("El almacenamiento no está disponible.")))
         val code = call.parameters["code"].orEmpty().trim()
         val request = runCatching { call.receive<CompanyQuotaRequest>() }.getOrNull()
             ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_QUOTA", tr("Debes enviar quotaBytes (null vuelve al valor por defecto).")))

@@ -61,9 +61,9 @@ fun ForcedPasswordChangeScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     val problem = when {
-        newPassword.isNotEmpty() && newPassword.length < ServerPasswordMinimum -> tr("Minimo {0} caracteres.", ServerPasswordMinimum)
-        confirmation.isNotEmpty() && confirmation != newPassword -> tr("Las contrasenas no coinciden.")
-        newPassword.isNotEmpty() && newPassword == current -> tr("La contrasena nueva debe ser distinta de la actual.")
+        newPassword.isNotEmpty() && newPassword.length < ServerPasswordMinimum -> tr("Mínimo {0} caracteres.", ServerPasswordMinimum)
+        confirmation.isNotEmpty() && confirmation != newPassword -> tr("Las contraseñas no coinciden.")
+        newPassword.isNotEmpty() && newPassword == current -> tr("La contraseña nueva debe ser distinta de la actual.")
         else -> null
     }
 
@@ -80,15 +80,15 @@ fun ForcedPasswordChangeScreen(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(AdaptiveLayout.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(tr("Cambia tu contrasena"), style = MaterialTheme.typography.titleLarge, color = colors.accentText)
+                Text(tr("Cambia tu contraseña"), style = MaterialTheme.typography.titleLarge, color = colors.accentText)
                 Text(
-                    tr("El dueno del servidor te dio una contrasena inicial. Debes cambiarla ahora para poder continuar."),
+                    tr("El dueño del servidor te dio una contraseña inicial. Debes cambiarla ahora para poder continuar."),
                     color = colors.muted,
                 )
                 OutlinedTextField(
                     value = current,
                     onValueChange = { current = it },
-                    label = { Text(tr("Contrasena actual")) },
+                    label = { Text(tr("Contraseña actual")) },
                     singleLine = true,
                     enabled = !saving,
                     visualTransformation = PasswordVisualTransformation(),
@@ -97,7 +97,7 @@ fun ForcedPasswordChangeScreen(
                 OutlinedTextField(
                     value = newPassword,
                     onValueChange = { newPassword = it },
-                    label = { Text(tr("Nueva contrasena (minimo {0})", ServerPasswordMinimum)) },
+                    label = { Text(tr("Nueva contraseña (mínimo {0})", ServerPasswordMinimum)) },
                     singleLine = true,
                     enabled = !saving,
                     visualTransformation = PasswordVisualTransformation(),
@@ -106,7 +106,7 @@ fun ForcedPasswordChangeScreen(
                 OutlinedTextField(
                     value = confirmation,
                     onValueChange = { confirmation = it },
-                    label = { Text(tr("Confirmar contrasena")) },
+                    label = { Text(tr("Confirmar contraseña")) },
                     singleLine = true,
                     enabled = !saving,
                     visualTransformation = PasswordVisualTransformation(),
@@ -116,7 +116,7 @@ fun ForcedPasswordChangeScreen(
                 )
                 error?.let { Text(it, color = colors.danger) }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    TextButton(onClick = onLogout, enabled = !saving) { Text(tr("Cerrar sesion")) }
+                    TextButton(onClick = onLogout, enabled = !saving) { Text(tr("Cerrar sesión")) }
                     Button(
                         enabled = !saving && serverUrl != null && current.isNotEmpty() && problem == null &&
                             newPassword.length >= ServerPasswordMinimum && newPassword == confirmation,
@@ -139,7 +139,7 @@ fun ForcedPasswordChangeScreen(
                             }
                         },
                         colors = accentButtonColors(),
-                    ) { Text(tr("Cambiar contrasena")) }
+                    ) { Text(tr("Cambiar contraseña")) }
                 }
             }
         }

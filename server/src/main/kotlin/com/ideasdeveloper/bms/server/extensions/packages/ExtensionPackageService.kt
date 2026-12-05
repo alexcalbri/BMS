@@ -203,7 +203,7 @@ class ExtensionPackageService(
             install(id, actor)
         } catch (failure: Exception) {
             installQueue?.done(PackageInstallQueue.Extension, id)
-            states[id] = InstallState("error", failure.message ?: tr("No se pudo reanudar la instalacion."))
+            states[id] = InstallState("error", failure.message ?: tr("No se pudo reanudar la instalación."))
         }
     }
 
@@ -215,7 +215,7 @@ class ExtensionPackageService(
         states[id]?.waitingFor?.let { module ->
             if (!moduleLoaded(module) && !modulePending(module)) {
                 installQueue?.done(PackageInstallQueue.Extension, id)
-                states[id] = InstallState("error", tr("El modulo '{0}' no se instalo; instalalo y vuelve a pedir la extension.", module))
+                states[id] = InstallState("error", tr("El módulo '{0}' no se instaló; instálalo y vuelve a pedir la extensión.", module))
             } else if (moduleLoaded(module) && !modulePending(module)) {
                 // El modulo termino sin reiniciar el servidor (o su actualizacion fallo): la extension deja de esperar
                 // y se instala ya; si la version del modulo no alcanza, lo dice el validador.
@@ -239,7 +239,7 @@ class ExtensionPackageService(
         if (queuedActors.current(actor, ServerPermission.ExtensionsInstall) != null) return true
         log.warn("Pending install of extension package {} was dropped: {} may no longer install extensions.", id, actor)
         installQueue?.done(PackageInstallQueue.Extension, id)
-        states[id] = InstallState("error", tr("La instalacion pendiente se cancelo: quien la pidio ya no puede instalar extensiones."))
+        states[id] = InstallState("error", tr("La instalación pendiente se canceló: quien la pidió ya no puede instalar extensiones."))
         runCatching {
             // Blank actor: the system records it (nobody acted now).
             audit("", ExtensionPackageAudit.InstallDropped, null, null, buildJsonObject {
@@ -254,14 +254,14 @@ class ExtensionPackageService(
     // Si el catalogo no se pudo leer, el fallo es de GitHub y no de la extension: se dice asi y no "no esta en el catalogo".
     private fun notInCatalog(id: String): ExtensionPackageServiceException = catalogProblem()
         ?.let { ExtensionPackageServiceException(it, "CATALOG_UNAVAILABLE") }
-        ?: ExtensionPackageServiceException(tr("La extension '{0}' no esta en el catalogo configurado.", id), "NOT_FOUND")
+        ?: ExtensionPackageServiceException(tr("La extensión '{0}' no está en el catálogo configurado.", id), "NOT_FOUND")
 
     /** Empieza a compilar el paquete en un hilo aparte y devuelve el estado inicial. */
     fun install(id: String, actorRole: String): ExtensionPackageStatus {
         val remote = catalogSource().firstOrNull { it.manifest.id == id } ?: throw notInCatalog(id)
         val stored = store.find(id)
         if (id in bundledIds() || stored?.sourceType == ExtensionSourceType.Bundled) {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' ya viene incluida en su modulo.", id), "ALREADY_BUNDLED")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' ya viene incluida en su módulo.", id), "ALREADY_BUNDLED")
         }
         checkNoDowngrade(id, remote.manifest.version, stored)
         ExtensionRequirementGate.coreProblem(remote.minCoreVersion, com.ideasdeveloper.bms.server.app.BMSVersion)?.let {
@@ -269,7 +269,7 @@ class ExtensionPackageService(
         }
         val activeBuilder = builder
             ?: throw ExtensionPackageServiceException(
-                tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."),
+                tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalación. Actualiza el servidor con update.sh."),
                 "BUILDER_UNAVAILABLE",
             )
         // Una extension no se instala hasta que su modulo esta instalado del todo (cargado tras el reinicio).
@@ -281,11 +281,11 @@ class ExtensionPackageService(
         if (!moduleLoaded(module) || (pending && queue != null)) {
             if (queue == null || !pending) {
                 throw ExtensionPackageServiceException(
-                    tr("La extension '{0}' necesita el modulo '{1}': instalalo primero en Modulos del servidor.", id, module), "MODULE_NOT_INSTALLED",
+                    tr("La extensión '{0}' necesita el módulo '{1}': instálalo primero en Módulos del servidor.", id, module), "MODULE_NOT_INSTALLED",
                 )
             }
             queue.add(PackageInstallQueue.Extension, id, actorRole)
-            states[id] = InstallState("installing", tr("En espera: se instalara cuando el modulo '{0}' termine de instalarse", module), waitingFor = module)
+            states[id] = InstallState("installing", tr("En espera: se instalará cuando el módulo '{0}' termine de instalarse", module), waitingFor = module)
             return status(id)
         }
         val queued = InstallState("installing", tr("En cola para compilar"))
@@ -303,7 +303,7 @@ class ExtensionPackageService(
     fun rebuild(id: String, actorRole: String): ExtensionPackageStatus {
         val stored = store.find(id)
         if (stored == null || stored.status == "removed" || stored.sourceType !in ExtensionSourceType.External) {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' no esta instalada como paquete externo.", id), "NOT_FOUND")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' no está instalada como paquete externo.", id), "NOT_FOUND")
         }
         val location = stored.sourceUrl?.takeIf { stored.sourceType == ExtensionSourceType.GitHub }?.let { GitHubLocation.parse(it) }
             ?.takeIf { it.pinned && it.path.trim('/').endsWith("/$id") }
@@ -312,11 +312,11 @@ class ExtensionPackageService(
         }
         val source = location.copy(path = location.path.trim('/').removeSuffix("/$id"))
         val activeBuilder = builder ?: throw ExtensionPackageServiceException(
-            tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."),
+            tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalación. Actualiza el servidor con update.sh."),
             "BUILDER_UNAVAILABLE",
         )
         if (!moduleLoaded(stored.moduleId)) {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' necesita el modulo '{1}': instalalo primero en Modulos del servidor.", id, stored.moduleId), "MODULE_NOT_INSTALLED")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' necesita el módulo '{1}': instálalo primero en Módulos del servidor.", id, stored.moduleId), "MODULE_NOT_INSTALLED")
         }
         val queued = InstallState("installing", tr("En cola para compilar"))
         if (states.compute(id) { _, current -> if (current?.status == "installing" && current.waitingFor == null) current else queued } !== queued) return status(id)
@@ -345,7 +345,7 @@ class ExtensionPackageService(
                 install(entry.id, entry.actor)
             } catch (failure: Exception) {
                 log.warn("Pending install of extension package {} was dropped: {}", entry.id, failure.message)
-                states[entry.id] = InstallState("error", failure.message ?: tr("No se pudo reanudar la instalacion."))
+                states[entry.id] = InstallState("error", failure.message ?: tr("No se pudo reanudar la instalación."))
                 queue.done(entry.kind, entry.id)
             }
         }
@@ -362,16 +362,16 @@ class ExtensionPackageService(
 
     private fun checkExternalId(id: String) {
         if (!com.ideasdeveloper.bms.server.extensions.ExtensionIdPattern.matches(id)) {
-            throw ExtensionPackageServiceException(tr("Identificador de extension invalido."), "INVALID_ID")
+            throw ExtensionPackageServiceException(tr("Identificador de extensión inválido."), "INVALID_ID")
         }
         if (id in bundledIds() || store.find(id)?.sourceType == ExtensionSourceType.Bundled) {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' ya viene incluida en su modulo.", id), "ALREADY_BUNDLED")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' ya viene incluida en su módulo.", id), "ALREADY_BUNDLED")
         }
     }
 
     private fun requireBuilder(): ExtensionPackageBuilding = builder
         ?: throw ExtensionPackageServiceException(
-            tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."),
+            tr("Este servidor no puede compilar extensiones: falta la carpeta compiler/ de la instalación. Actualiza el servidor con update.sh."),
             "BUILDER_UNAVAILABLE",
         )
 
@@ -398,7 +398,7 @@ class ExtensionPackageService(
             active.inspectZip(id, file, sourceUrl)
         } catch (failure: ExtensionPackageException) {
             runCatching { Files.deleteIfExists(file) }
-            throw ExtensionPackageServiceException(failure.message ?: tr("El paquete no es valido."), "PACKAGE_REJECTED")
+            throw ExtensionPackageServiceException(failure.message ?: tr("El paquete no es válido."), "PACKAGE_REJECTED")
         }
         val token = file.fileName.toString().removeSuffix(".zip")
         staged[token] = Staged(id, kind, file, sourceUrl, inspected.packageSha256, System.currentTimeMillis())
@@ -414,8 +414,8 @@ class ExtensionPackageService(
     fun inspectZip(id: String, fileName: String?, bytes: ByteArray): ExtensionPackageStagedInspection {
         checkExternalId(id)
         val active = requireBuilder()
-        if (bytes.isEmpty()) throw ExtensionPackageServiceException(tr("El archivo esta vacio."), "INVALID_ZIP")
-        if (bytes.size > MaxZipBytes) throw ExtensionPackageServiceException(tr("El ZIP es demasiado grande (maximo {0} MB).", MaxZipBytes / 1024 / 1024), "PAYLOAD_TOO_LARGE")
+        if (bytes.isEmpty()) throw ExtensionPackageServiceException(tr("El archivo está vacío."), "INVALID_ZIP")
+        if (bytes.size > MaxZipBytes) throw ExtensionPackageServiceException(tr("El ZIP es demasiado grande (máximo {0} MB).", MaxZipBytes / 1024 / 1024), "PAYLOAD_TOO_LARGE")
         purgeStaging()
         val file = Files.createDirectories(stagingDir).resolve("${newToken()}.zip")
         Files.write(file, bytes)
@@ -430,7 +430,7 @@ class ExtensionPackageService(
         try {
             ExtensionUrlDownloader.validate(clean)
         } catch (failure: ExtensionPackageException) {
-            throw ExtensionPackageServiceException(failure.message ?: tr("La URL no es valida."), "URL_REJECTED")
+            throw ExtensionPackageServiceException(failure.message ?: tr("La URL no es válida."), "URL_REJECTED")
         }
         purgeStaging()
         val file = Files.createDirectories(stagingDir).resolve("${newToken()}.zip")
@@ -446,7 +446,7 @@ class ExtensionPackageService(
     private fun stagedFor(token: String): Staged {
         val item = staged[token.trim()]
         if (item == null || !Files.isRegularFile(item.file) || item.createdAt < System.currentTimeMillis() - StagingMinutes * 60_000L) {
-            throw ExtensionPackageServiceException(tr("El paquete en preparacion no existe o caduco. Subelo otra vez."), "NOT_FOUND")
+            throw ExtensionPackageServiceException(tr("El paquete en preparación no existe o caducó. Súbelo otra vez."), "NOT_FOUND")
         }
         return item
     }
@@ -458,7 +458,7 @@ class ExtensionPackageService(
     fun authorizeStaged(token: String, actorRole: String, confirmationText: String, expectedPackageSha256: String): UnsignedAuthorizationResponse {
         val text = confirmationText.trim()
         if (text.length < MinConfirmationLength) {
-            throw ExtensionPackageServiceException(tr("Escribe la confirmacion con tus palabras (al menos {0} caracteres).", MinConfirmationLength), "CONFIRMATION_REQUIRED")
+            throw ExtensionPackageServiceException(tr("Escribe la confirmación con tus palabras (al menos {0} caracteres).", MinConfirmationLength), "CONFIRMATION_REQUIRED")
         }
         if (!Sha256Pattern.matches(expectedPackageSha256.trim())) {
             throw ExtensionPackageServiceException(tr("Indica el hash (64 hex) que revisaste."), "EXPECTED_REQUIRED")
@@ -467,7 +467,7 @@ class ExtensionPackageService(
         val shortHash = expectedPackageSha256.trim().take(ShortHashLength)
         if (!text.contains(shortHash, ignoreCase = true)) {
             throw ExtensionPackageServiceException(
-                tr("La confirmacion debe incluir los primeros {0} caracteres del hash del paquete ({1}).", ShortHashLength, shortHash.lowercase()), "CONFIRMATION_HASH_REQUIRED",
+                tr("La confirmación debe incluir los primeros {0} caracteres del hash del paquete ({1}).", ShortHashLength, shortHash.lowercase()), "CONFIRMATION_HASH_REQUIRED",
             )
         }
         val item = stagedFor(token)
@@ -475,18 +475,18 @@ class ExtensionPackageService(
         val inspected = try {
             requireBuilder().inspectZip(item.id, item.file, item.sourceUrl)
         } catch (failure: ExtensionPackageException) {
-            throw ExtensionPackageServiceException(failure.message ?: tr("El paquete no es valido."), "PACKAGE_REJECTED")
+            throw ExtensionPackageServiceException(failure.message ?: tr("El paquete no es válido."), "PACKAGE_REJECTED")
         }
         if (!inspected.packageSha256.equals(expectedPackageSha256.trim(), ignoreCase = true)) {
             throw ExtensionPackageServiceException(
-                tr("El paquete cambio desde que lo revisaste (ahora: hash {0}). Revisalo otra vez.", inspected.packageSha256), "PACKAGE_CHANGED",
+                tr("El paquete cambió desde que lo revisaste (ahora: hash {0}). Revísalo otra vez.", inspected.packageSha256), "PACKAGE_CHANGED",
             )
         }
         if (inspected.signed) {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' esta firmada; no necesita autorizacion.", item.id), "ALREADY_SIGNED")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' está firmada; no necesita autorización.", item.id), "ALREADY_SIGNED")
         }
         inspected.signatureProblem?.let {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' trae una firma que no vale ({1}); no se puede autorizar.", item.id, it), "SIGNATURE_INVALID")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' trae una firma que no vale ({1}); no se puede autorizar.", item.id, it), "SIGNATURE_INVALID")
         }
         authorizations.authorize(inspected.packageSha256, item.id, item.sourceUrl, actorRole, text)
         audit(
@@ -519,7 +519,7 @@ class ExtensionPackageService(
         try {
             ExtensionUrlDownloader.validate(url)
         } catch (failure: ExtensionPackageException) {
-            throw ExtensionPackageServiceException(failure.message ?: tr("La URL no es valida."), "URL_REJECTED")
+            throw ExtensionPackageServiceException(failure.message ?: tr("La URL no es válida."), "URL_REJECTED")
         }
         return enqueueExternal(id, actorRole) { active, progress -> active.buildFromUrl(id, url.trim(), progress) }
     }
@@ -543,7 +543,7 @@ class ExtensionPackageService(
     private fun checkNoDowngrade(id: String, version: String, stored: StoredExtensionPackage?) {
         if (stored != null && stored.status != "removed" && ModuleVersion.compare(version, stored.version) < 0) {
             throw ExtensionPackageServiceException(
-                tr("La extension '{0}' ya esta en la version {1}; no se instala una anterior ({2}).", id, stored.version, version), "DOWNGRADE",
+                tr("La extensión '{0}' ya está en la versión {1}; no se instala una anterior ({2}).", id, stored.version, version), "DOWNGRADE",
             )
         }
     }
@@ -588,7 +588,7 @@ class ExtensionPackageService(
             finishBuild(id, needsRestart = true)
         } catch (failure: Exception) {
             log.warn("Extension package {} could not be installed: {}", id, failure.message)
-            states[id] = InstallState("error", failure.message ?: tr("No se pudo instalar la extension."))
+            states[id] = InstallState("error", failure.message ?: tr("No se pudo instalar la extensión."))
             finishBuild(id, needsRestart = false)
         }
     }
@@ -608,7 +608,7 @@ class ExtensionPackageService(
     fun inspect(id: String): ExtensionPackageInspection {
         val remote = catalogSource().firstOrNull { it.manifest.id == id } ?: throw notInCatalog(id)
         val activeBuilder = builder
-            ?: throw ExtensionPackageServiceException(tr("Este servidor no puede revisar paquetes: falta la carpeta compiler/ de la instalacion."), "BUILDER_UNAVAILABLE")
+            ?: throw ExtensionPackageServiceException(tr("Este servidor no puede revisar paquetes: falta la carpeta compiler/ de la instalación."), "BUILDER_UNAVAILABLE")
         val inspected = try {
             activeBuilder.inspect(id, remote.source)
         } catch (failure: ExtensionPackageException) {
@@ -642,7 +642,7 @@ class ExtensionPackageService(
     ): UnsignedAuthorizationResponse {
         val text = confirmationText.trim()
         if (text.length < MinConfirmationLength) {
-            throw ExtensionPackageServiceException(tr("Escribe la confirmacion con tus palabras (al menos {0} caracteres).", MinConfirmationLength), "CONFIRMATION_REQUIRED")
+            throw ExtensionPackageServiceException(tr("Escribe la confirmación con tus palabras (al menos {0} caracteres).", MinConfirmationLength), "CONFIRMATION_REQUIRED")
         }
         if (!Sha256Pattern.matches(expectedPackageSha256.trim()) || !CommitPattern.matches(expectedCommit.trim().lowercase())) {
             throw ExtensionPackageServiceException(tr("Indica el hash (64 hex) y el commit (40 hex) que revisaste."), "EXPECTED_REQUIRED")
@@ -652,15 +652,15 @@ class ExtensionPackageService(
             !inspection.commit.equals(expectedCommit.trim(), ignoreCase = true)
         ) {
             throw ExtensionPackageServiceException(
-                tr("El paquete cambio desde que lo revisaste (ahora: commit {0}, hash {1}). Revisalo otra vez.", inspection.commit, inspection.packageSha256),
+                tr("El paquete cambió desde que lo revisaste (ahora: commit {0}, hash {1}). Revísalo otra vez.", inspection.commit, inspection.packageSha256),
                 "PACKAGE_CHANGED",
             )
         }
         if (inspection.signed) {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' esta firmada; no necesita autorizacion.", id), "ALREADY_SIGNED")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' está firmada; no necesita autorización.", id), "ALREADY_SIGNED")
         }
         inspection.signatureProblem?.let {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' trae una firma que no vale ({1}); no se puede autorizar.", id, it), "SIGNATURE_INVALID")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' trae una firma que no vale ({1}); no se puede autorizar.", id, it), "SIGNATURE_INVALID")
         }
         val module = catalogSource().firstOrNull { it.manifest.id == id }?.manifest?.module
         authorizations.authorize(inspection.packageSha256, id, inspection.commitUrl, actorRole, text)
@@ -681,7 +681,7 @@ class ExtensionPackageService(
     fun remove(id: String, actorRole: String): ExtensionPackageStatus {
         val stored = store.find(id)
         if (stored == null || stored.sourceType !in ExtensionSourceType.External || stored.status == "removed") {
-            throw ExtensionPackageServiceException(tr("La extension '{0}' no esta instalada como paquete externo.", id), "NOT_FOUND")
+            throw ExtensionPackageServiceException(tr("La extensión '{0}' no está instalada como paquete externo.", id), "NOT_FOUND")
         }
         store.markRemoved(id)
         states.remove(id)

@@ -61,14 +61,14 @@ data class ActivityFilter(
             from = day(parameters("from")),
             to = day(parameters("to")),
             page = parameters("page")?.trim()?.toIntOrNull()?.also { number ->
-                if (number > ActivityLogReader.MaxPage) throw ActivityFilterException(tr("La pagina debe estar entre 0 y {0}: acota las fechas para ver registros mas antiguos.", ActivityLogReader.MaxPage))
+                if (number > ActivityLogReader.MaxPage) throw ActivityFilterException(tr("La página debe estar entre 0 y {0}: acota las fechas para ver registros más antiguos.", ActivityLogReader.MaxPage))
             } ?: 0,
             pageSize = parameters("pageSize")?.trim()?.toIntOrNull() ?: ActivityLogReader.DefaultPageSize,
         )
 
         fun day(value: String?): LocalDate? {
             val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            return runCatching { LocalDate.parse(text) }.getOrElse { throw ActivityFilterException(tr("Fecha no valida: usa AAAA-MM-DD.")) }
+            return runCatching { LocalDate.parse(text) }.getOrElse { throw ActivityFilterException(tr("Fecha no válida: usa AAAA-MM-DD.")) }
         }
     }
 }

@@ -176,7 +176,7 @@ class AccountApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -248,7 +248,7 @@ class AccountApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -266,7 +266,7 @@ class AccountApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -283,7 +283,7 @@ class AccountApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -305,7 +305,7 @@ class AccountApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -317,7 +317,7 @@ class AccountApi(serverUrl: String) {
         if (response.status == HttpStatusCode.TooManyRequests) {
             return LoginException(error?.message ?: tr("Demasiados intentos. Espera un minuto."), error?.code)
         }
-        return LoginException(error?.message ?: tr("El servidor no pudo completar la operacion."), error?.code)
+        return LoginException(error?.message ?: tr("El servidor no pudo completar la operación."), error?.code)
     }
 
     fun close() {

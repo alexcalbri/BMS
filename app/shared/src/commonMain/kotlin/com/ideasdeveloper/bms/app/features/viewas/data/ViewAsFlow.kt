@@ -19,8 +19,8 @@ internal object ViewAsFlow {
 
     /** Devuelve null si entro, o el mensaje de error para mostrar. [serverCompany] (y su nombre) solo con una sesion de servidor. */
     suspend fun start(serverUrl: String, target: ViewAsTarget, serverCompany: String?, serverCompanyName: String? = null): String? = CompanySwitch.exclusive { current ->
-        val session = current ?: return@exclusive tr("La sesion ya no esta activa.")
-        if (session.viewAs != null) return@exclusive tr("Ya estas viendo como otro usuario.")
+        val session = current ?: return@exclusive tr("La sesión ya no está activa.")
+        if (session.viewAs != null) return@exclusive tr("Ya estás viendo como otro usuario.")
         try {
             val next = ViewAsApi(serverUrl).use { api -> api.start(session.accessToken, session.companyCode, serverCompany, target.userId) }
             // Un servidor que no marca la observacion devolveria una sesion normal del otro usuario: no se usa.

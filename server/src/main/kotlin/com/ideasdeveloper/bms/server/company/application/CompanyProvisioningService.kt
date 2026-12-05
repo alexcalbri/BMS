@@ -143,17 +143,17 @@ class CompanyProvisioningService(
         val companyId = UUID.randomUUID()
 
         if (code == ServerWorkspace.Code) {
-            throw CompanyProvisioningException(tr("El codigo {0} esta reservado para el espacio del servidor.", ServerWorkspace.Code))
+            throw CompanyProvisioningException(tr("El código {0} está reservado para el espacio del servidor.", ServerWorkspace.Code))
         }
         validate(code, companyName, ownerUsername, ownerPassword, request)
         UserProfileRules.problem(ownerName, ownerEmail)?.let { throw CompanyProvisioningException(tr("Business owner: {0}", it)) }
 
         central.connection.use { connection ->
             if (connection.exists("companies", "code", code)) {
-                throw CompanyProvisioningException(tr("Ya existe una empresa con ese codigo."))
+                throw CompanyProvisioningException(tr("Ya existe una empresa con ese código."))
             }
             if (connection.exists("companies", "database_name", databaseName)) {
-                throw CompanyProvisioningException(tr("Ya existe una base de datos registrada para ese codigo."))
+                throw CompanyProvisioningException(tr("Ya existe una base de datos registrada para ese código."))
             }
         }
 
@@ -563,9 +563,9 @@ class CompanyProvisioningService(
         val normalizedCompanyCode = companyCode.trim()
         val normalizedModuleId = moduleId.trim()
         val definition = modules.singleOrNull { it.id == normalizedModuleId }
-            ?: throw CompanyProvisioningException(tr("Modulo no reconocido o no instalado en el servidor."))
+            ?: throw CompanyProvisioningException(tr("Módulo no reconocido o no instalado en el servidor."))
         if (definition.locked && !enabled) {
-            throw CompanyProvisioningException(tr("El modulo {0} es base y no puede deshabilitarse.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
+            throw CompanyProvisioningException(tr("El módulo {0} es base y no puede deshabilitarse.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
         }
 
         val company = central.connection.use { connection ->
@@ -573,7 +573,7 @@ class CompanyProvisioningService(
                 ?: throw CompanyProvisioningException(tr("Empresa no encontrada."))
         }
         val tenantConfig = loginDatabases.tenantConfig(company.databaseName)
-            ?: throw CompanyProvisioningException(tr("La empresa no tiene conexion tenant configurada."))
+            ?: throw CompanyProvisioningException(tr("La empresa no tiene conexión tenant configurada."))
 
         // The audit row is written first in an open central transaction and committed right after the
         // tenant change: a failed audit insert stops the change (two databases: only a failure of the
@@ -745,7 +745,7 @@ class CompanyProvisioningService(
         request: CreateCompanyRequest,
     ) {
         if (!companyCodePattern.matches(code)) {
-            throw CompanyProvisioningException(tr("El codigo debe iniciar con una letra minuscula y usar solo letras, numeros o guion bajo."))
+            throw CompanyProvisioningException(tr("El código debe iniciar con una letra minúscula y usar solo letras, números o guion bajo."))
         }
         if (companyName.isBlank()) {
             throw CompanyProvisioningException(tr("El nombre de la empresa es obligatorio."))
@@ -754,10 +754,10 @@ class CompanyProvisioningService(
             throw CompanyProvisioningException(tr("El nombre no puede tener caracteres de control."))
         }
         if (!postgresRolePattern.matches(ownerUsername)) {
-            throw CompanyProvisioningException(tr("El usuario debe iniciar con una letra minuscula y usar solo letras, numeros o guion bajo."))
+            throw CompanyProvisioningException(tr("El usuario debe iniciar con una letra minúscula y usar solo letras, números o guion bajo."))
         }
         if (ownerPassword.length < 12) {
-            throw CompanyProvisioningException(tr("La contrasena del business owner debe tener al menos 12 caracteres."))
+            throw CompanyProvisioningException(tr("La contraseña del business owner debe tener al menos 12 caracteres."))
         }
         if (!colorPattern.matches(request.primaryColor) ||
             !colorPattern.matches(request.secondaryColor) ||

@@ -90,15 +90,15 @@ class ServerPermissionException(
     val permission: ServerPermission?,
     val companyCode: String? = null,
     message: String = when {
-        permission == null -> tr("Solo el dueno del servidor puede hacerlo.")
-        companyCode != null -> tr("La empresa {0} no esta en tu alcance.", companyCode)
+        permission == null -> tr("Solo el dueño del servidor puede hacerlo.")
+        companyCode != null -> tr("La empresa {0} no está en tu alcance.", companyCode)
         else -> tr("Necesitas el permiso {0}.", permission.id)
     },
 ) : Exception(message) {
     companion object {
         /** A related company (shares the business owner or its owner group) is out of scope; it is not named. */
         fun outOfScope(permission: ServerPermission) =
-            ServerPermissionException(permission, null, tr("Una empresa de este business owner no esta en tu alcance."))
+            ServerPermissionException(permission, null, tr("Una empresa de este business owner no está en tu alcance."))
     }
 
     val code: String get() = if (permission == null) "SERVER_OWNER_REQUIRED" else "SERVER_PERMISSION_REQUIRED"

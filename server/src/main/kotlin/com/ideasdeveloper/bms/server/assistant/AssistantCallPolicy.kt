@@ -53,12 +53,12 @@ class ServerCallPolicy(
 ) : AssistantCallPolicyHook {
     override fun evaluate(tool: String, arguments: JsonObject): AssistantCallPolicy = when (tool) {
         qualified(ActivityTool) -> companyRead(arguments, "company") { company ->
-            if (company == null) tr("Lee la actividad de todas las empresas a tu alcance y la envia al proveedor de IA.")
-            else tr("Lee la actividad de {0} (no ha activado el asistente) y la envia al proveedor de IA.", label(company))
+            if (company == null) tr("Lee la actividad de todas las empresas a tu alcance y la envía al proveedor de IA.")
+            else tr("Lee la actividad de {0} (no ha activado el asistente) y la envía al proveedor de IA.", label(company))
         }
         qualified(ExtensionsTool) -> companyRead(arguments, "code") { company ->
-            if (company == null) tr("Lee las extensiones y los ajustes de todas las empresas y los envia al proveedor de IA.")
-            else tr("Lee las extensiones y los ajustes de {0} (no ha activado el asistente) y los envia al proveedor de IA.", label(company))
+            if (company == null) tr("Lee las extensiones y los ajustes de todas las empresas y los envía al proveedor de IA.")
+            else tr("Lee las extensiones y los ajustes de {0} (no ha activado el asistente) y los envía al proveedor de IA.", label(company))
         }
         qualified(UpdateCompanyTool), qualified(CreateCompanyTool) ->
             if (arguments.containsKey("logo_url")) AssistantCallPolicy(outbound = true) else AssistantCallPolicy.None
@@ -74,7 +74,7 @@ class ServerCallPolicy(
         // The same reading the tools do (McpToolCall.string): trimmed, at most 63 characters; anything else counts as "no company".
         val company = text(arguments, key)?.take(63)?.takeIf { it.isNotEmpty() }
         if (company != null && optedIn(company)) return AssistantCallPolicy.None
-        return AssistantCallPolicy(confirm = true, outbound = true, rows = listOf(tr("Que pasa") to says(company)))
+        return AssistantCallPolicy(confirm = true, outbound = true, rows = listOf(tr("Qué pasa") to says(company)))
     }
 
     private fun label(code: String) = companyName(code)?.let { "$it ($code)" } ?: code

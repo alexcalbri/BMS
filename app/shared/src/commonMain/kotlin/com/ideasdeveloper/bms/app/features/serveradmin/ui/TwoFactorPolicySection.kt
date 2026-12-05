@@ -74,8 +74,8 @@ fun TwoFactorPolicySection(serverUrl: String?, accessToken: String?) {
 
     if (confirmingEnable) {
         ConfirmDialog(
-            title = tr("Exigir verificacion en dos pasos"),
-            message = tr("Los administradores del servidor que aun no la tengan solo podran activarla hasta que lo hagan: no podran usar nada mas, y las empresas que abrieron dejaran de funcionarles."),
+            title = tr("Exigir verificación en dos pasos"),
+            message = tr("Los administradores del servidor que aún no la tengan solo podrán activarla hasta que lo hagan: no podrán usar nada más, y las empresas que abrieron dejarán de funcionarles."),
             confirmLabel = tr("Exigirla"),
             onConfirm = {
                 confirmingEnable = false
@@ -86,7 +86,7 @@ fun TwoFactorPolicySection(serverUrl: String?, accessToken: String?) {
     }
 
     if (unsupported) {
-        Text(tr("Este servidor todavia no admite la verificacion en dos pasos."), color = colors.muted)
+        Text(tr("Este servidor todavía no admite la verificación en dos pasos."), color = colors.muted)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -97,12 +97,12 @@ fun TwoFactorPolicySection(serverUrl: String?, accessToken: String?) {
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    tr("Exigir verificacion en dos pasos a los administradores de servidor"),
+                    tr("Exigir verificación en dos pasos a los administradores de servidor"),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.accentText,
                 )
                 Text(
-                    tr("Cada administrador activa la verificacion con una aplicacion de autenticacion; hasta entonces solo puede activarla."),
+                    tr("Cada administrador activa la verificación con una aplicación de autenticación; hasta entonces solo puede activarla."),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )

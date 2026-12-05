@@ -48,23 +48,23 @@ import kotlinx.coroutines.withContext
 internal fun Route.serverInfoRoutes(authorizer: ServerActorResolver, provisioning: CompanyProvisioningService?) {
     get("/server/logs") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para consultar los errores.")) ?: return@get
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para consultar los errores.")) ?: return@get
         call.respond(HttpStatusCode.OK, ServerLogsResponse(RecentServerErrors.snapshot().asReversed()))
     }
 
     // Nombre del servidor que ven los server owners en el panel y el selector de empresas.
     put("/server/name") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner.")) ?: return@put
         val serverOwnerRole = actor.executorRole
         val service = provisioning
-            ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
         val request = runCatching { call.receive<ServerNameRequest>() }.getOrNull()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         try {
             call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.updateServerName(request.name, serverOwnerRole, actor.audit) })
         } catch (exception: CompanyProvisioningException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("SERVER_NAME_INVALID", exception.message ?: tr("Nombre invalido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("SERVER_NAME_INVALID", exception.message ?: tr("Nombre inválido.")))
         }
     }
 }

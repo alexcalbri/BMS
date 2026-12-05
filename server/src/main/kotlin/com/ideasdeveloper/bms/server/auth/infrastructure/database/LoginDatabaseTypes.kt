@@ -59,7 +59,7 @@ data class SessionSecondFactor(val method: String, val at: java.time.Instant)
 
 /** A switch into an account that uses two-step verification from a session that did not pass a second step. */
 class SwitchNeedsSecondFactorException : Exception(
-    tr("Para entrar ahi tienes que haber iniciado sesion con tu codigo de verificacion en dos pasos. Cierra sesion y vuelve a entrar con tu codigo."),
+    tr("Para entrar ahí tienes que haber iniciado sesión con tu código de verificación en dos pasos. Cierra sesión y vuelve a entrar con tu código."),
 )
 
 /** A server owner or administrator (central user) as the activity log names them; [kind] is server_owner or server_admin. */

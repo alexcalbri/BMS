@@ -145,12 +145,12 @@ fun AssistantServerScreen(
         val defaultTokens = tokensInput.trim().toLongOrNull()
         val retention = retentionInput.trim().toIntOrNull()
         if (defaultTokens == null || defaultTokens < 0) {
-            error = tr("Escribe un limite mensual valido (0 = sin limite).")
+            error = tr("Escribe un límite mensual válido (0 = sin límite).")
             message = null
             return
         }
         if (retention == null || retention < 1 || retention > 3650) {
-            error = tr("Escribe los dias de retencion entre 1 y 3650.")
+            error = tr("Escribe los días de retención entre 1 y 3650.")
             message = null
             return
         }
@@ -217,7 +217,7 @@ fun AssistantServerScreen(
     if (confirmingKeyRemoval) {
         ConfirmDialog(
             title = tr("Quitar la clave del servidor"),
-            message = tr("Las empresas sin clave propia dejaran de poder usar el asistente."),
+            message = tr("Las empresas sin clave propia dejarán de poder usar el asistente."),
             confirmLabel = tr("Quitar clave"),
             onConfirm = {
                 confirmingKeyRemoval = false
@@ -262,7 +262,7 @@ fun AssistantServerScreen(
                     ) {
                         Text(tr("Asistente global"), style = MaterialTheme.typography.titleLarge, color = colors.accentText)
                         Text(
-                            tr("Un asistente dentro de la app que responde y hace tareas con los permisos de cada usuario. Usa Claude, de Anthropic: los datos que consulta se envian a Anthropic para generar la respuesta."),
+                            tr("Un asistente dentro de la app que responde y hace tareas con los permisos de cada usuario. Usa Claude, de Anthropic: los datos que consulta se envían a Anthropic para generar la respuesta."),
                             color = colors.muted,
                         )
                         if (loading) Text(tr("Cargando..."), color = colors.muted)
@@ -273,13 +273,13 @@ fun AssistantServerScreen(
                         if (current != null) {
                             if (!current.secretsAvailable) {
                                 Text(
-                                    tr("El servidor no puede guardar claves de forma segura porque falta su clave maestra (BMS_MASTER_KEY). Configurala y reinicia el servidor."),
+                                    tr("El servidor no puede guardar claves de forma segura porque falta su clave maestra (BMS_MASTER_KEY). Configúrala y reinicia el servidor."),
                                     color = colors.warning,
                                 )
                             }
                             AssistantSwitchRow(
                                 title = tr("Activar el asistente en el servidor"),
-                                description = tr("Cada empresa debe ademas activarlo por su cuenta."),
+                                description = tr("Cada empresa debe además activarlo por su cuenta."),
                                 checked = current.enabled,
                                 enabled = !busy,
                                 onChange = { value ->
@@ -313,7 +313,7 @@ fun AssistantServerScreen(
                                 onRemove = { confirmingKeyRemoval = true },
                             )
 
-                            Text(tr("Modelo y limites"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
+                            Text(tr("Modelo y límites"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
                             OptionPicker(
                                 label = tr("Modelo"),
                                 value = model,
@@ -331,7 +331,7 @@ fun AssistantServerScreen(
                             OutlinedTextField(
                                 value = tokensInput,
                                 onValueChange = { tokensInput = it.filter { char -> char.isDigit() }.take(15) },
-                                label = { Text(tr("Tokens mensuales por empresa (0 = sin limite)")) },
+                                label = { Text(tr("Tokens mensuales por empresa (0 = sin límite)")) },
                                 singleLine = true,
                                 enabled = !busy,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -339,8 +339,8 @@ fun AssistantServerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             AssistantSwitchRow(
-                                title = tr("Las empresas con clave propia no cuentan para el limite"),
-                                description = tr("Si lo apagas, el limite mensual tambien se aplica a las empresas que usan su propia clave."),
+                                title = tr("Las empresas con clave propia no cuentan para el límite"),
+                                description = tr("Si lo apagas, el límite mensual también se aplica a las empresas que usan su propia clave."),
                                 checked = !limitOwnKey,
                                 enabled = !busy,
                                 onChange = { limitOwnKey = !it },
@@ -348,7 +348,7 @@ fun AssistantServerScreen(
                             OutlinedTextField(
                                 value = retentionInput,
                                 onValueChange = { retentionInput = it.filter { char -> char.isDigit() }.take(4) },
-                                label = { Text(tr("Dias que se conservan las conversaciones (1-3650)")) },
+                                label = { Text(tr("Días que se conservan las conversaciones (1-3650)")) },
                                 singleLine = true,
                                 enabled = !busy,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -366,7 +366,7 @@ fun AssistantServerScreen(
                             tr("Empresas"),
                             colors.accent,
                             initiallyOpen = true,
-                            subtitle = tr("Permitir el asistente y limite propio de cada empresa"),
+                            subtitle = tr("Permitir el asistente y límite propio de cada empresa"),
                         ) {
                             if (companies.isEmpty()) Text(tr("No hay empresas en tu alcance."), color = colors.muted)
                             companies.forEach { company ->
@@ -471,7 +471,7 @@ private fun CompanyAllowanceRow(
                 if (company.activeInCompany) tr("Activado en la empresa") else tr("Sin activar en la empresa"),
                 if (company.ownKeySet) tr("clave propia") else tr("clave del servidor"),
                 tr("uso del mes: {0} tokens", tokensText(company.monthUsedTokens)),
-                company.effectiveMonthlyTokens?.let { tr("limite efectivo: {0} tokens", tokensText(it)) } ?: tr("sin limite"),
+                company.effectiveMonthlyTokens?.let { tr("límite efectivo: {0} tokens", tokensText(it)) } ?: tr("sin límite"),
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = colors.muted,
@@ -497,7 +497,7 @@ private fun CompanyAllowanceRow(
                 tokens = it.filter { char -> char.isDigit() }.take(15)
                 invalid = false
             },
-            label = { Text(tr("Limite mensual propio (vacio = el del servidor, 0 = sin limite)")) },
+            label = { Text(tr("Límite mensual propio (vacío = el del servidor, 0 = sin límite)")) },
             singleLine = true,
             enabled = enabled,
             isError = invalid,

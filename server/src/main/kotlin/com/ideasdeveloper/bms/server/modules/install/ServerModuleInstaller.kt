@@ -159,7 +159,7 @@ internal class ServerModuleInstaller(
             try {
                 com.ideasdeveloper.bms.server.modules.CatalogUrlPolicy.validate(normalized)
             } catch (_: com.ideasdeveloper.bms.server.modules.CatalogUrlException) {
-                throw CompanyProvisioningException(tr("La URL del catalogo debe ser https (puerto 443) y sin usuario ni clave."))
+                throw CompanyProvisioningException(tr("La URL del catálogo debe ser https (puerto 443) y sin usuario ni clave."))
             }
         }
         central.inCentralTransaction { connection ->
@@ -191,7 +191,7 @@ internal class ServerModuleInstaller(
         val normalizedModuleId = moduleId.trim()
         val remotePackages = syncRemoteAvailableModules()
         val definition = moduleRegistry.availableDefinition(normalizedModuleId)
-            ?: throw CompanyProvisioningException(tr("Modulo no encontrado en el catalogo configurado."))
+            ?: throw CompanyProvisioningException(tr("Módulo no encontrado en el catálogo configurado."))
         val remotePackage = remotePackages[definition.id]
         if (installStates[definition.id]?.status in setOf(InstallStatus.Installing, InstallStatus.Restarting)) {
             return moduleResponse(definition, remotePackage)
@@ -220,9 +220,9 @@ internal class ServerModuleInstaller(
         }
 
         val builder = modulePackageBuilder
-            ?: throw CompanyProvisioningException(tr("Este servidor no puede compilar modulos: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."))
+            ?: throw CompanyProvisioningException(tr("Este servidor no puede compilar módulos: falta la carpeta compiler/ de la instalación. Actualiza el servidor con update.sh."))
         val source = remotePackage?.source
-            ?: throw CompanyProvisioningException(tr("{0} no esta en el catalogo configurado, o el catalogo no es una carpeta de GitHub.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
+            ?: throw CompanyProvisioningException(tr("{0} no está en el catálogo configurado, o el catálogo no es una carpeta de GitHub.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
         installStates[definition.id] = ModuleInstallState(InstallStatus.Installing) { tr("En cola para compilar") }
         // Who asked is kept with the queued install, so a resumed install is re-checked with their current rights.
         installQueue?.add(PackageInstallQueue.Module, definition.id, if (actor.kind == AuditActor.SystemKind) "" else actor.login)
@@ -241,17 +241,17 @@ internal class ServerModuleInstaller(
     fun rebuildServerModule(moduleId: String, actor: AuditActor): ServerModuleResponse {
         val id = moduleId.trim()
         val definition = moduleRegistry.availableDefinition(id)
-            ?: throw CompanyProvisioningException(tr("Modulo no reconocido o no instalado en el servidor."), "NOT_FOUND")
+            ?: throw CompanyProvisioningException(tr("Módulo no reconocido o no instalado en el servidor."), "NOT_FOUND")
         if (installStates[id]?.status in setOf(InstallStatus.Installing, InstallStatus.Restarting)) return moduleResponse(definition, null)
         val source = installedPackage(id)?.packageUrl?.let { ModuleRebuildSource.pinned(it, GitHubLocation.parse(moduleCatalogUrl())?.path) }
         if (!moduleRegistry.isPackaged(id) || source == null) {
             throw CompanyProvisioningException(
-                tr("El modulo '{0}' no es un paquete compilado en este servidor, o su codigo no esta fijado a un commit; no se puede recompilar.", id),
+                tr("El módulo '{0}' no es un paquete compilado en este servidor, o su código no está fijado a un commit; no se puede recompilar.", id),
                 "NOT_REBUILDABLE",
             )
         }
         val builder = modulePackageBuilder
-            ?: throw CompanyProvisioningException(tr("Este servidor no puede compilar modulos: falta la carpeta compiler/ de la instalacion. Actualiza el servidor con update.sh."))
+            ?: throw CompanyProvisioningException(tr("Este servidor no puede compilar módulos: falta la carpeta compiler/ de la instalación. Actualiza el servidor con update.sh."))
         // Check and change in one atomic step: two simultaneous requests queue one build, not two (second review R3).
         val queued = ModuleInstallState(InstallStatus.Installing) { tr("En cola para compilar") }
         val busy = setOf(InstallStatus.Installing, InstallStatus.Restarting)
@@ -274,13 +274,13 @@ internal class ServerModuleInstaller(
         val id = moduleId.trim()
         val remote = syncRemoteAvailableModules()[id]
         val source = remote?.source
-            ?: throw CompanyProvisioningException(tr("El modulo '{0}' no esta en el catalogo configurado, o el catalogo no es una carpeta de GitHub.", id), "NOT_FOUND")
+            ?: throw CompanyProvisioningException(tr("El módulo '{0}' no está en el catálogo configurado, o el catálogo no es una carpeta de GitHub.", id), "NOT_FOUND")
         val builder = modulePackageBuilder
-            ?: throw CompanyProvisioningException(tr("Este servidor no puede revisar modulos: falta la carpeta compiler/ de la instalacion."), "BUILDER_UNAVAILABLE")
+            ?: throw CompanyProvisioningException(tr("Este servidor no puede revisar módulos: falta la carpeta compiler/ de la instalación."), "BUILDER_UNAVAILABLE")
         return try {
             builder.inspect(id, source)
         } catch (failure: ModuleBuildException) {
-            throw CompanyProvisioningException(failure.message ?: tr("No se pudo descargar el modulo."), "PACKAGE_UNAVAILABLE")
+            throw CompanyProvisioningException(failure.message ?: tr("No se pudo descargar el módulo."), "PACKAGE_UNAVAILABLE")
         }
     }
 
@@ -300,7 +300,7 @@ internal class ServerModuleInstaller(
         val id = moduleId.trim()
         val text = confirmationText.trim()
         if (text.length < MinModuleConfirmationLength) {
-            throw CompanyProvisioningException(tr("Escribe la confirmacion con tus palabras (al menos {0} caracteres).", MinModuleConfirmationLength), "CONFIRMATION_REQUIRED")
+            throw CompanyProvisioningException(tr("Escribe la confirmación con tus palabras (al menos {0} caracteres).", MinModuleConfirmationLength), "CONFIRMATION_REQUIRED")
         }
         if (!Regex("[A-Fa-f0-9]{64}").matches(expectedPackageSha256.trim()) || !Regex("[a-f0-9]{40}").matches(expectedCommit.trim().lowercase())) {
             throw CompanyProvisioningException(tr("Indica el hash (64 hex) y el commit (40 hex) que revisaste."), "EXPECTED_REQUIRED")
@@ -310,18 +310,18 @@ internal class ServerModuleInstaller(
             !inspection.commit.equals(expectedCommit.trim(), ignoreCase = true)
         ) {
             throw CompanyProvisioningException(
-                tr("El modulo cambio desde que lo revisaste (ahora: commit {0}, hash {1}). Revisalo otra vez.", inspection.commit, inspection.packageSha256),
+                tr("El módulo cambió desde que lo revisaste (ahora: commit {0}, hash {1}). Revísalo otra vez.", inspection.commit, inspection.packageSha256),
                 "PACKAGE_CHANGED",
             )
         }
         if (inspection.signed) {
-            throw CompanyProvisioningException(tr("El modulo '{0}' esta firmado; no necesita autorizacion.", id), "ALREADY_SIGNED")
+            throw CompanyProvisioningException(tr("El módulo '{0}' está firmado; no necesita autorización.", id), "ALREADY_SIGNED")
         }
         inspection.signatureProblem?.let {
-            throw CompanyProvisioningException(tr("El modulo '{0}' trae una firma que no vale ({1}); no se puede autorizar.", id, it), "SIGNATURE_INVALID")
+            throw CompanyProvisioningException(tr("El módulo '{0}' trae una firma que no vale ({1}); no se puede autorizar.", id, it), "SIGNATURE_INVALID")
         }
         val builder = modulePackageBuilder
-            ?: throw CompanyProvisioningException(tr("Este servidor no puede autorizar modulos: falta la carpeta compiler/ de la instalacion."), "BUILDER_UNAVAILABLE")
+            ?: throw CompanyProvisioningException(tr("Este servidor no puede autorizar módulos: falta la carpeta compiler/ de la instalación."), "BUILDER_UNAVAILABLE")
         builder.authorizeUnsigned(inspection.packageSha256, id, inspection.commit, actor.login, text)
         recordAudit(
             actor, "module.package.authorize_unsigned", null, id,
@@ -360,12 +360,12 @@ internal class ServerModuleInstaller(
      */
     fun setServerModuleUsage(moduleId: String, enabled: Boolean, provisioningRole: String, actor: AuditActor): ServerModuleResponse {
         val definition = modules.singleOrNull { it.id == moduleId.trim() }
-            ?: throw CompanyProvisioningException(tr("Modulo no reconocido o no instalado en el servidor."))
+            ?: throw CompanyProvisioningException(tr("Módulo no reconocido o no instalado en el servidor."))
         if (enabled) {
             setModuleEnabled(ensureServerWorkspace(provisioningRole, actor), definition.id, true, provisioningRole, actor)
         } else {
             if (definition.locked) {
-                throw CompanyProvisioningException(tr("{0} es un modulo base y siempre esta activo en el espacio del servidor.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
+                throw CompanyProvisioningException(tr("{0} es un módulo base y siempre está activo en el espacio del servidor.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
             }
             serverWorkspaceCode()?.let { setModuleEnabled(it, definition.id, false, provisioningRole, actor) }
         }
@@ -479,7 +479,7 @@ internal class ServerModuleInstaller(
                                 failedModuleMigrations.add("${definition.id}/$companyCode")
                                 log.error("Migrations of module {} failed for company {}", definition.id, companyCode, failure)
                                 installStates[definition.id] = ModuleInstallState(InstallStatus.Attention) {
-                                    tr("Una migracion fallo en la empresa {0}: {1}", companyCode, failure.message)
+                                    tr("Una migración falló en la empresa {0}: {1}", companyCode, failure.message)
                                 }
                             }
                         }
@@ -574,7 +574,7 @@ internal class ServerModuleInstaller(
                 if (installStates[entry.id]?.status != InstallStatus.Installing) queue.done(entry.kind, entry.id)
             } catch (failure: Exception) {
                 log.warn("Pending install of module {} was dropped: {}", entry.id, failure.message)
-                installStates[entry.id] = ModuleInstallState(InstallStatus.Failed, failure.message ?: tr("No se pudo reanudar la instalacion."))
+                installStates[entry.id] = ModuleInstallState(InstallStatus.Failed, failure.message ?: tr("No se pudo reanudar la instalación."))
                 queue.done(entry.kind, entry.id)
             }
         }
@@ -583,7 +583,7 @@ internal class ServerModuleInstaller(
     // A queued module install whose requester may no longer install modules: not resumed, and audited.
     private fun dropQueuedInstall(moduleId: String, requestedBy: String) {
         log.warn("Pending install of module {} was dropped: {} may no longer install modules.", moduleId, requestedBy)
-        installStates[moduleId] = ModuleInstallState(InstallStatus.Failed) { tr("La instalacion pendiente se cancelo: quien la pidio ya no puede instalar modulos.") }
+        installStates[moduleId] = ModuleInstallState(InstallStatus.Failed) { tr("La instalación pendiente se canceló: quien la pidió ya no puede instalar módulos.") }
         installQueue?.done(PackageInstallQueue.Module, moduleId)
         runCatching { recordAudit(AuditActor.system(), "module.install_dropped", null, moduleId, auditDetails("requestedBy" to requestedBy, "reason" to "requester_not_allowed")) }
             .onFailure { log.error("Audit entry module.install_dropped could not be written", it) }
@@ -592,13 +592,13 @@ internal class ServerModuleInstaller(
     fun deleteServerModule(moduleId: String, actor: AuditActor) {
         val normalizedModuleId = moduleId.trim()
         val definition = moduleRegistry.definition(normalizedModuleId)
-            ?: throw CompanyProvisioningException(tr("Modulo no reconocido o no instalado en el servidor."))
+            ?: throw CompanyProvisioningException(tr("Módulo no reconocido o no instalado en el servidor."))
         if (definition.locked) {
-            throw CompanyProvisioningException(tr("El modulo {0} es base y no puede eliminarse del servidor.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
+            throw CompanyProvisioningException(tr("El módulo {0} es base y no puede eliminarse del servidor.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
         }
         val activeCompanyCount = countCompaniesWithModuleEnabled(definition.id)
         if (activeCompanyCount > 0) {
-            throw CompanyProvisioningException(tr("No se puede eliminar {0}; esta activo en {1} empresa(s) o en el espacio del servidor.", trIn(I18n.moduleNamespace(definition.id), definition.displayName), activeCompanyCount))
+            throw CompanyProvisioningException(tr("No se puede eliminar {0}; está activo en {1} empresa(s) o en el espacio del servidor.", trIn(I18n.moduleNamespace(definition.id), definition.displayName), activeCompanyCount))
         }
 
         // The names the module writes to the activity log as stay reserved after its row is gone (BOUNDARY_CLEANUP.md 5.2.2):
@@ -608,7 +608,7 @@ internal class ServerModuleInstaller(
                 ?.use { com.ideasdeveloper.bms.server.activity.ActivityActorDeclarations.names(it.readBytes().decodeToString()) }
         }.getOrNull().orEmpty()
         if (!com.ideasdeveloper.bms.server.activity.ActivityReservedNames.declare(declared)) {
-            throw CompanyProvisioningException(tr("No se pudo eliminar {0} del catalogo activo.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
+            throw CompanyProvisioningException(tr("No se pudo eliminar {0} del catálogo activo.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
         }
 
         central.connection.use { connection ->
@@ -617,7 +617,7 @@ internal class ServerModuleInstaller(
                 connection.prepareStatement("DELETE FROM server_modules WHERE module_id = ? AND locked = FALSE").use { delete ->
                     delete.setString(1, definition.id)
                     if (delete.executeUpdate() != 1) {
-                        throw CompanyProvisioningException(tr("No se pudo eliminar {0} del catalogo activo.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
+                        throw CompanyProvisioningException(tr("No se pudo eliminar {0} del catálogo activo.", trIn(I18n.moduleNamespace(definition.id), definition.displayName)))
                     }
                 }
                 moduleRegistry.remove(definition.id)

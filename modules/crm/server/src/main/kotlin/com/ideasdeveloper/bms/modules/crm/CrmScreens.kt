@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.fields.CrmFieldTexts
+
 import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
 import com.ideasdeveloper.bms.modules.crm.api.CrmScreenContext
@@ -213,6 +215,12 @@ object CrmScreens {
             val names = stages.map { it.name }
             names.zip(CrmTexts.labels(tenant, permissions.companyCode, names)).toMap()
         }
+
+        /**
+         * The names of the fields, their options and the sections as the viewer reads them: manual translation, else automatic (with cache), else the
+         * base text. One call for the whole screen; the stored texts stay the values.
+         */
+        val fieldTexts: CrmFieldTexts.Viewer by lazy { CrmFieldTexts.Viewer.of(tenant, permissions.companyCode, fields, sections) }
 
         /** The name of a stage in the viewer's language (the name itself when there is no translation). */
         fun stageLabel(name: String): String = stageLabels[name] ?: name

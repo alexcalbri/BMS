@@ -78,12 +78,12 @@ private fun ApplicationCall.sessionToken(): String =
  * user; nothing in a body or path can name another user. [service] is null in the route matrix test.
  */
 fun Route.assistantRoutes(service: AssistantService?) {
-    val notFoundConversation = { refused(404, "CONVERSATION_NOT_FOUND", tr("Esa conversacion no existe.")) }
+    val notFoundConversation = { refused(404, "CONVERSATION_NOT_FOUND", tr("Esa conversación no existe.")) }
 
     /** Validates the session, opens the company and runs [block] on an IO thread; answers JSON. */
     suspend fun ApplicationCall.company(statusRoute: Boolean = false, block: (AssistantService, AssistantContext, Connection) -> Answer) {
         response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val assistant = service ?: return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no esta disponible en este servidor.")))
+        val assistant = service ?: return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no está disponible en este servidor.")))
         val answer = try {
             withContext(Dispatchers.IO) { resolve(assistant, this@company, statusRoute, block) }
         } catch (_: SQLException) {
@@ -104,7 +104,7 @@ fun Route.assistantRoutes(service: AssistantService?) {
     // conversations. No model call, and not part of the chat rate limit (only the general per-address limits apply).
     get("/companies/me/assistant/attention") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val assistant = service ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no esta disponible en este servidor.")))
+        val assistant = service ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no está disponible en este servidor.")))
         val answer = try {
             withContext(Dispatchers.IO) { leanAttention(assistant, call) }
         } catch (_: SQLException) {
@@ -189,7 +189,7 @@ fun Route.assistantRoutes(service: AssistantService?) {
     put("/companies/me/assistant/conversations/{id}") {
         val id = call.parameters["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         val request = call.bodyAs<AssistantUpdateConversationRequest>()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         call.company { _, context, _ ->
             id ?: return@company notFoundConversation()
             val updated = context.store.updateConversation(id, context.caller.userId, context.caller.ownerKey, request.title?.trim()?.take(80), request.archived, Instant.now())
@@ -204,7 +204,7 @@ fun Route.assistantRoutes(service: AssistantService?) {
             id ?: return@company notFoundConversation()
             val conversation = context.store.conversation(id, context.caller.userId, context.caller.ownerKey) ?: return@company notFoundConversation()
             if (conversation.state == AssistantConversation.Running && (conversation.leaseUntil?.isAfter(Instant.now()) == true)) {
-                return@company refused(409, "CONVERSATION_BUSY", tr("El asistente todavia esta respondiendo en esta conversacion."))
+                return@company refused(409, "CONVERSATION_BUSY", tr("El asistente todavía está respondiendo en esta conversación."))
             }
             if (!context.store.deleteConversation(id, context.caller.userId, context.caller.ownerKey)) return@company notFoundConversation()
             Answer.Ok(HttpStatusCode.NoContent, null)
@@ -216,7 +216,7 @@ fun Route.assistantRoutes(service: AssistantService?) {
         val request = call.bodyAs<AssistantSendMessageRequest>()
             ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("MESSAGE_INVALID", tr("Escribe un mensaje.")))
         call.turn(service) { assistant, context, tenant ->
-            id ?: throw AssistantRefusal(404, "CONVERSATION_NOT_FOUND", tr("Esa conversacion no existe."))
+            id ?: throw AssistantRefusal(404, "CONVERSATION_NOT_FOUND", tr("Esa conversación no existe."))
             val runtime = assistant.runtime(tenant, assistant.availability(tenant, context))
             val engine = assistant.engine(context.store, context.caller.companyCode)
             val turn = engine.prepareMessage(context.caller, id, request.text)
@@ -233,10 +233,10 @@ fun Route.assistantRoutes(service: AssistantService?) {
         val approve = when (request?.decision) {
             "approve" -> true
             "reject" -> false
-            else -> return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("DECISION_INVALID", tr("La decision debe ser approve o reject.")))
+            else -> return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("DECISION_INVALID", tr("La decisión debe ser approve o reject.")))
         }
         call.turn(service) { assistant, context, tenant ->
-            id ?: throw AssistantRefusal(404, "CONFIRMATION_NOT_FOUND", tr("Esa confirmacion no existe."))
+            id ?: throw AssistantRefusal(404, "CONFIRMATION_NOT_FOUND", tr("Esa confirmación no existe."))
             val availability = assistant.availability(tenant, context)
             // Rejecting needs no model request when other calls still wait; approving always needs the assistant available.
             val runtime = assistant.runtime(tenant, availability)
@@ -251,16 +251,16 @@ fun Route.assistantRoutes(service: AssistantService?) {
 
     get("/companies/me/assistant/settings") {
         call.company { assistant, context, tenant ->
-            if (!context.mayManage) return@company manageRefusal(context, tr("Solo el dueno de la empresa configura el asistente."))
+            if (!context.mayManage) return@company manageRefusal(context, tr("Solo el dueño de la empresa configura el asistente."))
             Answer.Ok(HttpStatusCode.OK, companySettings(assistant.availability(tenant, context)))
         }
     }
 
     put("/companies/me/assistant/settings") {
         val request = call.bodyAs<AssistantCompanySettingsRequest>()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         call.company { assistant, context, tenant ->
-            if (!context.mayManage) return@company manageRefusal(context, tr("Solo el dueno de la empresa configura el asistente."))
+            if (!context.mayManage) return@company manageRefusal(context, tr("Solo el dueño de la empresa configura el asistente."))
             // The workspace has no switch and no key of its own: they are the server's.
             if (context.workspace) return@company refused(409, "USE_SERVER_SETTINGS", tr("En el espacio del servidor el asistente se configura en los ajustes del servidor."))
             try {
@@ -290,7 +290,7 @@ fun Route.assistantRoutes(service: AssistantService?) {
     get("/companies/me/assistant/usage") {
         val month = call.request.queryParameters["month"]
         call.company { assistant, context, tenant ->
-            if (!context.mayManage) return@company manageRefusal(context, tr("Solo el dueno de la empresa ve el consumo del asistente."))
+            if (!context.mayManage) return@company manageRefusal(context, tr("Solo el dueño de la empresa ve el consumo del asistente."))
             val period = month(month) ?: return@company refused(400, "MONTH_INVALID", tr("El mes debe tener el formato AAAA-MM."))
             val availability = assistant.availability(tenant, context)
             val rows = context.store.usage(period)
@@ -375,7 +375,7 @@ private fun resolve(assistant: AssistantService, call: ApplicationCall, statusRo
         is UserSessionLookup.Granted -> lookup.companyCode to lookup.userId
     }
     val tenant = assistant.access.tenantConnectionForCompany(companyCode)
-        ?: return refused(403, "company_not_found", tr("La empresa no esta activa."))
+        ?: return refused(403, "company_not_found", tr("La empresa no está activa."))
     return tenant.use { connection ->
         val context = try {
             assistant.context(connection, companyCode, userId, call.sessionToken())
@@ -426,7 +426,7 @@ private fun leanAttention(assistant: AssistantService, call: ApplicationCall): A
 private fun serverWorkspaceMissing(assistant: AssistantService, person: ServerActor, statusRoute: Boolean): Answer {
     val message = tr("Crea primero la empresa del servidor para usar el asistente.")
     if (!statusRoute) return refused(409, AssistantIds.ReasonServerWorkspaceMissing, message)
-    if (!assistant.serverMayUse(person) && !assistant.serverMayManage(person)) return refused(403, "company_not_found", tr("La empresa no esta activa."))
+    if (!assistant.serverMayUse(person) && !assistant.serverMayManage(person)) return refused(403, "company_not_found", tr("La empresa no está activa."))
     return Answer.Ok(
         HttpStatusCode.OK,
         AssistantStatusResponse(
@@ -443,11 +443,11 @@ private fun unsupportedWorkspace(statusRoute: Boolean): Answer =
             HttpStatusCode.OK,
             AssistantStatusResponse(
                 visible = false, available = false, reason = AssistantIds.ReasonServerWorkspace,
-                message = tr("El asistente no esta disponible en el espacio del servidor."), workspace = true, disclosure = assistantDisclosure(),
+                message = tr("El asistente no está disponible en el espacio del servidor."), workspace = true, disclosure = assistantDisclosure(),
             ),
         )
     } else {
-        refused(403, AssistantIds.ReasonServerWorkspace, tr("El asistente no esta disponible en el espacio del servidor."))
+        refused(403, AssistantIds.ReasonServerWorkspace, tr("El asistente no está disponible en el espacio del servidor."))
     }
 
 /** A turn taken but not started: what runs it and how to give the conversation back when it never runs. */
@@ -463,7 +463,7 @@ private suspend fun ApplicationCall.turn(
     prepare: (AssistantService, AssistantContext, Connection) -> PreparedTurn,
 ) {
     response.headers.append(HttpHeaders.CacheControl, "no-store")
-    val assistant = service ?: return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no esta disponible en este servidor.")))
+    val assistant = service ?: return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no está disponible en este servidor.")))
     var slot: Pair<String, String>? = null
     var prepared: PreparedTurn? = null
     val answer = try {

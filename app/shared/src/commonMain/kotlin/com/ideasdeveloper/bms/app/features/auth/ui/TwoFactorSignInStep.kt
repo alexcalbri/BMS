@@ -69,18 +69,18 @@ fun TwoFactorSignInStep(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = if (mode == SecondStepMode.EmailExplain) tr("Recuperar el acceso por correo") else tr("Verificacion en dos pasos"),
+            text = if (mode == SecondStepMode.EmailExplain) tr("Recuperar el acceso por correo") else tr("Verificación en dos pasos"),
             style = MaterialTheme.typography.titleLarge,
             color = AppTheme.colors.accentText,
         )
         if (mode == SecondStepMode.EmailExplain) {
             val days = waitDays ?: DefaultWaitDays
             Text(
-                tr("Si no puedes usar tu aplicacion ni tus codigos de recuperacion, puedes pedir la recuperacion por correo. Ahora enviamos un aviso al correo de la cuenta, con un enlace para cancelarla si no fuiste tu. El codigo para entrar llega a ese correo dentro de {0} dias.", days),
+                tr("Si no puedes usar tu aplicación ni tus códigos de recuperación, puedes pedir la recuperación por correo. Ahora enviamos un aviso al correo de la cuenta, con un enlace para cancelarla si no fuiste tú. El código para entrar llega a ese correo dentro de {0} días.", days),
                 color = AppTheme.colors.text,
             )
             Text(
-                tr("Al usar ese codigo se desactiva la verificacion en dos pasos de la cuenta y tendras que activarla de nuevo."),
+                tr("Al usar ese código se desactiva la verificación en dos pasos de la cuenta y tendrás que activarla de nuevo."),
                 color = AppTheme.colors.warning,
             )
             notice?.let { Text(it, color = AppTheme.colors.success) }
@@ -96,7 +96,7 @@ fun TwoFactorSignInStep(
                     if (isLoading) {
                         CircularProgressIndicator(color = AppTheme.colors.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     } else {
-                        Text(tr("Iniciar recuperacion por correo"))
+                        Text(tr("Iniciar recuperación por correo"))
                     }
                 }
             }
@@ -107,9 +107,9 @@ fun TwoFactorSignInStep(
         }
         Text(
             text = when (mode) {
-                SecondStepMode.RecoveryCode -> tr("Escribe uno de tus codigos de recuperacion. Cada uno sirve una sola vez.")
-                SecondStepMode.EmailCode -> tr("Escribe el codigo que llego al correo de la cuenta.")
-                else -> tr("Escribe el codigo de 6 digitos de tu aplicacion de autenticacion.")
+                SecondStepMode.RecoveryCode -> tr("Escribe uno de tus códigos de recuperación. Cada uno sirve una sola vez.")
+                SecondStepMode.EmailCode -> tr("Escribe el código que llegó al correo de la cuenta.")
+                else -> tr("Escribe el código de 6 dígitos de tu aplicación de autenticación.")
             },
             color = AppTheme.colors.muted,
         )
@@ -122,7 +122,7 @@ fun TwoFactorSignInStep(
                     // Se envia solo al completar el sexto digito.
                     if (digits.length == 6 && !isLoading) onSubmit(digits, false)
                 },
-                label = { Text(tr("Codigo de 6 digitos")) },
+                label = { Text(tr("Código de 6 dígitos")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { if (code.length == 6 && !isLoading) onSubmit(code, false) }),
@@ -136,7 +136,7 @@ fun TwoFactorSignInStep(
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = if (emailCode) it.uppercase() else it },
-                label = { Text(if (emailCode) tr("Codigo del correo") else tr("Codigo de recuperacion")) },
+                label = { Text(if (emailCode) tr("Código del correo") else tr("Código de recuperación")) },
                 placeholder = { Text(if (emailCode) "XXXX-XXXX-XXXX" else "XXXXX-XXXXX") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
@@ -172,24 +172,24 @@ fun TwoFactorSignInStep(
                 },
             ) {
                 Text(
-                    if (mode == SecondStepMode.RecoveryCode) tr("Usar el codigo de mi aplicacion") else tr("Usar un codigo de recuperacion"),
+                    if (mode == SecondStepMode.RecoveryCode) tr("Usar el código de mi aplicación") else tr("Usar un código de recuperación"),
                     color = AppTheme.colors.text,
                 )
             }
         } else {
             TextButton(enabled = !isLoading, onClick = { mode = SecondStepMode.AppCode; code = "" }) {
-                Text(tr("Usar el codigo de mi aplicacion"), color = AppTheme.colors.text)
+                Text(tr("Usar el código de mi aplicación"), color = AppTheme.colors.text)
             }
         }
         if (emailRecoveryOffered) {
             // Enlaces discretos: la recuperacion por correo es el ultimo recurso.
             if (mode != SecondStepMode.EmailCode) {
                 TextButton(enabled = !isLoading, onClick = { mode = SecondStepMode.EmailCode; code = "" }) {
-                    Text(tr("Ya tengo el codigo que llego por correo"), color = AppTheme.colors.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Ya tengo el código que llegó por correo"), color = AppTheme.colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
             TextButton(enabled = !isLoading, onClick = { mode = SecondStepMode.EmailExplain; code = "" }) {
-                Text(tr("No puedo usar mi app ni mis codigos"), color = AppTheme.colors.muted, style = MaterialTheme.typography.bodySmall)
+                Text(tr("No puedo usar mi app ni mis códigos"), color = AppTheme.colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         TextButton(enabled = !isLoading, onClick = onCancel) {

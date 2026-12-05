@@ -48,7 +48,7 @@ import com.ideasdeveloper.bms.server.platform.serverInfoRoutes
 internal fun Route.companyListRoute(authorizer: ServerActorResolver, provisioning: CompanyProvisioningService?) {
     get("/companies") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para consultar empresas.")) ?: return@get
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para consultar empresas.")) ?: return@get
 
         val service = provisioning
         if (service == null) {
@@ -56,7 +56,7 @@ internal fun Route.companyListRoute(authorizer: ServerActorResolver, provisionin
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@get
@@ -70,7 +70,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
     post("/companies") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
 
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para crear empresas.")) ?: return@post
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para crear empresas.")) ?: return@post
         val serverOwnerRole = actor.executorRole
 
         val service = provisioning
@@ -79,7 +79,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@post
@@ -88,10 +88,10 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
         val request = try {
             call.receive<CreateCompanyRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         }
 
@@ -122,7 +122,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
 
     put("/companies/{code}") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para administrar empresas.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para administrar empresas.")) ?: return@put
         val serverOwnerRole = actor.executorRole
 
         val service = provisioning
@@ -131,7 +131,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@put
@@ -140,10 +140,10 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
         val request = try {
             call.receive<UpdateCompanyRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
 
@@ -171,7 +171,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
 
     put("/companies/{code}/status") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para administrar empresas.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para administrar empresas.")) ?: return@put
         val serverOwnerRole = actor.executorRole
 
         val service = provisioning
@@ -180,7 +180,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@put
@@ -189,10 +189,10 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
         val request = try {
             call.receive<UpdateCompanyStatusRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
 
@@ -220,7 +220,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
 
     delete("/companies/{code}") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para eliminar empresas.")) ?: return@delete
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para eliminar empresas.")) ?: return@delete
         val serverOwnerRole = actor.executorRole
 
         val service = provisioning
@@ -229,7 +229,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@delete
@@ -262,7 +262,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
         // Regla core: solo server_owner decide la disponibilidad de modulos por empresa.
         // business_owner administra usuarios/permisos solo dentro de su propia base tenant,
         // pero no habilita modulos.
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para administrar modulos.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para administrar módulos.")) ?: return@put
         val serverOwnerRole = actor.executorRole
 
         val service = provisioning
@@ -271,7 +271,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@put
@@ -280,10 +280,10 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
         val request = try {
             call.receive<UpdateCompanyModuleRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
 
@@ -296,7 +296,7 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
         } catch (exception: CompanyProvisioningException) {
             call.respond(
                 HttpStatusCode.Conflict,
-                CompanyErrorResponse("MODULE_NOT_UPDATED", exception.message ?: tr("No se pudo actualizar el modulo.")),
+                CompanyErrorResponse("MODULE_NOT_UPDATED", exception.message ?: tr("No se pudo actualizar el módulo.")),
             )
             return@put
         } catch (exception: SQLException) {
@@ -314,12 +314,12 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
     // Solo el dueno del servidor duplica: la copia mantiene el business owner o recibe uno nuevo (newOwner).
     post("/companies/{code}/duplicate") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para duplicar empresas.")) ?: return@post
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para duplicar empresas.")) ?: return@post
         val serverOwnerRole = actor.executorRole
         val service = provisioning
-            ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
         val request = runCatching { call.receive<DuplicateCompanyRequest>() }.getOrNull()
-            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Indica el codigo de la nueva empresa.")))
+            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Indica el código de la nueva empresa.")))
         val source = call.parameters["code"].orEmpty()
         try {
             val created = withContext(Dispatchers.IO) {
@@ -338,12 +338,12 @@ internal fun Route.companyAdminRoutes(authorizer: ServerActorResolver, provision
     // El dueno del servidor vincula la empresa al grupo de otra (mismo business owner) o la desvincula.
     put("/companies/{code}/link") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para vincular empresas.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para vincular empresas.")) ?: return@put
         val serverOwnerRole = actor.executorRole
         val service = provisioning
-            ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
         val request = runCatching { call.receive<LinkCompanyRequest>() }.getOrNull()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         try {
             val companies = withContext(Dispatchers.IO) { service.linkCompany(call.parameters["code"].orEmpty(), request.targetCode, serverOwnerRole, actor.audit) }
             call.respond(HttpStatusCode.OK, companies)

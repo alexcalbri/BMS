@@ -50,8 +50,8 @@ class AssistantNotifier(
         val target = NotificationTarget("assistant", mapOf("conversationId" to conversationId.toString()))
         val id = store.connections?.invoke()?.use { tenant ->
             access.notificationsFor(ModuleId).notify(tenant, owner.first, target) {
-                if (pending) NotificationText(tr("Asistente: confirmacion pendiente"), tr("El asistente espera tu aprobacion para seguir."))
-                else NotificationText(tr("Asistente: respuesta lista"), tr("El asistente termino. Abre la conversacion para verla."))
+                if (pending) NotificationText(tr("Asistente: confirmación pendiente"), tr("El asistente espera tu aprobación para seguir."))
+                else NotificationText(tr("Asistente: respuesta lista"), tr("El asistente terminó. Abre la conversación para verla."))
             }
         } ?: return
         store.setLiveNotification(conversationId, id)

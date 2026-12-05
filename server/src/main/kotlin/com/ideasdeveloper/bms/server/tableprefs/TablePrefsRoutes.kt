@@ -45,7 +45,7 @@ fun Route.tablePrefsRoutes(service: TablePrefsService) {
             } catch (_: IllegalArgumentException) {
                 null
             }?.takeIf { TablePrefsRules.valid(it) }
-                ?: return@put call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
+                ?: return@put call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Petición no válida.")))
             when (val result = service.put(call, call.parameters["prefsId"].orEmpty(), prefs)) {
                 is TablePrefsResult.Ok -> call.respond(HttpStatusCode.NoContent)
                 else -> call.fail(result)
@@ -63,7 +63,7 @@ private suspend fun ApplicationCall.fail(result: TablePrefsResult<*>) {
         }
         TablePrefsResult.NotFound -> respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("table_not_found", tr("Esa tabla no existe.")))
         TablePrefsResult.TooMany -> respond(HttpStatusCode.UnprocessableEntity, ModuleAccessErrorResponse("too_many_tables", tr("Hay demasiadas tablas con orden propio.")))
-        TablePrefsResult.Unavailable -> respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("unavailable", tr("No se pudo completar la operacion.")))
+        TablePrefsResult.Unavailable -> respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("unavailable", tr("No se pudo completar la operación.")))
         is TablePrefsResult.Ok -> Unit
     }
 }

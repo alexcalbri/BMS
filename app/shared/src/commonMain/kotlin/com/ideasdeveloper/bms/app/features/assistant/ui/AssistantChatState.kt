@@ -288,7 +288,7 @@ internal class AssistantChatState(
             if (entry is ToolLine && entry.status == "running") entries[index] = entry.copy(status = "not_run")
         }
         if (!finished) {
-            banner = ChatBanner(tr("La respuesta se interrumpio. Revisa la conversacion y vuelve a intentarlo."), error = true)
+            banner = ChatBanner(tr("La respuesta se interrumpió. Revisa la conversación y vuelve a intentarlo."), error = true)
         }
         onConversationsChanged()
         onTurnFinished()
@@ -377,26 +377,26 @@ internal class AssistantChatState(
 // Texto por defecto de un aviso cuando el servidor no manda uno.
 internal fun noticeText(code: String): String = when (code) {
     "REFUSAL" -> tr("El asistente no puede ayudar con esto.")
-    "MAX_TOKENS" -> tr("La respuesta se corto porque alcanzo su longitud maxima.")
-    "FALLBACK" -> tr("Se uso un modelo alternativo para responder.")
-    "COMPACTED" -> tr("La conversacion se resumio para seguir.")
-    "CONFIRMATION_CHANGED" -> tr("Los datos cambiaron desde que se mostro la confirmacion; hay que confirmar de nuevo.")
-    "EXTERNAL_LINK" -> tr("La respuesta tiene enlaces a sitios externos. Revisalos antes de abrirlos.")
-    "CLOSED" -> tr("Esta conversacion no puede continuar. Empieza una conversacion nueva.")
+    "MAX_TOKENS" -> tr("La respuesta se cortó porque alcanzó su longitud máxima.")
+    "FALLBACK" -> tr("Se usó un modelo alternativo para responder.")
+    "COMPACTED" -> tr("La conversación se resumió para seguir.")
+    "CONFIRMATION_CHANGED" -> tr("Los datos cambiaron desde que se mostró la confirmación; hay que confirmar de nuevo.")
+    "EXTERNAL_LINK" -> tr("La respuesta tiene enlaces a sitios externos. Revísalos antes de abrirlos.")
+    "CLOSED" -> tr("Esta conversación no puede continuar. Empieza una conversación nueva.")
     else -> ""
 }
 
 // Texto por defecto de un error del flujo cuando el servidor no manda mensaje.
 internal fun errorText(code: String): String = when (code) {
-    "MODEL_RATE_LIMITED" -> tr("El modelo recibio demasiadas solicitudes. Intenta de nuevo en un momento.")
-    "MODEL_OVERLOADED" -> tr("El modelo esta saturado. Intenta de nuevo en un momento.")
-    "MODEL_KEY_INVALID" -> tr("El proveedor rechazo la clave del asistente. Avisa a quien lo administra.")
-    "TURN_TOO_LONG" -> tr("La respuesta tardo demasiado y se detuvo.")
+    "MODEL_RATE_LIMITED" -> tr("El modelo recibió demasiadas solicitudes. Intenta de nuevo en un momento.")
+    "MODEL_OVERLOADED" -> tr("El modelo está saturado. Intenta de nuevo en un momento.")
+    "MODEL_KEY_INVALID" -> tr("El proveedor rechazó la clave del asistente. Avisa a quien lo administra.")
+    "TURN_TOO_LONG" -> tr("La respuesta tardó demasiado y se detuvo.")
     "TOO_MANY_TOOL_CALLS" -> tr("El asistente hizo demasiadas consultas en una respuesta y se detuvo.")
-    "LIMIT_REACHED" -> tr("Se alcanzo el limite mensual del asistente.")
-    "ASSISTANT_BUSY" -> tr("El asistente esta ocupado, intentalo en un momento.")
+    "LIMIT_REACHED" -> tr("Se alcanzó el límite mensual del asistente.")
+    "ASSISTANT_BUSY" -> tr("El asistente está ocupado, inténtalo en un momento.")
     "ASSISTANT_RATE_LIMITED" -> tr("Demasiadas solicitudes al asistente; espera un minuto.")
-    "CONVERSATION_BUSY" -> tr("Esta conversacion ya tiene una respuesta en curso.")
+    "CONVERSATION_BUSY" -> tr("Esta conversación ya tiene una respuesta en curso.")
     "TOO_MANY_CONVERSATIONS" -> tr("Tienes demasiadas conversaciones; elimina o archiva alguna.")
     else -> tr("El asistente no pudo completar la respuesta.")
 }

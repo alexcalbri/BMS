@@ -89,7 +89,7 @@ fun AssistantCompanySettingsSection(
         return
     }
     if (hidden || (settings == null && loadError == null)) return
-    CollapsibleSection(tr("Asistente"), primaryColor, subtitle = tr("Activacion, clave propia y uso")) {
+    CollapsibleSection(tr("Asistente"), primaryColor, subtitle = tr("Activación, clave propia y uso")) {
         val current = settings
         if (current == null) {
             Text(loadError.orEmpty(), color = AppTheme.colors.danger)
@@ -159,7 +159,7 @@ private fun AssistantCompanySettingsContent(
     if (confirmingKeyRemoval) {
         ConfirmDialog(
             title = tr("Quitar la clave propia"),
-            message = tr("La empresa dejara de usar su clave propia. Si el servidor tiene una clave, se usara esa; si no, el asistente dejara de funcionar."),
+            message = tr("La empresa dejará de usar su clave propia. Si el servidor tiene una clave, se usará esa; si no, el asistente dejará de funcionar."),
             confirmLabel = tr("Quitar clave"),
             onConfirm = {
                 confirmingKeyRemoval = false
@@ -171,11 +171,11 @@ private fun AssistantCompanySettingsContent(
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            tr("El asistente responde preguntas y hace tareas en la app con los permisos de cada usuario, y pide aprobacion antes de cambiar datos. Para responder envia a Anthropic los datos que consulta."),
+            tr("El asistente responde preguntas y hace tareas en la app con los permisos de cada usuario, y pide aprobación antes de cambiar datos. Para responder envía a Anthropic los datos que consulta."),
             color = colors.muted,
         )
         if (!settings.serverEnabled) {
-            Text(tr("El dueno del servidor tiene el asistente desactivado."), color = colors.warning)
+            Text(tr("El dueño del servidor tiene el asistente desactivado."), color = colors.warning)
         } else if (!settings.companyAllowed) {
             Text(tr("El servidor no permite el asistente en esta empresa."), color = colors.warning)
         }
@@ -196,7 +196,7 @@ private fun AssistantCompanySettingsContent(
             } else if (settings.serverKeySet) {
                 tr("Sin clave propia: se usa la clave del servidor.")
             } else {
-                tr("No hay ninguna clave: el asistente no funcionara hasta que haya una.")
+                tr("No hay ninguna clave: el asistente no funcionará hasta que haya una.")
             },
             style = MaterialTheme.typography.bodySmall,
             color = colors.muted,
@@ -219,22 +219,22 @@ private fun AssistantCompanySettingsContent(
         error?.let { Text(it, color = colors.danger) }
         message?.let { Text(it, color = colors.success) }
 
-        Text(tr("Quien puede usarlo"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
+        Text(tr("Quién puede usarlo"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
         Text(
-            tr("Los usuarios necesitan el permiso \"Usar el asistente\" ({0}) para ver y usar el asistente; el business owner lo tiene siempre. Concedelo en la seccion de usuarios de esta pantalla (Usuarios y permisos).", settings.permissionId),
+            tr("Los usuarios necesitan el permiso \"Usar el asistente\" ({0}) para ver y usar el asistente; el business owner lo tiene siempre. Concédelo en la sección de usuarios de esta pantalla (Usuarios y permisos).", settings.permissionId),
             color = colors.text,
         )
 
-        Text(tr("Limites"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
+        Text(tr("Límites"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
         Text(
-            settings.monthlyLimitTokens?.let { tr("Limite mensual: {0} tokens.", tokensText(it)) } ?: tr("Limite mensual: sin limite."),
+            settings.monthlyLimitTokens?.let { tr("Límite mensual: {0} tokens.", tokensText(it)) } ?: tr("Límite mensual: sin límite."),
             color = colors.text,
         )
         if (settings.ownKeySet && !settings.limitAppliesToOwnKey) {
-            Text(tr("El limite no se aplica mientras la empresa use su clave propia."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            Text(tr("El límite no se aplica mientras la empresa use su clave propia."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
         }
         Text(tr("Modelo: {0}", settings.model), color = colors.text)
-        Text(tr("Las conversaciones se conservan {0} dias sin actividad y luego se eliminan.", settings.retentionDays), color = colors.text)
+        Text(tr("Las conversaciones se conservan {0} días sin actividad y luego se eliminan.", settings.retentionDays), color = colors.text)
 
         usage?.let { UsageBlock(it) }
     }
@@ -246,7 +246,7 @@ private fun UsageBlock(usage: AssistantCompanyUsageResponse) {
     Text(tr("Uso de {0}", usage.month), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
     Text(
         usage.monthlyLimitTokens?.let { tr("{0} de {1} tokens", tokensText(usage.usedTokens), tokensText(it)) }
-            ?: tr("{0} tokens (sin limite)", tokensText(usage.usedTokens)),
+            ?: tr("{0} tokens (sin límite)", tokensText(usage.usedTokens)),
         color = colors.text,
     )
     if (usage.users.isEmpty()) {

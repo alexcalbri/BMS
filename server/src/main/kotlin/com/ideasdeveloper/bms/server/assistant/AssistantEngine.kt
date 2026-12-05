@@ -98,7 +98,7 @@ class AssistantEngine(
         val conversation = owned(caller, conversationId)
         val message = text.trim()
         if (message.isEmpty()) throw AssistantRefusal(400, "MESSAGE_INVALID", tr("Escribe un mensaje."))
-        if (message.length > limits.maxMessageChars) throw AssistantRefusal(413, "MESSAGE_TOO_LONG", tr("El mensaje es demasiado largo (maximo {0} caracteres).", limits.maxMessageChars))
+        if (message.length > limits.maxMessageChars) throw AssistantRefusal(413, "MESSAGE_TOO_LONG", tr("El mensaje es demasiado largo (máximo {0} caracteres).", limits.maxMessageChars))
         if (conversation.state == AssistantConversation.Closed) throw closed()
         expireIfDue(conversation.id)
         val current = store.conversation(conversation.id, caller.userId, caller.ownerKey) ?: throw notFound()
@@ -114,7 +114,7 @@ class AssistantEngine(
             AssistantConversation.Idle
         }
         if (store.messageCount(current.id) >= limits.maxStoredMessages) {
-            throw AssistantRefusal(409, "CONVERSATION_TOO_LONG", tr("Esta conversacion es demasiado larga. Empieza una conversacion nueva."))
+            throw AssistantRefusal(409, "CONVERSATION_TOO_LONG", tr("Esta conversación es demasiado larga. Empieza una conversación nueva."))
         }
         val now = clock()
         val token = store.startTurn(current.id, from, now.plus(limits.lease), now) ?: throw busy()
@@ -129,7 +129,7 @@ class AssistantEngine(
     /** Records the user's decision on one call; throws [AssistantRefusal]. */
     fun prepareDecision(caller: AssistantCaller, confirmationId: UUID, approve: Boolean): Decision {
         val call = store.pendingCall(confirmationId, caller.userId, caller.ownerKey)
-            ?: throw AssistantRefusal(404, "CONFIRMATION_NOT_FOUND", tr("Esa confirmacion no existe."))
+            ?: throw AssistantRefusal(404, "CONFIRMATION_NOT_FOUND", tr("Esa confirmación no existe."))
         if (call.status == AssistantPendingCall.Pending && !call.expiresAt.isAfter(clock())) {
             expireIfDue(call.conversationId)
             throw expired()
@@ -172,11 +172,11 @@ class AssistantEngine(
     private fun owned(caller: AssistantCaller, id: UUID): AssistantConversation =
         store.conversation(id, caller.userId, caller.ownerKey) ?: throw notFound()
 
-    private fun notFound() = AssistantRefusal(404, "CONVERSATION_NOT_FOUND", tr("Esa conversacion no existe."))
-    private fun busy() = AssistantRefusal(409, "CONVERSATION_BUSY", tr("El asistente todavia esta respondiendo en esta conversacion."))
-    private fun closed() = AssistantRefusal(409, "CONVERSATION_CLOSED", tr("Esta conversacion no puede continuar. Empieza una conversacion nueva."))
-    private fun expired() = AssistantRefusal(410, "CONFIRMATION_EXPIRED", tr("Esa confirmacion vencio; la accion no se ejecuto."))
-    private fun decided() = AssistantRefusal(409, "CONFIRMATION_DECIDED", tr("Esa accion ya fue decidida."))
+    private fun notFound() = AssistantRefusal(404, "CONVERSATION_NOT_FOUND", tr("Esa conversación no existe."))
+    private fun busy() = AssistantRefusal(409, "CONVERSATION_BUSY", tr("El asistente todavía está respondiendo en esta conversación."))
+    private fun closed() = AssistantRefusal(409, "CONVERSATION_CLOSED", tr("Esta conversación no puede continuar. Empieza una conversación nueva."))
+    private fun expired() = AssistantRefusal(410, "CONFIRMATION_EXPIRED", tr("Esa confirmación venció; la acción no se ejecutó."))
+    private fun decided() = AssistantRefusal(409, "CONFIRMATION_DECIDED", tr("Esa acción ya fue decidida."))
 
     // ---- Running (inside the stream) ----
 
@@ -213,7 +213,7 @@ class AssistantEngine(
         } catch (_: AssistantLeaseLostException) {
             log.warn("Assistant turn of conversation {} lost its lease and stopped", conversationId)
             if (!sink.cancelled) {
-                sink.event(AssistantIds.EventError, errorEvent("CONVERSATION_BUSY", tr("La conversacion se retomo en otra respuesta; esta se detuvo."), false))
+                sink.event(AssistantIds.EventError, errorEvent("CONVERSATION_BUSY", tr("La conversación se retomó en otra respuesta; esta se detuvo."), false))
                 done(sink, "error")
             }
         } catch (failure: Exception) {
@@ -268,10 +268,10 @@ class AssistantEngine(
         var previousPrompt = store.lastPromptTokens(conversationId)
         while (true) {
             if (sink.cancelled) return AssistantConversation.Idle.also { done(sink, "cancelled") }
-            if (clock().isAfter(deadline)) return fail(sink, "TURN_TOO_LONG", tr("La respuesta tardo demasiado y se detuvo."), false)
+            if (clock().isAfter(deadline)) return fail(sink, "TURN_TOO_LONG", tr("La respuesta tardó demasiado y se detuvo."), false)
             if (requests >= limits.maxModelRequests) return fail(sink, "TOO_MANY_TOOL_CALLS", tr("El asistente hizo demasiados pasos en esta respuesta y se detuvo."), false)
             if (limitReached(runtime)) {
-                sink.event(AssistantIds.EventError, errorEvent("LIMIT_REACHED", tr("La empresa alcanzo su limite mensual del asistente."), false))
+                sink.event(AssistantIds.EventError, errorEvent("LIMIT_REACHED", tr("La empresa alcanzó su límite mensual del asistente."), false))
                 done(sink, "limit")
                 return AssistantConversation.Idle
             }
@@ -317,9 +317,9 @@ class AssistantEngine(
             sink.event(AssistantIds.EventUsage, usageEvent(response.usage, runtime))
             if (response.fallbackUsed && !fallbackNoticed) {
                 fallbackNoticed = true
-                sink.event(AssistantIds.EventNotice, noticeEvent("FALLBACK", tr("Esta respuesta la genero otro modelo de respaldo.")))
+                sink.event(AssistantIds.EventNotice, noticeEvent("FALLBACK", tr("Esta respuesta la generó otro modelo de respaldo.")))
             }
-            if (response.compacted) sink.event(AssistantIds.EventNotice, noticeEvent("COMPACTED", tr("La conversacion se resumio para poder continuar.")))
+            if (response.compacted) sink.event(AssistantIds.EventNotice, noticeEvent("COMPACTED", tr("La conversación se resumió para poder continuar.")))
             when (response.stopReason) {
                 // Checked before reading the content: a declined answer is never stored, the partial text is dropped.
                 "refusal" -> return refused(conversationId, token, sink)
@@ -327,7 +327,7 @@ class AssistantEngine(
                     // Stored as it came (append-only history); a cut tool call is answered "not run" before the next message.
                     store.appendMessage(conversationId, token, Roles.Assistant, nonEmpty(response.content), response.model, response.stopReason, response.usage, now)
                     linkNotice(caller, response.content, sink)
-                    val text = tr("La respuesta se corto por su longitud. Pide que continue o que sea mas breve.")
+                    val text = tr("La respuesta se cortó por su longitud. Pide que continúe o que sea más breve.")
                     notice(conversationId, token, "MAX_TOKENS", text)
                     sink.event(AssistantIds.EventNotice, noticeEvent("MAX_TOKENS", text))
                     done(sink, "max_tokens")
@@ -348,7 +348,7 @@ class AssistantEngine(
                     if (toolCalls + uses.size > limits.maxToolCalls) {
                         val results = uses.map { toolResult(id(it), false, TooManyTools) }
                         store.appendMessage(conversationId, token, Roles.User, JsonArray(results), null, null, null, clock())
-                        return fail(sink, "TOO_MANY_TOOL_CALLS", tr("El asistente intento usar demasiadas herramientas en esta respuesta y se detuvo."), false)
+                        return fail(sink, "TOO_MANY_TOOL_CALLS", tr("El asistente intentó usar demasiadas herramientas en esta respuesta y se detuvo."), false)
                     }
                     toolCalls += uses.size
                     if (tools(toolbox, conversationId, token, uses, sink)) {
@@ -385,7 +385,7 @@ class AssistantEngine(
         if (start == null || withTools) {
             notice(conversationId, token, "REFUSAL", text)
             sink.event(AssistantIds.EventNotice, noticeEvent("REFUSAL", text))
-            val closedText = tr("Esta conversacion no puede continuar. Empieza una conversacion nueva.")
+            val closedText = tr("Esta conversación no puede continuar. Empieza una conversación nueva.")
             notice(conversationId, token, "CLOSED", closedText)
             sink.event(AssistantIds.EventNotice, noticeEvent("CLOSED", closedText))
             done(sink, "refusal")
@@ -496,7 +496,7 @@ class AssistantEngine(
                     if (changedSinceShown(toolbox, call)) {
                         // What the user approved is not what would run now: nothing runs, the model may ask again.
                         sink?.event(AssistantIds.EventToolFinished, finishedEvent(toolUseId, call.toolName, call.label, "error", DataChanged))
-                        sink?.event(AssistantIds.EventNotice, noticeEvent("CONFIRMATION_CHANGED", tr("Los datos de \"{0}\" cambiaron despues de mostrar la confirmacion; no se ejecuto. El asistente la propondra de nuevo si hace falta.", call.label)))
+                        sink?.event(AssistantIds.EventNotice, noticeEvent("CONFIRMATION_CHANGED", tr("Los datos de \"{0}\" cambiaron después de mostrar la confirmación; no se ejecutó. El asistente la propondrá de nuevo si hace falta.", call.label)))
                         toolResult(toolUseId, false, DataChanged)
                     } else if (!store.claim(call.id, conversationId, token)) toolResult(toolUseId, false, UnknownOutcome) else {
                         sink?.event(AssistantIds.EventToolStarted, toolEvent(toolUseId, call.toolName, call.label, readOnly = false))
@@ -554,7 +554,7 @@ class AssistantEngine(
         val hosts = AssistantLinks.foreignHosts(content.filter { AnthropicResponses.blockType(it) == "text" }
             .mapNotNull { ((it as JsonObject)["text"] as? JsonPrimitive)?.contentOrNull }.joinToString("\n"), caller.ownHosts)
         if (hosts.isNotEmpty()) {
-            sink.event(AssistantIds.EventNotice, noticeEvent("EXTERNAL_LINK", tr("La respuesta tiene enlaces a sitios externos: {0}. Revisalos antes de abrirlos.", hosts.joinToString(", "))))
+            sink.event(AssistantIds.EventNotice, noticeEvent("EXTERNAL_LINK", tr("La respuesta tiene enlaces a sitios externos: {0}. Revísalos antes de abrirlos.", hosts.joinToString(", "))))
         }
     }
 

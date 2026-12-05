@@ -145,7 +145,7 @@ class ExtensionGate(
         if (!moduleInstalled(moduleId)) {
             return ExtensionGateDecision.Closed(
                 HttpStatusCode.Forbidden,
-                ModuleAccessErrorResponse("module_not_installed", tr("El modulo no esta instalado en el servidor.")),
+                ModuleAccessErrorResponse("module_not_installed", tr("El módulo no está instalado en el servidor.")),
             )
         }
         val path = pathCompany?.trim()?.takeIf { it.isNotEmpty() }
@@ -153,7 +153,7 @@ class ExtensionGate(
         if (path != null && header != null && path != header) {
             return ExtensionGateDecision.Closed(
                 HttpStatusCode.Forbidden,
-                ModuleAccessErrorResponse("company_mismatch", tr("La empresa de la ruta no coincide con la de la sesion.")),
+                ModuleAccessErrorResponse("company_mismatch", tr("La empresa de la ruta no coincide con la de la sesión.")),
             )
         }
         val company = path ?: header ?: return ExtensionGateDecision.Open
@@ -164,7 +164,7 @@ class ExtensionGate(
         if (decision is ExtensionGateDecision.Open && !state.moduleEnabled) {
             return ExtensionGateDecision.Closed(
                 HttpStatusCode.Forbidden,
-                ModuleAccessErrorResponse("module_disabled", tr("El modulo no esta activo para esta empresa.")),
+                ModuleAccessErrorResponse("module_disabled", tr("El módulo no está activo para esta empresa.")),
             )
         }
         return decision

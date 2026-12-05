@@ -101,7 +101,8 @@ internal class AssistantController(
 
     // Consulta periodica de la atencion pendiente mientras el estado dice que el asistente se ve (tambien con la pestana oculta, para que el aviso aparezca sin volver). El primer
     // intento llega a los 20 s (para no competir con la carga de la pantalla principal; open() y markRead() consultan al instante);
-    // despues cada 20 s y, tras fallos seguidos, cada 60 s. Un 404 (Core anterior) la detiene sin avisar y queda solo lo local.
+    // despues cada 20 s y, tras fallos seguidos, cada 60 s. Un 404 (Core anterior), un 401 (la sesion vencio: SessionExpiry la cierra) o un 403
+    // (sin permiso o sesion invalida) la detienen sin avisar y queda solo lo local.
     private fun startPolling() {
         if (pollJob != null) return
         pollJob = scope.launch {
@@ -120,14 +121,14 @@ internal class AssistantController(
         }
     }
 
-    // true = consultado; false = fallo pasajero; null = el servidor no tiene el endpoint (404).
+    // true = consultado; false = fallo pasajero; null = no tiene sentido seguir consultando (404, 401 o 403).
     private suspend fun refreshAttention(): Boolean? = try {
         remote = AssistantApi(serverUrl).use { api -> api.attention(token, companyCode) }
         true
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
-        if (exception.status == 404) null else false
+        if (exception.status == 404 || exception.status == 401 || exception.status == 403) null else false
     }
 
     private fun markRead(id: String) {

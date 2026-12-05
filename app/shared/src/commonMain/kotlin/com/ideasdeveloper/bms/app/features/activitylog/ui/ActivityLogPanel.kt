@@ -79,7 +79,7 @@ fun ActivityLogPanel(
         val url = serverUrl
         val token = session?.accessToken
         if (url == null || token == null || (!serverLevel && companyCode == null)) {
-            error = tr("No hay una sesion activa.")
+            error = tr("No hay una sesión activa.")
             return
         }
         loading = true
@@ -166,7 +166,7 @@ fun ActivityLogPanel(
                     if (companyOptions.isNotEmpty()) {
                         ChoiceField(tr("Empresa"), tr("Todas"), companyOptions, filters.company, !loading) { filters = filters.copy(company = it) }
                     } else {
-                        FilterText(tr("Empresa (codigo)"), filters.company, !loading) { filters = filters.copy(company = it.trim().lowercase()) }
+                        FilterText(tr("Empresa (código)"), filters.company, !loading) { filters = filters.copy(company = it.trim().lowercase()) }
                     }
                 }
                 if (userOptions.isNotEmpty()) {
@@ -175,11 +175,11 @@ fun ActivityLogPanel(
                     FilterText(tr("Usuario"), filters.user, !loading) { filters = filters.copy(user = it) }
                 }
                 if (serverLevel) {
-                    FilterText(tr("Modulo"), filters.module, !loading) { filters = filters.copy(module = it.trim()) }
+                    FilterText(tr("Módulo"), filters.module, !loading) { filters = filters.copy(module = it.trim()) }
                 } else {
-                    ChoiceField(tr("Modulo"), tr("Todos"), moduleOptions, filters.module, !loading) { filters = filters.copy(module = it) }
+                    ChoiceField(tr("Módulo"), tr("Todos"), moduleOptions, filters.module, !loading) { filters = filters.copy(module = it) }
                 }
-                ChoiceField(tr("Accion"), tr("Todas"), actionOptions, filters.action, !loading) { filters = filters.copy(action = it) }
+                ChoiceField(tr("Acción"), tr("Todas"), actionOptions, filters.action, !loading) { filters = filters.copy(action = it) }
                 FilterText(tr("Texto"), filters.query, !loading) { filters = filters.copy(query = it) }
                 DateFieldPicker(
                     value = filters.from,
@@ -232,7 +232,7 @@ fun ActivityLogPanel(
                     onClick = { load(history.last(), history.dropLast(1)) },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceAlt, contentColor = colors.accentText),
                 ) { Text(tr("Anterior")) }
-                Text(tr("Pagina {0}", history.size + 1), color = colors.onScreen)
+                Text(tr("Página {0}", history.size + 1), color = colors.onScreen)
                 Button(
                     enabled = !loading && page.hasMore,
                     onClick = { load(page.page + 1, history + listOf(requestedPage)) },
@@ -327,7 +327,7 @@ private fun ActivityRowCard(row: ActivityRow, serverLevel: Boolean, key: String)
                     Text(tr("Agente: {0}", it), color = colors.text, style = MaterialTheme.typography.bodySmall)
                 }
                 row.actionLabel?.takeIf { it.isNotBlank() }?.let {
-                    Text(tr("Accion: {0}", it), color = colors.text, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Acción: {0}", it), color = colors.text, style = MaterialTheme.typography.bodySmall)
                 }
                 row.origin?.takeIf { it.isNotBlank() }?.let {
                     Text(tr("Origen: {0}", it), color = colors.text, style = MaterialTheme.typography.bodySmall)

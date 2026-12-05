@@ -138,7 +138,7 @@ internal fun CompanyModulesRow(
         } else {
             Text(company.name, style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.accentText)
         }
-        Text(tr("Codigo: {0}", company.code), style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.muted)
+        Text(tr("Código: {0}", company.code), style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.muted)
         Text(
             if (company.isActive) tr("Estado: activa") else tr("Estado: desactivada"),
             style = MaterialTheme.typography.bodySmall,
@@ -239,7 +239,7 @@ internal fun CompanyModulesRow(
         if (isEditing) {
             // Datos del business owner. Las empresas creadas por un agente IA quedan con una contrasena
             // aleatoria porque las credenciales no pasan por el MCP: aqui se pone la primera.
-            if (canEdit || canOwnerPassword) CollapsibleSection(tr("Business owner"), primaryColor, subtitle = tr("Usuario, nombre, correo y contrasena")) {
+            if (canEdit || canOwnerPassword) CollapsibleSection(tr("Business owner"), primaryColor, subtitle = tr("Usuario, nombre, correo y contraseña")) {
                 BusinessOwnerFields(
                     companyCode = company.code,
                     canEditDetails = canEdit,
@@ -264,12 +264,12 @@ internal fun CompanyModulesRow(
             }
 
             if (canChangeModules) CollapsibleSection(
-                tr("Modulos disponibles"),
+                tr("Módulos disponibles"),
                 primaryColor,
                 subtitle = tr("{0} de {1} activos", company.modules.count { it.enabled }, company.modules.size),
             ) {
                 Text(
-                    tr("Solo se listan modulos instalados en este servidor. Los modulos externos deben instalarse antes de poder activarlos por empresa."),
+                    tr("Solo se listan módulos instalados en este servidor. Los módulos externos deben instalarse antes de poder activarlos por empresa."),
                     color = AppTheme.colors.muted,
                 )
                 company.modules.forEach { module ->
@@ -291,7 +291,7 @@ internal fun CompanyModulesRow(
                                 contentColor = if (module.enabled) AppTheme.colors.accentText else AppTheme.colors.onAccent,
                             ),
                         ) {
-                            Text(if (module.enabled) tr("Desactivar modulo") else tr("Activar modulo"))
+                            Text(if (module.enabled) tr("Desactivar módulo") else tr("Activar módulo"))
                         }
                     }
                 }

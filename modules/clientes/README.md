@@ -197,3 +197,43 @@ Shared copies in linked companies start with no state.
 ## 0.15.0 (needs Core 0.14.0)
 
 Confirmation card of the Core's in-app assistant (GLOBAL_AGENT.md): delete_customer_field has a `preview` (the field's label and key).
+
+## 0.16.0 (needs Core 0.23.0): fields and sections in two languages (V013, V014)
+
+- **Base language = Spanish**, always (`I18n.Source`), whatever `companies.default_language` is. `customer_field_definitions.label` and `options` keep the Spanish
+  text: it is the value customers store (options), the name a person sees and what uniqueness is checked on (no two active fields with the same label,
+  ignoring case; no two sections with the same name). The key (`field_key`) never changes; when a field is created without key it is made from the Spanish
+  text (`habitacion`). What a person wrote in another language is in `label_translations` (`{"en": "Room"}`), `options_translations`
+  (`{"<option in Spanish>": {"en": "..."}}`) and `customer_field_sections.name_translations` (V013, V014).
+- **Writing** (`ClientesFields.create/update`, `ClientesFieldSections.parse`, texts in `ClientesFieldTexts`): with the interface in a language other than Spanish
+  the name (and the options, and the name of a section) is translated to Spanish **automatically**, without asking, and what was written is kept as the manual
+  translation of that language. A text written in the base-language field (`labelTranslations.es`) wins over the translator, and an edit that does not touch the
+  name does not translate again. If there is no translator (no module registered a provider, or the company has no key), it is resting after a failure or it
+  fails, the written text is saved as the base text, the save is **not** blocked and the answer carries `notice`: "No se pudo traducir al idioma base; revísalo.".
+  Only names of fields, options and sections go to the provider, never the values of customers, and the activity log only gets the definition of the field.
+  **And of the fields only what the staff wrote in the field editor** (`label_translatable` boolean and `options_translatable` list of options, V013; `ClientesField.labelTranslatable`/`translatableOptions`):
+  a field made by an import (Membresia, the CRM: a column heading, and options that are the values of the rows, maybe names of customers), an extension or an agent (the MCP tool `create_customer_field`,
+  which saves the text as written, with no translation) has both empty, so neither reading (`ClientesFieldTexts.Viewer`) nor saving sends them to the provider; their manual translations still work. Only
+  `POST/PUT /fields` from a person (`writtenByStaff`) mark the label they change and the options NEW to the field: an option that was already there keeps what it was, so saving the form of an imported field
+  does not make its values translatable. Fields that existed before the migration start with none.
+- **Translator**: Clientes has no provider. It uses Core's `TextTranslation` (Core 0.23.0): `translateNow` (explicit source and target; its own connection to the company's database, texts in chunks of 10, **6 s in total**, null where there is
+  no translation) when saving, and `translateFrom` (cache of `text_translations`, one batch in the background) when reading. The provider is the one another
+  module registered (the CRM); a company without the CRM has no translator: the text is saved as written with the notice. `ClientesFields.create/update` check the limits and translate
+  every text in ONE call BEFORE the transaction opens (`ClientesFieldTexts.prefetched`); the answer is built after the commit. `ClientesFieldTexts.translatorOf` / `autoOf` are replaceable by tests.
+  Core lets **one** translation at save per company run at a time (`translateNow`): a second save of the same company at the same moment is not translated and gets the notice at once.
+  The translations written by hand (name, options, section) have the same limits as the base text (name 120, option 100, 100 options, section 60): a longer one is refused (`INVALID_FIELD` / `SECTION_NAME_TOO_LONG`), never cut; only the app's languages are read.
+- **Reading**: the manual translation of the viewer's language, else the automatic one (source `es`), else the Spanish text. `GET /fields` answers `label` and
+  `optionLabels` in that language (options carry explicit labels: the interface dictionary never touches a company option) and `section` with the section name in that
+  language (the system one comes from the catalog unless the company translated it).
+- **Sections** (`customer_field_sections`: id, name, `name_translations`, position, `system_key`). There is no section "Campos personalizados": every field is in a
+  section (`customer_field_definitions.section_id NOT NULL`, `ON DELETE RESTRICT`). The system section **Datos del cliente** (`system_key = 'customer'`) is created
+  in every company, is always first, cannot be renamed or deleted (database check at commit and the routes), and is where the existing fields, the fields that
+  arrive without section and the fields of a deleted section go (triggers of V014: `BEFORE INSERT/UPDATE` fills a missing `section_id`, `BEFORE DELETE` of a
+  section moves its fields). So the CRM and Membresia, which insert into `customer_field_definitions` directly, keep working: their field appears in Datos del cliente.
+  A duplicated company copies `customer_field_sections` and then `customer_field_definitions`.
+- **Routes** (all under `/modules/clientes`, `clientes.view` to read, `clientes.fields.manage` to write):
+  `GET /fields` (now `{"fields": [...], "sections": [...]}`, fields section by section), `POST /fields` (optional `sectionId`, `labelTranslations`, `options`,
+  `optionsByLanguage`; `fieldKey` optional), `PUT /fields/{id}` (new: `label`, `labelTranslations`, `required`, `displayOrder`, `sectionId`, `options`), `DELETE /fields/{id}`;
+  `GET /field-sections`, `POST /field-sections` (`{"name", "nameTranslations"}`), `PUT /field-sections/{id}`, `POST /field-sections/{id}/move` (`{"direction": "up"|"down"}`),
+  `DELETE /field-sections/{id}`. Old apps (0.19.3) send no section and no translations and ignore the new JSON keys: their field goes to Datos del cliente.
+- Agents: `clientes_create_customer_field` takes an optional `sectionId` and `clientes_list_customer_fields` returns each field's `section`, `sectionId` and `options`.

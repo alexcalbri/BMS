@@ -114,7 +114,7 @@ class ActivityLogApi(serverUrl: String) {
         }.status == HttpStatusCode.OK
     } catch (exception: CancellationException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         false
     }
 
@@ -127,7 +127,7 @@ class ActivityLogApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }
@@ -141,7 +141,7 @@ class ActivityLogApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }
@@ -149,7 +149,7 @@ class ActivityLogApi(serverUrl: String) {
     private suspend fun failed(response: HttpResponse, failure: String): CompanyException {
         val error = runCatching { response.body<CompanyErrorResponse>() }.getOrNull()
         val message = error?.message
-            ?: if (response.status == HttpStatusCode.Forbidden) tr("No tienes permiso para esta accion.") else failure
+            ?: if (response.status == HttpStatusCode.Forbidden) tr("No tienes permiso para esta acción.") else failure
         return CompanyException(message, status = response.status.value, code = error?.code)
     }
 

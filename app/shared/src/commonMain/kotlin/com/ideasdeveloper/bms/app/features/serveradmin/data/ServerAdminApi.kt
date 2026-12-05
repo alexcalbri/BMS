@@ -69,7 +69,7 @@ class ServerAdminApi(serverUrl: String) {
         return serverVersion?.coreVersion?.let { isCoreAtLeast(it, 0, 11, 0) } == true
     }
 
-    suspend fun me(token: String): ServerMeResponse = call(tr("No se pudo consultar tu sesion del servidor.")) {
+    suspend fun me(token: String): ServerMeResponse = call(tr("No se pudo consultar tu sesión del servidor.")) {
         client.get("$baseUrl/server/me") { bearerAuth(token) }
     }
 
@@ -112,7 +112,7 @@ class ServerAdminApi(serverUrl: String) {
     }
 
     suspend fun resetPassword(token: String, id: String, password: String) {
-        send(tr("No se pudo cambiar la contrasena.")) {
+        send(tr("No se pudo cambiar la contraseña.")) {
             client.put("$baseUrl/server/admins/${id.encodeURLPathPart()}/password") {
                 bearerAuth(token)
                 contentType(ContentType.Application.Json)
@@ -123,7 +123,7 @@ class ServerAdminApi(serverUrl: String) {
 
     // Solo el dueno del servidor: desactiva la verificacion en dos pasos de un administrador (TWO_FACTOR.md 8).
     suspend fun resetTwoFactor(token: String, id: String, currentPassword: String): TwoFactorResetResponse =
-        call(tr("No se pudo desactivar la verificacion en dos pasos.")) {
+        call(tr("No se pudo desactivar la verificación en dos pasos.")) {
             client.post("$baseUrl/server/admins/${id.encodeURLPathPart()}/two-factor/disable") {
                 bearerAuth(token)
                 contentType(ContentType.Application.Json)
@@ -156,7 +156,7 @@ class ServerAdminApi(serverUrl: String) {
         from: String,
         to: String,
         page: Int?,
-    ): AuditPage = call(tr("No se pudo cargar el registro de auditoria.")) {
+    ): AuditPage = call(tr("No se pudo cargar el registro de auditoría.")) {
         client.get("$baseUrl/server/audit") {
             bearerAuth(token)
             if (company.isNotBlank()) parameter("company", company.trim())
@@ -170,7 +170,7 @@ class ServerAdminApi(serverUrl: String) {
 
     // Cambio de la contrasena propia (obligatorio en el primer inicio de sesion de un administrador).
     suspend fun changeOwnPassword(token: String, currentPassword: String, newPassword: String) {
-        send(tr("No se pudo cambiar la contrasena.")) {
+        send(tr("No se pudo cambiar la contraseña.")) {
             client.put("$baseUrl/auth/password") {
                 bearerAuth(token)
                 contentType(ContentType.Application.Json)
@@ -189,7 +189,7 @@ class ServerAdminApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }
@@ -204,7 +204,7 @@ class ServerAdminApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }
@@ -214,7 +214,7 @@ class ServerAdminApi(serverUrl: String) {
         // El dueno exige la verificacion en dos pasos y esta cuenta aun no la tiene: la app muestra la activacion.
         if (error?.code == TwoFactorSetupRequiredCode) SessionStore.update { it.copy(twoFactorSetupRequired = true) }
         val message = error?.message
-            ?: if (response.status == HttpStatusCode.Forbidden) tr("No tienes permiso para esta accion.") else failure
+            ?: if (response.status == HttpStatusCode.Forbidden) tr("No tienes permiso para esta acción.") else failure
         return CompanyException(message, status = response.status.value, code = error?.code)
     }
 

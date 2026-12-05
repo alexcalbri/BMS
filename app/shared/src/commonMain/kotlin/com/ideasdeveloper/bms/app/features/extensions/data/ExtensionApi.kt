@@ -68,7 +68,7 @@ class ExtensionApi(serverUrl: String) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
     }
 
@@ -80,7 +80,7 @@ class ExtensionApi(serverUrl: String) {
         } catch (_: Exception) {
             ""
         }
-        throw CompanyException(text.ifBlank { tr("El servidor respondio {0}.", status.value) }, status = status.value)
+        throw CompanyException(text.ifBlank { tr("El servidor respondió {0}.", status.value) }, status = status.value)
     }
 
     private fun HttpRequestBuilder.scoped(token: String, target: ExtensionTarget) {

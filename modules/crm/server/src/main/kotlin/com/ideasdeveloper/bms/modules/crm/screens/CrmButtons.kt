@@ -51,7 +51,7 @@ object CrmButtons {
     val ActionTemplate = msg("Enviar una plantilla")
     val ActionAutomations = msg("Ejecutar automatizaciones")
 
-    fun confirmText(field: CrmField) = tr("¿Ejecutar {0}?", field.label)
+    fun confirmText(field: CrmField, label: String = field.label) = tr("¿Ejecutar {0}?", label)
 
     // ---- Configuration (crm_field_definitions.config) ----
 

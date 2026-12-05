@@ -40,14 +40,14 @@ data class AssistantServerSettings(
 data class AssistantAllowance(val allowed: Boolean = true, val monthlyTokens: Long? = null)
 
 /** The disclosure every settings screen shows before enabling (GLOBAL_AGENT.md §5). */
-fun assistantDisclosure(): String = tr("Los datos que el asistente consulte se envian a Anthropic para generar la respuesta.")
+fun assistantDisclosure(): String = tr("Los datos que el asistente consulte se envían a Anthropic para generar la respuesta.")
 
 /**
  * The disclosure accepted when the server owner (or an administrator) enables the assistant at server level: the common one
  * plus what only the server workspace adds (the audit and the activity of the companies the person may see).
  */
 fun serverAssistantDisclosure(): String =
-    assistantDisclosure() + " " + tr("El asistente del espacio del servidor puede leer la auditoria y la actividad de las empresas que la persona puede ver.")
+    assistantDisclosure() + " " + tr("El asistente del espacio del servidor puede leer la auditoría y la actividad de las empresas que la persona puede ver.")
 
 /** Checks an API key's shape (never its value against anything) and builds the hint shown instead of it. */
 object AssistantKeys {
@@ -115,16 +115,16 @@ class AssistantServerConfig(private val central: DataSource, private val secrets
         enabled: Boolean?, acceptDisclosure: Boolean?, model: String?, effort: String?, defaultMonthlyTokens: Long?,
         limitOwnKeyCompanies: Boolean?, retentionDays: Int?, actor: AuditActor,
     ): AssistantServerSettings {
-        if (model != null && !AssistantModels.allowed(model)) throw AssistantSettingsException("MODEL_INVALID", tr("Ese modelo no esta permitido."))
+        if (model != null && !AssistantModels.allowed(model)) throw AssistantSettingsException("MODEL_INVALID", tr("Ese modelo no está permitido."))
         if (effort != null && effort !in AssistantIds.Efforts) throw AssistantSettingsException("EFFORT_INVALID", tr("Ese nivel de esfuerzo no existe."))
         if (defaultMonthlyTokens != null && (defaultMonthlyTokens < 0 || defaultMonthlyTokens > MaxMonthlyTokens)) {
-            throw AssistantSettingsException("VALUE_INVALID", tr("El limite mensual debe estar entre 0 (sin limite) y 100000000000 tokens."))
+            throw AssistantSettingsException("VALUE_INVALID", tr("El límite mensual debe estar entre 0 (sin límite) y 100000000000 tokens."))
         }
-        if (retentionDays != null && retentionDays !in 1..MaxRetentionDays) throw AssistantSettingsException("VALUE_INVALID", tr("La conservacion debe estar entre 1 y 3650 dias."))
+        if (retentionDays != null && retentionDays !in 1..MaxRetentionDays) throw AssistantSettingsException("VALUE_INVALID", tr("La conservación debe estar entre 1 y 3650 días."))
         return transaction { connection ->
             val before = settings(values(connection))
             if (enabled == true && !before.enabled && acceptDisclosure != true) {
-                throw AssistantSettingsException("DISCLOSURE_REQUIRED", tr("Para activar el asistente acepta el aviso: los datos que consulte se envian a Anthropic."))
+                throw AssistantSettingsException("DISCLOSURE_REQUIRED", tr("Para activar el asistente acepta el aviso: los datos que consulte se envían a Anthropic."))
             }
             enabled?.let { write(connection, Enabled, it.toString()) }
             model?.let { write(connection, Model, it) }
@@ -169,7 +169,7 @@ class AssistantServerConfig(private val central: DataSource, private val secrets
 
     fun setAllowance(companyCode: String, allowed: Boolean, monthlyTokens: Long?, actor: AuditActor): AssistantAllowance {
         if (monthlyTokens != null && (monthlyTokens < 0 || monthlyTokens > MaxMonthlyTokens)) {
-            throw AssistantSettingsException("VALUE_INVALID", tr("El limite mensual debe estar entre 0 (sin limite) y 100000000000 tokens."))
+            throw AssistantSettingsException("VALUE_INVALID", tr("El límite mensual debe estar entre 0 (sin límite) y 100000000000 tokens."))
         }
         return transaction { connection ->
             val before = allowance(values(connection), companyCode)
@@ -317,7 +317,7 @@ object AssistantCompanyConfig {
         val key = apiKey?.takeIf { it.isNotBlank() }?.let(AssistantKeys::validate)
         if (key != null && !secrets.available) throw AssistantSettingsException("SECRETS_UNAVAILABLE", tr("El servidor no tiene BMS_MASTER_KEY: no puede guardar la clave."), 503)
         if (enabled == true && !read(tenant).enabled && acceptDisclosure != true) {
-            throw AssistantSettingsException("DISCLOSURE_REQUIRED", tr("Para activar el asistente acepta el aviso: los datos que consulte se envian a Anthropic."))
+            throw AssistantSettingsException("DISCLOSURE_REQUIRED", tr("Para activar el asistente acepta el aviso: los datos que consulte se envían a Anthropic."))
         }
         return key
     }
@@ -330,7 +330,7 @@ object AssistantCompanyConfig {
         return ActivityLog.atomically(tenant) {
             val before = read(tenant)
             if (enabled == true && !before.enabled && acceptDisclosure != true) {
-                throw AssistantSettingsException("DISCLOSURE_REQUIRED", tr("Para activar el asistente acepta el aviso: los datos que consulte se envian a Anthropic."))
+                throw AssistantSettingsException("DISCLOSURE_REQUIRED", tr("Para activar el asistente acepta el aviso: los datos que consulte se envían a Anthropic."))
             }
             tenant.prepareStatement("INSERT INTO public.assistant_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING").use { it.executeUpdate() }
             if (enabled != null) {

@@ -8,6 +8,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -36,7 +37,9 @@ class VersionApi(serverUrl: String) {
                 accessToken?.takeIf { it.isNotBlank() }?.let { bearerAuth(it) }
             }
             if (response.status == HttpStatusCode.OK) response.body() else null
-        } catch (_: Exception) {
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Throwable) {
             null
         }
     }

@@ -34,7 +34,7 @@ fun Route.summaryRoutes(service: HomeSummaryService) {
     get("/home/summaries") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val query = call.navigationQuery()
-            ?: return@get call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
+            ?: return@get call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Petición no válida.")))
         val result = try {
             service.summaries(call, query)
         } catch (_: SQLException) {
@@ -43,9 +43,9 @@ fun Route.summaryRoutes(service: HomeSummaryService) {
         when (result) {
             is SummaryResult.Found -> call.respondText(UiJson.encodeToString(UiHomeSummaries.serializer(), result.summaries), ContentType.Application.Json)
             is SummaryResult.Denied -> call.respondDenied(result.decision)
-            SummaryResult.NotFound -> call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("company_not_found", tr("La empresa no esta disponible.")))
+            SummaryResult.NotFound -> call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("company_not_found", tr("La empresa no está disponible.")))
             SummaryResult.Busy -> call.respondBusy()
-            SummaryResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("summaries_unavailable", tr("No se pudieron cargar los resumenes. Intentalo mas tarde.")))
+            SummaryResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("summaries_unavailable", tr("No se pudieron cargar los resúmenes. Inténtalo más tarde.")))
         }
     }
     put("/home/summaries/selection") {
@@ -56,13 +56,13 @@ fun Route.summaryRoutes(service: HomeSummaryService) {
             null
         } catch (_: IllegalArgumentException) {
             null
-        } ?: return@put call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
+        } ?: return@put call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Petición no válida.")))
         when (val result = service.saveSelection(call, selection.ids)) {
             SelectionResult.Saved -> call.respond(HttpStatusCode.NoContent)
             is SelectionResult.Denied -> call.respondDenied(result.decision)
-            SelectionResult.Invalid -> call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
-            SelectionResult.TooLong -> call.respond(HttpStatusCode.UnprocessableEntity, ModuleAccessErrorResponse("too_many_summaries", tr("Hay demasiados resumenes elegidos.")))
-            SelectionResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("unavailable", tr("No se pudo completar la operacion.")))
+            SelectionResult.Invalid -> call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Petición no válida.")))
+            SelectionResult.TooLong -> call.respond(HttpStatusCode.UnprocessableEntity, ModuleAccessErrorResponse("too_many_summaries", tr("Hay demasiados resúmenes elegidos.")))
+            SelectionResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("unavailable", tr("No se pudo completar la operación.")))
         }
     }
 }

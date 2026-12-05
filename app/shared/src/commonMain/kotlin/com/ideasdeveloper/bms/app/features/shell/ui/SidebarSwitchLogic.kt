@@ -21,7 +21,12 @@ internal sealed interface SelectorPick {
     data class Switch(val step: SwitchStep) : SelectorPick
 }
 
+// Entrada del selector para volver al contexto «Servidor» (la pone la app, no el servidor de menus): solo para quien puede entrar a
+// empresas y esta dentro de una. Hace el mismo cambio de sesion (destino nulo) que hacia el menu del titulo.
+internal const val ServerOptionId = "@server"
+
 internal fun selectorPick(optionId: String, viewingAll: Boolean, sessionCompany: String?, workspaceCompany: String?): SelectorPick {
+    if (optionId == ServerOptionId) return if (sessionCompany == null) SelectorPick.Same else SelectorPick.Switch(SwitchStep.Server)
     if (optionId == UiSidebarOption.AllId) return if (viewingAll) SelectorPick.Same else SelectorPick.ShowAll
     // La sesion del servidor cuenta como estar en su espacio de trabajo.
     val inSession = optionId == sessionCompany || (sessionCompany == null && optionId == workspaceCompany)

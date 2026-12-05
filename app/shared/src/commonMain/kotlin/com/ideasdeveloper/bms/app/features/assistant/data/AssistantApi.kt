@@ -96,7 +96,7 @@ class AssistantApi(serverUrl: String) {
         if (response.status == HttpStatusCode.OK) response.body() else null
     } catch (exception: CancellationException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         null
     }
 
@@ -127,7 +127,7 @@ class AssistantApi(serverUrl: String) {
         }
 
     suspend fun createConversation(token: String, companyCode: String, title: String?): AssistantConversationResponse =
-        call(tr("No se pudo crear la conversacion.")) {
+        call(tr("No se pudo crear la conversación.")) {
             client.post("$baseUrl/companies/me/assistant/conversations") {
                 company(token, companyCode)
                 contentType(ContentType.Application.Json)
@@ -136,12 +136,12 @@ class AssistantApi(serverUrl: String) {
         }
 
     suspend fun conversation(token: String, companyCode: String, id: String): AssistantConversationDetailResponse =
-        call(tr("No se pudo cargar la conversacion.")) {
+        call(tr("No se pudo cargar la conversación.")) {
             client.get("$baseUrl/companies/me/assistant/conversations/${id.encodeURLPathPart()}") { company(token, companyCode) }
         }
 
     suspend fun updateConversation(token: String, companyCode: String, id: String, title: String?, archived: Boolean?): AssistantConversationResponse =
-        call(tr("No se pudo guardar la conversacion.")) {
+        call(tr("No se pudo guardar la conversación.")) {
             client.put("$baseUrl/companies/me/assistant/conversations/${id.encodeURLPathPart()}") {
                 company(token, companyCode)
                 contentType(ContentType.Application.Json)
@@ -150,19 +150,19 @@ class AssistantApi(serverUrl: String) {
         }
 
     suspend fun deleteConversation(token: String, companyCode: String, id: String) {
-        send(tr("No se pudo eliminar la conversacion.")) {
+        send(tr("No se pudo eliminar la conversación.")) {
             client.delete("$baseUrl/companies/me/assistant/conversations/${id.encodeURLPathPart()}") { company(token, companyCode) }
         }
     }
 
     // Ajustes de la empresa (solo el business owner); un 404 se interpreta como Core anterior.
     suspend fun settings(token: String, companyCode: String): AssistantCompanySettingsResponse =
-        call(tr("No se pudo cargar la configuracion del asistente.")) {
+        call(tr("No se pudo cargar la configuración del asistente.")) {
             client.get("$baseUrl/companies/me/assistant/settings") { company(token, companyCode) }
         }
 
     suspend fun updateSettings(token: String, companyCode: String, request: AssistantCompanySettingsRequest): AssistantCompanySettingsResponse =
-        call(tr("No se pudo guardar la configuracion del asistente.")) {
+        call(tr("No se pudo guardar la configuración del asistente.")) {
             client.put("$baseUrl/companies/me/assistant/settings") {
                 company(token, companyCode)
                 contentType(ContentType.Application.Json)
@@ -206,7 +206,7 @@ class AssistantApi(serverUrl: String) {
         approve: Boolean,
         onEvent: suspend (AssistantEvent) -> Unit,
     ): Boolean = stream(
-        tr("No se pudo enviar la decision."),
+        tr("No se pudo enviar la decisión."),
         client.preparePost("$baseUrl/companies/me/assistant/confirmations/${confirmationId.encodeURLPathPart()}") {
             company(token, companyCode)
             streamTimeouts()
@@ -236,7 +236,7 @@ class AssistantApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
         return finished
@@ -247,17 +247,17 @@ class AssistantApi(serverUrl: String) {
         readUTF8Line()
     } catch (exception: CancellationException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         null
     }
 
     // Ajustes del servidor (permiso server.assistant.manage).
-    suspend fun serverSettings(token: String): AssistantServerSettingsResponse = call(tr("No se pudo cargar la configuracion del asistente.")) {
+    suspend fun serverSettings(token: String): AssistantServerSettingsResponse = call(tr("No se pudo cargar la configuración del asistente.")) {
         client.get("$baseUrl/server/assistant/settings") { bearerAuth(token) }
     }
 
     suspend fun updateServerSettings(token: String, request: AssistantServerSettingsRequest): AssistantServerSettingsResponse =
-        call(tr("No se pudo guardar la configuracion del asistente.")) {
+        call(tr("No se pudo guardar la configuración del asistente.")) {
             client.put("$baseUrl/server/assistant/settings") {
                 bearerAuth(token)
                 contentType(ContentType.Application.Json)
@@ -315,7 +315,7 @@ class AssistantApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }
@@ -330,7 +330,7 @@ class AssistantApi(serverUrl: String) {
             throw exception
         } catch (exception: CompanyException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw CompanyException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }
@@ -339,7 +339,7 @@ class AssistantApi(serverUrl: String) {
         val error = runCatching { response.body<CompanyErrorResponse>() }.getOrNull()
         if (error?.code == "TWO_FACTOR_SETUP_REQUIRED") SessionStore.update { it.copy(twoFactorSetupRequired = true) }
         val message = error?.message
-            ?: if (response.status == HttpStatusCode.Forbidden) tr("No tienes permiso para esta accion.") else failure
+            ?: if (response.status == HttpStatusCode.Forbidden) tr("No tienes permiso para esta acción.") else failure
         return CompanyException(message, status = response.status.value, code = error?.code)
     }
 

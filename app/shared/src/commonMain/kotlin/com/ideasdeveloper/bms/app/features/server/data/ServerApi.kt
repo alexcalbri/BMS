@@ -45,12 +45,12 @@ suspend fun CompanyApi.listServerModules(accessToken: String): List<ServerModule
             throw CompanyException(error.message)
         }
 
-        throw CompanyException(tr("El servidor no pudo cargar los modulos."))
+        throw CompanyException(tr("El servidor no pudo cargar los módulos."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -73,12 +73,12 @@ suspend fun CompanyApi.serverModuleCatalog(accessToken: String): ServerModuleCat
             throw CompanyException(error.message)
         }
 
-        throw CompanyException(tr("El servidor no pudo cargar el catalogo."))
+        throw CompanyException(tr("El servidor no pudo cargar el catálogo."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -105,12 +105,12 @@ suspend fun CompanyApi.updateServerModuleCatalog(accessToken: String, catalogUrl
             throw CompanyException(error.message)
         }
 
-        throw CompanyException(tr("El servidor no pudo actualizar el catalogo."))
+        throw CompanyException(tr("El servidor no pudo actualizar el catálogo."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -135,12 +135,12 @@ suspend fun CompanyApi.deleteServerModule(accessToken: String, moduleId: String)
             throw CompanyException(error.message)
         }
 
-        throw CompanyException(tr("El servidor no pudo eliminar el modulo."))
+        throw CompanyException(tr("El servidor no pudo eliminar el módulo."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -166,12 +166,12 @@ suspend fun CompanyApi.rebuildServerModule(accessToken: String, moduleId: String
             throw CompanyException(error.message)
         }
 
-        throw CompanyException(tr("El servidor no pudo recompilar el modulo."))
+        throw CompanyException(tr("El servidor no pudo recompilar el módulo."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -196,19 +196,19 @@ suspend fun CompanyApi.installServerModule(accessToken: String, moduleId: String
             throw CompanyException(error.message)
         }
 
-        throw CompanyException(tr("El servidor no pudo instalar el modulo."))
+        throw CompanyException(tr("El servidor no pudo instalar el módulo."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
 
 // Crea la empresa del servidor si aun no existe y devuelve su codigo.
 // Descarga el modulo del catalogo y devuelve su commit, el enlace al commit y el hash para revisarlo antes de autorizarlo sin firma.
-suspend fun CompanyApi.inspectServerModule(accessToken: String, moduleId: String): ModulePackageInspection = call(tr("No se pudo revisar el modulo.")) {
+suspend fun CompanyApi.inspectServerModule(accessToken: String, moduleId: String): ModulePackageInspection = call(tr("No se pudo revisar el módulo.")) {
     client.get("$baseUrl/server/modules/${moduleId.encodeURLPathPart()}/inspect") { bearerAuth(accessToken) }
 }
 
@@ -219,7 +219,7 @@ suspend fun CompanyApi.authorizeUnsignedServerModule(
     confirmationText: String,
     expectedPackageSha256: String,
     expectedCommit: String,
-): ModuleUnsignedAuthorizationResponse = call(tr("No se pudo autorizar el modulo.")) {
+): ModuleUnsignedAuthorizationResponse = call(tr("No se pudo autorizar el módulo.")) {
     client.post("$baseUrl/server/modules/${moduleId.encodeURLPathPart()}/authorize-unsigned") {
         bearerAuth(accessToken)
         contentType(ContentType.Application.Json)
@@ -247,7 +247,7 @@ suspend fun CompanyApi.createServerWorkspace(accessToken: String): ServerWorkspa
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -270,12 +270,12 @@ suspend fun CompanyApi.setServerModuleUsage(accessToken: String, moduleId: Strin
         ) {
             throw CompanyException(response.body<CompanyErrorResponse>().message)
         }
-        throw CompanyException(tr("El servidor no pudo cambiar el uso del modulo."))
+        throw CompanyException(tr("El servidor no pudo cambiar el uso del módulo."))
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: CompanyException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         throw CompanyException(tr("No se pudo comunicar con el servidor."))
     }
 }
@@ -295,7 +295,7 @@ suspend fun CompanyApi.serverLogs(accessToken: String): ServerLogsResponse = cal
     }
 }
 
-suspend fun CompanyApi.coreUpdateStatus(accessToken: String): CoreUpdateStatusResponse = call(tr("No se pudo consultar el estado de la actualizacion.")) {
+suspend fun CompanyApi.coreUpdateStatus(accessToken: String): CoreUpdateStatusResponse = call(tr("No se pudo consultar el estado de la actualización.")) {
     client.get("$baseUrl/server/core-update") {
         bearerAuth(accessToken)
     }
@@ -304,7 +304,7 @@ suspend fun CompanyApi.coreUpdateStatus(accessToken: String): CoreUpdateStatusRe
 // Solicita actualizar el Core; el servidor responde 202 con la solicitud creada. [targetCommit] es el commit
 // (latestCommit del GET) que el dueno reviso: el servidor lo fija y responde 409 CORE_UPDATE_COMMIT_CHANGED si la
 // rama avanzo. Sin commit (servidor anterior, que no devuelve latestCommit) se envia sin cuerpo como antes.
-suspend fun CompanyApi.requestCoreUpdate(accessToken: String, targetCommit: String? = null): CoreUpdateRequestDto = call(tr("No se pudo solicitar la actualizacion.")) {
+suspend fun CompanyApi.requestCoreUpdate(accessToken: String, targetCommit: String? = null): CoreUpdateRequestDto = call(tr("No se pudo solicitar la actualización.")) {
     client.post("$baseUrl/server/core-update") {
         bearerAuth(accessToken)
         if (targetCommit != null) {

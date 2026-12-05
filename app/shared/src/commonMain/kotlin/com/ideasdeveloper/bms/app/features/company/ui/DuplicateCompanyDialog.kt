@@ -62,30 +62,30 @@ fun DuplicateCompanyDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    tr("Se crea una empresa nueva con los mismos modulos y su configuracion (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones con otros servicios se conectan de nuevo."),
+                    tr("Se crea una empresa nueva con los mismos módulos y su configuración (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones con otros servicios se conectan de nuevo."),
                     color = AppTheme.colors.muted,
                 )
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = identifier(it) },
-                    label = { Text(tr("Codigo de la nueva empresa")) },
+                    label = { Text(tr("Código de la nueva empresa")) },
                     placeholder = { Text("mi_empresa_2") },
                     singleLine = true,
                     enabled = !busy,
                     isError = code.isNotEmpty() && !CodePattern.matches(code),
-                    supportingText = { Text(tr("Empieza con una letra; solo minusculas, numeros y guion bajo.")) },
+                    supportingText = { Text(tr("Empieza con una letra; solo minúsculas, números y guion bajo.")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(tr("Business owner"), color = AppTheme.colors.text)
-                OwnerOption(tr("Mantener el de {0}", sourceName), tr("Entra con el mismo usuario y contrasena y cambia entre ambas empresas desde el panel."), keepOwner, !busy) { keepOwner = true }
-                OwnerOption(tr("Crear uno nuevo"), tr("La empresa queda con su propio dueno, sin vincular a {0}.", sourceName), !keepOwner, !busy) { keepOwner = false }
+                OwnerOption(tr("Mantener el de {0}", sourceName), tr("Entra con el mismo usuario y contraseña y cambia entre ambas empresas desde el panel."), keepOwner, !busy) { keepOwner = true }
+                OwnerOption(tr("Crear uno nuevo"), tr("La empresa queda con su propio dueño, sin vincular a {0}.", sourceName), !keepOwner, !busy) { keepOwner = false }
                 if (!keepOwner) {
                     OutlinedTextField(
                         value = username, onValueChange = { username = identifier(it) }, label = { Text(tr("Usuario")) },
                         singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
-                        value = password, onValueChange = { password = it }, label = { Text(tr("Contrasena (12 caracteres o mas)")) },
+                        value = password, onValueChange = { password = it }, label = { Text(tr("Contraseña (12 caracteres o más)")) },
                         singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
                     )

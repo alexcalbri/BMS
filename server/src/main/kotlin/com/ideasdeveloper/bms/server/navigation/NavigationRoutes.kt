@@ -31,7 +31,7 @@ fun Route.navigationRoutes(service: NavigationService) {
     get("/modules/navigation") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val query = call.navigationQuery()
-            ?: return@get call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
+            ?: return@get call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Petición no válida.")))
         val result = try {
             service.navigate(call, query)
         } catch (_: SQLException) {
@@ -40,9 +40,9 @@ fun Route.navigationRoutes(service: NavigationService) {
         when (result) {
             is NavigationResult.Found -> call.respondText(UiJson.encodeToString(UiSidebar.serializer(), result.sidebar), ContentType.Application.Json)
             is NavigationResult.Denied -> call.respondDenied(result.decision)
-            NavigationResult.NotFound -> call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("company_not_found", tr("La empresa no esta disponible.")))
+            NavigationResult.NotFound -> call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("company_not_found", tr("La empresa no está disponible.")))
             NavigationResult.Busy -> call.respondBusy()
-            NavigationResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("navigation_unavailable", tr("No se pudo cargar la navegacion. Intentalo mas tarde.")))
+            NavigationResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("navigation_unavailable", tr("No se pudo cargar la navegación. Inténtalo más tarde.")))
         }
     }
 }
@@ -74,5 +74,5 @@ internal suspend fun ApplicationCall.respondDenied(decision: ModuleAccessDecisio
 /** 429: the session already has an answer for several companies running; ask again in a moment. */
 internal suspend fun ApplicationCall.respondBusy() {
     response.headers.append(HttpHeaders.RetryAfter, "2")
-    respond(HttpStatusCode.TooManyRequests, ModuleAccessErrorResponse("too_many_requests", tr("Ya hay una peticion igual en curso. Intentalo de nuevo en unos segundos.")))
+    respond(HttpStatusCode.TooManyRequests, ModuleAccessErrorResponse("too_many_requests", tr("Ya hay una petición igual en curso. Inténtalo de nuevo en unos segundos.")))
 }

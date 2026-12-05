@@ -135,21 +135,21 @@ internal fun BusinessOwnerFields(
     }
     current.twoFactorEnabled?.let { enabled ->
         Text(
-            if (enabled) tr("Verificacion en dos pasos: activada") else tr("Verificacion en dos pasos: desactivada"),
+            if (enabled) tr("Verificación en dos pasos: activada") else tr("Verificación en dos pasos: desactivada"),
             color = AppTheme.colors.muted,
         )
     }
     if (canResetTwoFactor && current.twoFactorEnabled == true) {
         OutlinedButton(enabled = enabled, onClick = { resetMessage = null; resetting = true }) {
-            Text(tr("Desactivar verificacion en dos pasos"), color = AppTheme.colors.danger)
+            Text(tr("Desactivar verificación en dos pasos"), color = AppTheme.colors.danger)
         }
     }
     resetMessage?.let { Text(it, color = AppTheme.colors.success) }
     val renamed = username.trim() != current.username
     val passwordProblem = when {
-        password.isNotEmpty() && password.length < 12 -> tr("Minimo 12 caracteres.")
-        confirmation.isNotEmpty() && password != confirmation -> tr("Las contrasenas no coinciden.")
-        renamed && password.isEmpty() -> tr("Para cambiar el usuario escribe una contrasena nueva.")
+        password.isNotEmpty() && password.length < 12 -> tr("Mínimo 12 caracteres.")
+        confirmation.isNotEmpty() && password != confirmation -> tr("Las contraseñas no coinciden.")
+        renamed && password.isEmpty() -> tr("Para cambiar el usuario escribe una contraseña nueva.")
         else -> null
     }
     OutlinedTextField(
@@ -179,7 +179,7 @@ internal fun BusinessOwnerFields(
     if (canPassword) OutlinedTextField(
         value = password,
         onValueChange = { password = it },
-        label = { Text(tr("Contrasena nueva")) },
+        label = { Text(tr("Contraseña nueva")) },
         singleLine = true,
         enabled = enabled,
         visualTransformation = PasswordVisualTransformation(),
@@ -188,13 +188,13 @@ internal fun BusinessOwnerFields(
     if (canPassword) OutlinedTextField(
         value = confirmation,
         onValueChange = { confirmation = it },
-        label = { Text(tr("Confirmar contrasena")) },
+        label = { Text(tr("Confirmar contraseña")) },
         singleLine = true,
         enabled = enabled,
         visualTransformation = PasswordVisualTransformation(),
         isError = passwordProblem != null,
         supportingText = {
-            Text(passwordProblem ?: tr("Vacia mantiene la actual. Si la cambias se cierran sus sesiones. Se aplica en todas sus empresas."))
+            Text(passwordProblem ?: tr("Vacía mantiene la actual. Si la cambias se cierran sus sesiones. Se aplica en todas sus empresas."))
         },
         modifier = Modifier.fillMaxWidth(),
     )

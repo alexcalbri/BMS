@@ -37,7 +37,7 @@ fun ActivityLogScreen(
         topBar = {
             AuthenticatedTopBar(
                 title = tr("Registro de actividad"),
-                subtitle = tr("Quien hizo que, cuando y donde en la empresa"),
+                subtitle = tr("Quién hizo qué, cuándo y dónde en la empresa"),
                 primaryColor = colors.accent,
                 onReturnToDashboard = onReturnToDashboard,
                 onSettings = onSettings,

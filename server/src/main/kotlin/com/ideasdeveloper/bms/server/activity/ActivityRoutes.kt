@@ -37,7 +37,7 @@ fun Route.companyActivityRoutes(access: ModuleAccessService, moduleName: (String
                     is ActivityReaderLookup.Granted -> {
                         val filter = ActivityFilter.of { request.queryParameters[it] }
                         val tenant = access.tenantConnectionForCompany(reader.companyCode)
-                            ?: return@withContext ModuleAccessDecision.Forbidden("company_not_found", tr("La empresa no esta activa."))
+                            ?: return@withContext ModuleAccessDecision.Forbidden("company_not_found", tr("La empresa no está activa."))
                         tenant.use { block(reader, filter, it) }
                     }
                 }

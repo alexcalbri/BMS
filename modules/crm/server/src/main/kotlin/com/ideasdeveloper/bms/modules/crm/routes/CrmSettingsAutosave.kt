@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm.routes
 
+import com.ideasdeveloper.bms.modules.crm.fields.CrmFieldTexts
+
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiAutosaveProtocol
 import com.ideasdeveloper.bms.server.ui.unlessObserving
@@ -19,6 +21,9 @@ import com.ideasdeveloper.bms.ui.UiTone
  * on them (no conflict control: a setting has one writer at a time) and the button's own handler of [CrmSettingsActions] runs with the whole form.
  */
 object CrmSettingsAutosave {
+    /** Param the autosave adds to the request of the action: the texts of a field or a section are saved without calling the translation provider. */
+    const val Param = "autosave"
+
     /** Where a form lives: the screen to rebuild, its form id and the params that screen is rebuilt with. */
     data class Target(val screen: String, val formId: String, val screenParams: Map<String, String> = emptyMap())
 
@@ -73,11 +78,14 @@ object CrmSettingsAutosave {
         if (current.isEmpty() || (target.screenParams.isNotEmpty() && drawnFor != params["id"])) return CrmAutosaveResult.Gone(tr("Este ajuste ya no esta disponible."))
         val merged = UiAutosaveProtocol.merge(current, UiAutosaveProtocol.fieldsOf(body), emptyMap(), ignore = current.keys + body.keys).values
         if (merged.filter { (key, value) -> current[key].orEmpty() != value }.isEmpty()) return CrmAutosaveResult.Saved(saved = false, values = current)
-        val screenAfter = CrmScreenActions.run(tenant, permissions, serverMail, publicBase, screen, params - UiAutosaveProtocol.DraftKey, merged, identity, notifier)
+        val screenAfter = CrmScreenActions.run(tenant, permissions, serverMail, publicBase, screen, params - UiAutosaveProtocol.DraftKey + (Param to "1"), merged, identity, notifier)
         val notice = screenAfter.notice
         when (notice?.tone) {
             UiTone.Danger -> CrmAutosaveResult.Invalid(mapOf("" to notice.text))
-            UiTone.Warning -> CrmAutosaveResult.Gone(notice.text)
+            // A field or section saved whose name could not be translated is saved all the same: the note travels with the answer.
+            UiTone.Warning -> if (notice.text.contains(CrmFieldTexts.untranslatedNote())) {
+                CrmAutosaveResult.Saved(saved = true, values = read().ifEmpty { merged }, notice = notice)
+            } else CrmAutosaveResult.Gone(notice.text)
             else -> CrmAutosaveResult.Saved(saved = true, values = read().ifEmpty { merged })
         }
     }

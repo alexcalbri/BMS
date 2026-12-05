@@ -175,7 +175,7 @@ class FormAutosaveController(
                 }
             } catch (exception: CancellationException) {
                 throw exception
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 AutosaveReply.Offline
             }
             when (val outcome = outcomeOf(reply)) {
@@ -292,7 +292,7 @@ class FormAutosaveController(
             }
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Es un aviso: si falla, el servidor lo da por hecho a los 2 minutos.
         }
     }

@@ -158,7 +158,7 @@ private suspend fun ApplicationCall.deny(decision: ModuleAccessDecision) {
 }
 
 private suspend fun ApplicationCall.invalidRequest() =
-    respond(HttpStatusCode.BadRequest, ExtensionErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+    respond(HttpStatusCode.BadRequest, ExtensionErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
 
 private val routeLog = LoggerFactory.getLogger("com.ideasdeveloper.bms.server.extensions.ExtensionRoutes")
 
@@ -199,7 +199,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.respondService(stat
     } catch (_: SecretDecryptionException) {
         respond(HttpStatusCode.Conflict, ExtensionErrorResponse("SECRET_DECRYPTION_FAILED", tr("No se pudo descifrar un secreto de la empresa; vuelve a escribirlo.")))
     } catch (_: IllegalArgumentException) {
-        respond(HttpStatusCode.BadRequest, ExtensionErrorResponse("INVALID_REQUEST", tr("La solicitud no es valida.")))
+        respond(HttpStatusCode.BadRequest, ExtensionErrorResponse("INVALID_REQUEST", tr("La solicitud no es válida.")))
     } catch (failure: SQLException) {
         // Only the SQLSTATE is logged: the message of a database error can contain data.
         routeLog.warn("Extension request failed in the database (SQLSTATE {})", failure.sqlState)
@@ -207,8 +207,8 @@ private suspend inline fun <reified T : Any> ApplicationCall.respondService(stat
             failure is SQLTransientConnectionException || failure.sqlState?.startsWith("08") == true ->
                 respond(HttpStatusCode.ServiceUnavailable, ExtensionErrorResponse("DATABASE_UNAVAILABLE", tr("No se pudo conectar con la base de datos.")))
             failure.sqlState?.startsWith("23") == true ->
-                respond(HttpStatusCode.Conflict, ExtensionErrorResponse("DATA_CONFLICT", tr("La operacion choca con datos existentes.")))
-            else -> respond(HttpStatusCode.InternalServerError, ExtensionErrorResponse("DATABASE_ERROR", tr("La operacion no se pudo completar.")))
+                respond(HttpStatusCode.Conflict, ExtensionErrorResponse("DATA_CONFLICT", tr("La operación choca con datos existentes.")))
+            else -> respond(HttpStatusCode.InternalServerError, ExtensionErrorResponse("DATABASE_ERROR", tr("La operación no se pudo completar.")))
         }
     }
 }

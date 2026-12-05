@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm.screens
 
+import com.ideasdeveloper.bms.modules.crm.fields.CrmFieldTexts
+
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.Context
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.CustomerSuggestRoute
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.Delete
@@ -78,9 +80,9 @@ internal object CrmLeadDetailScreens {
         genericEmail: Boolean = false,
     ): List<UiField> {
         val suggest = UiSuggest(CustomerSuggestRoute).takeIf { suggestCustomers }
-        val customer = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Customer }.second)
-        val followup = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Followup }.second)
-        val message = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Message }.second)
+        val customer = systemTitle(context, CrmFieldSections.Customer)
+        val followup = systemTitle(context, CrmFieldSections.Followup)
+        val message = systemTitle(context, CrmFieldSections.Message)
         // The built-in fields of each built-in section.
         val builtIn: Map<String, List<UiField>> = mapOf(
             CrmFieldSections.Customer to buildList {
@@ -135,36 +137,43 @@ internal object CrmLeadDetailScreens {
             ),
             CrmFieldSections.Documents to listOf(
                 UiField(
-                    CrmFields.Documents, tr(CrmFields.DocumentsLabel), type = "files", readOnly = readOnly, files = Files, section = tr(CrmFields.DocumentsLabel),
+                    CrmFields.Documents, tr(CrmFields.DocumentsLabel), type = "files", readOnly = readOnly, files = Files, section = systemTitle(context, CrmFieldSections.Documents),
                     help = tr("Adjunta documentos o carpetas completas. Se guardan al guardar el lead."),
                 ),
             ),
         )
-        // Walk the sections in order: the built-in fields of a built-in section first, then the custom fields placed in it.
+        // Walk the sections in order: the built-in fields of a built-in section first, then the custom fields placed in it. Every field is in a
+        // section; one whose section is gone (V029 prevents it) shows in the data of the lead.
         val sections = CrmFieldSections.sorted(context.sections)
+        val home = CrmFieldSections.home(context.sections)
+        val placed = sections.map { it.id }.toSet()
         return buildList {
             sections.forEach { section ->
                 section.systemKey?.let { builtIn[it] }?.let { addAll(it) }
-                context.fields.filter { it.sectionId == section.id && it.type != CrmFieldType.Button }.sortedWith(compareBy({ it.position }, { it.label.lowercase() }))
-                    .forEach { add(customField(it, readOnly, tr(section.name))) }
+                context.fields.filter { (it.sectionId == section.id || section.id == home.id && it.sectionId !in placed) && it.type != CrmFieldType.Button }
+                    .sortedWith(compareBy({ it.position }, { it.label.lowercase() }))
+                    .forEach { add(customField(context, it, readOnly, context.fieldTexts.section(section))) }
             }
-            // The fields without section (or whose section is gone) go last, in "Campos personalizados".
-            val placed = sections.map { it.id }.toSet()
-            context.fields.filter { (it.sectionId == null || it.sectionId !in placed) && it.type != CrmFieldType.Button }.sortedWith(compareBy({ it.position }, { it.label.lowercase() }))
-                .forEach { add(customField(it, readOnly, tr(CrmFields.Section))) }
         }
     }
+    // Title of a built-in section as the viewer reads it (the catalog, unless the company translated it).
+    private fun systemTitle(context: Context, key: String): String =
+        context.fieldTexts.section(CrmFieldSections.sorted(context.sections).first { it.systemKey == key })
     // Sections of the lead form that start open: the ones used every time, and the custom fields when one is required.
     private fun openLeadSections(context: Context): List<String> =
-        listOf(CrmFieldSections.system[0].second, CrmFieldSections.system[1].second).map { tr(it) } + context.fields.filter { it.required }.map { tr(CrmFieldSections.title(it, context.sections)) }.distinct()
+        listOf(CrmFieldSections.Customer, CrmFieldSections.Followup).map { systemTitle(context, it) } +
+            context.fields.filter { it.required }.map { context.fieldTexts.sectionOf(it) }.distinct()
     private val Files = UiFiles(upload = FilesRoute, download = FilesRoute, maxFileBytes = CrmAttachments.MaxFileBytes)
-    internal fun customField(field: CrmField, readOnly: Boolean, section: String) = UiField(
+    // The name, the options and the section are what the viewer reads (see [CrmFieldTexts.Viewer]); the options keep their own labels so the
+    // dictionary of the interface never touches the ones of the company.
+    internal fun customField(context: Context, field: CrmField, readOnly: Boolean, section: String) = UiField(
         field.key,
-        field.label,
+        context.fieldTexts.label(field),
         type = field.type.uiType,
         required = field.required,
         readOnly = readOnly,
         options = field.options,
+        optionLabels = context.fieldTexts.optionLabels(field),
         section = section,
         multiple = field.multiple,
         files = Files.takeIf { field.type == CrmFieldType.Files },
@@ -346,13 +355,13 @@ internal object CrmLeadDetailScreens {
         if (buttons.isEmpty()) return null
         val ordered = CrmFieldSections.ordered(buttons, context.sections)
         val children = mutableListOf<UiNode>()
-        ordered.groupBy { CrmFieldSections.title(it, context.sections) }.forEach { (section, group) ->
-            children += UiText(tr(section), UiTextStyle.Caption)
+        ordered.groupBy { CrmFieldSections.of(it, context.sections).id }.forEach { (_, group) ->
+            children += UiText(context.fieldTexts.sectionOf(group.first()), UiTextStyle.Caption)
             children += UiRow(
                 group.map { field ->
                     UiButton(
-                        field.label,
-                        UiRequest(UiRoute + "/lead", params = mapOf("id" to lead.id.toString(), "op" to "button", "field" to field.key), confirm = CrmButtons.confirmText(field)),
+                        context.fieldTexts.label(field),
+                        UiRequest(UiRoute + "/lead", params = mapOf("id" to lead.id.toString(), "op" to "button", "field" to field.key), confirm = CrmButtons.confirmText(field, context.fieldTexts.label(field))),
                         style = "secondary",
                     )
                 },

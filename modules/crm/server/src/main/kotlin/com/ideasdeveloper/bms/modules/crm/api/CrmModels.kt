@@ -231,11 +231,26 @@ data class CrmField(
     val multiple: kotlin.Boolean = false,
     val required: kotlin.Boolean = false,
     val position: Int = 0,
-    // Section of the lead form the field shows in (crm_field_sections); null: "Campos personalizados".
+    // Section of the lead form the field shows in (crm_field_sections). Every field has one (V029); null only in a field that is not stored yet.
     val sectionId: UUID? = null,
     // Button fields: {"template": "<id>"} or {"automations": ["<id>", ...]}; {} for the rest.
     val config: JsonObject = JsonObject(emptyMap()),
-)
+) {
+    // [label] and [options] are in Spanish, the base language of the app. What a person wrote or corrected in another
+    // language is here, by language code (V028): "en" -> "Check-in"; for the options, by base option. They are read by the CRM when it loads the
+    // fields; they are not part of the constructor so that the signatures extensions were compiled against do not change.
+    var labelTranslations: Map<String, String> = emptyMap()
+        internal set
+    var optionTranslations: Map<String, Map<String, String>> = emptyMap()
+        internal set
+
+    // What may go to the external translator (V028): only the label and the options that the staff wrote in the field editor. What an import,
+    // an extension or an agent created (a column heading, the values of the rows: names of customers) is NEVER sent. Not in the constructor either.
+    var labelTranslatable: kotlin.Boolean = false
+        internal set
+    var translatableOptions: Set<String> = emptySet()
+        internal set
+}
 
 // baseLanguage: language the text is written in; translate: translate it to the guest's language when sending (see CrmTemplateMailer).
 data class CrmTemplate(val id: UUID, val name: String, val subject: String, val body: String, val baseLanguage: String = "es", val translate: Boolean = false)

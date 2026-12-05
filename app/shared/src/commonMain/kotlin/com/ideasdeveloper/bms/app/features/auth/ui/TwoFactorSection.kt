@@ -98,11 +98,11 @@ fun TwoFactorSection(
         if (loading && current == null) {
             Text(tr("Cargando..."), color = colors.muted)
         } else if (unsupported) {
-            Text(tr("Este servidor todavia no admite la verificacion en dos pasos."), color = colors.muted)
+            Text(tr("Este servidor todavía no admite la verificación en dos pasos."), color = colors.muted)
         } else if (current != null) {
             if (!current.available) {
                 Text(
-                    tr("El servidor no puede guardar la verificacion en dos pasos por ahora. Avisa a quien lo administra."),
+                    tr("El servidor no puede guardar la verificación en dos pasos por ahora. Avisa a quien lo administra."),
                     color = colors.warning,
                 )
             } else {
@@ -112,13 +112,13 @@ fun TwoFactorSection(
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (current.enabled) {
-                    Text(tr("Codigos de recuperacion disponibles: {0}", current.recoveryCodesLeft), color = colors.muted)
+                    Text(tr("Códigos de recuperación disponibles: {0}", current.recoveryCodesLeft), color = colors.muted)
                     if (current.recoveryCodesLeft <= FewRecoveryCodes) {
-                        Text(tr("Te quedan pocos codigos de recuperacion. Genera codigos nuevos."), color = colors.warning)
+                        Text(tr("Te quedan pocos códigos de recuperación. Genera códigos nuevos."), color = colors.warning)
                     }
                 }
                 if (current.requiredByServer) {
-                    Text(tr("El dueno del servidor exige la verificacion en dos pasos a los administradores."), color = colors.muted)
+                    Text(tr("El dueño del servidor exige la verificación en dos pasos a los administradores."), color = colors.muted)
                 }
                 current.emailRecovery.pending?.let { pending ->
                     // Alguien (o la propia persona) pidio recuperar el acceso por correo: aviso con la opcion de cancelar.
@@ -130,20 +130,20 @@ fun TwoFactorSection(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(tr("Recuperacion del acceso por correo en curso"), fontWeight = FontWeight.SemiBold, color = colors.text)
+                        Text(tr("Recuperación del acceso por correo en curso"), fontWeight = FontWeight.SemiBold, color = colors.text)
                         Text(
-                            tr("Alguien inicio la recuperacion del acceso por correo el {0} desde {1}.", utcText(pending.startedAt), pending.startedFrom.ifBlank { "-" }),
+                            tr("Alguien inició la recuperación del acceso por correo el {0} desde {1}.", utcText(pending.startedAt), pending.startedFrom.ifBlank { "-" }),
                             color = colors.text,
                         )
                         Text(
                             when {
-                                !pending.codeSent -> tr("El codigo se enviara al correo de la cuenta el {0}. Con ese codigo se entra sin la aplicacion y se desactiva la verificacion en dos pasos.", utcText(pending.codeDueAt))
-                                pending.codeExpiresAt != null -> tr("El codigo ya se envio al correo de la cuenta y vence el {0}.", utcText(pending.codeExpiresAt))
-                                else -> tr("El codigo ya se envio al correo de la cuenta.")
+                                !pending.codeSent -> tr("El código se enviará al correo de la cuenta el {0}. Con ese código se entra sin la aplicación y se desactiva la verificación en dos pasos.", utcText(pending.codeDueAt))
+                                pending.codeExpiresAt != null -> tr("El código ya se envió al correo de la cuenta y vence el {0}.", utcText(pending.codeExpiresAt))
+                                else -> tr("El código ya se envió al correo de la cuenta.")
                             },
                             color = colors.text,
                         )
-                        Text(tr("Si no fuiste tu, cancela la recuperacion y cambia tu contrasena."), color = colors.warning)
+                        Text(tr("Si no fuiste tú, cancela la recuperación y cambia tu contraseña."), color = colors.warning)
                         OutlinedButton(
                             enabled = !cancellingRecovery,
                             onClick = {
@@ -162,20 +162,20 @@ fun TwoFactorSection(
                                     }
                                 }
                             },
-                        ) { Text(tr("Cancelar la recuperacion"), color = colors.danger) }
+                        ) { Text(tr("Cancelar la recuperación"), color = colors.danger) }
                         recoveryError?.let { Text(it, color = colors.danger) }
                     }
                 }
                 if (!current.enabled) {
                     Button(onClick = { dialog = TwoFactorDialog.Enable }, colors = accentButtonColors()) {
-                        Text(tr("Activar la verificacion en dos pasos"))
+                        Text(tr("Activar la verificación en dos pasos"))
                     }
                 } else {
                     OutlinedButton(onClick = { dialog = TwoFactorDialog.Replace }) {
                         Text(tr("Cambiar de autenticador"))
                     }
                     OutlinedButton(onClick = { dialog = TwoFactorDialog.Regenerate }) {
-                        Text(tr("Generar codigos de recuperacion nuevos"))
+                        Text(tr("Generar códigos de recuperación nuevos"))
                     }
                     OutlinedButton(enabled = !current.requiredByServer, onClick = { dialog = TwoFactorDialog.Disable }) {
                         Text(tr("Desactivar"), color = if (current.requiredByServer) colors.muted else colors.danger)
@@ -213,9 +213,9 @@ fun TwoFactorSection(
             onDismiss = { dialog = null },
         )
         TwoFactorDialog.Regenerate -> TwoFactorCodeDialog(
-            title = tr("Generar codigos de recuperacion nuevos"),
-            description = tr("Los codigos de recuperacion actuales dejaran de valer. Confirma con tu contrasena y el codigo de 6 digitos de tu aplicacion."),
-            codeLabel = tr("Codigo de 6 digitos"),
+            title = tr("Generar códigos de recuperación nuevos"),
+            description = tr("Los códigos de recuperación actuales dejarán de valer. Confirma con tu contraseña y el código de 6 dígitos de tu aplicación."),
+            codeLabel = tr("Código de 6 dígitos"),
             digitsOnly = true,
             confirmLabel = tr("Generar"),
             serverUrl = serverUrl,
@@ -227,9 +227,9 @@ fun TwoFactorSection(
             onDismiss = { dialog = null },
         )
         TwoFactorDialog.Disable -> TwoFactorCodeDialog(
-            title = tr("Desactivar la verificacion en dos pasos"),
-            description = tr("Tu cuenta volvera a pedir solo la contrasena. Confirma con tu contrasena y un codigo de tu aplicacion o de recuperacion."),
-            codeLabel = tr("Codigo de tu aplicacion o de recuperacion"),
+            title = tr("Desactivar la verificación en dos pasos"),
+            description = tr("Tu cuenta volverá a pedir solo la contraseña. Confirma con tu contraseña y un código de tu aplicación o de recuperación."),
+            codeLabel = tr("Código de tu aplicación o de recuperación"),
             digitsOnly = false,
             confirmLabel = tr("Desactivar"),
             serverUrl = serverUrl,
@@ -297,7 +297,7 @@ private fun TwoFactorEnableDialog(
     AlertDialog(
         // Con los codigos a la vista no se cierra por accidente: ya no se pueden volver a leer.
         onDismissRequest = { if (!busy && codes == null) onDismiss() },
-        title = { Text(if (replace) tr("Cambiar de autenticador") else tr("Activar la verificacion en dos pasos")) },
+        title = { Text(if (replace) tr("Cambiar de autenticador") else tr("Activar la verificación en dos pasos")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -308,16 +308,16 @@ private fun TwoFactorEnableDialog(
                 } else if (currentSetup == null) {
                     Text(
                         if (replace) {
-                            tr("Vas a registrar un autenticador nuevo. El actual sigue valiendo hasta que confirmes el nuevo; entonces se cerraran tus otras sesiones, se desconectaran tus agentes de IA y los codigos de recuperacion actuales dejaran de valer.")
+                            tr("Vas a registrar un autenticador nuevo. El actual sigue valiendo hasta que confirmes el nuevo; entonces se cerrarán tus otras sesiones, se desconectarán tus agentes de IA y los códigos de recuperación actuales dejarán de valer.")
                         } else {
-                            tr("Necesitas una aplicacion de autenticacion (Google Authenticator, Microsoft Authenticator, Aegis, 1Password...). Primero confirma tu contrasena.")
+                            tr("Necesitas una aplicación de autenticación (Google Authenticator, Microsoft Authenticator, Aegis, 1Password...). Primero confirma tu contraseña.")
                         },
                         color = AppTheme.colors.muted,
                     )
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text(tr("Contrasena actual")) },
+                        label = { Text(tr("Contraseña actual")) },
                         singleLine = true,
                         enabled = !busy,
                         visualTransformation = PasswordVisualTransformation(),
@@ -328,7 +328,7 @@ private fun TwoFactorEnableDialog(
                         OutlinedTextField(
                             value = oldCode,
                             onValueChange = { oldCode = it },
-                            label = { Text(tr("Codigo de tu aplicacion actual o de recuperacion")) },
+                            label = { Text(tr("Código de tu aplicación actual o de recuperación")) },
                             singleLine = true,
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
@@ -336,14 +336,14 @@ private fun TwoFactorEnableDialog(
                     }
                 } else {
                     Text(
-                        tr("1. En tu aplicacion de autenticacion agrega una cuenta nueva con el codigo QR, con esta clave o con el enlace otpauth."),
+                        tr("1. En tu aplicación de autenticación agrega una cuenta nueva con el código QR, con esta clave o con el enlace otpauth."),
                         color = AppTheme.colors.text,
                     )
                     // QR para escanear; la clave y el enlace de abajo siguen como alternativa.
-                    Text(tr("Escanea este codigo con tu app de autenticacion"), color = AppTheme.colors.text)
+                    Text(tr("Escanea este código con tu app de autenticación"), color = AppTheme.colors.text)
                     QrImage(
                         text = currentSetup.otpauthUri,
-                        contentDescription = tr("Codigo QR para agregar la cuenta a tu aplicacion de autenticacion"),
+                        contentDescription = tr("Código QR para agregar la cuenta a tu aplicación de autenticación"),
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                     CopyableField(
@@ -352,11 +352,11 @@ private fun TwoFactorEnableDialog(
                         value = currentSetup.secret,
                     )
                     CopyableField(label = tr("Enlace otpauth"), display = currentSetup.otpauthUri, value = currentSetup.otpauthUri)
-                    Text(tr("2. Escribe el codigo de 6 digitos que muestra la aplicacion."), color = AppTheme.colors.text)
+                    Text(tr("2. Escribe el código de 6 dígitos que muestra la aplicación."), color = AppTheme.colors.text)
                     OutlinedTextField(
                         value = code,
                         onValueChange = { value -> code = value.filter(Char::isDigit).take(6) },
-                        label = { Text(tr("Codigo de 6 digitos")) },
+                        label = { Text(tr("Código de 6 dígitos")) },
                         singleLine = true,
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -451,7 +451,7 @@ private fun TwoFactorCodeDialog(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text(tr("Contrasena actual")) },
+                        label = { Text(tr("Contraseña actual")) },
                         singleLine = true,
                         enabled = !busy,
                         visualTransformation = PasswordVisualTransformation(),
@@ -514,18 +514,18 @@ private fun RecoveryCodesContent(codes: List<String>, saved: Boolean, onSavedCha
     val colors = AppTheme.colors
     // Aviso del servidor al activar (p. ej. se cerraron otras sesiones y se desconectaron los agentes de IA); los codigos siguen a la vista.
     notice?.let { Text(it, color = colors.warning) }
-    Text(tr("Codigos de recuperacion"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
+    Text(tr("Códigos de recuperación"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
     Text(
-        tr("Guardalos ahora en un lugar seguro. No se vuelven a mostrar y cada uno sirve una sola vez si pierdes el acceso a tu aplicacion."),
+        tr("Guárdalos ahora en un lugar seguro. No se vuelven a mostrar y cada uno sirve una sola vez si pierdes el acceso a tu aplicación."),
         color = colors.warning,
     )
     SelectionContainer {
         Text(codes.joinToString("\n"), fontFamily = FontFamily.Monospace, color = colors.text)
     }
-    CopyButton(label = tr("Copiar los codigos"), value = codes.joinToString("\n"))
+    CopyButton(label = tr("Copiar los códigos"), value = codes.joinToString("\n"))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = saved, onCheckedChange = onSavedChange)
-        Text(tr("Ya guarde mis codigos de recuperacion"), color = colors.text)
+        Text(tr("Ya guardé mis códigos de recuperación"), color = colors.text)
     }
 }
 
@@ -596,18 +596,18 @@ fun LastRecoveryCodeDialog(serverUrl: String?, session: LoginResponse, onDismiss
     val until = status?.replaceWindowUntil
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Usaste tu ultimo codigo de recuperacion")) },
+        title = { Text(tr("Usaste tu último código de recuperación")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Ya no te quedan codigos de recuperacion. Si pierdes tu aplicacion de autenticacion no podras entrar."))
-                Text(tr("Configura ahora un autenticador nuevo: te daremos 10 codigos de recuperacion nuevos."), color = AppTheme.colors.warning)
+                Text(tr("Ya no te quedan códigos de recuperación. Si pierdes tu aplicación de autenticación no podrás entrar."))
+                Text(tr("Configura ahora un autenticador nuevo: te daremos 10 códigos de recuperación nuevos."), color = AppTheme.colors.warning)
                 if (until != null) {
-                    Text(tr("Ahora basta tu contrasena; esta opcion vale hasta {0}. Despues tambien se pedira un codigo.", utcText(until)), color = AppTheme.colors.muted)
+                    Text(tr("Ahora basta tu contraseña; esta opción vale hasta {0}. Después también se pedirá un código.", utcText(until)), color = AppTheme.colors.muted)
                 }
             }
         },
         confirmButton = { TextButton(onClick = { replacing = true }) { Text(tr("Configurar un nuevo autenticador ahora")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Mas tarde")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Más tarde")) } },
     )
 }
 
@@ -616,18 +616,18 @@ fun LastRecoveryCodeDialog(serverUrl: String?, session: LoginResponse, onDismiss
 fun RecoveryCodeUsedDialog(codesLeft: Int?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Entraste con un codigo de recuperacion")) },
+        title = { Text(tr("Entraste con un código de recuperación")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (codesLeft != null) {
-                        tr("Te quedan {0} codigos de recuperacion. Cada uno sirve una sola vez.", codesLeft)
+                        tr("Te quedan {0} códigos de recuperación. Cada uno sirve una sola vez.", codesLeft)
                     } else {
-                        tr("Ese codigo ya no se puede volver a usar.")
+                        tr("Ese código ya no se puede volver a usar.")
                     },
                 )
                 Text(
-                    tr("Genera codigos nuevos en Ajustes, en Verificacion en dos pasos, y revisa que tu aplicacion de autenticacion siga disponible."),
+                    tr("Genera códigos nuevos en Ajustes, en Verificación en dos pasos, y revisa que tu aplicación de autenticación siga disponible."),
                     color = AppTheme.colors.muted,
                 )
             }
@@ -644,15 +644,15 @@ fun RecoveryCodeUsedDialog(codesLeft: Int?, onDismiss: () -> Unit) {
 fun TwoFactorNoticeDialog(twoFactorDisabled: Boolean, emailRecoveryCancelled: Boolean, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (twoFactorDisabled) tr("Verificacion en dos pasos desactivada") else tr("Recuperacion por correo cancelada")) },
+        title = { Text(if (twoFactorDisabled) tr("Verificación en dos pasos desactivada") else tr("Recuperación por correo cancelada")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (twoFactorDisabled) {
-                    Text(tr("Entraste con el codigo de recuperacion por correo, asi que la verificacion en dos pasos de tu cuenta quedo desactivada."))
-                    Text(tr("Activala de nuevo cuanto antes en Ajustes, en Verificacion en dos pasos."), color = AppTheme.colors.warning)
+                    Text(tr("Entraste con el código de recuperación por correo, así que la verificación en dos pasos de tu cuenta quedó desactivada."))
+                    Text(tr("Actívala de nuevo cuanto antes en Ajustes, en Verificación en dos pasos."), color = AppTheme.colors.warning)
                 }
                 if (emailRecoveryCancelled) {
-                    Text(tr("Se cancelo la recuperacion por correo que estaba en curso, porque entraste con normalidad."))
+                    Text(tr("Se canceló la recuperación por correo que estaba en curso, porque entraste con normalidad."))
                 }
             }
         },

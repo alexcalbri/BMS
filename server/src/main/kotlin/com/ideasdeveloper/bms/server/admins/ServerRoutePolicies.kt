@@ -196,11 +196,11 @@ fun ApplicationCall.bearerToken(): String? = request.headers[HttpHeaders.Authori
 fun ApplicationCall.checkServerGate(lookup: ServerActorLookup, policy: RoutePolicy, notServerUser: String): ServerGate {
     val actor = when (lookup) {
         ServerActorLookup.None -> return ServerGate.Denied(HttpStatusCode.Forbidden, "SERVER_OWNER_REQUIRED", notServerUser)
-        ServerActorLookup.NoExecutor -> return ServerGate.Denied(HttpStatusCode.ServiceUnavailable, "SERVER_OWNER_UNAVAILABLE", tr("El servidor no tiene un dueno activo."))
+        ServerActorLookup.NoExecutor -> return ServerGate.Denied(HttpStatusCode.ServiceUnavailable, "SERVER_OWNER_UNAVAILABLE", tr("El servidor no tiene un dueño activo."))
         is ServerActorLookup.PasswordChangeRequired -> {
             if (policy is RoutePolicy.AnyServerUser && policy.duringPasswordChange) lookup.actor
-            else if (lookup.twoFactorSetup) return ServerGate.Denied(HttpStatusCode.Forbidden, "TWO_FACTOR_SETUP_REQUIRED", tr("Activa la verificacion en dos pasos para continuar."))
-            else return ServerGate.Denied(HttpStatusCode.Forbidden, "PASSWORD_CHANGE_REQUIRED", tr("Cambia tu contrasena antes de continuar."))
+            else if (lookup.twoFactorSetup) return ServerGate.Denied(HttpStatusCode.Forbidden, "TWO_FACTOR_SETUP_REQUIRED", tr("Activa la verificación en dos pasos para continuar."))
+            else return ServerGate.Denied(HttpStatusCode.Forbidden, "PASSWORD_CHANGE_REQUIRED", tr("Cambia tu contraseña antes de continuar."))
         }
         is ServerActorLookup.Found -> lookup.actor
     }

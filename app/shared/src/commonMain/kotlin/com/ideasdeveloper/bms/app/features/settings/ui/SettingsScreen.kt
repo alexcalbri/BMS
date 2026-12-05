@@ -89,9 +89,9 @@ fun SettingsScreen(
 
     if (confirmingClear) {
         ConfirmDialog(
-            title = tr("Limpiar configuracion local"),
-            message = tr("Se borraran de este dispositivo la URL del servidor, la empresa guardada y tu sesion. Tendras que configurar el servidor e iniciar sesion de nuevo. Los datos del servidor no se modifican."),
-            confirmLabel = tr("Limpiar y cerrar sesion"),
+            title = tr("Limpiar configuración local"),
+            message = tr("Se borrarán de este dispositivo la URL del servidor, la empresa guardada y tu sesión. Tendrás que configurar el servidor e iniciar sesión de nuevo. Los datos del servidor no se modifican."),
+            confirmLabel = tr("Limpiar y cerrar sesión"),
             onConfirm = {
                 confirmingClear = false
                 onClearLocalConfiguration()
@@ -145,15 +145,15 @@ fun SettingsScreen(
                     Text(tr("Apariencia"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        tr("El tema se guarda en este dispositivo. Los modulos instalados en el servidor pueden agregar temas."),
+                        tr("El tema se guarda en este dispositivo. Los módulos instalados en el servidor pueden agregar temas."),
                         color = AppTheme.colors.muted,
                     )
                     Spacer(Modifier.height(6.dp))
-                    ThemeOption(tr("Automatico (segun el sistema)"), BuiltInThemes.System, selectedTheme)
+                    ThemeOption(tr("Automático (según el sistema)"), BuiltInThemes.System, selectedTheme)
                     ThemeOption(BuiltInThemes.light.name, BuiltInThemes.Light, selectedTheme)
                     ThemeOption(BuiltInThemes.dark.name, BuiltInThemes.Dark, selectedTheme)
                     moduleThemes.forEach { theme ->
-                        ThemeOption(tr("{0} (modulo {1})", theme.name, theme.id.substringBefore('.')), theme.id, selectedTheme)
+                        ThemeOption(tr("{0} (módulo {1})", theme.name, theme.id.substringBefore('.')), theme.id, selectedTheme)
                     }
                 }
 
@@ -179,7 +179,7 @@ fun SettingsScreen(
                                     AccountApi(url).use { it.updateProfile(token, companyCode, name, mail, choice) }
                                 } catch (exception: CancellationException) {
                                     throw exception
-                                } catch (_: Exception) {
+                                } catch (_: Throwable) {
                                     // Sin conexion o el servidor lo rechazo: el idioma queda guardado en este dispositivo.
                                 }
                             }
@@ -188,16 +188,16 @@ fun SettingsScreen(
                 }
 
                 SettingsCard(primaryColor = primaryColor) {
-                    Text(tr("Conexion"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
+                    Text(tr("Conexión"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                     Spacer(Modifier.height(10.dp))
                     SettingRow(tr("Servidor"), configuration?.serverUrl ?: tr("Sin configurar"))
-                    SettingRow(tr("Empresa"), configuration?.companyCode ?: tr("Administracion del servidor"))
+                    SettingRow(tr("Empresa"), configuration?.companyCode ?: tr("Administración del servidor"))
                 }
 
                 SettingsCard(primaryColor = primaryColor) {
-                    Text(tr("Sesion"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
+                    Text(tr("Sesión"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                     Spacer(Modifier.height(10.dp))
-                    SettingRow(tr("Usuario"), session?.username ?: tr("Sin sesion"))
+                    SettingRow(tr("Usuario"), session?.username ?: tr("Sin sesión"))
                     SettingRow(tr("Nombre"), session?.displayName ?: tr("Sin nombre"))
                     SettingRow(tr("Correo"), session?.email ?: tr("Sin correo"))
                     SettingRow(tr("Rol"), session?.role ?: tr("Sin rol"))
@@ -212,10 +212,10 @@ fun SettingsScreen(
 
                 if (session != null) {
                     SettingsCard(primaryColor = primaryColor) {
-                        Text(tr("Verificacion en dos pasos"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
+                        Text(tr("Verificación en dos pasos"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            tr("Ademas de la contrasena, pide un codigo de tu aplicacion de autenticacion al iniciar sesion."),
+                            tr("Además de la contraseña, pide un código de tu aplicación de autenticación al iniciar sesión."),
                             color = AppTheme.colors.muted,
                         )
                         Spacer(Modifier.height(6.dp))
@@ -224,7 +224,7 @@ fun SettingsScreen(
                 }
 
                 SettingsCard(primaryColor = primaryColor) {
-                    Text(tr("Version"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
+                    Text(tr("Versión"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                     Spacer(Modifier.height(10.dp))
                     SettingRow(tr("Cliente"), ClientVersion)
                     versionStatus?.let {
@@ -243,10 +243,10 @@ fun SettingsScreen(
                             scope.launch {
                                 val version = VersionApi(serverUrl).use { it.version() }
                                 versionStatus = when {
-                                    version == null -> tr("No se pudo consultar la version del servidor.")
+                                    version == null -> tr("No se pudo consultar la versión del servidor.")
                                     !version.latestAppVersion.isNullOrBlank() && version.latestAppVersion != ClientVersion ->
-                                        tr("Nueva version del cliente disponible: {0}.", version.latestAppVersion)
-                                    else -> tr("El cliente esta actualizado.")
+                                        tr("Nueva versión del cliente disponible: {0}.", version.latestAppVersion)
+                                    else -> tr("El cliente está actualizado.")
                                 }
                                 checkingVersion = false
                             }
@@ -262,12 +262,12 @@ fun SettingsScreen(
                     Text(tr("Datos locales"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = tr("Limpia la URL, empresa guardada y sesion local. No modifica datos del servidor."),
+                        text = tr("Limpia la URL, empresa guardada y sesión local. No modifica datos del servidor."),
                         color = AppTheme.colors.muted,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = { confirmingClear = true }) {
-                        Text(tr("Limpiar configuracion local"))
+                        Text(tr("Limpiar configuración local"))
                     }
                 }
             }

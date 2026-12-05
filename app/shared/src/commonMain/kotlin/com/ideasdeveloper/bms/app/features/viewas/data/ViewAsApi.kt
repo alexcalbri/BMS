@@ -102,7 +102,7 @@ class ViewAsApi(serverUrl: String) {
             }
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Sin red: igual se vuelve a la sesion de origen.
         }
     }
@@ -117,7 +117,7 @@ class ViewAsApi(serverUrl: String) {
             throw exception
         } catch (exception: ViewAsException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ViewAsException(tr("No se pudo comunicar con el servidor."), network = true)
         }
     }

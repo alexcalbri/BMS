@@ -102,7 +102,7 @@ fun Route.notificationRoutes(registry: ModuleRegistry, access: ModuleAccessServi
         }
         post("/{id}/read") {
             val id = runCatching { UUID.fromString(call.parameters["id"].orEmpty()) }.getOrNull()
-                ?: return@post call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_id", tr("La notificacion no es valida.")))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_id", tr("La notificación no es válida.")))
             call.withNotifications(access) { tenant, userId ->
                 val changed = if (notifications.markRead(tenant, userId, id)) 1 else 0
                 NotificationChangeResponse(changed, notifications.unreadCount(tenant, userId))
@@ -122,7 +122,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.withNotifications(
             when (val session = access.userSession(this@withNotifications)) {
                 is UserSessionLookup.Denied -> session.decision
                 is UserSessionLookup.Granted -> {
-                    val tenant = access.tenantConnectionForCompany(session.companyCode) ?: return@withContext ModuleAccessDecision.Forbidden("company_not_found", tr("La empresa no esta activa."))
+                    val tenant = access.tenantConnectionForCompany(session.companyCode) ?: return@withContext ModuleAccessDecision.Forbidden("company_not_found", tr("La empresa no está activa."))
                     tenant.use { block(it, session.userId) }
                 }
             }

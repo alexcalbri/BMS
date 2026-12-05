@@ -50,6 +50,7 @@ import com.ideasdeveloper.bms.app.core.theme.readableOver
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationItem
 import com.ideasdeveloper.bms.app.features.shell.ui.AppIcons
 import com.ideasdeveloper.bms.ui.UiOpenModule
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -88,7 +89,13 @@ fun NotificationBell(circleColor: Color, modifier: Modifier = Modifier) {
         current = notifications
         while (true) {
             // Automatica: si otra campana acaba de pedirlas con esta misma sesion (al navegar), no se repite.
-            NotificationCenter.refresh(notifications, force = false)
+            try {
+                NotificationCenter.refresh(notifications, force = false)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Throwable) {
+                // Sin datos por ahora: el sondeo sigue en el siguiente minuto y nada se propaga a la pantalla.
+            }
             delay(NotificationCenter.RefreshSeconds * 1000)
         }
     }

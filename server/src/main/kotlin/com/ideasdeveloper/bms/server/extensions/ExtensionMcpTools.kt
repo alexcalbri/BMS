@@ -94,7 +94,7 @@ object ExtensionMcpTools {
                 preview = { call ->
                     listOf(
                         row("Empresa", company(call)), row("Extension", call.requiredString("extension_id", 63)),
-                        row("Que pasa", "Se instala la extension en la empresa (sus tablas y sus ajustes vacios). Queda sin activar: no se conecta a nada hasta que se configure y se active."),
+                        row("Qué pasa", "Se instala la extension en la empresa (sus tablas y sus ajustes vacios). Queda sin activar: no se conecta a nada hasta que se configure y se active."),
                     )
                 },
             ) { call ->
@@ -120,7 +120,7 @@ object ExtensionMcpTools {
                     listOf(
                         row("Empresa", company(call)), row("Extension", call.requiredString("extension_id", 63)),
                         row("Ajustes que cambian", if (settings.isEmpty()) "(ninguno)" else settings.entries.joinToString("\n") { (key, value) -> "$key = ${value.ifEmpty { "(vacio: se borra)" }}" }),
-                        row("Que pasa", "Cambia la configuracion de la extension, incluidos los destinos a donde envia datos de la empresa (servicios externos). Los ajustes secretos no se escriben por aqui."),
+                        row("Qué pasa", "Cambia la configuracion de la extension, incluidos los destinos a donde envia datos de la empresa (servicios externos). Los ajustes secretos no se escriben por aqui."),
                     )
                 },
             ) { call ->
@@ -151,7 +151,7 @@ object ExtensionMcpTools {
                     listOf(
                         row("Empresa", company(call)), row("Extension", call.requiredString("extension_id", 63)),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             if (enable) "Se activa: la extension empieza a conectarse con su servicio externo y a enviar y recibir datos de la empresa segun su configuracion."
                             else "Se desactiva: deja de conectarse y de sincronizar. No borra datos.",
                         ),
@@ -191,7 +191,7 @@ object ExtensionMcpTools {
                     listOf(
                         row("Empresa", company(call)), row("Extension que se desinstala", call.requiredString("extension_id", 63)),
                         row("Opciones elegidas", if (chosen.isEmpty()) "(ninguna: las opciones sin valor por defecto haran fallar la herramienta)" else chosen.entries.joinToString("\n") { (key, value) -> "$key = $value" }),
-                        row("Que pasa", "Se borran los ajustes de la extension y lo que las opciones elijan borrar; nunca se borran leads ni clientes. Usa servidor_preview_extension_uninstall para ver las cantidades. No se puede deshacer."),
+                        row("Qué pasa", "Se borran los ajustes de la extension y lo que las opciones elijan borrar; nunca se borran leads ni clientes. Usa servidor_preview_extension_uninstall para ver las cantidades. No se puede deshacer."),
                     )
                 },
             ) { call ->
@@ -241,7 +241,7 @@ object ExtensionMcpTools {
                                 if (targets.size > MaxNamedTargets) "\n... y ${targets.size - MaxNamedTargets} mas" else "",
                         ),
                         row(
-                            "Que pasa",
+                            "Qué pasa",
                             if (!call.boolean("confirm")) "Sin confirm=true solo devuelve la vista previa por empresa y no cambia nada."
                             else if (operation == GroupOperationType.Uninstall) "Se desinstala la extension en cada empresa de destino: se borran sus ajustes y lo que elijan las opciones. No se puede deshacer."
                             else "Se instala si falta, se copian los ajustes de la aplicacion (los de conexion no) y se activa en cada empresa de destino.",

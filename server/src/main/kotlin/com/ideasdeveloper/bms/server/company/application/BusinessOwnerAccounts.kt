@@ -78,15 +78,15 @@ internal class BusinessOwnerAccounts(
      * account (AccountService). Runs as the first server owner's role, which can change company roles.
      */
     fun setBusinessOwnerPasswordByEmailCode(companyCode: String, password: String) {
-        val role = firstServerOwnerRole() ?: throw CompanyProvisioningException(tr("El servidor no tiene un dueno activo."))
+        val role = firstServerOwnerRole() ?: throw CompanyProvisioningException(tr("El servidor no tiene un dueño activo."))
         changeBusinessOwnerPassword(companyCode, password, role, "company.owner_password_recovered", null)
     }
 
     /** New password of a server owner who proved with an email code that they own the account. */
     fun setServerOwnerPasswordByEmailCode(userId: UUID, password: String) {
-        val role = serverOwnerRole(userId) ?: throw CompanyProvisioningException(tr("El usuario ya no es dueno del servidor."))
+        val role = serverOwnerRole(userId) ?: throw CompanyProvisioningException(tr("El usuario ya no es dueño del servidor."))
         if (password.length < 16 || password.any { it !in ' '..'~' }) {
-            throw CompanyProvisioningException(tr("La contrasena del dueno del servidor debe tener al menos 16 caracteres ASCII."))
+            throw CompanyProvisioningException(tr("La contraseña del dueño del servidor debe tener al menos 16 caracteres ASCII."))
         }
         // Any role may change its own password.
         tenantSchema.adminConnection(role).use { admin ->
@@ -112,14 +112,14 @@ internal class BusinessOwnerAccounts(
         val normalizedCompanyCode = companyCode.trim()
         rejectServerWorkspace(normalizedCompanyCode)
         if (password.length < 12) {
-            throw CompanyProvisioningException(tr("La contrasena del business owner debe tener al menos 12 caracteres."))
+            throw CompanyProvisioningException(tr("La contraseña del business owner debe tener al menos 12 caracteres."))
         }
         val company = central.connection.use { connection ->
             findCompanyAnyState(connection, normalizedCompanyCode)
                 ?: throw CompanyProvisioningException(tr("Empresa no encontrada."))
         }
         val tenantConfig = loginDatabases.tenantConfig(company.databaseName)
-            ?: throw CompanyProvisioningException(tr("La empresa no tiene conexion tenant configurada."))
+            ?: throw CompanyProvisioningException(tr("La empresa no tiene conexión tenant configurada."))
         val (ownerId, ownerRole) = tenantRuntimeConnection(tenantConfig).use { tenant ->
             tenant.prepareStatement(
                 """
@@ -274,14 +274,14 @@ internal class BusinessOwnerAccounts(
         val password = request.password
         UserProfileRules.problem(displayName, email, owner.displayName)?.let { throw CompanyProvisioningException(tr("Business owner: {0}", it)) }
         if (!postgresRolePattern.matches(username)) {
-            throw CompanyProvisioningException(tr("El usuario debe iniciar con una letra minuscula y usar solo letras, numeros o guion bajo."))
+            throw CompanyProvisioningException(tr("El usuario debe iniciar con una letra minúscula y usar solo letras, números o guion bajo."))
         }
         val renamed = username != owner.role
         if (renamed && password.isEmpty()) {
-            throw CompanyProvisioningException(tr("Para cambiar el usuario del business owner escribe tambien una contrasena nueva."))
+            throw CompanyProvisioningException(tr("Para cambiar el usuario del business owner escribe también una contraseña nueva."))
         }
         if (password.isNotEmpty() && password.length < 12) {
-            throw CompanyProvisioningException(tr("La contrasena del business owner debe tener al menos 12 caracteres."))
+            throw CompanyProvisioningException(tr("La contraseña del business owner debe tener al menos 12 caracteres."))
         }
         val tenants = companyTenants()
         val ownerTenants = tenants.filter { tenant -> ownerRoleIn(tenant, owner.role) }
@@ -393,7 +393,7 @@ internal class BusinessOwnerAccounts(
 
     /** The business owner edits their own data; runs as the first server owner's role, like password recovery. */
     fun updateBusinessOwnerBySelf(companyCode: String, request: UpdateBusinessOwnerRequest): BusinessOwnerResponse {
-        val role = firstServerOwnerRole() ?: throw CompanyProvisioningException(tr("El servidor no tiene un dueno activo."))
+        val role = firstServerOwnerRole() ?: throw CompanyProvisioningException(tr("El servidor no tiene un dueño activo."))
         return updateBusinessOwner(companyCode, request, role, null)
     }
 

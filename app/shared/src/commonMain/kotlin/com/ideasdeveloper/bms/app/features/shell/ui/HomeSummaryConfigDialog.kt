@@ -53,7 +53,7 @@ internal fun SummaryConfigDialog(summaries: UiHomeSummaries, onSave: suspend (Li
     fun toggle(id: String) {
         val next = toggledSummary(ids, id)
         if (next == null) {
-            failure = tr("Puedes elegir hasta {0} resumenes.", MaxSummaries)
+            failure = tr("Puedes elegir hasta {0} resúmenes.", MaxSummaries)
         } else {
             ids = next
             failure = null
@@ -79,7 +79,7 @@ internal fun SummaryConfigDialog(summaries: UiHomeSummaries, onSave: suspend (Li
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    tr("Marca los resumenes que quieres ver y ordenalos arrastrando. Puedes elegir hasta {0}.", MaxSummaries),
+                    tr("Marca los resúmenes que quieres ver y ordénalos arrastrando. Puedes elegir hasta {0}.", MaxSummaries),
                     color = colors.muted,
                     fontSize = 13.sp,
                 )

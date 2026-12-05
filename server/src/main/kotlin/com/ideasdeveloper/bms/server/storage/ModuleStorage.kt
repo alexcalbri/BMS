@@ -16,7 +16,7 @@ class StorageQuotaException(val code: String, val httpStatus: Int, message: Stri
         const val Busy = "STORAGE_BUSY"
 
         fun quota(used: Long, quota: Long) = StorageQuotaException(
-            QuotaExceeded, 413, tr("La empresa alcanzo su espacio de almacenamiento ({0} de {1}).", formatBytes(used), formatBytes(quota)),
+            QuotaExceeded, 413, tr("La empresa alcanzó su espacio de almacenamiento ({0} de {1}).", formatBytes(used), formatBytes(quota)),
         )
 
         fun diskFull() = StorageQuotaException(DiskFull, 507, tr("El servidor no tiene espacio libre suficiente para guardar archivos."))

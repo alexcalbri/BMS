@@ -454,7 +454,7 @@ internal class TenantSchemaProvisioner(
     internal fun migrationSql(module: ServerModule, relativePath: String): String =
         module.javaClass.classLoader.getResourceAsStream(relativePath)?.use { String(it.readAllBytes(), Charsets.UTF_8) }
             ?: Path.of(config.migrationsRoot).resolve(relativePath).takeIf { Files.isRegularFile(it) }?.let(Files::readString)
-            ?: throw CompanyProvisioningException(tr("No se encontro la migracion {0} del modulo {1}.", relativePath, module.definition.id))
+            ?: throw CompanyProvisioningException(tr("No se encontró la migración {0} del módulo {1}.", relativePath, module.definition.id))
 
     internal fun applyMigration(connection: Connection, module: String, relativePath: String, content: String) {
         val sql = content.trim()
@@ -487,7 +487,7 @@ internal class TenantSchemaProvisioner(
                 query.executeQuery().use { rows ->
                     if (rows.next()) {
                         if (rows.getString(1) !in acceptedChecksums) {
-                            throw CompanyProvisioningException(tr("La migracion {0} ya fue aplicada con otro checksum.", version))
+                            throw CompanyProvisioningException(tr("La migración {0} ya fue aplicada con otro checksum.", version))
                         }
                         connection.commit()
                         return
@@ -604,7 +604,7 @@ internal class TenantSchemaProvisioner(
                 query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
             }
         } ?: throw CompanyProvisioningException(tr("La empresa {0} no existe.", companyCode))
-        val tenantConfig = loginDatabases.tenantConfig(databaseName) ?: throw CompanyProvisioningException(tr("La base de datos de {0} no esta configurada.", companyCode))
+        val tenantConfig = loginDatabases.tenantConfig(databaseName) ?: throw CompanyProvisioningException(tr("La base de datos de {0} no está configurada.", companyCode))
         val migrationModule = "ext:${extension.manifest.id}"
         tenantAdminConnection(tenantConfig.jdbcUrl, provisioningRole).use { tenant ->
             // A migration of a package must not hang installs or startup (pg_sleep, long locks).
@@ -614,7 +614,7 @@ internal class TenantSchemaProvisioner(
             }
             extension.migrationPaths.forEach { path ->
                 val sql = extension.javaClass.classLoader.getResourceAsStream(path)?.use { String(it.readBytes(), Charsets.UTF_8) }
-                    ?: throw CompanyProvisioningException(tr("Falta la migracion {0} de la extension {1}.", path, extension.manifest.id))
+                    ?: throw CompanyProvisioningException(tr("Falta la migración {0} de la extensión {1}.", path, extension.manifest.id))
                 applyMigration(tenant, migrationModule, path, sql)
             }
             val extensionTables = extension.runtimeTables.filterNot { it.equals(ActivityLogTable, ignoreCase = true) }

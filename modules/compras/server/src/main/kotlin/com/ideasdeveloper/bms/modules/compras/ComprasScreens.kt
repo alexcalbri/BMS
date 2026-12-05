@@ -470,7 +470,7 @@ object ComprasScreens {
                         title = requestTitle(request),
                         children = listOf(
                             UiText(subtitle(request)),
-                            UiText("Monto: " + money(request.approvalAmount, request.approvalCurrency), UiTextStyle.Subtitle),
+                            UiText(tr("Monto: {0}", money(request.approvalAmount, request.approvalCurrency)), UiTextStyle.Subtitle),
                             UiForm(form, listOf(UiField("reason", tr("Motivo o comentario"), type = "textarea", help = tr("Obligatorio al rechazar."))), minFieldWidth = 320),
                             UiRow(
                                 listOf(

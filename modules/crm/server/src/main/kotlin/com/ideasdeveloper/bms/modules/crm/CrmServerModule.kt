@@ -119,6 +119,8 @@ object CrmServerModule : ServerModule {
         "modules/crm/migrations/V025__stage_color.sql",
         "modules/crm/migrations/V026__list_columns.sql",
         "modules/crm/migrations/V027__autosave.sql",
+        "modules/crm/migrations/V028__field_translations.sql",
+        "modules/crm/migrations/V029__fields_require_section.sql",
     )
 
     override val runtimeTables = listOf(
@@ -289,8 +291,8 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.44.3",
-        minCoreVersion = "0.22.0",
+        version = "0.45.0",
+        minCoreVersion = "0.23.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,
         permissions = listOf(

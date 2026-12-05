@@ -179,7 +179,7 @@ class ExtensionPackageBuilder(
 
     private fun checkId(extensionId: String) {
         if (!com.ideasdeveloper.bms.server.extensions.ExtensionIdPattern.matches(extensionId)) {
-            throw ExtensionPackageException("Identificador de extension invalido.")
+            throw ExtensionPackageException("Identificador de extensión inválido.")
         }
     }
 
@@ -234,7 +234,7 @@ class ExtensionPackageBuilder(
 
     private fun checkSource(extensionId: String, source: GitHubLocation) {
         if (!com.ideasdeveloper.bms.server.extensions.ExtensionIdPattern.matches(extensionId)) {
-            throw ExtensionPackageException("Identificador de extension invalido.")
+            throw ExtensionPackageException("Identificador de extensión inválido.")
         }
         if (!CommitPattern.matches(source.ref)) throw ExtensionPackageException("El paquete debe instalarse desde un commit, no desde una rama.")
     }

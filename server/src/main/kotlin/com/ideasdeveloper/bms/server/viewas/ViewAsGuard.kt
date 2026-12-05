@@ -46,17 +46,17 @@ internal fun Application.installViewAsGuard(service: ViewAsService) {
                 ViewAsVerdict.Plain -> Unit
                 ViewAsVerdict.Throttled -> {
                     call.response.headers.append(HttpHeaders.RetryAfter, "5")
-                    call.respond(HttpStatusCode.TooManyRequests, ViewAsError("RATE_LIMITED", tr("Demasiadas peticiones en poco tiempo. Espera unos segundos e intentalo de nuevo.")))
+                    call.respond(HttpStatusCode.TooManyRequests, ViewAsError("RATE_LIMITED", tr("Demasiadas peticiones en poco tiempo. Espera unos segundos e inténtalo de nuevo.")))
                     return@intercept finish()
                 }
                 ViewAsVerdict.Unavailable -> {
-                    call.respond(HttpStatusCode.ServiceUnavailable, ViewAsError(ViewAsIds.Unavailable, tr("No se pudo comprobar la vista como otro usuario. Intentalo mas tarde.")))
+                    call.respond(HttpStatusCode.ServiceUnavailable, ViewAsError(ViewAsIds.Unavailable, tr("No se pudo comprobar la vista como otro usuario. Inténtalo más tarde.")))
                     return@intercept finish()
                 }
                 is ViewAsVerdict.Over -> {
                     // An exit that arrives after the end is still an exit (idempotent); any other request learns that it is over.
                     if (ViewAsPolicy.rule(call.request.httpMethod.value, call.request.uri) is ViewAsPolicy.Rule.Exit) call.respond(HttpStatusCode.NoContent)
-                    else call.respond(HttpStatusCode.Unauthorized, ViewAsError(ViewAsIds.Ended, tr("La vista como otro usuario termino. Vuelve a tu sesion.")))
+                    else call.respond(HttpStatusCode.Unauthorized, ViewAsError(ViewAsIds.Ended, tr("La vista como otro usuario terminó. Vuelve a tu sesión.")))
                     return@intercept finish()
                 }
                 is ViewAsVerdict.Live -> if (live == null) live = verdict.record
@@ -81,18 +81,18 @@ internal fun Application.installViewAsGuard(service: ViewAsService) {
                 val nested = method.equals("POST", true) && ViewAsPolicy.normalize(uri) == ViewAsPolicy.StatusPath
                 call.respond(
                     HttpStatusCode.Forbidden,
-                    if (nested) ViewAsError(ViewAsIds.Nested, tr("Ya estas viendo la app como otro usuario."))
+                    if (nested) ViewAsError(ViewAsIds.Nested, tr("Ya estás viendo la app como otro usuario."))
                     else ViewAsError(ViewAsIds.ReadOnly, tr("Mientras ves la app como otro usuario solo puedes mirar: no se puede cambiar nada.")),
                 )
                 return@intercept finish()
             }
             ViewAsPolicy.Rule.RefuseRead -> {
-                call.respond(HttpStatusCode.Forbidden, ViewAsError(ViewAsIds.Unavailable, tr("Esto no esta disponible mientras ves la app como otro usuario.")))
+                call.respond(HttpStatusCode.Forbidden, ViewAsError(ViewAsIds.Unavailable, tr("Esto no está disponible mientras ves la app como otro usuario.")))
                 return@intercept finish()
             }
             ViewAsPolicy.Rule.AssistantStatus -> {
                 call.respond(
-                    AssistantStatusResponse(visible = false, available = false, reason = "view_as", message = tr("El asistente no esta disponible mientras ves la app como otro usuario.")),
+                    AssistantStatusResponse(visible = false, available = false, reason = "view_as", message = tr("El asistente no está disponible mientras ves la app como otro usuario.")),
                 )
                 return@intercept finish()
             }
@@ -108,7 +108,7 @@ internal fun Application.installViewAsGuard(service: ViewAsService) {
                 if (!ViewAsPolicy.responseAllowed(message.contentType, status, uri, disposition)) {
                     proceedWith(
                         TextContent(
-                            json.encodeToString(ViewAsError(ViewAsIds.Unavailable, tr("Esto no esta disponible mientras ves la app como otro usuario."))),
+                            json.encodeToString(ViewAsError(ViewAsIds.Unavailable, tr("Esto no está disponible mientras ves la app como otro usuario."))),
                             ContentType.Application.Json, HttpStatusCode.Forbidden,
                         ),
                     )

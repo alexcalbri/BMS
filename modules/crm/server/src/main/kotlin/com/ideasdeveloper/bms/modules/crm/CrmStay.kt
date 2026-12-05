@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.fields.answersTo
+
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.JsonElement
@@ -75,7 +77,7 @@ object CrmStay {
         fun key(name: String): String {
             val label = values[name].orEmpty().trim()
             if (label.isEmpty() || label == NotChosen) return ""
-            return fields.firstOrNull { it.type == CrmFieldType.Date && it.label == label }?.key
+            return fields.firstOrNull { it.type == CrmFieldType.Date && (it.label == label || it.answersTo(label)) }?.key
                 ?: throw CrmValidationException(tr("El campo {0} ya no existe o no es de tipo fecha.", label))
         }
         val mapping = CrmStayMapping(key("start"), key("end"))

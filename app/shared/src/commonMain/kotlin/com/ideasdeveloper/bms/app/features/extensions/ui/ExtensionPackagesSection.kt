@@ -96,7 +96,7 @@ fun ExtensionPackagesSection(
         title = tr("Paquetes de extensiones"),
         color = colors.accentText,
         modifier = modifier,
-        subtitle = tr("Catalogo de extensiones externas del servidor"),
+        subtitle = tr("Catálogo de extensiones externas del servidor"),
     ) {
         ExtensionPackagesContent(serverUrl, session)
     }
@@ -128,7 +128,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
     DisposableEffect(api) { onDispose { api?.close() } }
 
     // Ejecuta una llamada con el cliente compartido de la seccion.
-    suspend fun <T> withApi(block: suspend ExtensionApi.(String) -> T): T = (api ?: error(tr("URL del servidor invalida"))).block(token.orEmpty())
+    suspend fun <T> withApi(block: suspend ExtensionApi.(String) -> T): T = (api ?: error(tr("URL del servidor inválida"))).block(token.orEmpty())
 
     LaunchedEffect(serverUrl, token, reloadTick) {
         if (!canWork) return@LaunchedEffect
@@ -177,7 +177,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            tr("Los paquetes vienen del catalogo de extensiones configurado en el servidor. Un paquete firmado se instala directamente; uno sin firma necesita tu autorizacion expresa."),
+            tr("Los paquetes vienen del catálogo de extensiones configurado en el servidor. Un paquete firmado se instala directamente; uno sin firma necesita tu autorización expresa."),
             color = colors.muted,
             modifier = Modifier.widthIn(max = ContentWidth.Form),
         )
@@ -186,7 +186,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
                 enabled = canWork && !loading,
                 onClick = { reloadTick += 1 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceAlt, contentColor = colors.accentText),
-            ) { Text(tr("Actualizar catalogo")) }
+            ) { Text(tr("Actualizar catálogo")) }
             if (loading) Text(tr("Cargando paquetes..."), color = colors.muted)
         }
         error?.let { Text(it, color = colors.danger) }
@@ -204,7 +204,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
                 reloadTick += 1
             },
         )
-        if (!loading && entries.isEmpty() && error == null) Text(tr("El catalogo no tiene paquetes."), color = colors.muted)
+        if (!loading && entries.isEmpty() && error == null) Text(tr("El catálogo no tiene paquetes."), color = colors.muted)
 
         AdaptiveGrid(modifier = Modifier.fillMaxWidth(), minItemWidth = 420.dp, gap = 12.dp, equalHeight = false) {
             entries.forEach { entry ->
@@ -231,7 +231,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
             title = {
                 Text(if (current.entry.updateAvailable()) tr("Actualizar {0} a {1}", current.entry.displayName, current.entry.version) else tr("Instalar {0}", current.entry.displayName))
             },
-            text = { Text(tr("El servidor se reiniciara para cargar el paquete. Durante unos segundos nadie podra usar la app."), color = colors.text) },
+            text = { Text(tr("El servidor se reiniciará para cargar el paquete. Durante unos segundos nadie podrá usar la app."), color = colors.text) },
             confirmButton = {
                 TextButton(onClick = {
                     dialog = null
@@ -243,7 +243,7 @@ private fun ExtensionPackagesContent(serverUrl: String?, session: LoginResponse?
         is PackageDialog.Remove -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(tr("Quitar {0}", current.entry.displayName)) },
-            text = { Text(tr("El paquete deja de cargarse la proxima vez que arranque el servidor. Los datos de las empresas no se tocan."), color = colors.text) },
+            text = { Text(tr("El paquete deja de cargarse la próxima vez que arranque el servidor. Los datos de las empresas no se tocan."), color = colors.text) },
             confirmButton = {
                 TextButton(onClick = {
                     dialog = null
@@ -311,13 +311,13 @@ private fun PackageCard(
         }
         Text(entry.description, color = colors.muted)
         Text(
-            tr("Modulo {0} · Version {1}", entry.module, entry.version) + (entry.installedVersion?.let { tr(" · Instalada: {0}", it) } ?: ""),
+            tr("Módulo {0} · Versión {1}", entry.module, entry.version) + (entry.installedVersion?.let { tr(" · Instalada: {0}", it) } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = colors.muted,
         )
         if (updatable) {
             Text(
-                tr("Actualizacion disponible: {0} → {1}", entry.installedVersion.orEmpty(), entry.version),
+                tr("Actualización disponible: {0} → {1}", entry.installedVersion.orEmpty(), entry.version),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.warning,
             )
@@ -426,16 +426,16 @@ private fun AuthorizeUnsignedDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    tr("{0} no tiene una firma valida, asi que nadie garantiza su origen. Una vez instalado, su codigo corre con los privilegios del servidor: puede leer y escribir datos de todas las empresas.", entry.displayName),
+                    tr("{0} no tiene una firma válida, así que nadie garantiza su origen. Una vez instalado, su código corre con los privilegios del servidor: puede leer y escribir datos de todas las empresas.", entry.displayName),
                     color = colors.text,
                 )
                 Text(tr("Autoriza solo paquetes que hayas revisado y de una fuente de confianza."), color = colors.warning)
                 if (loading) Text(tr("Descargando y revisando el paquete..."), color = colors.muted)
                 if (current != null) {
-                    Text(tr("Esto es lo que se descargo ahora:"), color = colors.text, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Esto es lo que se descargó ahora:"), color = colors.text, style = MaterialTheme.typography.titleSmall)
                     (current.version ?: entry.version).takeIf { it.isNotBlank() }?.let { version ->
                         Text(
-                            tr("Version {0}", version) + (current.installedVersion?.let { tr(" · Instalada: {0}", it) } ?: ""),
+                            tr("Versión {0}", version) + (current.installedVersion?.let { tr(" · Instalada: {0}", it) } ?: ""),
                             color = colors.text,
                         )
                     }
@@ -449,7 +449,7 @@ private fun AuthorizeUnsignedDialog(
                     Text(tr("Hash {0}...", current.packageSha256.take(12)), color = colors.text)
                     CopyableCode(label = tr("Hash completo"), code = current.packageSha256)
                     if (current.signed) {
-                        Text(tr("El paquete esta firmado: no necesita autorizacion."), color = colors.success)
+                        Text(tr("El paquete está firmado: no necesita autorización."), color = colors.success)
                     }
                     current.signatureProblem?.let {
                         Text(tr("El paquete trae una firma que no vale ({0}). No se puede autorizar.", it), color = colors.danger)
@@ -459,7 +459,7 @@ private fun AuthorizeUnsignedDialog(
                         OutlinedTextField(
                             value = typed,
                             onValueChange = { typed = it },
-                            label = { Text(tr("Texto de confirmacion")) },
+                            label = { Text(tr("Texto de confirmación")) },
                             singleLine = true,
                             enabled = !busy,
                             colors = appFieldColors(),
@@ -485,7 +485,7 @@ private fun AuthorizeUnsignedDialog(
                         } catch (exception: CompanyException) {
                             if (exception.status == 409) {
                                 // PACKAGE_CHANGED: lo descargado ya no es lo revisado; se inspecciona otra vez.
-                                notice = tr("El paquete cambio desde que lo revisaste; revisalo de nuevo.")
+                                notice = tr("El paquete cambió desde que lo revisaste; revísalo de nuevo.")
                                 inspectTick += 1
                             } else {
                                 error = exception.message
@@ -505,11 +505,11 @@ private const val MaxZipBytes = 50L * 1024 * 1024
 
 // Mensaje claro segun el codigo HTTP del servidor; en los demas casos, el mensaje del propio servidor.
 private fun stagedErrorMessage(exception: CompanyException): String = when (exception.status) {
-    413 -> tr("El archivo es demasiado grande: el limite es de 50 MB.")
-    502 -> tr("No se pudo descargar el paquete desde esa URL (el servidor no respondio, o la direccion es interna o no esta permitida).")
-    409 -> tr("El paquete cambio desde que lo revisaste. Vuelve a subirlo o descargarlo para revisarlo de nuevo.")
-    404 -> tr("La sesion de instalacion caduco (dura 30 minutos). Vuelve a subir o descargar el paquete.")
-    else -> exception.message ?: tr("No se pudo completar la operacion.")
+    413 -> tr("El archivo es demasiado grande: el límite es de 50 MB.")
+    502 -> tr("No se pudo descargar el paquete desde esa URL (el servidor no respondió, o la dirección es interna o no está permitida).")
+    409 -> tr("El paquete cambió desde que lo revisaste. Vuelve a subirlo o descargarlo para revisarlo de nuevo.")
+    404 -> tr("La sesión de instalación caducó (dura 30 minutos). Vuelve a subir o descargar el paquete.")
+    else -> exception.message ?: tr("No se pudo completar la operación.")
 }
 
 /**
@@ -544,7 +544,7 @@ private fun ManualInstallPanel(
         error = null
         when {
             !file.name.endsWith(".zip", ignoreCase = true) -> error = tr("Elige un archivo .zip.")
-            file.bytes == null -> error = tr("El archivo pesa {0} MB y supera el limite de 50 MB.", file.size / (1024 * 1024))
+            file.bytes == null -> error = tr("El archivo pesa {0} MB y supera el límite de 50 MB.", file.size / (1024 * 1024))
             else -> zip = file
         }
     }
@@ -578,14 +578,14 @@ private fun ManualInstallPanel(
     ) {
         Text(tr("Instalar desde archivo o URL"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
         Text(
-            tr("Sube un ZIP (hasta 50 MB) o indica una URL de descarga. Antes de instalar veras el hash del paquete; uno sin firma necesita tu autorizacion expresa."),
+            tr("Sube un ZIP (hasta 50 MB) o indica una URL de descarga. Antes de instalar verás el hash del paquete; uno sin firma necesita tu autorización expresa."),
             color = colors.muted,
             modifier = Modifier.widthIn(max = ContentWidth.Form),
         )
         OutlinedTextField(
             value = id,
             onValueChange = { id = it },
-            label = { Text(tr("Id de la extension")) },
+            label = { Text(tr("Id de la extensión")) },
             singleLine = true,
             enabled = !busy,
             colors = appFieldColors(),
@@ -604,8 +604,8 @@ private fun ManualInstallPanel(
                 colors = accentButtonColors(),
             ) { Text(tr("Subir y revisar")) }
         }
-        Text(zip?.let { tr("{0} ({1} KB)", it.name, it.size / 1024) } ?: tr("Ningun archivo elegido"), color = colors.muted)
-        if (!picker.supported) Text(tr("Esta plataforma aun no permite elegir archivos."), color = colors.warning)
+        Text(zip?.let { tr("{0} ({1} KB)", it.name, it.size / 1024) } ?: tr("Ningún archivo elegido"), color = colors.muted)
+        if (!picker.supported) Text(tr("Esta plataforma aún no permite elegir archivos."), color = colors.warning)
         Text(tr("Desde URL"), style = MaterialTheme.typography.labelLarge, color = colors.text)
         OutlinedTextField(
             value = url,
@@ -733,7 +733,7 @@ private fun AuthorizeStagedDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    tr("{0} no tiene una firma valida, asi que nadie garantiza su origen. Una vez instalado, su codigo corre con los privilegios del servidor: puede leer y escribir datos de todas las empresas.", inspection.id),
+                    tr("{0} no tiene una firma válida, así que nadie garantiza su origen. Una vez instalado, su código corre con los privilegios del servidor: puede leer y escribir datos de todas las empresas.", inspection.id),
                     color = colors.text,
                 )
                 Text(tr("Autoriza solo paquetes que hayas revisado y de una fuente de confianza."), color = colors.warning)
@@ -743,7 +743,7 @@ private fun AuthorizeStagedDialog(
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
-                    label = { Text(tr("Texto de confirmacion")) },
+                    label = { Text(tr("Texto de confirmación")) },
                     singleLine = true,
                     enabled = !busy,
                     colors = appFieldColors(),

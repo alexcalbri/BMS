@@ -199,7 +199,7 @@ class ModulePackageBuilder(
 
     /** Validates, compiles and packages a module folder that follows the modules/<id>/ layout. */
     fun buildFromDirectory(moduleId: String, moduleDir: Path, work: Path, requireAuthorization: Boolean = false, progress: (String) -> Unit): BuiltModule {
-        progress(msg("Validando la estructura del modulo"))
+        progress(msg("Validando la estructura del módulo"))
         val manifest = validate(moduleId, moduleDir)
         val version = manifest["version"]!!.jsonPrimitive.content
 
@@ -207,7 +207,7 @@ class ModulePackageBuilder(
         progress(msg("Verificando la firma del paquete"))
         val verified = verifyPackage(moduleId, moduleDir, requireAuthorization)
 
-        progress(msg("Compilando contra el nucleo instalado"))
+        progress(msg("Compilando contra el núcleo instalado"))
         val classes = Files.createDirectories(work.resolve("classes"))
         compile(moduleDir.resolve("server/src/main/kotlin"), classes, work)
 

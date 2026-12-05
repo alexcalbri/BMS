@@ -81,8 +81,8 @@ class TwoFactorAccountService(
 
     private fun account(token: String, companyCode: String?): LoginDatabases.SessionAccount {
         val account = loginDatabases.sessionAccount(companyCode, token)
-            ?: throw AccountException("INVALID_SESSION", tr("La sesion no es valida."))
-        if (account.mustChangePassword) throw AccountException("PASSWORD_CHANGE_REQUIRED", tr("Cambia tu contrasena antes de continuar."))
+            ?: throw AccountException("INVALID_SESSION", tr("La sesión no es válida."))
+        if (account.mustChangePassword) throw AccountException("PASSWORD_CHANGE_REQUIRED", tr("Cambia tu contraseña antes de continuar."))
         return account
     }
 
@@ -92,7 +92,7 @@ class TwoFactorAccountService(
     private fun confirmPassword(account: LoginDatabases.SessionAccount, currentPassword: String?) {
         PasswordConfirmation.require(
             currentPassword, passwordAttempts, "${account.companyCode.orEmpty()}/${account.username}",
-            tr("Escribe tu contrasena actual."),
+            tr("Escribe tu contraseña actual."),
         ) { password -> verifyPassword(account.companyCode, account.username, password) }
     }
 
@@ -147,7 +147,7 @@ class TwoFactorAccountService(
         val agents = com.ideasdeveloper.bms.server.auth.application.AccountSecurityEvents.credentialsChanged(event)
         if (!agents.complete) {
             com.ideasdeveloper.bms.server.auth.application.recordGrantsNotEnded(loginDatabases.centralSource, event, account.username, agents)
-            return RecoveryCodesResponse(codes, agents.ended, tr("Se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revocalos a mano desde la app."), agentsDisconnectFailed = true)
+            return RecoveryCodesResponse(codes, agents.ended, tr("Se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revócalos a mano desde la app."), agentsDisconnectFailed = true)
         }
         return RecoveryCodesResponse(codes, agents.ended, tr("Se cerraron tus otras sesiones y se desconectaron tus agentes de IA: vuelve a conectarlos."))
     }
@@ -171,7 +171,7 @@ class TwoFactorAccountService(
             if (!store.isEnabled(connection, account.userId)) throw store.notEnabled()
             if (replaceWindowUntil(account, token) == null) {
                 val typed = code?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: throw TwoFactorException("TWO_FACTOR_CODE_REQUIRED", tr("Escribe un codigo de tu autenticador o un codigo de recuperacion."))
+                    ?: throw TwoFactorException("TWO_FACTOR_CODE_REQUIRED", tr("Escribe un código de tu autenticador o un código de recuperación."))
                 requireCode(store.check(connection, account.userId, typed.take(64), allowRecovery = true))
             }
             store.startReplace(connection, account.userId)
@@ -207,9 +207,9 @@ class TwoFactorAccountService(
         com.ideasdeveloper.bms.server.auth.application.recordGrantsNotEnded(loginDatabases.centralSource, event, account.username, agents)
         tellReplaced(account)
         return if (agents.complete) {
-            RecoveryCodesResponse(codes, agents.ended, tr("Se cambio el autenticador. Se cerraron tus otras sesiones y se desconectaron tus agentes de IA: vuelve a conectarlos."))
+            RecoveryCodesResponse(codes, agents.ended, tr("Se cambió el autenticador. Se cerraron tus otras sesiones y se desconectaron tus agentes de IA: vuelve a conectarlos."))
         } else {
-            RecoveryCodesResponse(codes, agents.ended, tr("Se cambio el autenticador y se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revocalos a mano desde la app."), agentsDisconnectFailed = true)
+            RecoveryCodesResponse(codes, agents.ended, tr("Se cambió el autenticador y se cerraron tus otras sesiones, pero no se pudieron desconectar tus agentes de IA: revócalos a mano desde la app."), agentsDisconnectFailed = true)
         }
     }
 
@@ -223,8 +223,8 @@ class TwoFactorAccountService(
                 email to (com.ideasdeveloper.bms.server.i18n.userLanguage(connection, account.userId) ?: com.ideasdeveloper.bms.server.i18n.I18n.Source)
             }
             com.ideasdeveloper.bms.server.i18n.I18n.withLanguage(language) {
-                val subject = tr("Se cambio el autenticador de tu cuenta de BMS")
-                val text = tr("El autenticador de la verificacion en dos pasos de tu cuenta {0} se cambio y se generaron codigos de recuperacion nuevos. Si no fuiste tu, avisa a tu administrador y cambia tu contrasena.", account.username)
+                val subject = tr("Se cambió el autenticador de tu cuenta de BMS")
+                val text = tr("El autenticador de la verificación en dos pasos de tu cuenta {0} se cambió y se generaron códigos de recuperación nuevos. Si no fuiste tú, avisa a tu administrador y cambia tu contraseña.", account.username)
                 val settings = mail()?.takeIf { it.isUsable }
                 val address = email?.trim()?.takeIf { com.ideasdeveloper.bms.server.auth.application.UserProfileRules.validEmail(it) }
                 if (settings != null && address != null) sendMail(settings, address, subject, tr("Hola {0}:", account.username) + "\n\n" + text + "\n")
@@ -250,7 +250,7 @@ class TwoFactorAccountService(
     fun disable(token: String, companyCode: String?, currentPassword: String?, code: String) {
         val account = account(token, companyCode)
         if (requiredByServer(account)) {
-            throw TwoFactorException(TwoFactorException.RequiredByServer, tr("El dueno del servidor exige la verificacion en dos pasos a los administradores."))
+            throw TwoFactorException(TwoFactorException.RequiredByServer, tr("El dueño del servidor exige la verificación en dos pasos a los administradores."))
         }
         confirmPassword(account, currentPassword)
         account.source.connection.use { connection ->
@@ -270,7 +270,7 @@ class TwoFactorAccountService(
         val cancelled = account.source.connection.use { connection ->
             loginDatabases.emailRecovery?.cancelOpen(connection, account.companyCode, account.userId, "user") == true
         }
-        if (!cancelled) throw TwoFactorException("EMAIL_RECOVERY_NOT_PENDING", tr("No hay ninguna recuperacion por correo en curso."))
+        if (!cancelled) throw TwoFactorException("EMAIL_RECOVERY_NOT_PENDING", tr("No hay ninguna recuperación por correo en curso."))
     }
 
     private fun requireCode(check: CodeCheck) {

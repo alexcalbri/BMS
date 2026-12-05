@@ -101,7 +101,7 @@ class AssistantUserLimits(
     /** Why a stream cannot open now (a refusal to answer before streaming), or null when its slot was taken. */
     fun openStream(user: String, company: String): AssistantRefusal? {
         if (!take(server, streamsOnServer)) {
-            return AssistantRefusal(503, "ASSISTANT_BUSY", tr("El asistente esta atendiendo demasiadas conversaciones en este servidor; intenta de nuevo en un momento."))
+            return AssistantRefusal(503, "ASSISTANT_BUSY", tr("El asistente está atendiendo demasiadas conversaciones en este servidor; intenta de nuevo en un momento."))
         }
         val companyCount = companies.computeIfAbsent(company) { AtomicInteger() }
         if (!take(companyCount, streamsPerCompany)) {
@@ -325,18 +325,18 @@ class AssistantService(
         val monthlyLimit = serverConfig.monthlyLimit(server, allowance)
         val used = runCatching { context.store.monthUsage(YearMonth.from(clock().atZone(ZoneOffset.UTC)), limitedSources) }.getOrDefault(0L)
         val reason = when {
-            !server.enabled -> AssistantUnavailable(AssistantIds.ReasonServerDisabled, tr("El dueno del servidor no activo el asistente."))
+            !server.enabled -> AssistantUnavailable(AssistantIds.ReasonServerDisabled, tr("El dueño del servidor no activo el asistente."))
             !allowance.allowed && context.workspace ->
-                AssistantUnavailable(AssistantIds.ReasonCompanyNotAllowed, tr("El dueno del servidor no permite el asistente en el espacio del servidor."))
+                AssistantUnavailable(AssistantIds.ReasonCompanyNotAllowed, tr("El dueño del servidor no permite el asistente en el espacio del servidor."))
             !allowance.allowed -> AssistantUnavailable(AssistantIds.ReasonCompanyNotAllowed, tr("El servidor no permite el asistente en esta empresa."))
-            !company.enabled -> AssistantUnavailable(AssistantIds.ReasonCompanyDisabled, tr("El dueno de la empresa no activo el asistente."))
+            !company.enabled -> AssistantUnavailable(AssistantIds.ReasonCompanyDisabled, tr("El dueño de la empresa no activo el asistente."))
             keySource == null -> AssistantUnavailable(AssistantIds.ReasonNoApiKey, tr("No hay una clave de API configurada para el asistente."))
             !secrets.available -> AssistantUnavailable(AssistantIds.ReasonSecretsUnavailable, tr("El servidor no puede abrir la clave del asistente (falta BMS_MASTER_KEY)."))
             !context.mayUse && context.serverPerson != null ->
                 AssistantUnavailable(AssistantIds.ReasonPermissionRequired, tr("Necesitas el permiso {0}.", AssistantIds.ServerUsePermission))
             !context.mayUse -> AssistantUnavailable(AssistantIds.ReasonPermissionRequired, tr("No tienes permiso para usar el asistente."))
             monthlyLimit != null && keySource in limitedSources && used >= monthlyLimit ->
-                AssistantUnavailable(AssistantIds.ReasonLimitReached, tr("La empresa alcanzo su limite mensual del asistente."))
+                AssistantUnavailable(AssistantIds.ReasonLimitReached, tr("La empresa alcanzó su límite mensual del asistente."))
             else -> null
         }
         val visible = context.mayManage ||
@@ -366,12 +366,12 @@ class AssistantService(
     /** Who can fix [reason], when this session cannot (one sentence for the screen that explains why it is off). */
     private fun manageHint(reason: String?, context: AssistantContext): String? = when (reason) {
         AssistantIds.ReasonServerDisabled, AssistantIds.ReasonCompanyNotAllowed, AssistantIds.ReasonNoApiKey, AssistantIds.ReasonSecretsUnavailable ->
-            tr("Lo configura el dueno del servidor (Ajustes del servidor > Asistente de IA).")
+            tr("Lo configura el dueño del servidor (Ajustes del servidor > Asistente de IA).")
         AssistantIds.ReasonCompanyDisabled ->
-            tr("Lo activa el dueno de la empresa (Ajustes > Asistente de IA) o el dueno del servidor.")
+            tr("Lo activa el dueño de la empresa (Ajustes > Asistente de IA) o el dueño del servidor.")
         AssistantIds.ReasonPermissionRequired ->
-            if (context.serverPerson != null) tr("Pidele el permiso {0} al dueno del servidor.", AssistantIds.ServerUsePermission)
-            else tr("Pide el permiso al dueno de la empresa.")
+            if (context.serverPerson != null) tr("Pídele el permiso {0} al dueño del servidor.", AssistantIds.ServerUsePermission)
+            else tr("Pide el permiso al dueño de la empresa.")
         else -> null
     }
 

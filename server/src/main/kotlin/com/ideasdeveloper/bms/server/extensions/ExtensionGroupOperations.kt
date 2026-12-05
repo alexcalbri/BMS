@@ -162,18 +162,18 @@ internal class ExtensionGroupOperations(
         val extension = service.requireExtension(extensionId)
         val header = operations.header(operationId)
         if (header == null || header.extensionId != extensionId || header.sourceCompany != sourceCompany) {
-            throw ExtensionException("operation_not_found", tr("La operacion no existe."), ExtensionException.Kind.NotFound)
+            throw ExtensionException("operation_not_found", tr("La operación no existe."), ExtensionException.Kind.NotFound)
         }
         if (header.operation !in setOf(GroupOperationType.Apply, GroupOperationType.Uninstall)) {
             throw ExtensionException("operation_not_retryable", tr("Solo se reintentan operaciones sobre un grupo."))
         }
         actor.serverAdmin?.let { scope ->
             operations.targets(operationId).firstOrNull { !scope.includes(it.companyCode) }?.let {
-                throw ExtensionException("forbidden", tr("La empresa {0} no esta en tu alcance.", it.companyCode), ExtensionException.Kind.Forbidden)
+                throw ExtensionException("forbidden", tr("La empresa {0} no está en tu alcance.", it.companyCode), ExtensionException.Kind.Forbidden)
             }
         }
         if (!checkGroupOwner(sourceCompany)) {
-            throw ExtensionException("group_suspended", tr("La empresa de origen esta suspendida en su grupo."))
+            throw ExtensionException("group_suspended", tr("La empresa de origen está suspendida en su grupo."))
         }
         val execute = executorFor(sourceCompany, extension, header.operation, request, actor)
         runner.retryFailed(operationId, validate = { code -> validateTarget(sourceCompany, extension, code) }, execute = execute)
@@ -189,7 +189,7 @@ internal class ExtensionGroupOperations(
     fun recoverInterrupted(): Int = operations.failInterrupted()
 
     fun result(operationId: Long): GroupOperationResult {
-        val header = operations.header(operationId) ?: throw ExtensionException("operation_not_found", tr("La operacion no existe."), ExtensionException.Kind.NotFound)
+        val header = operations.header(operationId) ?: throw ExtensionException("operation_not_found", tr("La operación no existe."), ExtensionException.Kind.NotFound)
         val targets = operations.targets(operationId)
         return GroupOperationResult(
             operationId, header.extensionId, header.operation, header.sourceCompany.orEmpty(), OperationStatus.of(targets),
@@ -204,22 +204,22 @@ internal class ExtensionGroupOperations(
     private fun planGroupOperation(sourceCompany: String, extension: ServerExtension, operation: String, request: GroupOperationRequest, persist: Boolean, scope: ServerAdminScope?): GroupPlan {
         val manifest = extension.manifest
         val source = evaluateGroupOwner(sourceCompany, persist)
-        if (source.blocked) throw ExtensionException("group_suspended", tr("La empresa de origen esta suspendida en su grupo o no se pudo verificar su business owner."))
+        if (source.blocked) throw ExtensionException("group_suspended", tr("La empresa de origen está suspendida en su grupo o no se pudo verificar su business owner."))
         service.withTenant(sourceCompany) { tenant ->
             val row = service.requireInstalled(tenant, manifest.id)
             if (operation == GroupOperationType.Apply && row.status in setOf(ExtensionStatus.Incompatible)) {
-                throw ExtensionException("extension_incompatible", tr("La extension de la empresa de origen es incompatible."))
+                throw ExtensionException("extension_incompatible", tr("La extensión de la empresa de origen es incompatible."))
             }
         }
         if (operation == GroupOperationType.Uninstall) UninstallChoices.resolve(manifest.uninstall.options, request.choices)
         val targets = request.targets.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (targets.size > ExtensionService.MaxGroupTargets) {
-            throw ExtensionException("too_many_targets", tr("Elige como maximo {0} empresas por operacion.", ExtensionService.MaxGroupTargets), ExtensionException.Kind.BadRequest)
+            throw ExtensionException("too_many_targets", tr("Elige como máximo {0} empresas por operación.", ExtensionService.MaxGroupTargets), ExtensionException.Kind.BadRequest)
         }
         if (targets.isEmpty()) throw ExtensionException("no_targets", tr("Elige al menos una empresa de destino."), ExtensionException.Kind.BadRequest)
         scope?.let { admin ->
             targets.firstOrNull { !admin.includes(it) }?.let {
-                throw ExtensionException("forbidden", tr("La empresa {0} no esta en tu alcance.", it), ExtensionException.Kind.Forbidden)
+                throw ExtensionException("forbidden", tr("La empresa {0} no está en tu alcance.", it), ExtensionException.Kind.Forbidden)
             }
         }
         val members = groupMembers(sourceCompany).associateBy { it.code }
@@ -261,14 +261,14 @@ internal class ExtensionGroupOperations(
         val manifest = extension.manifest
         val row = runCatching { service.withTenant(code) { storage.row(it, manifest.id) } }.getOrNull()
         if (operation == GroupOperationType.Uninstall) {
-            return if (row == null || row.status == ExtensionStatus.Removed) listOf(tr("La extension no esta instalada: no se hace nada"))
-            else listOf(tr("Desinstalar la extension (se borran sus ajustes)"))
+            return if (row == null || row.status == ExtensionStatus.Removed) listOf(tr("La extensión no está instalada: no se hace nada"))
+            else listOf(tr("Desinstalar la extensión (se borran sus ajustes)"))
         }
         return buildList {
-            if (row == null || row.status == ExtensionStatus.Removed) add(tr("Instalar la extension"))
+            if (row == null || row.status == ExtensionStatus.Removed) add(tr("Instalar la extensión"))
             if (manifest.migrations.isNotEmpty() || extension.migrationPaths.isNotEmpty()) add(tr("Ejecutar las migraciones pendientes"))
-            add(tr("Copiar {0} ajustes de la aplicacion, cifrados de nuevo para la empresa; los ajustes de conexion no se copian", copyableSettings))
-            if (row?.status != ExtensionStatus.Enabled) add(tr("Activar la extension"))
+            add(tr("Copiar {0} ajustes de la aplicación, cifrados de nuevo para la empresa; los ajustes de conexión no se copian", copyableSettings))
+            if (row?.status != ExtensionStatus.Enabled) add(tr("Activar la extensión"))
         }
     }
 

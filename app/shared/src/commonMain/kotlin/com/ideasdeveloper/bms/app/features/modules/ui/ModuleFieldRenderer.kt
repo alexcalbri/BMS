@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -147,7 +148,7 @@ import kotlinx.coroutines.delay
  * el usuario elige (archivos sueltos o carpetas completas). El valor del campo es la lista de referencias.
  */
 @Composable
-internal fun FilesField(form: UiForm, field: UiField, context: ModuleRenderContext) {
+internal fun FilesField(form: UiForm, field: UiField, context: ModuleRenderContext, readOnlyForm: Boolean = false) {
     val colors = context.colors
     val files = field.files
     val scope = rememberCoroutineScope()
@@ -156,7 +157,7 @@ internal fun FilesField(form: UiForm, field: UiField, context: ModuleRenderConte
     val rawValue = context.formValue(form.id, field.key)
     val current = remember(rawValue) { UiFieldValues.files(rawValue) }
     val folders = remember(current) { current.groupBy { it.path }.entries.sortedBy { it.key }.map { it.key to it.value } }
-    val editable = !field.readOnly && files != null
+    val editable = !field.readOnly && files != null && !readOnlyForm
     val maxBytes = files?.maxFileBytes ?: 0L
 
     fun setFiles(next: List<UiFileRef>) = context.setFormValue(form.id, field.key, UiFieldValues.files(next))
@@ -180,7 +181,7 @@ internal fun FilesField(form: UiForm, field: UiField, context: ModuleRenderConte
                     added++
                 } catch (exception: CancellationException) {
                     throw exception
-                } catch (exception: Exception) {
+                } catch (exception: Throwable) {
                     problems += exception.message ?: tr("No se pudo subir {0}", file.name)
                 }
             }
@@ -190,7 +191,7 @@ internal fun FilesField(form: UiForm, field: UiField, context: ModuleRenderConte
                 if (problems.isNotEmpty()) {
                     if (isNotEmpty()) append(" ")
                     append(tr("No se adjuntaron: ")).append(problems.take(5).joinToString("; "))
-                    if (problems.size > 5) append(tr(" y {0} mas", problems.size - 5))
+                    if (problems.size > 5) append(tr(" y {0} más", problems.size - 5))
                     append(".")
                 }
             }
@@ -257,7 +258,7 @@ internal fun FilesField(form: UiForm, field: UiField, context: ModuleRenderConte
                     }
                 }
             } else {
-                Text(tr("En este dispositivo aun no se pueden adjuntar archivos; hazlo desde la app de escritorio, web o Android."), color = colors.muted, fontSize = 12.sp)
+                Text(tr("En este dispositivo aún no se pueden adjuntar archivos; hazlo desde la app de escritorio, web o Android."), color = colors.muted, fontSize = 12.sp)
             }
         }
         if (uploading) Text(tr("Espera a que terminen de subir antes de guardar."), color = colors.warning, fontSize = 12.sp)
@@ -271,6 +272,30 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1024 -> "${bytes / 1024} KB"
     else -> "$bytes B"
 }
+
+// Atenuacion de lo deshabilitado, la misma del resto de la app (0.38).
+private const val DisabledAlpha = 0.38f
+
+private fun Color.dimmed(enabled: Boolean): Color = if (enabled) this else copy(alpha = DisabledAlpha)
+
+// Colores de los campos de texto y de fecha: con enabled = false (observacion de solo lectura, guardando) se ven atenuados con el tema.
+@Composable
+private fun moduleTextFieldColors(colors: ModuleColors): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = colors.text,
+    unfocusedTextColor = colors.text,
+    disabledTextColor = colors.text.copy(alpha = DisabledAlpha),
+    focusedBorderColor = colors.accentText,
+    unfocusedBorderColor = colors.fieldBorder,
+    disabledBorderColor = colors.fieldBorder.copy(alpha = DisabledAlpha),
+    focusedLabelColor = colors.accentText,
+    unfocusedLabelColor = colors.muted,
+    disabledLabelColor = colors.muted.copy(alpha = DisabledAlpha),
+    cursorColor = colors.accentText,
+    focusedPlaceholderColor = colors.muted,
+    unfocusedPlaceholderColor = colors.muted,
+    disabledPlaceholderColor = colors.muted.copy(alpha = DisabledAlpha),
+    disabledContainerColor = colors.surfaceAlt.copy(alpha = 0.5f),
+)
 
 @Composable
 internal fun ModuleField(
@@ -316,9 +341,9 @@ internal fun ModuleField(
                     checked = value == "true",
                     onCheckedChange = { onChange(it.toString()) },
                     enabled = enabled,
-                    colors = CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.muted),
+                    colors = CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.muted, disabledCheckedColor = colors.accent.copy(alpha = DisabledAlpha), disabledUncheckedColor = colors.muted.copy(alpha = DisabledAlpha)),
                 )
-                Text(label, color = colors.text)
+                Text(label, color = colors.text.dimmed(enabled))
             }
             field.type == "select" -> {
                 Text(label, color = colors.muted, fontSize = 12.sp)
@@ -328,9 +353,9 @@ internal fun ModuleField(
                             selected = value == option,
                             onClick = { onChange(option) },
                             enabled = enabled,
-                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent, unselectedColor = colors.muted),
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent, unselectedColor = colors.muted, disabledSelectedColor = colors.accent.copy(alpha = DisabledAlpha), disabledUnselectedColor = colors.muted.copy(alpha = DisabledAlpha)),
                         )
-                        Text(optionLabel(field, option), color = colors.text)
+                        Text(optionLabel(field, option), color = colors.text.dimmed(enabled))
                     }
                 }
             }
@@ -345,12 +370,12 @@ internal fun ModuleField(
                         onClick = { expanded = true },
                         enabled = enabled && options.isNotEmpty(),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, colors.border),
+                        border = BorderStroke(1.dp, colors.border.dimmed(enabled)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             chosen.joinToString(", ") { optionLabel(field, it) }.ifBlank { field.placeholder.ifBlank { tr("Selecciona una o varias opciones") } },
-                            color = if (chosen.isEmpty()) colors.muted else colors.text,
+                            color = (if (chosen.isEmpty()) colors.muted else colors.text).dimmed(enabled),
                             modifier = Modifier.weight(1f),
                         )
                         Text("v", color = colors.muted)
@@ -387,12 +412,12 @@ internal fun ModuleField(
                         onClick = { expanded = true },
                         enabled = enabled && field.options.isNotEmpty(),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, colors.border),
+                        border = BorderStroke(1.dp, colors.border.dimmed(enabled)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            if (value.isBlank()) field.placeholder.ifBlank { tr("Selecciona una opcion") } else optionLabel(field, value),
-                            color = if (value.isBlank()) colors.muted else colors.text,
+                            if (value.isBlank()) field.placeholder.ifBlank { tr("Selecciona una opción") } else optionLabel(field, value),
+                            color = (if (value.isBlank()) colors.muted else colors.text).dimmed(enabled),
                             modifier = Modifier.weight(1f),
                         )
                         Text("v", color = colors.muted)
@@ -417,18 +442,7 @@ internal fun ModuleField(
                 withTime = field.type == "datetime",
                 enabled = enabled,
                 placeholder = field.placeholder.ifBlank { if (field.type == "datetime") tr("AAAA-MM-DDTHH:mm") else tr("AAAA-MM-DD") },
-                textFieldColors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    disabledTextColor = colors.muted,
-                    focusedBorderColor = colors.accentText,
-                    unfocusedBorderColor = colors.fieldBorder,
-                    focusedLabelColor = colors.accentText,
-                    unfocusedLabelColor = colors.muted,
-                    cursorColor = colors.accentText,
-                    focusedPlaceholderColor = colors.muted,
-                    unfocusedPlaceholderColor = colors.muted,
-                ),
+                textFieldColors = moduleTextFieldColors(colors),
                 modifier = Modifier.fillMaxWidth(),
             )
             else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -448,18 +462,7 @@ internal fun ModuleField(
                         else -> KeyboardType.Text
                     }
                 )
-                val textColors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    disabledTextColor = colors.muted,
-                    focusedBorderColor = colors.accentText,
-                    unfocusedBorderColor = colors.fieldBorder,
-                    focusedLabelColor = colors.accentText,
-                    unfocusedLabelColor = colors.muted,
-                    cursorColor = colors.accentText,
-                    focusedPlaceholderColor = colors.muted,
-                    unfocusedPlaceholderColor = colors.muted,
-                )
+                val textColors = moduleTextFieldColors(colors)
                 val transformation = if (field.type == "password") PasswordVisualTransformation() else VisualTransformation.None
                 if (textState != null && onTextState != null) {
                     OutlinedTextField(

@@ -620,13 +620,14 @@ class ModuleAccessService(
 
     fun userSession(call: ApplicationCall): UserSessionLookup {
         val token = accessToken(call)
-            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Unauthorized("missing_token", tr("La sesion es requerida.")))
+            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Unauthorized("missing_token", tr("La sesión es requerida.")))
         val companyCode = companyCode(call)
             ?: return UserSessionLookup.Denied(ModuleAccessDecision.Unauthorized("missing_company", tr("La empresa es requerida.")))
+        // Quien aún no tiene sesión validada no distingue una empresa inexistente o inactiva de un token inválido (sin enumeración).
         val databaseName = findActiveDatabase(companyCode)
-            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Forbidden("company_not_found", tr("La empresa no esta activa.")))
+            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesión no es válida.")))
         val tenantConfig = loginDatabases.tenantConfig(databaseName)
-            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Forbidden("tenant_not_configured", tr("La base de datos de la empresa no esta configurada.")))
+            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Forbidden("tenant_not_configured", tr("La base de datos de la empresa no está configurada.")))
         // Server owners hold a central session and act in the server workspace.
         if (companyCode == ServerWorkspace.Code && isServerWorkspace(companyCode)) {
             serverOwnerSessionUser(token)?.let {
@@ -650,7 +651,7 @@ class ModuleAccessService(
                 query.executeQuery().use { rows -> if (rows.next()) rows.getObject(1, UUID::class.java) else null }
             }?.also { applySessionLanguage(companyCode, it, token, connection) }
         }?.takeIf { loginDatabases.companySessionAllowed(companyCode, token) }
-            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesion no es valida.")))
+            ?: return UserSessionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesión no es válida.")))
         return UserSessionLookup.Granted(companyCode, userId)
     }
 
@@ -710,7 +711,7 @@ class ModuleAccessService(
             is ModulePermissionLookup.Granted -> if (lookup.permissions.has(permissionId)) {
                 ModuleAccessDecision.Allowed
             } else {
-                ModuleAccessDecision.Forbidden("missing_permission", tr("No tienes permiso para usar esta funcion."))
+                ModuleAccessDecision.Forbidden("missing_permission", tr("No tienes permiso para usar esta función."))
             }
             is ModulePermissionLookup.Denied -> lookup.decision
         }
@@ -721,17 +722,18 @@ class ModuleAccessService(
      */
     fun permissions(call: ApplicationCall, moduleId: String): ModulePermissionLookup {
         if (!moduleInstalled(moduleId)) {
-            return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("module_not_installed", tr("El modulo no esta instalado en el servidor.")))
+            return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("module_not_installed", tr("El módulo no está instalado en el servidor.")))
         }
         val token = accessToken(call)
-            ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("missing_token", tr("La sesion es requerida.")))
+            ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("missing_token", tr("La sesión es requerida.")))
         val companyCode = companyCode(call)
             ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("missing_company", tr("La empresa es requerida.")))
 
+        // Quien aún no tiene sesión validada no distingue una empresa inexistente o inactiva de un token inválido (sin enumeración).
         val databaseName = findActiveDatabase(companyCode)
-            ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("company_not_found", tr("La empresa no esta activa.")))
+            ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesión no es válida.")))
         val tenantConfig = loginDatabases.tenantConfig(databaseName)
-            ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("tenant_not_configured", tr("La base de datos de la empresa no esta configurada.")))
+            ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("tenant_not_configured", tr("La base de datos de la empresa no está configurada.")))
 
         // Server owners sign in centrally and hold every permission in the server workspace; its
         // staff use the tenant sessions and permissions below, like a company's users.
@@ -740,7 +742,7 @@ class ModuleAccessService(
             applySessionLanguage(null, serverOwnerId, token, null)
             return tenantConnection(tenantConfig.jdbcUrl, tenantConfig.user, tenantConfig.password).use { connection ->
                 if (!moduleEnabled(connection, moduleId)) {
-                    ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("module_disabled", tr("El modulo no esta activo en el espacio del servidor.")))
+                    ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("module_disabled", tr("El módulo no está activo en el espacio del servidor.")))
                 } else {
                     ModulePermissionLookup.Granted(
                         ModulePermissions(
@@ -776,15 +778,15 @@ class ModuleAccessService(
                         )
                     }
                 }
-            } ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesion no es valida.")))
+            } ?: return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesión no es válida.")))
             // A business owner session opened from the switcher is re-checked on every use.
             if (user.businessOwner && !loginDatabases.companySessionAllowed(companyCode, token)) {
-                return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesion no es valida.")))
+                return ModulePermissionLookup.Denied(ModuleAccessDecision.Unauthorized("invalid_session", tr("La sesión no es válida.")))
             }
             applySessionLanguage(companyCode, user.id, token, connection)
 
             if (!moduleEnabled(connection, moduleId)) {
-                return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("module_disabled", tr("El modulo no esta activo para esta empresa.")))
+                return ModulePermissionLookup.Denied(ModuleAccessDecision.Forbidden("module_disabled", tr("El módulo no está activo para esta empresa.")))
             }
 
             val granted = if (user.businessOwner) emptySet() else connection.prepareStatement(
@@ -880,19 +882,6 @@ class ModuleAccessService(
         query.setString(1, moduleId)
         query.executeQuery().use { rows -> rows.next() }
     }
-}
-
-// Clientes owns the customers table and always shows its own history rows.
-internal const val CustomersModuleId = "clientes"
-
-// Base modules that every company has without a tenant_modules row (company administration; its agent tools).
-internal val AlwaysEnabledModules = setOf("empresa")
-
-// Before Core resolves anyone (tests building permissions by hand): the kind and id, no name.
-internal fun fallbackActor(businessOwner: Boolean, serverOwner: Boolean, userId: UUID?): ActivityActor = when {
-    serverOwner -> ActivityActor.serverOwner(userId, "Dueno del servidor")
-    businessOwner -> ActivityActor.businessOwner(userId ?: UUID(0, 0), "Business owner")
-    else -> ActivityActor.user(userId ?: UUID(0, 0), "Usuario")
 }
 
 /**

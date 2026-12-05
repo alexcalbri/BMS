@@ -85,16 +85,16 @@ internal fun AssistantChatPanel(
         val closed = chat.conversation?.state == "closed" || chat.entries.any { it is NoticeLine && it.code == "CLOSED" }
         when {
             closed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Esta conversacion no puede continuar."), color = colors.muted, modifier = Modifier.weight(1f, fill = false))
-                Button(onClick = onNewConversation, colors = accentButtonColors()) { Text(tr("Nueva conversacion")) }
+                Text(tr("Esta conversación no puede continuar."), color = colors.muted, modifier = Modifier.weight(1f, fill = false))
+                Button(onClick = onNewConversation, colors = accentButtonColors()) { Text(tr("Nueva conversación")) }
             }
             !status.available -> {
                 // El historial sigue legible; en lugar del campo de texto se explica por que no se puede escribir
                 // (el aviso completo y la accion para activarlo estan arriba, en el panel).
-                Text(tr("El asistente no esta disponible ahora."), color = colors.text)
+                Text(tr("El asistente no está disponible ahora."), color = colors.text)
             }
             running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Hay una respuesta en curso en esta conversacion."), color = colors.muted, modifier = Modifier.weight(1f, fill = false))
+                Text(tr("Hay una respuesta en curso en esta conversación."), color = colors.muted, modifier = Modifier.weight(1f, fill = false))
                 TextButton(onClick = chat::reload) { Text(tr("Actualizar"), color = colors.accentText) }
             }
             else -> Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,7 +132,7 @@ private fun usageLine(chat: AssistantChatState, status: AssistantStatusResponse)
     return if (limit != null && status.limitApplies) {
         tr("Uso del mes: {0} de {1} tokens", tokensText(used), tokensText(limit))
     } else {
-        tr("Uso del mes: {0} tokens (sin limite)", tokensText(used))
+        tr("Uso del mes: {0} tokens (sin límite)", tokensText(used))
     }
 }
 
@@ -169,7 +169,7 @@ private fun AssistantMessageList(chat: AssistantChatState) {
 
     if (chat.entries.isEmpty() && !chat.streaming) {
         Text(
-            if (chat.loading) tr("Cargando...") else tr("Pregunta lo que necesites sobre tu empresa. El asistente solo ve y hace lo que tus permisos permiten y te pide aprobacion antes de cambiar algo."),
+            if (chat.loading) tr("Cargando...") else tr("Pregunta lo que necesites sobre tu empresa. El asistente solo ve y hace lo que tus permisos permiten y te pide aprobación antes de cambiar algo."),
             color = colors.muted,
             modifier = Modifier.padding(8.dp),
         )
@@ -230,11 +230,11 @@ private fun ChatEntryView(entry: ChatEntry, chat: AssistantChatState) {
 private fun toolLineText(entry: ToolLine): String = when (entry.status) {
     "running" -> tr("Consultando: {0}...", entry.label)
     "ok" -> tr("{0}: listo", entry.label)
-    "error" -> tr("{0}: fallo", entry.label)
+    "error" -> tr("{0}: falló", entry.label)
     "rejected" -> tr("{0}: rechazado", entry.label)
-    "expired" -> tr("{0}: vencio sin respuesta", entry.label)
-    "pending" -> tr("{0}: espera tu aprobacion", entry.label)
-    "not_run" -> tr("{0}: no se ejecuto", entry.label)
+    "expired" -> tr("{0}: venció sin respuesta", entry.label)
+    "pending" -> tr("{0}: espera tu aprobación", entry.label)
+    "not_run" -> tr("{0}: no se ejecutó", entry.label)
     "unknown" -> tr("{0}: resultado desconocido", entry.label)
     "changed" -> tr("{0}: No ejecutada: los datos cambiaron", entry.label)
     else -> entry.label
@@ -265,11 +265,11 @@ private fun ConfirmationCardView(card: ConfirmationCard, chat: AssistantChatStat
         Text(tr("El asistente quiere hacer esto"), style = MaterialTheme.typography.labelMedium, color = colors.muted)
         Text(confirmation.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.text)
         if (confirmation.module.isNotBlank()) {
-            Text(tr("Modulo: {0}", confirmation.module), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            Text(tr("Módulo: {0}", confirmation.module), style = MaterialTheme.typography.bodySmall, color = colors.muted)
         }
         if (confirmation.outbound) {
             Text(
-                tr("Envia un mensaje fuera de la empresa"),
+                tr("Envía un mensaje fuera de la empresa"),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = colors.danger,
@@ -277,7 +277,7 @@ private fun ConfirmationCardView(card: ConfirmationCard, chat: AssistantChatStat
             )
         }
         if (confirmation.destructive) {
-            Text(tr("Esta accion elimina o cambia datos y no se puede deshacer facilmente."), style = MaterialTheme.typography.bodySmall, color = colors.danger)
+            Text(tr("Esta acción elimina o cambia datos y no se puede deshacer fácilmente."), style = MaterialTheme.typography.bodySmall, color = colors.danger)
         }
         confirmation.previewError?.let {
             Text(tr("No se pudo preparar la vista previa: {0}", it), style = MaterialTheme.typography.bodySmall, color = colors.warning)
@@ -289,7 +289,7 @@ private fun ConfirmationCardView(card: ConfirmationCard, chat: AssistantChatStat
             }
         }
         if (confirmation.summary.isNotEmpty()) {
-            Text(tr("Datos que envia el asistente"), style = MaterialTheme.typography.labelLarge, color = colors.accentText)
+            Text(tr("Datos que envía el asistente"), style = MaterialTheme.typography.labelLarge, color = colors.accentText)
             confirmation.summary.forEachIndexed { index, row ->
                 ConfirmationRow(row, "s$index" in expanded) { expanded = expanded + "s$index" }
             }

@@ -71,7 +71,7 @@ internal class CompanyActivityRecorder(
         changes: List<com.ideasdeveloper.bms.server.activity.ActivityChange> = emptyList(), change: () -> T,
     ): T {
         val tenantConfig = loginDatabases.tenantConfig(databaseName)
-            ?: throw CompanyProvisioningException(tr("La empresa no tiene conexion tenant configurada."))
+            ?: throw CompanyProvisioningException(tr("La empresa no tiene conexión tenant configurada."))
         return registry.tenantRuntimeConnection(tenantConfig).use { tenant ->
             tenant.autoCommit = false
             val result = try {

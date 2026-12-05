@@ -208,6 +208,8 @@ class ModuleRenderContext(
         { _, _, _ -> tr("Este host no puede guardar el orden de la tabla.") },
     // Controlador del guardado automatico del formulario (UiForm.autosave); null = sin autoguardado: el formulario es como siempre.
     val autosave: (formId: String) -> FormAutosaveController? = { null },
+    // «Ver como»: observacion de solo lectura. La calcula el host una vez (no cada boton o formulario) y viewAsBlocksAction la usa.
+    val readOnlyObservation: Boolean = false,
 )
 
 @Composable

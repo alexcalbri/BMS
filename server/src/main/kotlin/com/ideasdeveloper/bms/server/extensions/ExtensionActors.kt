@@ -45,7 +45,7 @@ class ExtensionActors(
     /** The server owner, or an administrator the route's policy lets in, behind the Bearer token; or a refusal. */
     suspend fun serverOwner(call: ApplicationCall): ExtensionActorLookup {
         val lookup = serverLookup(call)
-        return when (val gate = call.checkServerGate(lookup, call.routePolicy(), tr("Debes iniciar sesion como server_owner."))) {
+        return when (val gate = call.checkServerGate(lookup, call.routePolicy(), tr("Debes iniciar sesión como server_owner."))) {
             is ServerGate.Allowed -> ExtensionActorLookup.Found(gate.actor.toExtensionActor(null))
             is ServerGate.Denied -> ExtensionActorLookup.Denied(ModuleAccessDecision.Forbidden(gate.code, gate.message))
         }
@@ -58,12 +58,12 @@ class ExtensionActors(
      */
     suspend fun currentCompany(call: ApplicationCall): ExtensionActorLookup {
         val token = call.bearerToken()
-            ?: return ExtensionActorLookup.Denied(ModuleAccessDecision.Unauthorized("missing_token", tr("La sesion es requerida.")))
+            ?: return ExtensionActorLookup.Denied(ModuleAccessDecision.Unauthorized("missing_token", tr("La sesión es requerida.")))
         val company = call.request.headers["X-Company-Code"]?.trim()?.takeIf { it.isNotEmpty() }
             ?: return ExtensionActorLookup.Denied(ModuleAccessDecision.Unauthorized("missing_company", tr("La empresa es requerida.")))
         val server = withContext(Dispatchers.IO) { resolver.resolve(token) }
         if (server != ServerActorLookup.None) {
-            return when (val gate = call.checkServerGate(server, call.routePolicy(), tr("Debes iniciar sesion como server_owner."))) {
+            return when (val gate = call.checkServerGate(server, call.routePolicy(), tr("Debes iniciar sesión como server_owner."))) {
                 is ServerGate.Allowed -> ExtensionActorLookup.Found(gate.actor.toExtensionActor(company))
                 is ServerGate.Denied -> ExtensionActorLookup.Denied(ModuleAccessDecision.Forbidden(gate.code, gate.message))
             }

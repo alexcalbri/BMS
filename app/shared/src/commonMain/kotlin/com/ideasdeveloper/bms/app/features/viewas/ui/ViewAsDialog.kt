@@ -123,7 +123,7 @@ internal fun ViewAsDialog(serverUrl: String?, session: LoginResponse, onDismiss:
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (choosingCompany) tr("Elige la empresa del usuario al que quieres ver.")
-                    else tr("Veras la app exactamente como la ve esa persona, solo en lectura y durante un maximo de {0} minutos. No se le avisa.", maxMinutes),
+                    else tr("Verás la app exactamente como la ve esa persona, solo en lectura y durante un máximo de {0} minutos. No se le avisa.", maxMinutes),
                     color = colors.muted,
                     fontSize = 13.sp,
                 )

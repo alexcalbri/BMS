@@ -87,14 +87,14 @@ internal class CompanyUserAdministration(
      * never for themself.
      */
     fun disableUserTwoFactor(companyCode: String, accessToken: String, userId: UUID, currentPassword: String?): com.ideasdeveloper.bms.server.auth.twofactor.TwoFactorResetResponse {
-        val resets = twoFactorResets ?: throw CompanySelfException(tr("La verificacion en dos pasos no esta disponible en este servidor."))
-        if (companyCode.trim() == ServerWorkspace.Code) throw CompanySelfException(tr("Debes iniciar sesion como business_owner."))
+        val resets = twoFactorResets ?: throw CompanySelfException(tr("La verificación en dos pasos no está disponible en este servidor."))
+        if (companyCode.trim() == ServerWorkspace.Code) throw CompanySelfException(tr("Debes iniciar sesión como business_owner."))
         val context = authorizeBusinessOwner(companyCode, accessToken)
         val authority = resetAuthority(context, accessToken)
             ?: throw CompanySelfException(tr("Necesitas el permiso {0}.", ServerPermission.UsersTwoFactorReset.id))
         val isOwnerRow = userId == context.businessOwnerUserId
         if (!authority.mayTarget(isOwnerRow)) {
-            throw CompanySelfException(if (isOwnerRow && !authority.server) tr("No puedes desactivar asi tu propia verificacion en dos pasos.") else tr("Una empresa de este business owner no esta en tu alcance."))
+            throw CompanySelfException(if (isOwnerRow && !authority.server) tr("No puedes desactivar así tu propia verificación en dos pasos.") else tr("Una empresa de este business owner no está en tu alcance."))
         }
         resets.checkActor(authority.actor, accessToken, currentPassword)
         return resets.reset(authority.actor, context.companyCode, userId)
@@ -171,10 +171,10 @@ internal class CompanyUserAdministration(
         val context = authorizeUserAdministrator(companyCode, accessToken)
         val username = request.username.trim()
         if (!postgresRolePattern.matches(username)) {
-            throw CompanySelfException(tr("El usuario debe iniciar con una letra minuscula y usar solo letras, numeros o guion bajo."))
+            throw CompanySelfException(tr("El usuario debe iniciar con una letra minúscula y usar solo letras, números o guion bajo."))
         }
         if (request.password.length < 12) {
-            throw CompanySelfException(tr("La contrasena del usuario debe tener al menos 12 caracteres."))
+            throw CompanySelfException(tr("La contraseña del usuario debe tener al menos 12 caracteres."))
         }
         UserProfileRules.problem(request.displayName, request.email)?.let { throw CompanySelfException(tr("Usuario: {0}", it)) }
 
@@ -195,7 +195,7 @@ internal class CompanyUserAdministration(
                     }
                     // Sign-in also accepts a PostgreSQL role's password for the same name.
                     if (connection.existsRole(username)) {
-                        throw CompanySelfException(tr("Ese nombre de usuario esta reservado; elige otro."))
+                        throw CompanySelfException(tr("Ese nombre de usuario está reservado; elige otro."))
                     }
                     connection.prepareStatement(
                         "INSERT INTO application_users (id, postgres_role, is_active, display_name, email) VALUES (?, ?, TRUE, ?, ?)"
@@ -249,7 +249,7 @@ internal class CompanyUserAdministration(
         val targetUserId = try {
             UUID.fromString(userId)
         } catch (_: IllegalArgumentException) {
-            throw CompanySelfException(tr("Usuario invalido."))
+            throw CompanySelfException(tr("Usuario inválido."))
         }
         if (targetUserId == context.businessOwnerUserId) {
             throw CompanySelfException(tr("No puedes quitar permisos del business_owner desde este flujo."))
@@ -289,14 +289,14 @@ internal class CompanyUserAdministration(
         val targetUserId = try {
             UUID.fromString(userId)
         } catch (_: IllegalArgumentException) {
-            throw CompanySelfException(tr("Usuario invalido."))
+            throw CompanySelfException(tr("Usuario inválido."))
         }
         val username = request.username.trim()
         val displayName = request.displayName.trim()
         val email = request.email.trim()
         val password = request.password
         if (!postgresRolePattern.matches(username)) {
-            throw CompanySelfException(tr("El usuario debe iniciar con una letra minuscula y usar solo letras, numeros o guion bajo."))
+            throw CompanySelfException(tr("El usuario debe iniciar con una letra minúscula y usar solo letras, números o guion bajo."))
         }
         // A reserved name is refused only when the name changes: a user who already has one keeps saving the rest of the profile.
         val currentName = tenantConnection(context.tenant).use { connection ->
@@ -307,7 +307,7 @@ internal class CompanyUserAdministration(
         }
         UserProfileRules.problem(displayName, email, currentName)?.let { throw CompanySelfException(tr("Usuario: {0}", it)) }
         if (password.isNotEmpty() && password.length < 12) {
-            throw CompanySelfException(tr("La contrasena del usuario debe tener al menos 12 caracteres."))
+            throw CompanySelfException(tr("La contraseña del usuario debe tener al menos 12 caracteres."))
         }
         if (targetUserId == context.businessOwnerUserId) {
             // The owner's user, email and password are shared by every company of that owner: a server
@@ -330,7 +330,7 @@ internal class CompanyUserAdministration(
                 val role = context.businessOwnerRole.orEmpty()
                 PasswordConfirmation.require(
                     request.currentPassword, passwordAttempts, "${context.companyCode}/$role",
-                    tr("Escribe tu contrasena actual para cambiar el correo o la contrasena."),
+                    tr("Escribe tu contraseña actual para cambiar el correo o la contraseña."),
                 ) { current -> verifyOwnerPassword?.invoke(context.companyCode, role, current) ?: false }
             }
             if (sensitiveChange) {
@@ -382,7 +382,7 @@ internal class CompanyUserAdministration(
         val reactivatingSwept = request.isActive && context.serverActor != null &&
             isInactiveUser(context.tenant, targetUserId) && staffRowIsStale(targetUserId)
         if (reactivatingSwept && password.isEmpty()) {
-            throw CompanySelfException(tr("Esta cuenta se desactivo porque el administrador que la creo perdio el acceso; para reactivarla escribe una contrasena nueva."))
+            throw CompanySelfException(tr("Esta cuenta se desactivó porque el administrador que la creó perdió el acceso; para reactivarla escribe una contraseña nueva."))
         }
         val reassigning = reactivatingSwept
         val details = auditDetails(
@@ -413,12 +413,12 @@ internal class CompanyUserAdministration(
                     }
                     val beforePermissions = catalog.loadUserPermissions(connection, targetUserId).toSet()
                     if (connection.isBusinessOwner(targetUserId)) {
-                        throw CompanySelfException(tr("Solo el business owner o el dueno del servidor pueden editar al business owner."))
+                        throw CompanySelfException(tr("Solo el business owner o el dueño del servidor pueden editar al business owner."))
                     }
                     if (username != current.first) {
                         if (connection.existsUser(username)) throw CompanySelfException(tr("Ya existe un usuario con ese nombre."))
                         // Sign-in also accepts a PostgreSQL role's password for the same name.
-                        if (connection.existsRole(username)) throw CompanySelfException(tr("Ese nombre de usuario esta reservado; elige otro."))
+                        if (connection.existsRole(username)) throw CompanySelfException(tr("Ese nombre de usuario está reservado; elige otro."))
                     }
                     connection.prepareStatement(
                         "UPDATE application_users SET postgres_role = ?, display_name = ?, email = ?, is_active = ? WHERE id = ?"
@@ -578,7 +578,7 @@ internal class CompanyUserAdministration(
             }
         } ?: return 0
         val tenant = loginDatabases.tenantConfig(workspace.second)
-            ?: throw CompanySelfException(tr("El espacio del servidor no tiene conexion configurada."))
+            ?: throw CompanySelfException(tr("El espacio del servidor no tiene conexión configurada."))
         val context = CompanySelfService.BusinessOwnerContext(workspace.first, workspace.second, tenant, CompanyProfileResponse(workspace.first, workspace.first, null, "#000000", "#000000", "#000000"), null, null, by)
         val details = auditDetails("adminUserId" to adminUserId.toString(), "userIds" to staff.map { it.toString() }, "reason" to reason)
         return context.audited("server_workspace.staff_deactivated", details) {

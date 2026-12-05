@@ -91,13 +91,13 @@ class ModuleApi(serverUrl: String) {
             if (response.status == HttpStatusCode.OK) {
                 return response.body()
             }
-            throw ModuleException(tr("El servidor no encontro el modulo."))
+            throw ModuleException(tr("El servidor no encontró el módulo."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
-            throw ModuleException(tr("No se pudo cargar el modulo desde el servidor."))
+        } catch (_: Throwable) {
+            throw ModuleException(tr("No se pudo cargar el módulo desde el servidor."))
         }
     }
 
@@ -115,7 +115,7 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -133,7 +133,7 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -147,12 +147,12 @@ class ModuleApi(serverUrl: String) {
                 setBody(request)
             }
             if (response.status == HttpStatusCode.Created) return response.body()
-            throw ModuleException(tr("No se pudo crear el cliente. Verifica nombre, correo y telefono."))
+            throw ModuleException(tr("No se pudo crear el cliente. Verifica nombre, correo y teléfono."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -171,7 +171,7 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -188,7 +188,7 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -200,12 +200,12 @@ class ModuleApi(serverUrl: String) {
                 header("X-Company-Code", companyCode)
             }
             if (response.status == HttpStatusCode.OK) return response.body()
-            throw ModuleException(tr("No se pudieron cargar los campos dinamicos."))
+            throw ModuleException(tr("No se pudieron cargar los campos dinámicos."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }
@@ -219,14 +219,70 @@ class ModuleApi(serverUrl: String) {
                 setBody(request)
             }
             if (response.status == HttpStatusCode.Created) return response.body()
-            throw ModuleException(tr("No se pudo crear el campo dinamico."))
+            throw ModuleException(tr("No se pudo crear el campo dinámico."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
+    }
+
+    // Campos de Clientes con secciones y traducciones (servidor con Clientes 0.16.0). Los mensajes de error los trae el servidor, ya en el idioma de quien mira.
+    private suspend fun fieldsCall(method: HttpMethod, path: String, accessToken: String, companyCode: String, body: String? = null): String {
+        try {
+            val response = client.request("$baseUrl/modules/clientes/$path") {
+                this.method = method
+                bearerAuth(accessToken)
+                header("X-Company-Code", companyCode)
+                if (body != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            }
+            val text = response.bodyAsText()
+            if (response.status.isSuccess()) return text
+            val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+            viewAsErrorMessage((error?.get("code") as? JsonPrimitive)?.contentOrNull)?.let { throw ModuleException(it) }
+            throw ModuleException((error?.get("message") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: tr("No se pudo guardar el cambio."))
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: ModuleException) {
+            throw exception
+        } catch (_: Throwable) {
+            throw ModuleException(tr("No se pudo comunicar con el servidor."))
+        }
+    }
+
+    suspend fun updateCustomerField(accessToken: String, companyCode: String, fieldId: String, request: UpdateCustomerFieldRequest): CustomerFieldResponse =
+        Json { ignoreUnknownKeys = true }.decodeFromString(
+            fieldsCall(HttpMethod.Put, "fields/$fieldId", accessToken, companyCode, Json.encodeToString(UpdateCustomerFieldRequest.serializer(), request)),
+        )
+
+    suspend fun deleteCustomerField(accessToken: String, companyCode: String, fieldId: String) {
+        fieldsCall(HttpMethod.Delete, "fields/$fieldId", accessToken, companyCode)
+    }
+
+    // Crea ([sectionId] null) o renombra una seccion de campos; devuelve la seccion guardada (con el aviso si no se pudo traducir).
+    suspend fun saveCustomerFieldSection(accessToken: String, companyCode: String, sectionId: String?, request: SaveCustomerFieldSectionRequest): CustomerFieldSectionResponse =
+        Json { ignoreUnknownKeys = true }.decodeFromString(
+            fieldsCall(
+                if (sectionId == null) HttpMethod.Post else HttpMethod.Put,
+                if (sectionId == null) "field-sections" else "field-sections/$sectionId",
+                accessToken, companyCode, Json.encodeToString(SaveCustomerFieldSectionRequest.serializer(), request),
+            ),
+        )
+
+    // Sube o baja una seccion un lugar; devuelve las secciones en su nuevo orden.
+    suspend fun moveCustomerFieldSection(accessToken: String, companyCode: String, sectionId: String, up: Boolean): List<CustomerFieldSectionResponse> =
+        Json { ignoreUnknownKeys = true }.decodeFromString<CustomerFieldSectionsResponse>(
+            fieldsCall(HttpMethod.Post, "field-sections/$sectionId/move", accessToken, companyCode, """{"direction":"${if (up) "up" else "down"}"}"""),
+        ).sections
+
+    // Borra una seccion propia; sus campos pasan a la seccion de sistema (Datos del cliente).
+    suspend fun deleteCustomerFieldSection(accessToken: String, companyCode: String, sectionId: String) {
+        fieldsCall(HttpMethod.Delete, "field-sections/$sectionId", accessToken, companyCode)
     }
 
     // Pide una pantalla nativa del modulo: GET {entry}/{screen}?params.
@@ -245,7 +301,7 @@ class ModuleApi(serverUrl: String) {
      */
     suspend fun autosave(accessToken: String, companyCode: String, action: UiRequest, body: Map<String, String>): AutosaveReply {
         // Las rutas vienen del servidor; solo se permiten las de modulos del mismo servidor.
-        if (!action.route.startsWith("/modules/") || action.route.contains("..")) return AutosaveReply.Refused(400, null, tr("La accion no es valida."))
+        if (!action.route.startsWith("/modules/") || action.route.contains("..")) return AutosaveReply.Refused(400, null, tr("La acción no es válida."))
         return try {
             val response = client.request("$baseUrl${action.route}") {
                 method = HttpMethod.Post
@@ -271,7 +327,7 @@ class ModuleApi(serverUrl: String) {
             )
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             AutosaveReply.Offline
         }
     }
@@ -282,7 +338,7 @@ class ModuleApi(serverUrl: String) {
      */
     suspend fun image(accessToken: String, companyCode: String, url: String): ByteArray {
         val moduleRoute = url.startsWith("/modules/") && !url.contains("..")
-        if (!moduleRoute && !url.startsWith("https://") && !url.startsWith("http://")) throw ModuleException(tr("Imagen invalida."))
+        if (!moduleRoute && !url.startsWith("https://") && !url.startsWith("http://")) throw ModuleException(tr("Imagen inválida."))
         try {
             val response = if (moduleRoute) {
                 client.get("$baseUrl$url") {
@@ -300,7 +356,7 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo cargar la imagen."))
         }
     }
@@ -310,13 +366,13 @@ class ModuleApi(serverUrl: String) {
         UiJson.decodeFromString(UiSuggestions.serializer(), send("GET", route, accessToken, companyCode, params))
     } catch (exception: CancellationException) {
         throw exception
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         UiSuggestions()
     }
 
     // Sube un archivo de un campo "files" (UiFiles.upload); el servidor responde la referencia que guarda el formulario.
     suspend fun upload(accessToken: String, companyCode: String, route: String, name: String, path: String, mimeType: String, bytes: ByteArray): UiFileRef {
-        if (!route.startsWith("/modules/") || route.contains("..")) throw ModuleException(tr("La accion no es valida."))
+        if (!route.startsWith("/modules/") || route.contains("..")) throw ModuleException(tr("La acción no es válida."))
         try {
             val response = client.post("$baseUrl$route") {
                 bearerAuth(accessToken)
@@ -337,14 +393,14 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo subir {0}.", name))
         }
     }
 
     // Descarga un adjunto de un campo "files": GET {download}/{id}.
     suspend fun downloadFile(accessToken: String, companyCode: String, route: String, id: String): ByteArray {
-        if (!route.startsWith("/modules/") || route.contains("..")) throw ModuleException(tr("La accion no es valida."))
+        if (!route.startsWith("/modules/") || route.contains("..")) throw ModuleException(tr("La acción no es válida."))
         try {
             val response = client.get("$baseUrl$route/${id.encodeURLPathPart()}") {
                 bearerAuth(accessToken)
@@ -361,7 +417,7 @@ class ModuleApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo descargar el archivo."))
         }
     }
@@ -374,14 +430,14 @@ class ModuleApi(serverUrl: String) {
     suspend fun webSession(accessToken: String, companyCode: String, moduleId: String): String {
         val text = send("POST", "/modules/$moduleId/web-session", accessToken, companyCode, emptyMap())
         val path = UiJson.parseToJsonElement(text).jsonObject["url"]?.jsonPrimitive?.contentOrNull
-            ?: throw ModuleException(tr("El servidor no devolvio el enlace del modulo."))
+            ?: throw ModuleException(tr("El servidor no devolvió el enlace del módulo."))
         return baseUrl + path
     }
 
     private fun decodeScreen(text: String): UiScreen = try {
         UiJson.decodeFromString(UiScreen.serializer(), text)
     } catch (_: IllegalArgumentException) {
-        throw ModuleException(tr("El servidor devolvio una pantalla que esta version de la app no entiende."))
+        throw ModuleException(tr("El servidor devolvió una pantalla que esta versión de la app no entiende."))
     }
 
     private suspend fun send(
@@ -393,7 +449,7 @@ class ModuleApi(serverUrl: String) {
         body: String? = null,
     ): String {
         // Las acciones vienen del servidor; solo se permiten rutas de modulos del mismo servidor.
-        if (!route.startsWith("/modules/") || route.contains("..")) throw ModuleException(tr("La accion no es valida."))
+        if (!route.startsWith("/modules/") || route.contains("..")) throw ModuleException(tr("La acción no es válida."))
         try {
             val response = client.request("$baseUrl$route") {
                 this.method = HttpMethod.parse(method.uppercase())
@@ -419,12 +475,12 @@ class ModuleApi(serverUrl: String) {
                 code?.takeIf { it.isNotBlank() }?.let { add(it) }
                 message?.takeIf { it.isNotBlank() }?.let { add(it) }
             }.joinToString(" · ")
-            throw ModuleException(details.ifBlank { tr("El servidor rechazo la accion.") })
+            throw ModuleException(details.ifBlank { tr("El servidor rechazó la acción.") })
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo conectar con el servidor."))
         }
     }
@@ -491,14 +547,30 @@ data class CustomersResponse(val customers: List<CustomerResponse>)
 
 @Serializable
 data class CreateCustomerFieldRequest(
-    val fieldKey: String,
+    // Vacia: el servidor la hace del nombre.
+    val fieldKey: String = "",
+    // Lo que la persona escribio, en el idioma de su interfaz: el servidor lo traduce al espanol (idioma base).
     val label: String,
     val fieldType: String,
     val controlType: String = "",
     val required: Boolean = false,
     val displayOrder: Int = 0,
+    // Sin seccion va a «Datos del cliente».
+    val sectionId: String? = null,
+    // El nombre en otro idioma, por codigo ("es", "en").
+    val labelTranslations: Map<String, String>? = null,
 )
 
+// Cambios de un campo: lo que va null no cambia. La clave y el tipo no se pueden cambiar.
+@Serializable
+data class UpdateCustomerFieldRequest(
+    val label: String? = null,
+    val labelTranslations: Map<String, String>? = null,
+    val required: Boolean? = null,
+    val sectionId: String? = null,
+)
+
+// [label] y [section] llegan en el idioma de quien mira; [baseLabel] y [labelTranslations] sirven para editar.
 @Serializable
 data class CustomerFieldResponse(
     val id: String,
@@ -508,7 +580,34 @@ data class CustomerFieldResponse(
     val required: Boolean,
     val active: Boolean,
     val displayOrder: Int,
+    val options: List<String> = emptyList(),
+    val optionLabels: List<String> = emptyList(),
+    val sectionId: String = "",
+    val section: String = "",
+    val baseLabel: String = "",
+    val labelTranslations: Map<String, String> = emptyMap(),
+    val notice: String = "",
+)
+
+// Una seccion de campos: [name] en el idioma de quien mira, [baseName] en espanol; [system] es «Datos del cliente» (no se renombra ni se borra).
+@Serializable
+data class CustomerFieldSectionResponse(
+    val id: String,
+    val name: String,
+    val baseName: String = "",
+    val translations: Map<String, String> = emptyMap(),
+    val position: Int = 0,
+    val system: Boolean = false,
+    val fieldCount: Int = 0,
+    val notice: String = "",
 )
 
 @Serializable
-data class CustomerFieldsResponse(val fields: List<CustomerFieldResponse>)
+data class CustomerFieldSectionsResponse(val sections: List<CustomerFieldSectionResponse>)
+
+@Serializable
+data class SaveCustomerFieldSectionRequest(val name: String, val nameTranslations: Map<String, String>? = null)
+
+// Los campos vienen seccion por seccion y [sections] en su orden; un servidor antiguo no manda secciones.
+@Serializable
+data class CustomerFieldsResponse(val fields: List<CustomerFieldResponse>, val sections: List<CustomerFieldSectionResponse> = emptyList())

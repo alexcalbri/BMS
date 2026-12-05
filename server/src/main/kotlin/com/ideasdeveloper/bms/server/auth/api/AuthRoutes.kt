@@ -85,12 +85,12 @@ fun Route.authRoutes(
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
             val targets = switchTargets ?: return@get call.respond(HttpStatusCode.NotFound)
             val (fromCode, token) = call.switchContext()
-                ?: return@get call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Falta la sesion.")))
+                ?: return@get call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Falta la sesión.")))
             val response = try {
                 withContext(Dispatchers.IO) { targets(fromCode, token) }
             } catch (_: SQLException) {
                 return@get call.respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("AUTH_UNAVAILABLE", tr("No se pudieron cargar las empresas.")))
-            } ?: return@get call.respond(HttpStatusCode.Forbidden, AuthErrorResponse("SWITCH_REJECTED", tr("Tu sesion no puede cambiar de empresa.")))
+            } ?: return@get call.respond(HttpStatusCode.Forbidden, AuthErrorResponse("SWITCH_REJECTED", tr("Tu sesión no puede cambiar de empresa.")))
             call.respond(HttpStatusCode.OK, response)
         }
 
@@ -98,18 +98,18 @@ fun Route.authRoutes(
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
             val switch = switchTo ?: return@post call.respond(HttpStatusCode.NotFound)
             val (fromCode, token) = call.switchContext()
-                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Falta la sesion.")))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Falta la sesión.")))
             val target = runCatching { call.receive<SwitchCompanyRequest>() }.getOrNull()?.companyCode?.trim()?.takeIf { it.isNotEmpty() }
             if (target != null && !codePattern.matches(target)) {
-                return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Codigo de empresa invalido.")))
+                return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Código de empresa inválido.")))
             }
             val response = try {
                 withContext(Dispatchers.IO) { switch(fromCode, token, target) }
             } catch (refused: com.ideasdeveloper.bms.server.auth.infrastructure.database.SwitchNeedsSecondFactorException) {
                 return@post call.respond(HttpStatusCode.Forbidden, AuthErrorResponse("TWO_FACTOR_REAUTH_REQUIRED", refused.message.orEmpty()))
             } catch (_: SQLException) {
-                return@post call.respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo cambiar de empresa. Intentalo mas tarde.")))
-            } ?: return@post call.respond(HttpStatusCode.Forbidden, AuthErrorResponse("SWITCH_REJECTED", tr("No puedes entrar ahi con tu sesion.")))
+                return@post call.respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo cambiar de empresa. Inténtalo más tarde.")))
+            } ?: return@post call.respond(HttpStatusCode.Forbidden, AuthErrorResponse("SWITCH_REJECTED", tr("No puedes entrar ahí con tu sesión.")))
             call.respond(HttpStatusCode.OK, response)
         }
 
@@ -117,11 +117,11 @@ fun Route.authRoutes(
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
             val close = logout ?: return@post call.respond(HttpStatusCode.NotFound)
             val (fromCode, token) = call.switchContext()
-                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Falta la sesion.")))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Falta la sesión.")))
             try {
                 withContext(Dispatchers.IO) { close(fromCode, token) }
             } catch (_: SQLException) {
-                return@post call.respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo cerrar la sesion. Intentalo mas tarde.")))
+                return@post call.respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo cerrar la sesión. Inténtalo más tarde.")))
             }
             // Idempotente: 204 aunque el token ya no existiera, para no revelar si era valido.
             call.respond(HttpStatusCode.NoContent)
@@ -205,7 +205,7 @@ fun Route.authRoutes(
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
             val start = startEmailRecovery ?: return@post call.respond(HttpStatusCode.NotFound)
             val request = runCatching { call.receive<EmailRecoveryStartRequest>() }.getOrNull()
-                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             try {
                 withContext(Dispatchers.IO) { start(request.challengeToken.trim(), ClientAddresses.of(call), PublicOrigin.forLinks(call, knownPublicHost)) }
             } catch (refused: TwoFactorSignInException) {
@@ -216,14 +216,14 @@ fun Route.authRoutes(
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo procesar el inicio de sesión. Inténtalo más tarde.")))
             }
             // The same answer whatever happened (TWO_FACTOR.md §7.1).
-            call.respond(HttpStatusCode.Accepted, EmailRecoveryStartResponse("requested", tr("Si la cuenta tiene un correo valido, enviamos un aviso. El codigo para entrar llegara a ese correo dentro de {0} dias; desde el aviso se puede cancelar.", EmailRecoveryWaitDays), EmailRecoveryWaitDays))
+            call.respond(HttpStatusCode.Accepted, EmailRecoveryStartResponse("requested", tr("Si la cuenta tiene un correo válido, enviamos un aviso. El código para entrar llegará a ese correo dentro de {0} días; desde el aviso se puede cancelar.", EmailRecoveryWaitDays), EmailRecoveryWaitDays))
         }
 
         post("/auth/login/two-factor/email-recovery/complete") {
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
             val complete = completeEmailRecovery ?: return@post call.respond(HttpStatusCode.NotFound)
             val request = runCatching { call.receive<TwoFactorLoginRequest>() }.getOrNull()
-                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             val response = try {
                 withContext(Dispatchers.IO) { complete(request.challengeToken.trim(), request.code.take(64), ClientAddresses.of(call)) }
             } catch (refused: TwoFactorSignInException) {
@@ -241,7 +241,7 @@ fun Route.authRoutes(
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
             val complete = completeTwoFactor ?: return@post call.respond(HttpStatusCode.NotFound)
             val request = runCatching { call.receive<TwoFactorLoginRequest>() }.getOrNull()
-                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             val response = try {
                 withContext(Dispatchers.IO) { complete(request.challengeToken.trim(), request.code.take(64), ClientAddresses.of(call)) }
             } catch (refused: TwoFactorSignInException) {

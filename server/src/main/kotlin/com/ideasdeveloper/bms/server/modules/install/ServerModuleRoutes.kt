@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provisioning: CompanyProvisioningService?) {
     get("/server/modules") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para administrar modulos del servidor.")) ?: return@get
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para administrar módulos del servidor.")) ?: return@get
 
         val service = provisioning
         if (service == null) {
@@ -60,7 +60,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@get
@@ -71,10 +71,10 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
 
     get("/server/modules/catalog") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para consultar el catalogo.")) ?: return@get
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para consultar el catálogo.")) ?: return@get
         val service = provisioning
         if (service == null) {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
             return@get
         }
         call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.serverModuleCatalog() })
@@ -82,31 +82,31 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
 
     put("/server/modules/catalog") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para configurar el catalogo.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para configurar el catálogo.")) ?: return@put
         val service = provisioning
         if (service == null) {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
             return@put
         }
         val request = try {
             call.receive<UpdateServerModuleCatalogRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
         try {
             call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.updateServerModuleCatalog(request.catalogUrl, actor.audit) })
         } catch (exception: CompanyProvisioningException) {
-            call.respond(HttpStatusCode.Conflict, CompanyErrorResponse("SERVER_MODULE_CATALOG_NOT_UPDATED", exception.message ?: tr("No se pudo actualizar el catalogo.")))
+            call.respond(HttpStatusCode.Conflict, CompanyErrorResponse("SERVER_MODULE_CATALOG_NOT_UPDATED", exception.message ?: tr("No se pudo actualizar el catálogo.")))
         }
     }
 
     delete("/server/modules/{moduleId}") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para eliminar modulos del servidor.")) ?: return@delete
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para eliminar módulos del servidor.")) ?: return@delete
 
         val service = provisioning
         if (service == null) {
@@ -114,7 +114,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@delete
@@ -128,7 +128,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
         } catch (exception: CompanyProvisioningException) {
             call.respond(
                 HttpStatusCode.Conflict,
-                CompanyErrorResponse("SERVER_MODULE_NOT_DELETED", exception.message ?: tr("No se pudo eliminar el modulo del servidor.")),
+                CompanyErrorResponse("SERVER_MODULE_NOT_DELETED", exception.message ?: tr("No se pudo eliminar el módulo del servidor.")),
             )
             return@delete
         }
@@ -138,7 +138,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
 
     post("/server/modules/{moduleId}/install") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para instalar modulos del servidor.")) ?: return@post
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para instalar módulos del servidor.")) ?: return@post
 
         val service = provisioning
         if (service == null) {
@@ -146,7 +146,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@post
@@ -160,7 +160,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
         } catch (exception: CompanyProvisioningException) {
             call.respond(
                 HttpStatusCode.Conflict,
-                CompanyErrorResponse(exception.code ?: "SERVER_MODULE_NOT_INSTALLED", exception.message ?: tr("No se pudo instalar el modulo del servidor.")),
+                CompanyErrorResponse(exception.code ?: "SERVER_MODULE_NOT_INSTALLED", exception.message ?: tr("No se pudo instalar el módulo del servidor.")),
             )
             return@post
         }
@@ -171,9 +171,9 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
     // Recompila el paquete instalado desde su commit fijado contra este Core (sale de "Incompatible", C0.7).
     post("/server/modules/{moduleId}/rebuild") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para recompilar modulos del servidor.")) ?: return@post
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para recompilar módulos del servidor.")) ?: return@post
         val service = provisioning ?: run {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
             return@post
         }
         try {
@@ -181,7 +181,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
         } catch (exception: CompanyProvisioningException) {
             call.respond(
                 if (exception.code == "NOT_FOUND") HttpStatusCode.NotFound else HttpStatusCode.Conflict,
-                CompanyErrorResponse(exception.code ?: "SERVER_MODULE_NOT_REBUILT", exception.message ?: tr("No se pudo recompilar el modulo.")),
+                CompanyErrorResponse(exception.code ?: "SERVER_MODULE_NOT_REBUILT", exception.message ?: tr("No se pudo recompilar el módulo.")),
             )
         }
     }
@@ -189,30 +189,30 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
     // Descarga el modulo del catalogo y devuelve su commit y hash para que el dueno los revise (igual que las extensiones).
     get("/server/modules/{moduleId}/inspect") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para revisar paquetes de modulos.")) ?: return@get
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para revisar paquetes de módulos.")) ?: return@get
         val service = provisioning ?: run {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
             return@get
         }
         try {
             call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.inspectServerModule(call.parameters["moduleId"].orEmpty()) })
         } catch (exception: CompanyProvisioningException) {
-            call.respond(modulePackageStatus(exception), CompanyErrorResponse(exception.code ?: "INVALID_REQUEST", exception.message ?: tr("No se pudo revisar el modulo.")))
+            call.respond(modulePackageStatus(exception), CompanyErrorResponse(exception.code ?: "INVALID_REQUEST", exception.message ?: tr("No se pudo revisar el módulo.")))
         }
     }
 
     // El dueno autoriza el hash y commit de un modulo sin firma, con confirmacion escrita (igual que las extensiones).
     post("/server/modules/{moduleId}/authorize-unsigned") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para autorizar paquetes sin firma.")) ?: return@post
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para autorizar paquetes sin firma.")) ?: return@post
         val service = provisioning ?: run {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
             return@post
         }
         val request = try {
             call.receive<com.ideasdeveloper.bms.server.modules.AuthorizeUnsignedModuleRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         }
         try {
@@ -226,7 +226,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
                 },
             )
         } catch (exception: CompanyProvisioningException) {
-            call.respond(modulePackageStatus(exception), CompanyErrorResponse(exception.code ?: "INVALID_REQUEST", exception.message ?: tr("No se pudo autorizar el modulo.")))
+            call.respond(modulePackageStatus(exception), CompanyErrorResponse(exception.code ?: "INVALID_REQUEST", exception.message ?: tr("No se pudo autorizar el módulo.")))
         }
     }
 
@@ -234,13 +234,13 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
     // Single-company installs use it as their company: the server owner is its business owner.
     post("/server/workspace") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para crear la empresa del servidor.")) ?: return@post
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para crear la empresa del servidor.")) ?: return@post
         val serverOwnerRole = actor.executorRole
         val service = provisioning
         if (service == null) {
             call.respond(
                 HttpStatusCode.ServiceUnavailable,
-                CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")),
+                CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")),
             )
             return@post
         }
@@ -259,7 +259,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
     // Uses a module in the server workspace (created on first use), without a company.
     put("/server/modules/{moduleId}/server-usage") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para usar modulos en el servidor.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para usar módulos en el servidor.")) ?: return@put
         val serverOwnerRole = actor.executorRole
         val service = provisioning
         if (service == null) {
@@ -267,7 +267,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@put
@@ -281,7 +281,7 @@ internal fun Route.serverModuleRoutes(authorizer: ServerActorResolver, provision
         } catch (exception: CompanyProvisioningException) {
             call.respond(
                 HttpStatusCode.Conflict,
-                CompanyErrorResponse("SERVER_MODULE_USAGE", exception.message ?: tr("No se pudo cambiar el uso del modulo en el servidor.")),
+                CompanyErrorResponse("SERVER_MODULE_USAGE", exception.message ?: tr("No se pudo cambiar el uso del módulo en el servidor.")),
             )
             return@put
         }

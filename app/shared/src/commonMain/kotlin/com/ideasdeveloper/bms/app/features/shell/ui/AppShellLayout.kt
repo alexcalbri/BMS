@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -28,10 +29,14 @@ import com.ideasdeveloper.bms.app.core.platform.PlatformBackHandler
 import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
+import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
+import com.ideasdeveloper.bms.app.features.auth.data.can
 import com.ideasdeveloper.bms.app.features.company.data.CompanySwitch
 import com.ideasdeveloper.bms.app.features.company.data.OwnedCompany
+import com.ideasdeveloper.bms.app.features.shell.data.StartupProbes
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiSidebarNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -45,6 +50,9 @@ private val SidebarWidth = 280.dp
 
 // Pausa antes de pedir los resumenes: junta los reinicios en cascada del efecto en una sola peticion.
 private const val HomeRequestDebounceMillis = 150L
+
+// Esperas antes de cada reintento automatico de la carga del arbol (la primera es la pausa que deja arrancar a la carga normal).
+private val TreeRetryDelaysMillis = listOf(150L, 1_000L, 3_000L)
 
 /**
  * Vista principal con barra lateral: en pantallas anchas la barra va fija a la izquierda y la pantalla a su derecha; en
@@ -89,6 +97,49 @@ internal fun AppShellLayout(
     LaunchedEffect(serverUrl, session?.userId, sessionCompany) {
         if (serverUrl == null || token == null) return@LaunchedEffect
         controller.loadForSession()
+    }
+    // Entrada «Servidor» del selector: la misma consulta y condicion que tenia el menu del titulo (el selector solo lista empresas).
+    // No aparece para usuarios de empresa normales ni durante «Ver como».
+    // La entrada solo se reinicia si cambia algo que altera la respuesta (servidor, usuario, empresa o si cumple la condicion), no con
+    // cada renovacion del token; y no se quita antes de tener la nueva (no parpadea): solo cuando la sesion deja de cumplir la condicion.
+    val serverEntryEligible = serverUrl != null && session != null && sessionCompany != null && session.viewAs == null &&
+        (session.serverOwnerAccess || session.can(ServerPermission.CompaniesEnter))
+    LaunchedEffect(serverUrl, session?.userId, sessionCompany, serverEntryEligible) {
+        if (!serverEntryEligible) {
+            controller.serverEntry = null
+            return@LaunchedEffect
+        }
+        // La entrada se muestra siempre que la sesion cumple la condicion; el nombre del servidor es solo adorno y, si la consulta falla,
+        // queda el rotulo generico (asi un fallo puntual no deja al usuario sin forma de volver al servidor).
+        val fallback = tr("Servidor")
+        if (controller.serverEntry == null) controller.serverEntry = fallback
+        val active = currentSession ?: return@LaunchedEffect
+        val url = currentUrl ?: return@LaunchedEffect
+        val company = active.companyCode ?: return@LaunchedEffect
+        val name = try {
+            StartupProbes.switchTargets(url, active, company).serverName
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Throwable) {
+            null
+        }
+        controller.serverEntry = name?.takeIf { it.isNotBlank() } ?: controller.serverEntry ?: fallback
+    }
+    // Red de seguridad: si una carga del arbol se cancelo a medias (cambio de vista, pantalla que salio) y la barra quedo esperando
+    // sin nadie que la pida, se vuelve a pedir. El efecto NO depende de [needsTree] (la propia carga lo pone en falso y se cancelaria
+    // a si mismo en bucle) y [collect] es secuencial: cada «necesidad» se atiende con hasta TreeRetryDelaysMillis.size intentos con
+    // espera creciente; si se agotan, la barra pasa a su estado de error con reintento manual. Cada nueva necesidad reinicia el contador.
+    LaunchedEffect(controller) {
+        snapshotFlow { controller.needsTree }.collect { needs ->
+            if (!needs) return@collect
+            for (wait in TreeRetryDelaysMillis) {
+                delay(wait)
+                if (!controller.needsTree) return@collect
+                controller.loadForSession()
+                if (!controller.needsTree) return@collect
+            }
+            controller.giveUpTree()
+        }
     }
     // Los resumenes del inicio se piden en cuanto hay conexion, sin esperar al arbol de la barra lateral.
     val link = controller.connection
@@ -144,7 +195,11 @@ internal fun AppShellLayout(
     fun chooseCompany(optionId: String) {
         val active = SessionStore.session.value ?: return
         val url = currentUrl ?: return
-        val label = controller.selector?.options?.firstOrNull { it.id == optionId }?.label ?: optionId
+        val label = if (optionId == ServerOptionId) {
+            controller.serverEntry ?: tr("el servidor")
+        } else {
+            controller.selector?.options?.firstOrNull { it.id == optionId }?.label ?: optionId
+        }
         val pick = selectorPick(optionId, controller.viewingAll, active.companyCode, active.workspaceCompanyCode)
         scope.launch {
             val changed = controller.choose(pick, label, freshLink = { freshLink(url) }) { next ->
@@ -208,7 +263,7 @@ internal fun AppShellLayout(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f))
-                    .clickable(role = Role.Button, onClickLabel = tr("Cerrar el menu")) { drawerOpen = false },
+                    .clickable(role = Role.Button, onClickLabel = tr("Cerrar el menú")) { drawerOpen = false },
             )
             Surface(
                 modifier = Modifier.fillMaxHeight().width(drawerWidth),

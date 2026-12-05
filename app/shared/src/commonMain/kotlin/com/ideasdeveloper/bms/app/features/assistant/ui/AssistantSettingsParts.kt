@@ -28,7 +28,7 @@ import com.ideasdeveloper.bms.app.core.theme.appFieldColors
 
 // Texto que el servidor manda como aviso de privacidad; si falta, el de la especificacion.
 internal fun disclosureText(fromServer: String): String =
-    fromServer.ifBlank { tr("Los datos que el asistente consulte se envian a Anthropic para generar la respuesta.") }
+    fromServer.ifBlank { tr("Los datos que el asistente consulte se envían a Anthropic para generar la respuesta.") }
 
 @Composable
 internal fun AssistantSwitchRow(
@@ -83,7 +83,7 @@ internal fun AssistantKeyEditor(
 ) {
     val colors = AppTheme.colors
     Text(
-        if (keySet) tr("Clave guardada: {0}", hint?.takeIf { it.isNotBlank() } ?: "sk-ant-...") else tr("Todavia no hay una clave guardada."),
+        if (keySet) tr("Clave guardada: {0}", hint?.takeIf { it.isNotBlank() } ?: "sk-ant-...") else tr("Todavía no hay una clave guardada."),
         color = colors.text,
     )
     OutlinedTextField(

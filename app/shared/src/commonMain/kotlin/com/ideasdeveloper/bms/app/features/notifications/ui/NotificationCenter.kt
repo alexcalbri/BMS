@@ -5,6 +5,7 @@ import com.ideasdeveloper.bms.app.features.notifications.data.NotificationApi
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationException
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationItem
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationPage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +138,11 @@ object NotificationCenter {
             done = true
         } catch (failure: NotificationException) {
             lock.withLock { if (generation == started) _state.update { it.copy(error = failure.message) } }
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Throwable) {
+            // Un fallo de transporte que no llego envuelto (en Kotlin/JS un fetch fallido es un Error): sin datos por ahora, nunca se escapa a la pantalla.
+            lock.withLock { if (generation == started) _state.update { it.copy(error = tr("No se pudo comunicar con el servidor.")) } }
         } finally {
             // Tambien al cancelarse: quien esperaba esta respuesta tiene que poder pedirla el mismo.
             withContext(NonCancellable) {

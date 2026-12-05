@@ -177,7 +177,7 @@ object ComprasActions {
             if (activeSources(listOf(source)) { it.isEnabled(ctx) }.isEmpty()) {
                 throw invalid(tr("La importacion desde {0} no esta activa en esta empresa.", source.label))
             }
-            val notice = ComprasImportSources.guarded(source, "action", UiNotice(tr("No se pudo completar la operacion."), UiTone.Danger)) { source.action(ctx, full.substringAfter(':'), values) } ?: UiNotice("Listo.", UiTone.Success)
+            val notice = ComprasImportSources.guarded(source, "action", UiNotice(tr("No se pudo completar la operacion."), UiTone.Danger)) { source.action(ctx, full.substringAfter(':'), values) } ?: UiNotice(tr("Listo."), UiTone.Success)
             return Outcome("import", back, notice)
         }
         val id = uuid(params["id"])

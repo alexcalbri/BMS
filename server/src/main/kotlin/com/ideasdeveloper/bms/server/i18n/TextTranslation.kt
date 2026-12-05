@@ -23,7 +23,8 @@ import java.util.concurrent.TimeoutException
  */
 fun interface TextTranslator {
     /**
-     * Translates [texts] (plain text written by staff, never customer data) from [source] to [target]
+     * Translates [texts] (short texts written by the staff in an editor: the caller must never pass what an import, an extension or an agent
+     * created, nor the values of customers) from [source] to [target]
      * for the company of [tenant] (an open connection to its database, to read the provider settings).
      * Returns the translations in the same order and size, or null when this company has no provider
      * or key configured (texts are then shown in the original). Throwing means a provider error: Core
@@ -95,6 +96,8 @@ class TextTranslation(
     private val noProvider = ConcurrentHashMap<String, Long>()
     // Companies with a background fill running: at most one task per company, the others answer at once.
     private val busy = ConcurrentHashMap.newKeySet<String>()
+    // Companies with a save translation ([translateNow]) running: at most one each, so one company cannot fill the shared pool.
+    private val saving = ConcurrentHashMap.newKeySet<String>()
     private val logged = ConcurrentHashMap.newKeySet<String>()
 
     /** Registers (or replaces, by [id]) a provider. Providers are asked in registration order. */
@@ -110,10 +113,90 @@ class TextTranslation(
      * database is [tenant]. Same size and order; blank texts and texts without translation come back as they are.
      */
     fun translate(companyCode: String, tenant: Connection, texts: List<String>, target: String = I18n.language()): List<String> =
-        translate(companyCode, tenant, texts, target, note = false)
+        translate(companyCode, tenant, texts, target, note = false, from = null)
 
-    private fun translate(companyCode: String, tenant: Connection, texts: List<String>, target: String, note: Boolean): List<String> {
-        if (texts.isEmpty() || !needsTranslation(companyCode, target)) return texts
+    /**
+     * Like [translate] but the texts are written in [source] (not in the company language): for texts whose base language is fixed
+     * by the module (Spanish for the custom fields of Clientes), whatever the company's own language is. Same cache table; a text is
+     * translated only when [target] differs from [source].
+     */
+    fun translateFrom(companyCode: String, tenant: Connection, texts: List<String>, source: String, target: String = I18n.language()): List<String> =
+        translate(companyCode, tenant, texts, target, note = false, from = source)
+
+    /**
+     * Translates [texts] from [source] to [target] while the person waits, for an editor that needs the answer before saving (a name
+     * written in English that is stored in Spanish). Returns null for each text that has no translation: no provider registered, none configured
+     * for the company, the provider is resting after a failure, it failed, it is a read-only observation or the time ran out.
+     * Never throws. Nothing is cached.
+     *
+     * The work runs OFF the caller's thread and on its OWN connection to the company's database (never the request's one, which may be inside a
+     * transaction that a failed read of the provider settings would abort). The texts go to the provider in small chunks, and the call waits at most
+     * [budgetMillis] IN TOTAL: what is not answered by then is null (the editor saves it as written, with its notice) and the provider rests like
+     * after a failure, so one slow provider does not hold every save.
+     */
+    fun translateNow(companyCode: String, texts: List<String>, source: String, target: String, budgetMillis: Long = SaveBudgetMillis): List<String?> {
+        val none = texts.map { null }
+        if (texts.isEmpty() || source == target || target !in I18n.Languages || source !in I18n.Languages) return none
+        if (translators.isEmpty() || com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return none
+        val lastFailure = failures[companyCode]
+        if (lastFailure != null && clock() - lastFailure < FailureCooldownMillis) return none
+        val lastNone = noProvider[companyCode]
+        if (lastNone != null && clock() - lastNone < NoProviderMillis) return none
+        val wanted = texts.map { it.trim() }.filter { it.isNotEmpty() && it.length <= MaxTextLength }.distinct()
+        if (wanted.isEmpty()) return none
+        // One translation at save per company at a time; the second one does not wait: it comes back untranslated (the editor's notice).
+        if (!saving.add(companyCode)) return none
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMillis)
+        val answered = ConcurrentHashMap<String, String>()
+        val providers = translators.toList()
+        // The slot is freed when the task really ends (a provider call may ignore the interrupt), or here if it never started.
+        val claimed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val future: Future<*> = try {
+            executor.submit(Runnable {
+                if (!claimed.compareAndSet(false, true)) return@Runnable
+                try {
+                    val connection = try {
+                        openTenant(companyCode)
+                    } catch (failure: Exception) {
+                        logOnce("open:$companyCode", "Text translation: database of company {} not opened: {}", companyCode, failure.message)
+                        null
+                    } ?: return@Runnable
+                    connection.use { tenant ->
+                        for (chunk in wanted.chunked(SaveChunk)) {
+                            if (Thread.currentThread().isInterrupted || System.nanoTime() - deadline >= 0) break
+                            val translated = ask(companyCode, providers, tenant, chunk, source, target) ?: break
+                            chunk.indices.forEach { index -> translated[index].trim().takeIf { it.isNotEmpty() }?.let { answered[chunk[index]] = it } }
+                        }
+                    }
+                } finally {
+                    saving.remove(companyCode)
+                }
+            })
+        } catch (failure: Exception) {
+            saving.remove(companyCode)
+            logOnce("submit", "Text translation for company {} not started: {}", companyCode, failure.message)
+            return none
+        }
+        try {
+            future.get(maxOf(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            if (claimed.compareAndSet(false, true)) saving.remove(companyCode)
+            failures[companyCode] = clock()
+            logOnce("save-budget:$companyCode", "Text translation for company {} did not answer in {} ms", companyCode, budgetMillis)
+        } catch (_: InterruptedException) {
+            future.cancel(true)
+            if (claimed.compareAndSet(false, true)) saving.remove(companyCode)
+            Thread.currentThread().interrupt()
+        } catch (_: Exception) {
+            // The task failed: what it answered before is kept.
+        }
+        val snapshot = HashMap(answered)
+        return texts.map { snapshot[it.trim()] }
+    }
+
+    private fun translate(companyCode: String, tenant: Connection, texts: List<String>, target: String, note: Boolean, from: String?): List<String> {
+        if (texts.isEmpty() || !needsTranslation(companyCode, target, from)) return texts
         val sources = texts.map { it.trim() }.filter { it.isNotEmpty() && it.length <= MaxTextLength }.distinct()
         if (sources.isEmpty()) return texts
         val hashes = sources.associateWith(::hash)
@@ -128,7 +211,7 @@ class TextTranslation(
         val misses = sources.filter { it !in found }
         // A read-only observation (VER_COMO_DISENO.md §3.3) never calls the provider nor stores a translation: the executor of the fill would
         // not even carry the observation over, so the texts come back as they are, or as already translated and stored.
-        if (misses.isNotEmpty() && !com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) found.putAll(fill(companyCode, tenant, target, misses, note))
+        if (misses.isNotEmpty() && !com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) found.putAll(fill(companyCode, tenant, target, misses, note, from))
         return texts.map { text -> found[text.trim()] ?: text }
     }
 
@@ -146,7 +229,7 @@ class TextTranslation(
      */
     fun noteTranslations(companyCode: String, tenant: Connection, notes: List<String>, target: String = I18n.language()): List<String?> {
         if (notes.isEmpty() || !needsTranslation(companyCode, target) || !notesAllowed(companyCode, tenant)) return notes.map { null }
-        val translated = translate(companyCode, tenant, notes, target, note = true)
+        val translated = translate(companyCode, tenant, notes, target, note = true, from = null)
         return notes.indices.map { index -> translated[index].takeIf { it.trim() != notes[index].trim() } }
     }
 
@@ -186,8 +269,9 @@ class TextTranslation(
         }
     }
 
-    private fun needsTranslation(companyCode: String, target: String): Boolean {
+    private fun needsTranslation(companyCode: String, target: String, from: String? = null): Boolean {
         if (target !in I18n.Languages) return false
+        if (from != null) return from in I18n.Languages && target != from
         val default = try {
             companyLanguage(companyCode)
         } catch (failure: Exception) {
@@ -197,7 +281,7 @@ class TextTranslation(
     }
 
     // Asks the providers for [misses] in the background and waits a little for the answer.
-    private fun fill(companyCode: String, tenant: Connection, target: String, misses: List<String>, note: Boolean): Map<String, String> {
+    private fun fill(companyCode: String, tenant: Connection, target: String, misses: List<String>, note: Boolean, from: String?): Map<String, String> {
         if (translators.isEmpty() || com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return emptyMap()
         val lastFailure = failures[companyCode]
         if (lastFailure != null && clock() - lastFailure < FailureCooldownMillis) return emptyMap()
@@ -214,7 +298,7 @@ class TextTranslation(
             busy.remove(companyCode)
             return emptyMap()
         }
-        val source = try {
+        val source = from ?: try {
             companyLanguage(companyCode)
         } catch (_: Exception) {
             I18n.Source
@@ -340,6 +424,9 @@ class TextTranslation(
         const val NoProviderMillis = 5 * 60_000L
         const val TaskBudgetMillis = 30_000L
         const val MaxBatch = 50
+        // Total time an editor waits for the provider when saving (translateNow), and texts per call to it (the answers of earlier chunks are kept).
+        const val SaveBudgetMillis = 6_000L
+        const val SaveChunk = 10
         // Longer texts are shown in the original.
         const val MaxTextLength = 5_000
 

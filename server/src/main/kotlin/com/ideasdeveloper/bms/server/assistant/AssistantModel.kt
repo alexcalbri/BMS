@@ -439,11 +439,11 @@ object AnthropicErrors {
     fun classify(status: Int): AssistantModelException = when (status) {
         401, 402, 403 -> AssistantModelException(
             "MODEL_KEY_INVALID", false,
-            tr("Anthropic rechazo la clave de API configurada. Pide al dueno de la empresa o del servidor que la revise."),
+            tr("Anthropic rechazó la clave de API configurada. Pide al dueño de la empresa o del servidor que la revise."),
         )
-        429 -> AssistantModelException("MODEL_RATE_LIMITED", true, tr("El servicio de IA esta recibiendo demasiadas solicitudes. Intenta de nuevo en un momento."))
-        400, 404, 413, 422 -> AssistantModelException("MODEL_BAD_REQUEST", false, tr("El servicio de IA no acepto la solicitud. Si se repite, empieza una conversacion nueva."))
-        else -> AssistantModelException("MODEL_OVERLOADED", true, tr("El servicio de IA esta saturado. Intenta de nuevo en un momento."))
+        429 -> AssistantModelException("MODEL_RATE_LIMITED", true, tr("El servicio de IA está recibiendo demasiadas solicitudes. Intenta de nuevo en un momento."))
+        400, 404, 413, 422 -> AssistantModelException("MODEL_BAD_REQUEST", false, tr("El servicio de IA no acepto la solicitud. Si se repite, empieza una conversación nueva."))
+        else -> AssistantModelException("MODEL_OVERLOADED", true, tr("El servicio de IA está saturado. Intenta de nuevo en un momento."))
     }
 
     fun unavailable() = AssistantModelException("MODEL_UNAVAILABLE", true, tr("No se pudo contactar al servicio de IA. Intenta de nuevo en un momento."))

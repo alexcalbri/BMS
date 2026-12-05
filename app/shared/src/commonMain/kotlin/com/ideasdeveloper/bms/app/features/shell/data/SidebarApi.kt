@@ -80,13 +80,13 @@ class SidebarApi(serverUrl: String) {
                 else -> {
                     val message = runCatching { Json.parseToJsonElement(text).jsonObject["message"] }.getOrNull()
                         .let { it as? JsonPrimitive }?.contentOrNull
-                    SidebarLoad.Failed(message?.takeIf { it.isNotBlank() } ?: tr("No se pudo cargar el menu."))
+                    SidebarLoad.Failed(message?.takeIf { it.isNotBlank() } ?: tr("No se pudo cargar el menú."))
                 }
             }
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
-            return SidebarLoad.Failed(tr("No se pudo cargar el menu."))
+        } catch (_: Throwable) {
+            return SidebarLoad.Failed(tr("No se pudo cargar el menú."))
         }
     }
 

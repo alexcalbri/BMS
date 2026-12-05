@@ -76,19 +76,19 @@ internal class CompanyDuplication(
         val code = newCode.trim()
         val source = sourceCode.trim()
         rejectServerWorkspace(source)
-        if (code == ServerWorkspace.Code) throw CompanyProvisioningException(tr("El codigo {0} esta reservado para el espacio del servidor.", ServerWorkspace.Code))
+        if (code == ServerWorkspace.Code) throw CompanyProvisioningException(tr("El código {0} está reservado para el espacio del servidor.", ServerWorkspace.Code))
         if (!companyCodePattern.matches(code)) {
-            throw CompanyProvisioningException(tr("El codigo debe iniciar con una letra minuscula y usar solo letras minusculas, numeros o guion bajo (hasta 63)."))
+            throw CompanyProvisioningException(tr("El código debe iniciar con una letra minúscula y usar solo letras minúsculas, números o guion bajo (hasta 63)."))
         }
         val databaseName = "bms_$code"
         val (sourceCompany, ownerGroup) = central.connection.use { connection ->
-            if (connection.exists("companies", "code", code)) throw CompanyProvisioningException(tr("Ya existe una empresa con ese codigo."))
-            if (connection.exists("companies", "database_name", databaseName)) throw CompanyProvisioningException(tr("Ya existe una base de datos registrada para ese codigo."))
-            val row = findCompany(connection, source) ?: throw CompanyProvisioningException(tr("La empresa a duplicar no existe o esta desactivada."))
+            if (connection.exists("companies", "code", code)) throw CompanyProvisioningException(tr("Ya existe una empresa con ese código."))
+            if (connection.exists("companies", "database_name", databaseName)) throw CompanyProvisioningException(tr("Ya existe una base de datos registrada para ese código."))
+            val row = findCompany(connection, source) ?: throw CompanyProvisioningException(tr("La empresa a duplicar no existe o está desactivada."))
             row to ownerGroup(connection, source)
         }
         val sourceTenant = loginDatabases.tenantConfig(sourceCompany.databaseName)
-            ?: throw CompanyProvisioningException(tr("La empresa a duplicar no tiene conexion tenant configurada."))
+            ?: throw CompanyProvisioningException(tr("La empresa a duplicar no tiene conexión tenant configurada."))
         val newOwnerInput = newOwner?.let { input ->
             val username = input.username.trim()
             validate(code, sourceCompany.name, username, input.password, CreateCompanyRequest(code, sourceCompany.name, username, input.password))

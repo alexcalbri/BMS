@@ -123,5 +123,5 @@ class ServerAudit(private val central: DataSource) {
 /** Parses a YYYY-MM-DD filter; blank is no filter. */
 fun parseAuditDay(value: String?): LocalDate? {
     val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return runCatching { LocalDate.parse(text) }.getOrElse { throw ServerAdminException("INVALID_DATE", tr("Fecha no valida: usa AAAA-MM-DD.")) }
+    return runCatching { LocalDate.parse(text) }.getOrElse { throw ServerAdminException("INVALID_DATE", tr("Fecha no válida: usa AAAA-MM-DD.")) }
 }

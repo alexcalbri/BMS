@@ -112,7 +112,7 @@ object AssistantTools {
 
     /** Why a call that names [ActingCompany] never runs (nor shows a card) in the assistant. */
     fun actingCompanyRefusal(): String =
-        tr("El asistente no actua en otra empresa desde el espacio del servidor; entra a esa empresa y usalo alli.")
+        tr("El asistente no actúa en otra empresa desde el espacio del servidor; entra a esa empresa y úsalo allí.")
 
     /** Whether [arguments] try to act in another company (the key, in any case). */
     fun actsInAnotherCompany(arguments: JsonObject): Boolean = arguments.keys.any { it.trim().equals(ActingCompany, ignoreCase = true) }
@@ -428,7 +428,7 @@ class ModuleAssistantToolbox(
         } catch (failure: Exception) {
             // Never the arguments or the message: they may carry customer data.
             log.error("Assistant tool {} failed in company {}: {}", name, companyCode, failure.javaClass.name)
-            AssistantToolResult(false, "No se pudo completar la operacion.")
+            AssistantToolResult(false, "No se pudo completar la operación.")
         }
         if (registered.moduleId == ServerMcpModuleId && !registered.tool.readOnly) {
             runCatching { executed(registered, arguments, result.ok) }.onFailure { log.error("Server audit of assistant tool {} failed: {}", name, it.javaClass.name) }

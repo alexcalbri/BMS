@@ -15,17 +15,17 @@ object CompanyLogoUrl {
 
     /** Why [url] (already trimmed, not blank) is refused, or null when it is fine. */
     fun problem(url: String): String? {
-        if (url.length > MaxLength) return tr("La URL del logo no puede tener mas de {0} caracteres.", MaxLength)
-        if (url.any { it.isWhitespace() || it.isISOControl() }) return tr("La URL del logo no es valida.")
+        if (url.length > MaxLength) return tr("La URL del logo no puede tener más de {0} caracteres.", MaxLength)
+        if (url.any { it.isWhitespace() || it.isISOControl() }) return tr("La URL del logo no es válida.")
         val uri = try {
             URI(url)
         } catch (_: URISyntaxException) {
-            return tr("La URL del logo no es valida.")
+            return tr("La URL del logo no es válida.")
         }
         if (!"https".equals(uri.scheme, ignoreCase = true)) return tr("La URL del logo debe empezar por https://.")
         // userInfo is null for a malformed authority too, so the raw text is checked as well.
-        if (uri.userInfo != null || uri.rawAuthority?.contains('@') == true) return tr("La URL del logo no puede llevar usuario ni contrasena.")
-        if (uri.host.isNullOrBlank()) return tr("La URL del logo no es valida.")
+        if (uri.userInfo != null || uri.rawAuthority?.contains('@') == true) return tr("La URL del logo no puede llevar usuario ni contraseña.")
+        if (uri.host.isNullOrBlank()) return tr("La URL del logo no es válida.")
         return null
     }
 

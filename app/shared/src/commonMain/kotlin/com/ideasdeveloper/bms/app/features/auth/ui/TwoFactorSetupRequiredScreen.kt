@@ -51,9 +51,9 @@ fun TwoFactorSetupRequiredScreen(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(AdaptiveLayout.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(tr("Activa la verificacion en dos pasos"), style = MaterialTheme.typography.titleLarge, color = colors.accentText)
+                Text(tr("Activa la verificación en dos pasos"), style = MaterialTheme.typography.titleLarge, color = colors.accentText)
                 Text(
-                    tr("El dueno del servidor exige la verificacion en dos pasos a los administradores. Activala ahora para poder continuar."),
+                    tr("El dueño del servidor exige la verificación en dos pasos a los administradores. Actívala ahora para poder continuar."),
                     color = colors.muted,
                 )
                 TwoFactorSection(
@@ -61,7 +61,7 @@ fun TwoFactorSetupRequiredScreen(
                     session = session,
                     onEnabled = { SessionStore.update { it.copy(twoFactorSetupRequired = false) } },
                 )
-                TextButton(onClick = onLogout) { Text(tr("Cerrar sesion")) }
+                TextButton(onClick = onLogout) { Text(tr("Cerrar sesión")) }
             }
         }
     }

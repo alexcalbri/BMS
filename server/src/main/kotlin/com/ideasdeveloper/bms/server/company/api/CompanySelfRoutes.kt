@@ -49,12 +49,12 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val context = call.businessOwnerContext()
         if (context == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@get
         }
         val service = selfService
         if (service == null) {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("COMPANY_SELF_NOT_CONFIGURED", tr("El servidor no tiene configuracion de empresa disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("COMPANY_SELF_NOT_CONFIGURED", tr("El servidor no tiene configuración de empresa disponible.")))
             return@get
         }
         try {
@@ -69,21 +69,21 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val context = call.businessOwnerContext()
         if (context == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@put
         }
         val service = selfService
         if (service == null) {
-            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("COMPANY_SELF_NOT_CONFIGURED", tr("El servidor no tiene configuracion de empresa disponible.")))
+            call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("COMPANY_SELF_NOT_CONFIGURED", tr("El servidor no tiene configuración de empresa disponible.")))
             return@put
         }
         val request = try {
             call.receive<UpdateCompanyProfileRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
         try {
@@ -99,7 +99,7 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@get
         }
         try {
@@ -115,22 +115,22 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@put
         }
         val request = try {
             call.receive<CompanyMailInput>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
         try {
             call.respond(HttpStatusCode.OK, withContext(Dispatchers.IO) { service.updateMailSettings(context.companyCode, context.token, request) })
         } catch (exception: CompanyMailRejectedException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("COMPANY_MAIL_NOT_SAVED", exception.message ?: tr("Datos de correo no validos.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("COMPANY_MAIL_NOT_SAVED", exception.message ?: tr("Datos de correo no válidos.")))
         } catch (exception: CompanyMailStorageException) {
             call.respond(HttpStatusCode.InternalServerError, CompanyErrorResponse("COMPANY_MAIL_STORAGE_FAILED", tr("No se pudo guardar el correo de la empresa.")))
         } catch (exception: CompanySelfException) {
@@ -144,7 +144,7 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@get
         }
         call.respond(HttpStatusCode.OK, CompanyBackupListResponse(withContext(Dispatchers.IO) { service.listBackups(context.companyCode, context.token) }))
@@ -155,7 +155,7 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@get
         }
         try {
@@ -171,13 +171,13 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@post
         }
         val userId = runCatching { java.util.UUID.fromString(call.parameters["userId"]) }.getOrNull()
             ?: return@post call.respond(HttpStatusCode.NotFound, CompanyErrorResponse("USER_NOT_FOUND", tr("Usuario no encontrado.")))
         val request = runCatching { call.receive<com.ideasdeveloper.bms.server.auth.api.TwoFactorPasswordRequest>() }.getOrNull()
-            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         call.twoFactorResetAnswer {
             try {
                 service.disableUserTwoFactor(context.companyCode, context.token, userId, request.currentPassword)
@@ -192,16 +192,16 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@post
         }
         val request = try {
             call.receive<CreateCompanyUserRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@post
         }
         try {
@@ -216,16 +216,16 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@put
         }
         val request = try {
             call.receive<UpdateCompanyUserPermissionsRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
         try {
@@ -246,11 +246,11 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@put
         }
         val request = runCatching { call.receive<UpdateCompanyUserRequest>() }.getOrNull()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         try {
             call.respond(
                 HttpStatusCode.OK,
@@ -275,7 +275,7 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@post
         }
         call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { service.createProfileBackup(context.companyCode, context.token) })
@@ -287,14 +287,14 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@post
         }
         // Autoriza de verdad (sesion de business_owner) ANTES de leer el cuerpo multipart.
         try {
             withContext(Dispatchers.IO) { service.listBackups(context.companyCode, context.token) }
         } catch (exception: CompanySelfException) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@post
         }
         // Streamed to disk with size, entry and expanded-size limits (B4); nothing is held in memory.
@@ -332,7 +332,7 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@get
         }
         try {
@@ -348,7 +348,7 @@ internal fun Route.companySelfRoutes(selfService: CompanySelfService?) {
         val context = call.businessOwnerContext()
         val service = selfService
         if (context == null || service == null) {
-            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesion como business_owner.")))
+            call.respond(HttpStatusCode.Forbidden, CompanyErrorResponse("BUSINESS_OWNER_REQUIRED", tr("Debes iniciar sesión como business_owner.")))
             return@delete
         }
         try {

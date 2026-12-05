@@ -37,8 +37,8 @@ object ServerAdminPasswords {
     }
 
     fun problem(password: String): String? = when {
-        password.length < MinLength -> com.ideasdeveloper.bms.server.i18n.tr("La contrasena debe tener al menos {0} caracteres.", MinLength)
-        password.length > MaxLength -> com.ideasdeveloper.bms.server.i18n.tr("La contrasena es demasiado larga.")
+        password.length < MinLength -> com.ideasdeveloper.bms.server.i18n.tr("La contraseña debe tener al menos {0} caracteres.", MinLength)
+        password.length > MaxLength -> com.ideasdeveloper.bms.server.i18n.tr("La contraseña es demasiado larga.")
         else -> null
     }
 }

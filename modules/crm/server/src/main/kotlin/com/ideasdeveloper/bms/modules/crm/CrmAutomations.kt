@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.fields.answersTo
+
 import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
@@ -165,7 +167,7 @@ class CrmAutomationRefs(
     fun field(text: String): String? {
         val clean = text.trim()
         if (clean == FollowUpField || clean.equals(FollowUpLabel, ignoreCase = true)) return FollowUpField
-        return fields.firstOrNull { it.key == clean || it.label.equals(clean, ignoreCase = true) }?.key
+        return fields.firstOrNull { it.key == clean || it.answersTo(clean) }?.key
     }
 
     /** [fieldLabel] in the viewer's language, for texts (the form values and options keep the Spanish one). */

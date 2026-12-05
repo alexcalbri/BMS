@@ -213,7 +213,7 @@ fun CompanyManagementScreen(
             AlertDialog(
                 onDismissRequest = { confirmReturnToDashboard = false },
                 title = { Text(tr("Salir sin guardar")) },
-                text = { Text(tr("Hay cambios sin guardar. Deseas volver al panel?")) },
+                text = { Text(tr("Hay cambios sin guardar. ¿¿Deseas volver al panel?")) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -358,7 +358,7 @@ fun CompanyManagementScreen(
                     // Copias del perfil: se usan pocas veces, empiezan cerradas.
                     CollapsibleSection(tr("Exportar e importar"), primaryCompose, subtitle = tr("ZIP del perfil de empresa")) {
                         Text(
-                            tr("Los ZIPs de esta pantalla guardan el perfil de empresa. La restauracion completa de PostgreSQL se realiza fuera de la app con backups operativos del servidor."),
+                            tr("Los ZIPs de esta pantalla guardan el perfil de empresa. La restauración completa de PostgreSQL se realiza fuera de la app con backups operativos del servidor."),
                             color = AppTheme.colors.muted,
                         )
                         Button(
@@ -438,7 +438,7 @@ fun CompanyManagementScreen(
                         accessToken = session?.accessToken,
                         companyCode = session?.companyCode,
                         primaryColor = primaryCompose,
-                        description = tr("El business owner puede crear usuarios solo dentro de esta empresa. Los permisos disponibles vienen de los modulos activos."),
+                        description = tr("El business owner puede crear usuarios solo dentro de esta empresa. Los permisos disponibles vienen de los módulos activos."),
                         // Una sesion abierta desde el selector del servidor usa la ruta del servidor, no esta.
                         canResetTwoFactor = session?.role == "business_owner" && session?.serverOwnerAccess != true,
                         switcherSession = session?.serverOwnerAccess == true,
@@ -468,7 +468,7 @@ private fun BackupRow(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(backup.fileName, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.accentText)
-        Text(tr("Tamano: {0} bytes", backup.sizeBytes), color = AppTheme.colors.muted)
+        Text(tr("Tamaño: {0} bytes", backup.sizeBytes), color = AppTheme.colors.muted)
         Text(tr("Descarga: {0}{1}", serverUrl.trimEnd('/'), backup.downloadUrl), color = AppTheme.colors.text)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Button(

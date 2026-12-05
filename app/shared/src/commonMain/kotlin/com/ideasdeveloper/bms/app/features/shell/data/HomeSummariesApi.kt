@@ -84,13 +84,13 @@ class HomeSummariesApi(serverUrl: String) {
                 response.status.isSuccess() -> HomeSummariesLoad.Loaded(UiJson.decodeFromString(UiHomeSummaries.serializer(), text))
                 response.status == HttpStatusCode.NotFound -> HomeSummariesLoad.NotFound
                 response.status == HttpStatusCode.TooManyRequests ->
-                    HomeSummariesLoad.Busy(errorMessage(text) ?: tr("No se pudieron cargar los resumenes."))
-                else -> HomeSummariesLoad.Failed(errorMessage(text) ?: tr("No se pudieron cargar los resumenes."))
+                    HomeSummariesLoad.Busy(errorMessage(text) ?: tr("No se pudieron cargar los resúmenes."))
+                else -> HomeSummariesLoad.Failed(errorMessage(text) ?: tr("No se pudieron cargar los resúmenes."))
             }
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
-            return HomeSummariesLoad.Failed(tr("No se pudieron cargar los resumenes."))
+        } catch (_: Throwable) {
+            return HomeSummariesLoad.Failed(tr("No se pudieron cargar los resúmenes."))
         }
     }
 
@@ -105,10 +105,10 @@ class HomeSummariesApi(serverUrl: String) {
             }
             if (response.status.isSuccess()) return HomeSummariesSave.Saved
             if (response.status == HttpStatusCode.UnprocessableEntity) return HomeSummariesSave.TooMany
-            return HomeSummariesSave.Failed(errorMessage(response.bodyAsText()) ?: tr("No se pudo guardar la eleccion."))
+            return HomeSummariesSave.Failed(errorMessage(response.bodyAsText()) ?: tr("No se pudo guardar la elección."))
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             return HomeSummariesSave.Failed(tr("No se pudo comunicar con el servidor."))
         }
     }

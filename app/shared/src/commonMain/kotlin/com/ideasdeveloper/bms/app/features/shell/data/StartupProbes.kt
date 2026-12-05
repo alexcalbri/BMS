@@ -94,10 +94,13 @@ internal object StartupProbes {
     }
 
     /** Olvida la lista de empresas guardada (al cambiar el nombre del servidor). */
-    fun forgetSwitchTargets() {
-        targetsKey = null
-        targetsValue = null
-        targetsAt = null
+    suspend fun forgetSwitchTargets() {
+        // Bajo el mismo candado que la escritura: una consulta en vuelo no deja a medias la lista olvidada (la espera a que termine).
+        targetsLock.withLock {
+            targetsKey = null
+            targetsValue = null
+            targetsAt = null
+        }
     }
 
     /** Respuesta de /version pedida con la sesion; no se guarda si falla (null) para poder reintentar. */

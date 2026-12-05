@@ -312,7 +312,7 @@ private fun AssistantFab(
     }
 
     val label = when {
-        attention -> tr("Asistente, requiere tu atencion")
+        attention -> tr("Asistente, requiere tu atención")
         dimmed -> tr("Asistente, no disponible ahora")
         else -> tr("Abrir el asistente")
     }
@@ -375,7 +375,7 @@ private fun AssistantFab(
                 )
                 .clickable(role = Role.Button, onClick = onOpen),
         ) {
-            Text("IA", color = colors.onAccent, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
+            Text(tr("IA"), color = colors.onAccent, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
         }
         if (attention) {
             Box(

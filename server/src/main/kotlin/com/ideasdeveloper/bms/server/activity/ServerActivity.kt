@@ -88,7 +88,7 @@ class ServerActivity(
         }
         val depth = (filter.pageIndex + 1) * filter.size
         if (depth > MaxMergedDepth) {
-            throw ActivityFilterException(tr("Para ver registros mas antiguos elige una empresa o acota las fechas."))
+            throw ActivityFilterException(tr("Para ver registros más antiguos elige una empresa o acota las fechas."))
         }
         // One more than the page, to know whether there is a next one.
         val (rows, unavailable) = merged(companies, filter, depth + 1)

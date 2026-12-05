@@ -39,7 +39,7 @@ fun Route.serverAdminRoutes(
     // Verification of the companies' hash chains (ACTIVITY_LOG.md §9): owner only.
     integrity: com.ideasdeveloper.bms.server.activity.ActivityIntegrityService? = null,
 ) {
-    val notServer = tr("Debes iniciar sesion como server_owner.")
+    val notServer = tr("Debes iniciar sesión como server_owner.")
 
     get("/server/me") {
         call.noStore()
@@ -189,7 +189,7 @@ private fun Route.serverActivityRoutes(
             withContext(Dispatchers.IO) { block(actor, filter, parameters["company"]) }
         } catch (failure: Exception) {
             val refusal = com.ideasdeveloper.bms.server.activity.activityRefusal(failure)
-                ?: if (failure is SQLException) Triple(503, "DATABASE_UNAVAILABLE", tr("La operacion no se pudo completar.")) else throw failure
+                ?: if (failure is SQLException) Triple(503, "DATABASE_UNAVAILABLE", tr("La operación no se pudo completar.")) else throw failure
             return respond(HttpStatusCode.fromValue(refusal.first), CompanyErrorResponse(refusal.second, refusal.third))
         }
         when (result) {
@@ -217,7 +217,7 @@ private fun Route.serverActivityRoutes(
         } catch (failure: com.ideasdeveloper.bms.server.activity.ActivityNotFoundException) {
             return@get call.respond(HttpStatusCode.NotFound, CompanyErrorResponse("COMPANY_NOT_FOUND", failure.message.orEmpty()))
         } catch (_: SQLException) {
-            return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("DATABASE_UNAVAILABLE", tr("La operacion no se pudo completar.")))
+            return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("DATABASE_UNAVAILABLE", tr("La operación no se pudo completar.")))
         }
         when (result) {
             is com.ideasdeveloper.bms.ActivityIntegrityReport -> call.respond(HttpStatusCode.OK, result)
@@ -229,10 +229,10 @@ private fun Route.serverActivityRoutes(
 private fun ApplicationCall.noStore() = response.headers.append(HttpHeaders.CacheControl, "no-store")
 
 private suspend fun ApplicationCall.unavailable() =
-    respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("SERVER_ADMINS_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+    respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("SERVER_ADMINS_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
 
 private suspend fun ApplicationCall.invalid() =
-    respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+    respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
 
 private suspend inline fun <reified T : Any> ApplicationCall.bodyOrNull(): T? = runCatching { receive<T>() }.getOrNull()
 
@@ -247,7 +247,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.answer(status: Http
         // Unique login, a company deleted meanwhile, or a trigger of V015: never the database text.
         val code = if (failure.sqlState?.startsWith("23") == true) "DATA_CONFLICT" else "DATABASE_UNAVAILABLE"
         val status = if (code == "DATA_CONFLICT") HttpStatusCode.Conflict else HttpStatusCode.ServiceUnavailable
-        return respond(status, CompanyErrorResponse(code, tr("La operacion no se pudo completar.")))
+        return respond(status, CompanyErrorResponse(code, tr("La operación no se pudo completar.")))
     }
     if (result == null) respond(status) else respond(status, result)
 }

@@ -205,7 +205,7 @@ internal class CompanyBackups(
     // Rechaza nombres que no sigan el formato generado por el servidor.
     private fun validateBackupName(fileName: String) {
         if (!backupNamePattern.matches(fileName)) {
-            throw CompanySelfException(tr("Nombre de backup invalido."))
+            throw CompanySelfException(tr("Nombre de backup inválido."))
         }
     }
 
@@ -278,9 +278,9 @@ object BackupImportLimits {
         }
     }
 
-    fun tooLarge() = CompanySelfException(tr("El backup supera el maximo de {0} MB.", MaxBytes / (1024 * 1024)))
+    fun tooLarge() = CompanySelfException(tr("El backup supera el máximo de {0} MB.", MaxBytes / (1024 * 1024)))
 
-    fun storedTooLarge() = CompanySelfException(tr("Las copias de seguridad de la empresa superarian {0} GB; elimina alguna antes de importar otra.", MaxStoredBytes / (1024 * 1024 * 1024)))
+    fun storedTooLarge() = CompanySelfException(tr("Las copias de seguridad de la empresa superarían {0} GB; elimina alguna antes de importar otra.", MaxStoredBytes / (1024 * 1024 * 1024)))
 
     /** Copies at most [maxBytes] (one byte more and the import is refused); each chunk goes through [charge] first. */
     fun copyLimited(input: java.io.InputStream, output: java.io.OutputStream, maxBytes: Long = MaxBytes, charge: (Long) -> Unit = {}): Long {
@@ -306,18 +306,18 @@ object BackupImportLimits {
                 while (true) {
                     zip.nextEntry ?: break
                     entries++
-                    if (entries > maxEntries) throw CompanySelfException(tr("El backup tiene demasiados archivos (maximo {0}).", maxEntries))
+                    if (entries > maxEntries) throw CompanySelfException(tr("El backup tiene demasiados archivos (máximo {0}).", maxEntries))
                     while (true) {
                         val read = zip.read(buffer)
                         if (read < 0) break
                         expanded += read
-                        if (expanded > maxUncompressed) throw CompanySelfException(tr("El backup descomprimido supera el maximo permitido."))
+                        if (expanded > maxUncompressed) throw CompanySelfException(tr("El backup descomprimido supera el máximo permitido."))
                     }
                 }
             }
         } catch (failure: java.util.zip.ZipException) {
-            throw CompanySelfException(tr("El archivo no es un ZIP valido."))
+            throw CompanySelfException(tr("El archivo no es un ZIP válido."))
         }
-        if (entries == 0) throw CompanySelfException(tr("El archivo ZIP esta vacio."))
+        if (entries == 0) throw CompanySelfException(tr("El archivo ZIP está vacío."))
     }
 }

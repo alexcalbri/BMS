@@ -720,7 +720,7 @@ The renderer has no row selection, so it is a form with one checkbox field per l
 - **Sections** (`crm_field_sections`: id, name, position; `crm_field_definitions.section_id`, nullable). In *Configuracion > General* the
   company creates, renames, orders and deletes sections and picks the section of each custom field. The lead form and detail draw
   each section with its fields (sections by position, fields by position inside; `CrmFieldSections.ordered`), and the fields without a
-  section go last in **Campos personalizados**. Deleting a section keeps its fields (they become unsectioned). The fixed section
+  section go last in **Campos personalizados**. Deleting a section keeps its fields (they become unsectioned). (Both changed in 0.45.0: see there; there is no such group any more.) The fixed section
   "Lo que busca" is gone; **Valor estimado** is a fixed field of **Seguimiento**. Names of the fixed sections cannot be reused.
 - **Stay dates are custom fields.** `crm_settings.stay_start_field` / `stay_end_field` hold the keys of the date fields that count as
   check-in and check-out, chosen in *Configuracion > Integraciones > Fechas de estadia* (also shown in the Cloudbeds block). `crm_leads.target_start`
@@ -763,12 +763,12 @@ The renderer has no row selection, so it is a form with one checkbox field per l
   customer code, language; it used to be called "Contacto"), `followup` "Seguimiento", `message` "Mensaje y detalles" and `documents` "Documentos". V020 seeds them
   in today's order (positions 0..3) and moves the company's own sections after them, keeping their order. A custom section that already used a built-in name is renamed
   "... (propia)". Built-in sections keep their name and cannot be deleted (the screen hides the button and the server refuses); custom names cannot reuse theirs.
-- **Any field in any section:** the field form lists every section (built-in and custom) plus "Campos personalizados" (no section). To use a new name, create the section first
+- **Any field in any section:** the field form lists every section (built-in and custom) (0.45.0: a field with no section goes to **Datos del cliente**). To use a new name, create the section first
   (it goes to the end) and then assign fields to it.
 - **Order:** every section can move up or down (`settings:sectionMove`, `dir=up|down`, which renumbers positions), except **Datos del cliente**, which is always first (the code pins it
   whatever its stored position says; nothing can go before it).
 - **How the form is built:** `leadFields` walks the sections in order; in each built-in section its built-in fields come first, then the custom fields assigned to it (by field position);
-  the fields without section follow in "Campos personalizados". Required built-in fields keep their `required` flag wherever their section sits. The lead detail uses the same form.
+  the fields without section follow in "Campos personalizados" (0.45.0: they are in **Datos del cliente**). Required built-in fields keep their `required` flag wherever their section sits. The lead detail uses the same form.
 - Agents: `crm_list_pipeline` returns `sections` (in order, `fixed` for built-in ones) and each field's `section`.
 
 ## Templates by content and automatic translation (V021, 0.24.0)
@@ -1107,6 +1107,45 @@ JSON contract or database table changes, and the extensions are not touched.
   stays where it was. Frozen for the extensions: `CrmExit`, `CrmTemplateMailer`, `CrmSecrets` and everything they use.
 - Characterization tests (`CrmContractSnapshotTest`) pin the JSON of the screens integrations, lead, rooms and properties, the
   names of the MCP tools and the result of `get_integrations`.
+
+## 0.45.0: names of fields, options and sections in two languages (V028, V029)
+
+- **Base language = Spanish**, always (the language the app is written in), whatever `companies.default_language` is. `crm_field_definitions.label`/`options` and
+  `crm_field_sections.name` keep the Spanish text: it is still the value the leads store, the identifier and what the uniqueness of a label is checked on. The key `cf_...` never
+  changes; a new one is made from the Spanish text. What a person wrote or corrected in another language is in `label_translations` (`{"en": "..."}`),
+  `options_translations` (`{"<option in Spanish>": {"en": "..."}}`) and `name_translations` (V028). `CrmField.labelTranslations`/`optionTranslations` are read-only properties of the class body
+  (not constructor parameters), so the frozen signatures of `crm.api` do not change.
+- **Writing:** with the interface in a language other than Spanish, the text written in the form of Configuracion (field name, options, section name) is translated to Spanish
+  **automatically**, without asking (`CrmFieldTexts.resolve`, origin = the language of the person, target = `es`), and what was written is kept as the manual translation of that language.
+  The editors show the name in the language of who edits plus one field per other language ("Nombre en espanol (idioma base)", "Nombre en ingles (opcional)"; options one per line, same order).
+  A text written in the base-language field by the person wins over the translator; an edit that does not touch the name does not translate again. If the translator is not configured, is resting
+  after a failure or fails, what was written is saved as the Spanish text, the save is **not** blocked and the notice says "No se pudo traducir al idioma base; revisalo.".
+  Only the name, the option or the name of the section goes to the provider, never the values of leads, and nothing of it is written to the activity log beyond the new texts of the field itself.
+- **What the staff wrote, and only that, may go to the translator** (`label_translatable` boolean and `options_translatable` list of options, V028; `CrmField.labelTranslatable`/`translatableOptions`,
+  also outside the constructor). A field made by an import (`CrmImportTargets.createMissing`: the label is a column heading, the options are the values of the rows, which may be names of customers),
+  by an extension or by an agent has both empty: neither on reading (`CrmFieldTexts.Viewer`, the editor's cache query) nor on saving are they sent to the provider; their manual translations keep working.
+  Only the form of Configuracion (`CrmFields.parseDefinition` -> `CrmFieldInput.writtenByStaff`) marks the label it changes and the options that are NEW to the field; an option that was already there keeps
+  what it was (re-saving the form does not make an imported option translatable) and an option added by an import to an existing field is not translatable. The fields that existed before the migration start with none.
+- **Reading:** manual translation of the viewer's language, else the automatic one, else the Spanish text (`CrmFieldTexts.Viewer`, one call per screen). The automatic one is the
+  stage-name mechanism of Core when the company's language is Spanish; when it is not, Core would take the company language as the source, so the CRM asks its provider itself with
+  `es` as the source and keeps the answer in the same cache table (`text_translations`, never over a manual one; at most 20 new texts per request). Options are delivered with explicit
+  `optionLabels` (value = Spanish option, label = translation): the interface dictionary no longer turns a company option such as "Alta" into "Created". The sections of the company are shown
+  as written (no `tr`); the built-in ones keep the catalog translation unless the company translated them.
+- **Finding a field by name** (import, stay dates, guest-language field, automations, agents) accepts the Spanish label and any of its translations (`CrmField.answersTo`).
+- **"Campos personalizados" is no longer a section.** V029 moves every field without section to **Datos del cliente** (`system_key = 'customer'`), turns the foreign key into `ON DELETE RESTRICT`
+  and `section_id` into `NOT NULL`. A field saved without section (an import, an extension, an empty or the old "Campos personalizados" value) goes to Datos del cliente. Deleting a
+  section moves its fields there first. The name is no longer reserved. The settings card that holds the field editor keeps its title.
+- **Saving while typing and limits:** the autosave of a field or a section (`settings:fieldSave` / `settings:sectionSave` with the param `autosave`) never calls the provider: the text is saved as
+  written (as the Spanish text and as the translation of the author's language) with no notice, and the next explicit save of that same text translates it (`CrmFieldTexts.resolve`, text equal to its own
+  translation = never translated). Options are not renamed afterwards (the leads keep the value): an option typed in English during an autosave stays as typed until it is edited. The explicit save
+  checks the number (100) and the length of the options BEFORE translating, and translates through Core (`TextTranslation.translateNow`): its own connection, chunks of 10 texts, **6 s in total**; what is not
+  answered by then stays untranslated with the notice. The editor asks the translation cache once for the label and the options.
+  Core lets **one** translation at save per company run at a time (`TextTranslation.translateNow`): a second save of the same company at the same moment is not translated and gets the notice at once.
+  The translations written by hand have the same limits as the base text (name 80, option 120, 100 options, section 60): a longer one is refused with the usual validation error, never cut; only the app's languages are read.
+- **No way back:** after V029 (`section_id NOT NULL`, `ON DELETE RESTRICT`, "Campos personalizados" gone) a CRM older than 0.45 cannot be put back on that database without a migration forward:
+  it inserts fields without section and deletes sections that have fields. Restore from backup instead of downgrading.
+- Migrations V028 and V029 start with `SET LOCAL lock_timeout = '5s'` (they fail instead of queueing the whole module behind a lock); V029 creates **Datos del cliente** if a company lost it.
+- The company's duplicate copies the new columns with their tables.
 
 ## 0.44.3: no person on screen, no stage change
 

@@ -34,10 +34,10 @@ internal fun adminEntries(
 ): List<AdminEntry> = buildList {
     val canSeeEmpresa = session?.role == "business_owner" || session.can(ServerPermission.CompaniesView)
     if (canSeeEmpresa) {
-        add(AdminEntry(tr("Empresa"), tr("Administra la configuracion base de la empresa"), "E", "empresa"))
+        add(AdminEntry(tr("Empresa"), tr("Administra la configuración base de la empresa"), "E", "empresa"))
     }
     if (session.can(ServerPermission.ModulesView) || session.can(ServerPermission.ExtensionsInstall)) {
-        add(AdminEntry(tr("Modulos del servidor"), tr("Administra los modulos instalados en este servidor"), "M", "server-modules"))
+        add(AdminEntry(tr("Módulos del servidor"), tr("Administra los módulos instalados en este servidor"), "M", "server-modules"))
     }
     if (session.can(ServerPermission.Workspace)) {
         add(AdminEntry(tr("Empresa del servidor"), tr("Configura la empresa del servidor y su personal sin crear una empresa"), "S", "server-staff"))
@@ -50,16 +50,16 @@ internal fun adminEntries(
     }
     // Administradores y auditoria existen desde el Core 0.11.0; los administradores solo los gestiona el dueno.
     if (serverAdminsSupported && session.isServerOwner) {
-        add(AdminEntry(tr("Administradores del servidor"), tr("Crea administradores con permisos limitados y elige a que empresas llegan"), "A", "server-admins"))
+        add(AdminEntry(tr("Administradores del servidor"), tr("Crea administradores con permisos limitados y elige a qué empresas llegan"), "A", "server-admins"))
     }
     if (serverAdminsSupported && session.can(ServerPermission.AuditView)) {
-        add(AdminEntry(tr("Registro de auditoria"), tr("Consulta quien hizo que en el servidor y en las empresas"), "R", "server-audit"))
+        add(AdminEntry(tr("Registro de auditoría"), tr("Consulta quién hizo qué en el servidor y en las empresas"), "R", "server-audit"))
     }
     if (assistantSupported && session.can(ServerPermission.AssistantManage)) {
-        add(AdminEntry(tr("Asistente del servidor"), tr("Activa el asistente, su clave, modelo, limites y uso por empresa"), "IA", "server-assistant"))
+        add(AdminEntry(tr("Asistente del servidor"), tr("Activa el asistente, su clave, modelo, límites y uso por empresa"), "IA", "server-assistant"))
     }
     if (activityLogAvailable) {
-        add(AdminEntry(tr("Registro de actividad"), tr("Consulta quien hizo que y cuando en la empresa"), "L", "company-activity"))
+        add(AdminEntry(tr("Registro de actividad"), tr("Consulta quién hizo qué y cuándo en la empresa"), "L", "company-activity"))
     }
 }
 

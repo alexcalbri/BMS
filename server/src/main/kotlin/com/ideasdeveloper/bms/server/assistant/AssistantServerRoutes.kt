@@ -127,10 +127,10 @@ class AssistantServerAdmin(val central: DataSource, val service: AssistantServic
  * per-company ones are scoped by the company of the path, the lists by the administrator's scope.
  */
 fun Route.assistantServerRoutes(authorizer: ServerActorResolver, admin: AssistantServerAdmin?) {
-    val notServerUser = tr("Debes iniciar sesion como server_owner.")
+    val notServerUser = tr("Debes iniciar sesión como server_owner.")
 
     suspend fun ApplicationCall.unavailable() =
-        respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no esta disponible en este servidor.")))
+        respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("ASSISTANT_UNAVAILABLE", tr("El asistente no está disponible en este servidor.")))
 
     suspend fun ApplicationCall.settingsFailure(failure: AssistantSettingsException) =
         respond(HttpStatusCode.fromValue(failure.status), CompanyErrorResponse(failure.code, failure.message.orEmpty()))
@@ -147,7 +147,7 @@ fun Route.assistantServerRoutes(authorizer: ServerActorResolver, admin: Assistan
         val actor = call.serverActor(authorizer, notServerUser) ?: return@put
         val assistant = admin ?: return@put call.unavailable()
         val request = call.json<AssistantServerSettingsRequest>()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         try {
             withContext(Dispatchers.IO) {
                 assistant.config.update(

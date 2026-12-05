@@ -29,7 +29,7 @@ private val CodePattern = Regex("[a-z][a-z0-9_]{0,62}")
  * The exit of an observation is answered by the guard before it gets here; this one only answers the exit of a token that is not one.
  */
 internal fun Route.viewAsRoutes(service: ViewAsService?, serverActors: ServerActorResolver) {
-    suspend fun ApplicationCall.noService() = respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse(ViewAsIds.Unavailable, tr("No se pudo abrir la vista. Intentalo mas tarde.")))
+    suspend fun ApplicationCall.noService() = respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse(ViewAsIds.Unavailable, tr("No se pudo abrir la vista. Inténtalo más tarde.")))
 
     fun ApplicationCall.session(): Pair<String, String>? {
         val code = request.headers["X-Company-Code"]?.trim()?.takeIf { CodePattern.matches(it) }
@@ -42,7 +42,7 @@ internal fun Route.viewAsRoutes(service: ViewAsService?, serverActors: ServerAct
         val result = try {
             withContext(Dispatchers.IO) { outcome() }
         } catch (_: SQLException) {
-            return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo abrir la vista. Intentalo mas tarde.")))
+            return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("AUTH_UNAVAILABLE", tr("No se pudo abrir la vista. Inténtalo más tarde.")))
         }
         when (result) {
             is ViewAsOutcome.Ok -> respond(HttpStatusCode.OK, result.value as Any)
@@ -62,13 +62,13 @@ internal fun Route.viewAsRoutes(service: ViewAsService?, serverActors: ServerAct
     }
 
     get("/companies/me/view-as/targets") {
-        val (code, token) = call.session() ?: return@get call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesion no es valida.")))
+        val (code, token) = call.session() ?: return@get call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesión no es válida.")))
         val svc = service ?: return@get call.noService()
         call.answer { svc.targets(code, token) }
     }
 
     post("/companies/me/view-as") {
-        val (code, token) = call.session() ?: return@post call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesion no es valida.")))
+        val (code, token) = call.session() ?: return@post call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesión no es válida.")))
         val target = call.target() ?: return@post
         val svc = service ?: return@post call.noService()
         call.answer { svc.start(code, token, target) }
@@ -98,17 +98,17 @@ internal fun Route.viewAsRoutes(service: ViewAsService?, serverActors: ServerAct
 
     // From the server: a server owner, or an administrator with server.companies.view_as for the company, sees a company's app as one of its users.
     get("/server/companies/{code}/view-as/targets") {
-        val actor = call.serverActor(serverActors, tr("Solo el dueno o un administrador del servidor puede hacerlo.")) ?: return@get
+        val actor = call.serverActor(serverActors, tr("Solo el dueño o un administrador del servidor puede hacerlo.")) ?: return@get
         val code = call.parameters["code"].orEmpty().trim()
-        val token = call.bearerToken() ?: return@get call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesion no es valida.")))
+        val token = call.bearerToken() ?: return@get call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesión no es válida.")))
         val svc = service ?: return@get call.noService()
         call.answer { svc.targetsFromServer(code, token, actor) }
     }
 
     post("/server/companies/{code}/view-as") {
-        val actor = call.serverActor(serverActors, tr("Solo el dueno o un administrador del servidor puede hacerlo.")) ?: return@post
+        val actor = call.serverActor(serverActors, tr("Solo el dueño o un administrador del servidor puede hacerlo.")) ?: return@post
         val code = call.parameters["code"].orEmpty().trim()
-        val token = call.bearerToken() ?: return@post call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesion no es valida.")))
+        val token = call.bearerToken() ?: return@post call.respond(HttpStatusCode.Unauthorized, CompanyErrorResponse("invalid_session", tr("La sesión no es válida.")))
         val target = call.target() ?: return@post
         val svc = service ?: return@post call.noService()
         call.answer { svc.startFromServer(code, token, actor, target) }

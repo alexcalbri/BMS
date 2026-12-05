@@ -88,7 +88,7 @@ internal fun LinkCompanyDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    tr("Vincula solo empresas del mismo dueno: el business owner de una podra entrar a la otra sin contrasena."),
+                    tr("Vincula solo empresas del mismo dueño: el business owner de una podrá entrar a la otra sin contraseña."),
                     color = AppTheme.colors.muted,
                 )
                 if (candidates.isEmpty()) Text(tr("No hay otras empresas para vincular."), color = AppTheme.colors.muted)

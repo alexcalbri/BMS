@@ -91,7 +91,7 @@ object MailHostGuard {
         val addresses = try {
             resolve(name)
         } catch (failure: Exception) {
-            throw MailException(tr("No se encontro el servidor de correo {0}.", name))
+            throw MailException(tr("No se encontró el servidor de correo {0}.", name))
         }
         if (addresses.isEmpty() || addresses.any(::blockedAddress)) throw MailException(tr("El servidor de correo apunta a una red privada o local: no se permite."))
     }
@@ -115,7 +115,7 @@ object MailSender {
     }
 
     private fun send(settings: SmtpSettings, to: String, subject: String, allowPrivate: Boolean, body: MimeMessage.() -> Unit) {
-        if (!settings.isUsable) throw MailException(tr("El correo SMTP no esta configurado."))
+        if (!settings.isUsable) throw MailException(tr("El correo SMTP no está configurado."))
         // Se valida justo antes de conectar (el nombre pudo cambiar de destino desde que se guardo).
         // El SMTP del servidor (settings.trusted) o un llamador de confianza puede usar un relay interno.
         val trusted = allowPrivate || settings.trusted
@@ -136,7 +136,7 @@ object MailSender {
             Transport.send(message)
         } catch (failure: Exception) {
             // Mensaje generico: el detalle de la conexion no se muestra al usuario (queda en la causa).
-            throw MailException(tr("No se pudo enviar el correo. Revisa la configuracion SMTP."), failure)
+            throw MailException(tr("No se pudo enviar el correo. Revisa la configuración SMTP."), failure)
         }
     }
 

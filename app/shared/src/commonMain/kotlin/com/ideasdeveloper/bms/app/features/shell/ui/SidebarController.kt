@@ -13,6 +13,7 @@ import com.ideasdeveloper.bms.app.features.shell.data.SidebarQuery
 import com.ideasdeveloper.bms.ui.UiSidebar
 import com.ideasdeveloper.bms.ui.UiSidebarNode
 import com.ideasdeveloper.bms.ui.UiSidebarSelector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,9 @@ internal class SidebarController(userId: String) {
         private set
     var selector by mutableStateOf<UiSidebarSelector?>(null)
         private set
+
+    // Rotulo de la entrada «Servidor» (nombre del servidor o «Servidor») si el selector debe ofrecer volver a el (dueno o administrador dentro de una empresa); nulo = sin entrada.
+    var serverEntry by mutableStateOf<String?>(null)
 
     // Opcion mostrada en el selector (la que contesto el servidor).
     var selected by mutableStateOf<String?>(null)
@@ -119,8 +123,31 @@ internal class SidebarController(userId: String) {
         PersistentPreferences.set(foldKey, encodeFold(expanded))
     }
 
+    // Cargas del arbol en curso: si una se cancela a medias (la pantalla que la lanzo salio de composicion) la barra se queda en
+    // Loading sin nadie que la pida; AppShellLayout lo detecta con [needsTree] y la vuelve a pedir.
+    private var treeLoads by mutableStateOf(0)
+
+    /** Verdadero si la barra espera su arbol y no hay ninguna carga ni cambio en curso: hay que pedirlo. */
+    val needsTree: Boolean get() = connection != null && phase == SidebarPhase.Loading && treeLoads == 0 && !switching
+
+    /** Tras agotar los reintentos automaticos: la barra pasa a su estado de error (con «Reintentar» manual) en vez de quedar cargando. */
+    fun giveUpTree() {
+        if (!needsTree) return
+        errorMessage = tr("No se pudo cargar el menú.")
+        phase = SidebarPhase.Failed
+    }
+
     /** Pide el arbol de la vista elegida (o de la empresa de la sesion). Con los nodos ya a la vista no los quita mientras llega. */
     suspend fun load() {
+        treeLoads++
+        try {
+            loadTree()
+        } finally {
+            treeLoads--
+        }
+    }
+
+    private suspend fun loadTree() {
         val link = connection ?: return
         val ticket = epoch.bump()
         if (nodes.isEmpty()) phase = SidebarPhase.Loading
@@ -199,7 +226,17 @@ internal class SidebarController(userId: String) {
 
     /** Pide a la vez el arbol de la barra y los resumenes del inicio (con [switching] verdadero, que [loadHome] no pide por si solo). */
     private suspend fun loadTreeAndHome() = coroutineScope {
-        connection?.let { link -> launch { requestHome(link) } }
+        connection?.let { link ->
+            launch {
+                try {
+                    requestHome(link)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Throwable) {
+                    // Los resumenes no pueden cancelar la carga del arbol: tienen su propio estado de error y reintento.
+                }
+            }
+        }
         load()
     }
 
@@ -278,7 +315,8 @@ internal class SidebarController(userId: String) {
                 // Nada de la empresa anterior queda a la vista bajo el nombre de la nueva.
                 nodes = emptyList()
                 phase = SidebarPhase.Loading
-                if (target != null) selected = target.code
+                // Al entrar al servidor la empresa anterior deja de estar marcada mientras llega su arbol.
+                selected = target?.code
                 // Los resumenes de la empresa nueva salen a la vez que su arbol, sin esperar a que termine el cambio.
                 loadTreeAndHome()
             }
@@ -297,19 +335,20 @@ internal class SidebarController(userId: String) {
         val ticket = epoch.value
         loadingCompanies = loadingCompanies + company.id
         companyErrors = companyErrors - company.id
-        val result = fetch(link, SidebarQuery.Company(code))
-        // Respuesta de antes de un cambio de empresa o de otra carga del arbol: se descarta.
-        if (!epoch.isCurrent(ticket)) {
+        try {
+            val result = fetch(link, SidebarQuery.Company(code))
+            // Respuesta de antes de un cambio de empresa o de otra carga del arbol: se descarta.
+            if (!epoch.isCurrent(ticket)) return
+            when (result) {
+                is SidebarLoad.Loaded -> nodes = withCompanyModules(nodes, company.id, sanitizeSidebar(result.sidebar.nodes))
+                // La empresa ya no esta disponible: se quita sin avisar.
+                SidebarLoad.NotFound -> nodes = withoutSidebarNode(nodes, company.id)
+                is SidebarLoad.Failed -> companyErrors = companyErrors + (company.id to result.message)
+            }
+        } finally {
+            // Tambien si la carga se cancela (la empresa se pliega o la pantalla sale): si no, quedaria cargando para siempre.
             loadingCompanies = loadingCompanies - company.id
-            return
         }
-        when (result) {
-            is SidebarLoad.Loaded -> nodes = withCompanyModules(nodes, company.id, sanitizeSidebar(result.sidebar.nodes))
-            // La empresa ya no esta disponible: se quita sin avisar.
-            SidebarLoad.NotFound -> nodes = withoutSidebarNode(nodes, company.id)
-            is SidebarLoad.Failed -> companyErrors = companyErrors + (company.id to result.message)
-        }
-        loadingCompanies = loadingCompanies - company.id
     }
 
     private fun apply(sidebar: UiSidebar) {
@@ -329,7 +368,7 @@ internal class SidebarController(userId: String) {
         val api = try {
             SidebarApi(link.serverUrl)
         } catch (_: IllegalArgumentException) {
-            return SidebarLoad.Failed(tr("No se pudo cargar el menu."))
+            return SidebarLoad.Failed(tr("No se pudo cargar el menú."))
         }
         return try {
             api.load(link.accessToken, link.companyCode, query)

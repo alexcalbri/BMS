@@ -103,7 +103,7 @@ class LoginApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(
                 tr("No se pudo comunicar con el servidor o su respuesta no es válida.")
             )
@@ -140,7 +140,7 @@ class LoginApi(serverUrl: String) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(
                 tr("No se pudo comunicar con el servidor o su respuesta no es válida.")
             )
@@ -163,12 +163,12 @@ class LoginApi(serverUrl: String) {
                 throw LoginException(error?.message ?: tr("Demasiados intentos. Espera un minuto."), error?.code)
             }
             if (error != null) throw LoginException(error.message, error.code)
-            throw LoginException(tr("El servidor no pudo completar la operacion."))
+            throw LoginException(tr("El servidor no pudo completar la operación."))
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: LoginException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw LoginException(tr("No se pudo comunicar con el servidor o su respuesta no es válida."))
         }
     }
@@ -184,7 +184,7 @@ class LoginApi(serverUrl: String) {
             }
         } catch (_: CancellationException) {
             throw CancellationException()
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Ignorado a proposito: el token vencera por tiempo y la sesion local ya se limpio.
         }
     }

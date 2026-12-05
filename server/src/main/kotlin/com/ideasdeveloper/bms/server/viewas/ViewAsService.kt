@@ -86,9 +86,9 @@ class ViewAsService internal constructor(private val databases: LoginDatabases) 
 
     private fun refuse(status: HttpStatusCode, code: String, message: String) = ViewAsOutcome.Refused(ViewAsRefusal(status, code, message))
     private fun notAllowed() = refuse(HttpStatusCode.Forbidden, ViewAsIds.NotAllowed, tr("No puedes ver la app como este usuario."))
-    private fun unauthorized() = refuse(HttpStatusCode.Unauthorized, "invalid_session", tr("La sesion no es valida."))
+    private fun unauthorized() = refuse(HttpStatusCode.Unauthorized, "invalid_session", tr("La sesión no es válida."))
     private fun permissionRequired() = refuse(HttpStatusCode.Forbidden, ViewAsIds.PermissionRequired, tr("No tienes permiso para ver la app como otro usuario."))
-    private fun nested() = refuse(HttpStatusCode.Forbidden, ViewAsIds.Nested, tr("Ya estas viendo la app como otro usuario."))
+    private fun nested() = refuse(HttpStatusCode.Forbidden, ViewAsIds.Nested, tr("Ya estás viendo la app como otro usuario."))
 
     private fun uuid(id: kotlin.uuid.Uuid) = UUID.fromString(id.toString())
 
@@ -189,7 +189,7 @@ class ViewAsService internal constructor(private val databases: LoginDatabases) 
         val needsSecondFactor = observer.serverPersonUser?.let { databases.serverScope.twoFactorEnabled(it) } == true ||
             (observer.serverPersonUser == null && observer.scope.users.findById(Uuid.parse(observer.viewerUserId.toString()))?.let { observer.scope.twoFactorEnabled(it) } == true)
         if (needsSecondFactor && !observer.secondFactorPassed) {
-            return refuse(HttpStatusCode.Forbidden, ViewAsIds.TwoFactorReauthRequired, tr("Para ver la app como otro usuario tienes que haber iniciado sesion con tu codigo de verificacion en dos pasos. Cierra sesion y vuelve a entrar con tu codigo."))
+            return refuse(HttpStatusCode.Forbidden, ViewAsIds.TwoFactorReauthRequired, tr("Para ver la app como otro usuario tienes que haber iniciado sesión con tu código de verificación en dos pasos. Cierra sesión y vuelve a entrar con tu código."))
         }
         val now = OffsetDateTime.now()
         val remaining = minOf(ViewAsIds.MaxMinutes * 60L, Duration.between(now, observer.parentExpiresAt).seconds)

@@ -68,7 +68,7 @@ class TablePrefsApi(serverUrl: String) {
             throw exception
         } catch (exception: ModuleException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw ModuleException(tr("No se pudo comunicar con el servidor."))
         }
     }

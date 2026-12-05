@@ -69,9 +69,9 @@ object CompanyMail {
         return try {
             toSettings(row) { secrets.open(tenant, it) }?.let { CompanyMailResult.Ok(it) } ?: CompanyMailResult.Unset
         } catch (failure: SecretsUnavailableException) {
-            CompanyMailResult.Broken(tr("No se puede leer la contrasena del correo: falta la llave maestra."), failure)
+            CompanyMailResult.Broken(tr("No se puede leer la contraseña del correo: falta la llave maestra."), failure)
         } catch (failure: SecretDecryptionException) {
-            CompanyMailResult.Broken(tr("No se puede leer la contrasena del correo guardada (revisa BMS_MASTER_KEY)."), failure)
+            CompanyMailResult.Broken(tr("No se puede leer la contraseña del correo guardada (revisa BMS_MASTER_KEY)."), failure)
         }
     }
 
@@ -128,13 +128,13 @@ object CompanyMail {
         if (input.security.trim().lowercase() !in Securities) throw MailException(tr("La seguridad debe ser una de: starttls, ssl, none."))
         if (input.host.length > 255 || input.username.length > 255 || input.from.length > 255) throw MailException(tr("Servidor, usuario y remitente admiten hasta 255 caracteres."))
         if (input.from.any { it == '\r' || it == '\n' } || input.username.any { it == '\r' || it == '\n' }) {
-            throw MailException(tr("El usuario y el remitente no pueden tener saltos de linea."))
+            throw MailException(tr("El usuario y el remitente no pueden tener saltos de línea."))
         }
-        if (input.password != null && input.password.startsWith(SecretBox.SealedPrefix)) throw MailException(tr("La contrasena no puede empezar por {0}.", SecretBox.SealedPrefix))
+        if (input.password != null && input.password.startsWith(SecretBox.SealedPrefix)) throw MailException(tr("La contraseña no puede empezar por {0}.", SecretBox.SealedPrefix))
         // Sin servidor se limpia la configuracion; el remitente solo se exige con servidor.
-        if (input.from.isNotBlank() && !fromPattern.matches(input.from.trim())) throw MailException(tr("El remitente no es un correo valido."))
+        if (input.from.isNotBlank() && !fromPattern.matches(input.from.trim())) throw MailException(tr("El remitente no es un correo válido."))
         if (input.host.isBlank()) return
-        if (input.from.isBlank()) throw MailException(tr("Escribe la direccion de correo desde la que se envia."))
+        if (input.from.isBlank()) throw MailException(tr("Escribe la dirección de correo desde la que se envía."))
         MailHostGuard.check(input.host.trim(), input.port, resolve = resolve)
     }
 

@@ -92,7 +92,7 @@ class ExtensionService(
         val manifest = extension.manifest
         val definitions = manifest.settings.associateBy { it.key }
         values.keys.firstOrNull { it !in definitions }?.let {
-            throw ExtensionException("unknown_setting", tr("El ajuste '{0}' no existe en esta extension.", it), ExtensionException.Kind.BadRequest)
+            throw ExtensionException("unknown_setting", tr("El ajuste '{0}' no existe en esta extensión.", it), ExtensionException.Kind.BadRequest)
         }
         // A secret sent back as the mask means "unchanged".
         val changes = values.filterNot { (key, value) -> definitions.getValue(key).secret && value == SecretBox.Mask }
@@ -111,7 +111,7 @@ class ExtensionService(
                     extension.validateSettings(merged)?.let { throw ExtensionException("invalid_settings", it, ExtensionException.Kind.BadRequest) }
                     if (row.status == ExtensionStatus.Enabled) {
                         manifest.settings.firstOrNull { it.required && merged[it.key].isNullOrBlank() }?.let {
-                            throw ExtensionException("missing_required_settings", tr("El ajuste '{0}' es obligatorio mientras la extension esta activa.", it.key), ExtensionException.Kind.BadRequest)
+                            throw ExtensionException("missing_required_settings", tr("El ajuste '{0}' es obligatorio mientras la extensión está activa.", it.key), ExtensionException.Kind.BadRequest)
                         }
                     }
                     changes.forEach { (key, value) ->
@@ -204,12 +204,12 @@ class ExtensionService(
                         changed++
                         notifyBusinessOwner(it, moduleId) {
                             NotificationText(
-                                tr("Extension incompatible: {0}", trIn(I18n.extensionNamespace(extension.manifest.id), extension.manifest.displayName)),
+                                tr("Extensión incompatible: {0}", trIn(I18n.extensionNamespace(extension.manifest.id), extension.manifest.displayName)),
                                 if (ExtensionLifecycle.isCompatible(extension.manifest.minModuleVersion, newVersion)) {
                                     // The module is new enough, but its extension API changed after the version the extension was written for.
-                                    tr("La API de extensiones del modulo cambio en la version {0} y la extension se escribio para la {1}. Esta desactivada hasta que se instale una version compatible.", baseline, extension.manifest.minModuleVersion)
+                                    tr("La API de extensiones del módulo cambió en la versión {0} y la extensión se escribió para la {1}. Está desactivada hasta que se instale una versión compatible.", baseline, extension.manifest.minModuleVersion)
                                 } else {
-                                    tr("El modulo ahora es la version {0} y la extension necesita {1}. Esta desactivada hasta que se instale una version compatible.", newVersion, extension.manifest.minModuleVersion)
+                                    tr("El módulo ahora es la versión {0} y la extensión necesita {1}. Está desactivada hasta que se instale una versión compatible.", newVersion, extension.manifest.minModuleVersion)
                                 },
                             )
                         }
@@ -286,14 +286,14 @@ class ExtensionService(
     internal fun installOne(companyCode: String, extension: ServerExtension, actor: ExtensionActor?) {
         val manifest = extension.manifest
         if (!modules.isInstalled(manifest.module)) {
-            throw ExtensionException("module_not_installed", tr("El modulo {0} no esta instalado en el servidor.", manifest.module))
+            throw ExtensionException("module_not_installed", tr("El módulo {0} no está instalado en el servidor.", manifest.module))
         }
         if (!compatible(manifest)) {
-            throw ExtensionException("extension_incompatible", tr("La extension necesita el modulo {0} {1} o superior.", manifest.module, requiredModuleVersion(manifest)))
+            throw ExtensionException("extension_incompatible", tr("La extensión necesita el módulo {0} {1} o superior.", manifest.module, requiredModuleVersion(manifest)))
         }
         withTenant(companyCode) { tenant ->
             if (manifest.module !in enabledModules(tenant)) {
-                throw ExtensionException("module_disabled", tr("El modulo {0} no esta activo en la empresa.", manifest.module))
+                throw ExtensionException("module_disabled", tr("El módulo {0} no está activo en la empresa.", manifest.module))
             }
             // Installing again is harmless: pending migrations still run, the state is kept (and the row records that the
             // company's schema is now at this version).
@@ -343,7 +343,7 @@ class ExtensionService(
                     log.warn("Extension {} not enabled in company {}: its migrations failed: {}", manifest.id, companyCode, failure.message)
                     throw ExtensionException(
                         "extension_migration_failed",
-                        tr("No se pudieron aplicar las migraciones de la extension {0} {1}: {2}", manifest.displayName, manifest.version, failure.message.orEmpty().take(300)),
+                        tr("No se pudieron aplicar las migraciones de la extensión {0} {1}: {2}", manifest.displayName, manifest.version, failure.message.orEmpty().take(300)),
                     )
                 }
                 tenant.inTransaction { schemaSync.markSchemaCurrent(tenant, extension) }
@@ -353,10 +353,10 @@ class ExtensionService(
                 if (row.status == ExtensionStatus.Enabled) return@inTransaction
                 ExtensionLifecycle.require(row.status, ExtensionStatus.Enabled)
                 if (!compatible(manifest)) {
-                    throw ExtensionException("extension_incompatible", tr("La extension necesita el modulo {0} {1} o superior.", manifest.module, requiredModuleVersion(manifest)))
+                    throw ExtensionException("extension_incompatible", tr("La extensión necesita el módulo {0} {1} o superior.", manifest.module, requiredModuleVersion(manifest)))
                 }
                 if (manifest.module !in enabledModules(tenant)) {
-                    throw ExtensionException("module_disabled", tr("El modulo {0} no esta activo en la empresa.", manifest.module))
+                    throw ExtensionException("module_disabled", tr("El módulo {0} no está activo en la empresa.", manifest.module))
                 }
                 val missing = missingRequired(manifest, settingViews(tenant, manifest))
                 if (missing.isNotEmpty()) {
@@ -417,7 +417,7 @@ class ExtensionService(
         val manifest = extension.manifest
         val settings = storage.storedSettings(tenant, manifest.id).size
         val own = extension.uninstallPreview(ExtensionContext(companyCode, tenant, manifest.id, storage.settings(tenant, manifest.id)))
-        return listOf(UninstallItem(null, tr("Ajustes de la extension"), settings, UninstallDefault.Delete)) + own
+        return listOf(UninstallItem(null, tr("Ajustes de la extensión"), settings, UninstallDefault.Delete)) + own
     }
 
     // Each owner reads it in their own language.
@@ -444,15 +444,15 @@ class ExtensionService(
     }
 
     internal fun requireServerOwner(actor: ExtensionActor) {
-        if (!actor.serverOwner) throw ExtensionException("server_owner_required", tr("Solo el dueno del servidor puede hacerlo."), ExtensionException.Kind.Forbidden)
+        if (!actor.serverOwner) throw ExtensionException("server_owner_required", tr("Solo el dueño del servidor puede hacerlo."), ExtensionException.Kind.Forbidden)
     }
 
     internal fun requireExtension(extensionId: String): ServerExtension =
-        registry.get(extensionId) ?: throw ExtensionException("extension_not_found", tr("La extension no existe en este servidor."), ExtensionException.Kind.NotFound)
+        registry.get(extensionId) ?: throw ExtensionException("extension_not_found", tr("La extensión no existe en este servidor."), ExtensionException.Kind.NotFound)
 
     internal fun requireOperation(operation: String): String {
         if (operation != GroupOperationType.Apply && operation != GroupOperationType.Uninstall) {
-            throw ExtensionException("invalid_operation", tr("La operacion debe ser apply o uninstall."), ExtensionException.Kind.BadRequest)
+            throw ExtensionException("invalid_operation", tr("La operación debe ser apply o uninstall."), ExtensionException.Kind.BadRequest)
         }
         return operation
     }
@@ -460,7 +460,7 @@ class ExtensionService(
     // Inside a transaction: the row of the extension, locked until commit.
     internal fun requireLocked(tenant: Connection, extensionId: String): TenantExtensionRow =
         storage.rowForUpdate(tenant, extensionId)?.takeIf { it.status != ExtensionStatus.Removed }
-            ?: throw ExtensionException("extension_not_installed", tr("La extension no esta instalada en esta empresa."), ExtensionException.Kind.NotFound)
+            ?: throw ExtensionException("extension_not_installed", tr("La extensión no está instalada en esta empresa."), ExtensionException.Kind.NotFound)
 
     // A failed audit of an owner's, business owner's or the system's change is logged, not thrown.
     // An administrator's action is never left unaudited silently: the failure reaches the caller.
@@ -475,7 +475,7 @@ class ExtensionService(
 
     internal fun requireInstalled(tenant: Connection, extensionId: String): TenantExtensionRow =
         storage.row(tenant, extensionId)?.takeIf { it.status != ExtensionStatus.Removed }
-            ?: throw ExtensionException("extension_not_installed", tr("La extension no esta instalada en esta empresa."), ExtensionException.Kind.NotFound)
+            ?: throw ExtensionException("extension_not_installed", tr("La extensión no está instalada en esta empresa."), ExtensionException.Kind.NotFound)
 
     // The module version the extension needs: its own minimum, or the module's extension API baseline when that is higher.
     private fun requiredModuleVersion(manifest: ExtensionManifest): String? {
@@ -574,7 +574,7 @@ class ExtensionService(
 
     internal fun <T> withTenant(companyCode: String, block: (Connection) -> T): T {
         val tenant = connections.tenant(companyCode)
-            ?: throw ExtensionException("company_not_found", tr("La empresa no esta activa."), ExtensionException.Kind.NotFound)
+            ?: throw ExtensionException("company_not_found", tr("La empresa no está activa."), ExtensionException.Kind.NotFound)
         return tenant.use(block)
     }
 

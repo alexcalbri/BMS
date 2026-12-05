@@ -230,7 +230,7 @@ fun AuthenticatedTopBar(
                 }
                 if (visibility.logout) {
                     DropdownMenuItem(
-                        text = { Text(tr("Cerrar sesion")) },
+                        text = { Text(tr("Cerrar sesión")) },
                         onClick = {
                             menuExpanded = false
                             onLogout()
@@ -250,7 +250,7 @@ private fun SidebarMenuButton(circleColor: Color, lineColor: Color, onClick: () 
         modifier = Modifier
             .size(48.dp)
             .background(circleColor, CircleShape)
-            .semantics { contentDescription = tr("Abrir el menu") },
+            .semantics { contentDescription = tr("Abrir el menú") },
     ) {
         Column(
             modifier = Modifier.clearAndSetSemantics {},

@@ -103,7 +103,7 @@ fun ServerUpdateScreen(
     // Carga inicial del estado.
     LaunchedEffect(serverUrl, token) {
         if (serverUrl == null || token == null) {
-            error = tr("No hay una sesion de server owner activa.")
+            error = tr("No hay una sesión de server owner activa.")
             return@LaunchedEffect
         }
         loading = true
@@ -193,8 +193,8 @@ fun ServerUpdateScreen(
                 status = status?.copy(request = created)
             } catch (exception: CompanyException) {
                 error = when (exception.code) {
-                    "CORE_COMMIT_INVALID" -> tr("El commit enviado no es valido. Actualiza la pantalla y revisalo de nuevo.")
-                    "CORE_COMMIT_UNAVAILABLE" -> tr("No se pudo leer en GitHub el commit de la ultima version. Intentalo de nuevo en unos minutos.")
+                    "CORE_COMMIT_INVALID" -> tr("El commit enviado no es válido. Actualiza la pantalla y revísalo de nuevo.")
+                    "CORE_COMMIT_UNAVAILABLE" -> tr("No se pudo leer en GitHub el commit de la última versión. Inténtalo de nuevo en unos minutos.")
                     else -> exception.message
                 }
                 // Ya hay una solicitud activa o la rama avanzo: se recarga el estado para ver lo nuevo.
@@ -224,10 +224,10 @@ fun ServerUpdateScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    reviewed?.latestVersion?.let { Text(tr("Version {0}", it), color = AppTheme.colors.text, fontWeight = FontWeight.SemiBold) }
+                    reviewed?.latestVersion?.let { Text(tr("Versión {0}", it), color = AppTheme.colors.text, fontWeight = FontWeight.SemiBold) }
                     reviewed?.let { UpdateTargetInfo(it) }
                     Text(
-                        tr("Se compilara la nueva version en el servidor (varios minutos) y el servicio se reiniciara; durante el reinicio la app no respondera unos segundos."),
+                        tr("Se compilará la nueva versión en el servidor (varios minutos) y el servicio se reiniciará; durante el reinicio la app no responderá unos segundos."),
                     )
                 }
             },
@@ -270,9 +270,9 @@ fun ServerUpdateScreen(
             ) {
                 val current = status
                 if (current != null) {
-                    Text(tr("Version actual {0}", current.currentVersion), color = colors.text, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Versión actual {0}", current.currentVersion), color = colors.text, fontWeight = FontWeight.SemiBold)
                     Text(
-                        current.latestVersion?.let { tr("Ultima version {0}", it) } ?: tr("No se pudo consultar el catalogo"),
+                        current.latestVersion?.let { tr("Última versión {0}", it) } ?: tr("No se pudo consultar el catálogo"),
                         color = colors.muted,
                     )
                     if (current.updateAvailable) UpdateTargetInfo(current)
@@ -282,7 +282,7 @@ fun ServerUpdateScreen(
                 error?.let { Text(it, color = colors.danger) }
                 if (stalled) {
                     Text(
-                        tr("El servidor no responde despues de 5 minutos. Revisa el servidor por SSH (journalctl -u bms)."),
+                        tr("El servidor no responde después de 5 minutos. Revisa el servidor por SSH (journalctl -u bms)."),
                         color = colors.danger,
                     )
                     Button(onClick = { pollRound++ }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
@@ -303,13 +303,13 @@ fun ServerUpdateScreen(
                             }
                             if (commitMissing) {
                                 Text(
-                                    tr("No se pudo leer en GitHub el commit de la ultima version, asi que no se puede actualizar ahora."),
+                                    tr("No se pudo leer en GitHub el commit de la última versión, así que no se puede actualizar ahora."),
                                     color = colors.warning,
                                 )
                                 Button(onClick = { reloadStatus() }, enabled = !loading, colors = accentButtonColors()) { Text(tr("Reintentar")) }
                             }
                         } else if (current.latestVersion != null) {
-                            Text(tr("El servidor ya tiene la ultima version."), color = colors.muted)
+                            Text(tr("El servidor ya tiene la última versión."), color = colors.muted)
                         }
                     }
                     if (request != null) {
@@ -353,13 +353,13 @@ private fun UpdateRequestPanel(request: CoreUpdateRequestDto, restarting: Boolea
             "done" -> {
                 Text(tr("Actualizado a {0}", request.targetVersion), color = colors.text, fontWeight = FontWeight.SemiBold)
                 Text(
-                    tr("La version de la app de escritorio o movil es independiente y se actualiza por separado."),
+                    tr("La versión de la app de escritorio o móvil es independiente y se actualiza por separado."),
                     color = colors.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             "error" -> {
-                Text(tr("La actualizacion fallo"), color = colors.danger, fontWeight = FontWeight.SemiBold)
+                Text(tr("La actualización falló"), color = colors.danger, fontWeight = FontWeight.SemiBold)
                 request.message?.takeIf { it.isNotBlank() }?.let { Text(it, color = colors.danger) }
             }
             else -> Text(request.status, color = colors.muted)
@@ -374,12 +374,12 @@ private fun UpdateRequestPanel(request: CoreUpdateRequestDto, restarting: Boolea
         }
         if (request.status == "pending" && request.stalePending) {
             Text(
-                tr("El servidor aun no tiene el actualizador instalado. Ejecuta una vez sudo bash update.sh por SSH; despues las actualizaciones se podran hacer desde aqui."),
+                tr("El servidor aún no tiene el actualizador instalado. Ejecuta una vez sudo bash update.sh por SSH; después las actualizaciones se podrán hacer desde aquí."),
                 color = colors.danger,
             )
         }
         if (restarting && request.isActive()) {
-            Text(tr("El servidor se esta reiniciando..."), color = colors.muted)
+            Text(tr("El servidor se está reiniciando..."), color = colors.muted)
         }
         request.logTail?.takeIf { it.isNotBlank() }?.let { LogBox(it) }
     }

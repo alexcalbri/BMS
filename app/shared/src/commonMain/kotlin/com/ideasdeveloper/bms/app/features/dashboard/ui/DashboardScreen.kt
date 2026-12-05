@@ -44,6 +44,7 @@ import com.ideasdeveloper.bms.app.core.company.serverIdentity
 import com.ideasdeveloper.bms.app.features.shell.ui.TopBarMenuItem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.ideasdeveloper.bms.app.core.version.ClientVersion
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
@@ -106,7 +107,13 @@ fun DashboardScreen(
         val active = session ?: return@LaunchedEffect
         if (!canSwitch && !canRenameServer) return@LaunchedEffect
         // El menu de la barra hace la misma consulta al abrir un modulo: StartupProbes la reutiliza unos segundos.
-        targets = runCatching { StartupProbes.switchTargets(url, active, companyCode) }.getOrNull()
+        targets = try {
+            StartupProbes.switchTargets(url, active, companyCode)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Throwable) {
+            null
+        }
         // Al volver al servidor se muestra el nombre que tiene ahora.
         if (companyCode == null) targets?.serverName?.let { CompanyIdentityStore.save(serverIdentity(it)) }
     }
@@ -192,7 +199,7 @@ fun DashboardScreen(
                 version?.moduleUpdates
                     ?.takeIf { it.isNotEmpty() }
                     ?.joinToString { update -> "${update.displayName} ${update.latestVersion}" }
-                    ?.let { add(tr("Modulos: {0}", it)) }
+                    ?.let { add(tr("Módulos: {0}", it)) }
             }
             coreUpdateAvailable = version?.latestCoreVersion?.let { isNewerVersion(it, version.coreVersion) } == true
             versionNotice = notices.takeIf { it.isNotEmpty() }?.joinToString(prefix = tr("Actualizaciones disponibles: "))
@@ -239,7 +246,7 @@ fun DashboardScreen(
 
             if (session?.serverOwnerAccess == true && !allCompaniesView) {
                 Text(
-                    text = tr("Entraste como dueno del servidor: lo que hagas aqui queda a nombre del business owner de la empresa."),
+                    text = tr("Entraste como dueño del servidor: lo que hagas aquí queda a nombre del business owner de la empresa."),
                     color = AppTheme.colors.onScreen,
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
@@ -332,7 +339,7 @@ private fun String.toDashboardModule(): DashboardModule {
     val title = toDisplayName()
     return DashboardModule(
         title = title,
-        description = tr("Abrir modulo {0}", title),
+        description = tr("Abrir módulo {0}", title),
         iconText = title.take(1).uppercase(),
     )
 }
@@ -341,7 +348,7 @@ private fun String.toDashboardModule(): DashboardModule {
 private fun String.toDisplayName(): String = split('-', '_')
     .filter { it.isNotBlank() }
     .joinToString(" ") { word -> word.replaceFirstChar { char -> char.uppercase() } }
-    .ifBlank { tr("Modulo") }
+    .ifBlank { tr("Módulo") }
 
 // Tarjeta de acceso del dashboard con la ruta del modulo que abre.
 private data class DashboardCardData(

@@ -37,23 +37,23 @@ class ServerTwoFactorResets(
 
 /** Server routes of TWO_FACTOR.md §8: permission and scope come from ServerRoutePolicies. */
 fun Route.twoFactorResetRoutes(resolver: ServerActorResolver, resets: ServerTwoFactorResets?) {
-    val notAllowed = tr("Debes iniciar sesion en el servidor con permiso para desactivar la verificacion en dos pasos.")
+    val notAllowed = tr("Debes iniciar sesión en el servidor con permiso para desactivar la verificación en dos pasos.")
 
     post("/server/companies/{code}/users/{userId}/two-factor/disable") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val actor = call.serverActor(resolver, notAllowed) ?: return@post
-        val target = resets ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("TWO_FACTOR_UNAVAILABLE", tr("La verificacion en dos pasos no esta disponible en este servidor.")))
+        val target = resets ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("TWO_FACTOR_UNAVAILABLE", tr("La verificación en dos pasos no está disponible en este servidor.")))
         val code = call.parameters["code"].orEmpty().trim()
         val userId = runCatching { UUID.fromString(call.parameters["userId"]) }.getOrNull()
             ?: return@post call.respond(HttpStatusCode.NotFound, CompanyErrorResponse("USER_NOT_FOUND", tr("Usuario no encontrado.")))
         val request = runCatching { call.receive<TwoFactorPasswordRequest>() }.getOrNull()
-            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         call.twoFactorResetAnswer {
             // A business owner reaches every company of its owner group: all of them must be in scope.
             if (!actor.isOwner && actor.companyScope != null && target.businessOwnerOf(code) == userId &&
                 !(target.ownerGroupOf(code) + code).all { actor.mayActOn(it) }
             ) {
-                throw TwoFactorResetException("SERVER_PERMISSION_REQUIRED", 403, tr("Una empresa de este business owner no esta en tu alcance."))
+                throw TwoFactorResetException("SERVER_PERMISSION_REQUIRED", 403, tr("Una empresa de este business owner no está en tu alcance."))
             }
             val who = actor.resetActor()
             target.service.checkActor(who, call.bearerToken().orEmpty(), request.currentPassword)
@@ -64,15 +64,15 @@ fun Route.twoFactorResetRoutes(resolver: ServerActorResolver, resets: ServerTwoF
     post("/server/admins/{id}/two-factor/disable") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val actor = call.serverActor(resolver, notAllowed) ?: return@post
-        val target = resets ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("TWO_FACTOR_UNAVAILABLE", tr("La verificacion en dos pasos no esta disponible en este servidor.")))
+        val target = resets ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("TWO_FACTOR_UNAVAILABLE", tr("La verificación en dos pasos no está disponible en este servidor.")))
         val adminId = runCatching { UUID.fromString(call.parameters["id"]) }.getOrNull()
             ?: return@post call.respond(HttpStatusCode.NotFound, CompanyErrorResponse("USER_NOT_FOUND", tr("Usuario no encontrado.")))
         val request = runCatching { call.receive<TwoFactorPasswordRequest>() }.getOrNull()
-            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@post call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         call.twoFactorResetAnswer {
             // Only administrators: never the server owner (recovery codes and the email recovery are theirs).
             if (adminId == actor.userId || !target.isAdmin(adminId)) {
-                throw TwoFactorResetException("SERVER_OWNER_REQUIRED", 403, tr("Solo se puede desactivar asi la verificacion en dos pasos de un administrador del servidor."))
+                throw TwoFactorResetException("SERVER_OWNER_REQUIRED", 403, tr("Solo se puede desactivar así la verificación en dos pasos de un administrador del servidor."))
             }
             val who = actor.resetActor()
             target.service.checkActor(who, call.bearerToken().orEmpty(), request.currentPassword)
@@ -97,7 +97,7 @@ internal suspend fun ApplicationCall.twoFactorResetAnswer(block: () -> TwoFactor
         val status = if (refused.code == "TOO_MANY_ATTEMPTS") HttpStatusCode.TooManyRequests else HttpStatusCode.BadRequest
         return respond(status, CompanyErrorResponse(refused.code, refused.message.orEmpty()))
     } catch (_: SQLException) {
-        return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("TWO_FACTOR_UNAVAILABLE", tr("La verificacion en dos pasos no esta disponible en este servidor.")))
+        return respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("TWO_FACTOR_UNAVAILABLE", tr("La verificación en dos pasos no está disponible en este servidor.")))
     }
     respond(HttpStatusCode.OK, result)
 }

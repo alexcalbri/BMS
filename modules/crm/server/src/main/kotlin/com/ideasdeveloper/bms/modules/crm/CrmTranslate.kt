@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.fields.answersTo
+
 import com.ideasdeveloper.bms.server.i18n.TextTranslator
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
@@ -201,7 +203,7 @@ object CrmTranslate {
         val model = values["model"].orEmpty().trim().takeIf { it != DefaultModel }.orEmpty()
         if (model.length > 100 || !model.all { it.isLetterOrDigit() || it in "-._:/" }) throw CrmValidationException(tr("El modelo de IA no es valido."))
         if (provider.isNotEmpty() && key.isBlank()) throw CrmValidationException(tr("Escribe la clave de API del traductor."))
-        val field = languageFields(fields).firstOrNull { it.label == values["languageField"] }?.key.orEmpty()
+        val field = languageFields(fields).firstOrNull { it.label == values["languageField"] || it.answersTo(values["languageField"].orEmpty()) }?.key.orEmpty()
         val notes = values["translateNotes"]?.let { it == "true" } ?: current.translateNotes
         return CrmTranslationSettings(provider, key, model, field, parseLanguageMap(values["languageMap"].orEmpty()), notes)
     }
@@ -231,12 +233,21 @@ object CrmTranslate {
      * same cooldown as the templates) and thrown, so Core logs it and rests.
      */
     fun textTranslator(http: CrmHttp = CrmJavaHttp, settingsOf: (Connection) -> CrmTranslationSettings = ::load): TextTranslator = object : TextTranslator {
+        // A company without the CRM has no crm_settings: no settings, so no translator (never an error that reaches the caller).
+        private fun settings(tenant: Connection): CrmTranslationSettings? = try {
+            settingsOf(tenant)
+        } catch (_: java.sql.SQLException) {
+            null
+        }
+
         override fun translate(tenant: Connection, texts: List<String>, source: String, target: String): List<String>? {
-            val settings = settingsOf(tenant)
+            val settings = settings(tenant) ?: return null
             val translator = translator(settings, http)
             if (translator == null || coolingDown(settings)) return null
             return try {
                 texts.map { text ->
+                    // Core cancels (interrupts) a call that overran its time: no more requests to the provider after that.
+                    if (Thread.currentThread().isInterrupted) throw CrmTranslateException("traduccion cancelada")
                     translator.translate(".", text, false, source, target).second.trim().ifEmpty { text }
                 }.also { markWorking(settings) }
             } catch (failure: CrmTranslateException) {
@@ -246,7 +257,7 @@ object CrmTranslate {
         }
 
         // Staff notes may mention customers: they reach the provider only when the company turned the switch on.
-        override fun notesAllowed(tenant: Connection): Boolean = settingsOf(tenant).let { it.ready && it.translateNotes }
+        override fun notesAllowed(tenant: Connection): Boolean = settings(tenant)?.let { it.ready && it.translateNotes } ?: false
     }
 
     fun translator(settings: CrmTranslationSettings, http: CrmHttp): CrmTranslator? = when {

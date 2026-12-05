@@ -84,7 +84,7 @@ fun ProfileDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (required) {
-                    Text(tr("Para continuar escribe tu nombre y tu correo. Tus cambios quedan registrados con tu nombre y el correo sirve para recuperar tu contrasena."))
+                    Text(tr("Para continuar escribe tu nombre y tu correo. Tus cambios quedan registrados con tu nombre y el correo sirve para recuperar tu contraseña."))
                 }
                 OutlinedTextField(
                     value = displayName,
@@ -106,14 +106,14 @@ fun ProfileDialog(
                 Text(tr("Idioma"), color = AppTheme.colors.muted)
                 LanguageSelector(selected = languageChoice, enabled = !saving) { languageChoice = it }
                 if (showPassword) {
-                    Text(tr("Para cambiar el correo, confirma tu contrasena."), color = AppTheme.colors.muted)
+                    Text(tr("Para cambiar el correo, confirma tu contraseña."), color = AppTheme.colors.muted)
                     OutlinedTextField(
                         value = currentPassword,
                         onValueChange = {
                             currentPassword = it
                             passwordError = null
                         },
-                        label = { Text(tr("Contrasena actual")) },
+                        label = { Text(tr("Contraseña actual")) },
                         singleLine = true,
                         enabled = !saving,
                         visualTransformation = PasswordVisualTransformation(),
@@ -127,7 +127,7 @@ fun ProfileDialog(
                     OutlinedTextField(
                         value = userCode,
                         onValueChange = {},
-                        label = { Text(tr("Codigo de usuario")) },
+                        label = { Text(tr("Código de usuario")) },
                         readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -169,7 +169,7 @@ fun ProfileDialog(
         },
         dismissButton = {
             if (required) {
-                TextButton(onClick = onLogout, enabled = !saving) { Text(tr("Cerrar sesion")) }
+                TextButton(onClick = onLogout, enabled = !saving) { Text(tr("Cerrar sesión")) }
             } else {
                 TextButton(onClick = onDismiss, enabled = !saving) { Text(tr("Cancelar")) }
             }
@@ -246,14 +246,14 @@ fun PasswordResetDialog(
 
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
-        title = { Text(tr("Recuperar contrasena")) },
+        title = { Text(tr("Recuperar contraseña")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    if (companyCode == null) tr("Dueno del servidor") else tr("Empresa: {0}", companyCode),
+                    if (companyCode == null) tr("Dueño del servidor") else tr("Empresa: {0}", companyCode),
                     color = AppTheme.colors.muted,
                 )
                 OutlinedTextField(
@@ -268,7 +268,7 @@ fun PasswordResetDialog(
                     OutlinedTextField(
                         value = code,
                         onValueChange = { value -> code = value.filter(Char::isDigit).take(6) },
-                        label = { Text(tr("Codigo de 6 digitos")) },
+                        label = { Text(tr("Código de 6 dígitos")) },
                         singleLine = true,
                         enabled = !working,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -277,7 +277,7 @@ fun PasswordResetDialog(
                     OutlinedTextField(
                         value = newPassword,
                         onValueChange = { newPassword = it },
-                        label = { Text(tr("Nueva contrasena (minimo {0})", minimum)) },
+                        label = { Text(tr("Nueva contraseña (mínimo {0})", minimum)) },
                         singleLine = true,
                         enabled = !working,
                         visualTransformation = PasswordVisualTransformation(),
@@ -286,7 +286,7 @@ fun PasswordResetDialog(
                     OutlinedTextField(
                         value = confirmation,
                         onValueChange = { confirmation = it },
-                        label = { Text(tr("Confirmar contrasena")) },
+                        label = { Text(tr("Confirmar contraseña")) },
                         singleLine = true,
                         enabled = !working,
                         visualTransformation = PasswordVisualTransformation(),
@@ -298,7 +298,7 @@ fun PasswordResetDialog(
                         OutlinedTextField(
                             value = twoFactorCode,
                             onValueChange = { twoFactorCode = it },
-                            label = { Text(tr("Codigo de tu aplicacion o de recuperacion")) },
+                            label = { Text(tr("Código de tu aplicación o de recuperación")) },
                             singleLine = true,
                             enabled = !working,
                             modifier = Modifier.fillMaxWidth(),
@@ -311,7 +311,7 @@ fun PasswordResetDialog(
         },
         confirmButton = {
             when {
-                done -> TextButton(onClick = onDismiss) { Text(tr("Iniciar sesion")) }
+                done -> TextButton(onClick = onDismiss) { Text(tr("Iniciar sesión")) }
                 !codeSent -> TextButton(
                     enabled = !working && username.isNotBlank(),
                     onClick = {
@@ -320,7 +320,7 @@ fun PasswordResetDialog(
                             codeSent = true
                         }
                     },
-                ) { Text(tr("Enviar codigo")) }
+                ) { Text(tr("Enviar código")) }
                 else -> TextButton(
                     enabled = !working && code.length == 6 && newPassword.length >= minimum && newPassword == confirmation &&
                         (!needsTwoFactor || twoFactorCode.isNotBlank()),
@@ -342,14 +342,14 @@ fun PasswordResetDialog(
                             }
                         }
                     },
-                ) { Text(tr("Cambiar contrasena")) }
+                ) { Text(tr("Cambiar contraseña")) }
             }
         },
         dismissButton = {
             if (!done) {
                 if (codeSent) {
                     TextButton(enabled = !working, onClick = { run { api -> info = api.requestPasswordReset(username, companyCode) } }) {
-                        Text(tr("Reenviar codigo"))
+                        Text(tr("Reenviar código"))
                     }
                 }
                 TextButton(enabled = !working, onClick = onDismiss) { Text(tr("Cancelar")) }

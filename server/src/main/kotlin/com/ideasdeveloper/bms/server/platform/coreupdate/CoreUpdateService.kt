@@ -61,7 +61,7 @@ data class CoreUpdateRow(
 )
 
 /** Ya hay una solicitud pending o running (indice unico). */
-class CoreUpdateActiveException : RuntimeException(tr("Ya hay una actualizacion en curso."))
+class CoreUpdateActiveException : RuntimeException(tr("Ya hay una actualización en curso."))
 
 /** Acceso a datos de las solicitudes; se separa para poder probar la logica sin base de datos. */
 interface CoreUpdateStore {

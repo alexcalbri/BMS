@@ -50,12 +50,12 @@ data class AccountMessageResponse(val message: String)
 fun Route.accountProfileRoutes(service: AccountService) {
     get("/auth/profile") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val token = call.bearer() ?: return@get call.respond(HttpStatusCode.Unauthorized, AuthErrorResponse("INVALID_SESSION", tr("La sesion es requerida.")))
+        val token = call.bearer() ?: return@get call.respond(HttpStatusCode.Unauthorized, AuthErrorResponse("INVALID_SESSION", tr("La sesión es requerida.")))
         call.answer { service.profile(token, call.companyCode()) }
     }
     put("/auth/profile") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val token = call.bearer() ?: return@put call.respond(HttpStatusCode.Unauthorized, AuthErrorResponse("INVALID_SESSION", tr("La sesion es requerida.")))
+        val token = call.bearer() ?: return@put call.respond(HttpStatusCode.Unauthorized, AuthErrorResponse("INVALID_SESSION", tr("La sesión es requerida.")))
         val request = call.receiveOrNull<UpdateAccountProfileRequest>() ?: return@put
         call.answer { service.updateProfile(token, call.companyCode(), request.displayName, request.email, request.currentPassword, request.language) }
     }
@@ -68,7 +68,7 @@ fun Route.passwordResetRoutes(service: AccountService) {
         val request = call.receiveOrNull<PasswordResetRequest>() ?: return@post
         call.answer {
             service.requestPasswordReset(request.username, request.companyCode?.trim()?.takeIf { it.isNotEmpty() })
-            AccountMessageResponse(tr("Si el usuario existe y tiene correo registrado, enviamos un codigo que vence en 15 minutos."))
+            AccountMessageResponse(tr("Si el usuario existe y tiene correo registrado, enviamos un código que vence en 15 minutos."))
         }
     }
     post("/auth/password-reset/confirm") {
@@ -77,8 +77,8 @@ fun Route.passwordResetRoutes(service: AccountService) {
         call.answer {
             val agents = service.confirmPasswordReset(request.username, request.companyCode?.trim()?.takeIf { it.isNotEmpty() }, request.code, request.newPassword, request.twoFactorCode)
             AccountMessageResponse(
-                tr("Contrasena actualizada. Ya puedes iniciar sesion.") + " " +
-                    if (agents) tr("Se desconectaron tus agentes de IA: vuelve a conectarlos.") else tr("No se pudieron desconectar tus agentes de IA: revocalos a mano desde la app."),
+                tr("Contraseña actualizada. Ya puedes iniciar sesión.") + " " +
+                    if (agents) tr("Se desconectaron tus agentes de IA: vuelve a conectarlos.") else tr("No se pudieron desconectar tus agentes de IA: revócalos a mano desde la app."),
             )
         }
     }
@@ -95,10 +95,10 @@ private fun ApplicationCall.companyCode(): String? = request.headers["X-Company-
 private suspend inline fun <reified T : Any> ApplicationCall.receiveOrNull(): T? = try {
     receive<T>()
 } catch (_: BadRequestException) {
-    respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+    respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
     null
 } catch (_: ContentTransformationException) {
-    respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+    respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
     null
 }
 
@@ -116,7 +116,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.answer(crossinline 
         }
         return respond(status, AuthErrorResponse(failure.code, failure.message.orEmpty()))
     } catch (_: SQLException) {
-        return respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("ACCOUNT_UNAVAILABLE", tr("No se pudo completar la operacion. Intentalo mas tarde.")))
+        return respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("ACCOUNT_UNAVAILABLE", tr("No se pudo completar la operación. Inténtalo más tarde.")))
     }
     respond(HttpStatusCode.OK, result)
 }

@@ -125,9 +125,9 @@ fun ServerStaffScreen(
                     error?.let { Text(it, color = AppTheme.colors.danger) }
                     message?.let { Text(it, color = AppTheme.colors.success) }
                     if (workspaceCode == null) {
-                        Text(tr("La empresa del servidor aun no existe"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
+                        Text(tr("La empresa del servidor aún no existe"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
                         Text(
-                            tr("Si este servidor atiende a una sola empresa, creala aqui: tu seras su business owner, podras configurarla, crear su personal y activar sus modulos sin crear una empresa aparte. Mas adelante puedes seguir creando otras empresas."),
+                            tr("Si este servidor atiende a una sola empresa, créala aquí: tú serás su business owner, podrás configurarla, crear su personal y activar sus módulos sin crear una empresa aparte. Más adelante puedes seguir creando otras empresas."),
                             color = AppTheme.colors.muted,
                         )
                         Button(
@@ -208,7 +208,7 @@ fun ServerStaffScreen(
                             ) { Text(tr("Guardar")) }
                         }
                         Text(
-                            tr("El personal inicia sesion con su usuario, su contrasena y el codigo de empresa \"{0}\". Solo ve los modulos para los que tiene permiso. Activa modulos con \"Usar en el servidor\" en Modulos del servidor.", workspaceCode),
+                            tr("El personal inicia sesión con su usuario, su contraseña y el código de empresa \"{0}\". Solo ve los módulos para los que tiene permiso. Activa módulos con \"Usar en el servidor\" en Módulos del servidor.", workspaceCode),
                             color = AppTheme.colors.muted,
                         )
                         }
@@ -217,7 +217,7 @@ fun ServerStaffScreen(
                             accessToken = session.accessToken,
                             companyCode = workspaceCode,
                             primaryColor = primaryColor,
-                            description = tr("Usuarios de la empresa del servidor. Los permisos disponibles vienen de los modulos activos en el servidor."),
+                            description = tr("Usuarios de la empresa del servidor. Los permisos disponibles vienen de los módulos activos en el servidor."),
                             canResetTwoFactor = session.can(ServerPermission.UsersTwoFactorReset),
                             resetViaServer = true,
                         )

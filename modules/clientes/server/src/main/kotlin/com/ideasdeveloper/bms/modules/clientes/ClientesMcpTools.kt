@@ -13,6 +13,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -140,6 +142,7 @@ object ClientesMcpTools {
                     "fieldType" to McpSchema.string("Tipo de dato.", ClientesModule.fieldTypes.sorted()),
                     "required" to McpSchema.boolean("Si es obligatorio al crear o editar clientes."),
                     "displayOrder" to McpSchema.integer("Orden en la ficha; menor aparece antes.", 0, 10_000),
+                    "sectionId" to McpSchema.uuid("Seccion donde va el campo (ver list_customer_fields, sections). Sin ella va a Datos del cliente."),
                 ),
                 required = listOf("fieldKey", "label", "fieldType"),
             ),
@@ -421,6 +424,7 @@ object ClientesMcpTools {
             fieldType = call.requiredString("fieldType", 40),
             required = call.boolean("required"),
             displayOrder = call.int("displayOrder", 0, 0..10_000),
+            sectionId = call.arguments["sectionId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
         )
         if (!ClientesServerModule.validField(request)) {
             throw McpToolException("Campo no valido: la clave debe cumplir [a-z][a-z0-9_]* y el tipo ser uno de ${ClientesModule.fieldTypes.sorted().joinToString()}.")
@@ -428,7 +432,11 @@ object ClientesMcpTools {
         if (ClientesServerModule.loadFields(call.tenant).any { it.fieldKey == request.fieldKey.trim() }) {
             throw McpToolException("Ya existe un campo con la clave '${request.fieldKey.trim()}'.")
         }
-        val field = ClientesServerModule.createFieldLogged(call.tenant, request, author(call))
+        val field = try {
+            ClientesServerModule.createFieldLogged(call.tenant, request, author(call))
+        } catch (failure: ClientesFieldException) {
+            throw McpToolException(failure.message.orEmpty())
+        }
         return Json.encodeToJsonElement(field)
     }
 

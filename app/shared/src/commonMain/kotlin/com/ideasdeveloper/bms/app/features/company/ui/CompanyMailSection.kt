@@ -166,11 +166,11 @@ fun CompanyMailSection(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it; if (it.isNotEmpty()) clearPassword = false; clearFeedback() },
-            label = { Text(tr("Contrasena")) },
+            label = { Text(tr("Contraseña")) },
             placeholder = { if (passwordSet) Text(tr("••••• (sin cambios)")) },
             supportingText = {
                 Text(
-                    if (passwordSet) tr("Vacio conserva la contrasena guardada.") else tr("Aun no hay contrasena guardada."),
+                    if (passwordSet) tr("Vacío conserva la contraseña guardada.") else tr("Aún no hay contraseña guardada."),
                 )
             },
             singleLine = true,
@@ -186,7 +186,7 @@ fun CompanyMailSection(
                     onCheckedChange = { clearPassword = it; if (it) password = ""; clearFeedback() },
                     enabled = canEdit,
                 )
-                Text(tr("Borrar la contrasena guardada"), color = AppTheme.colors.text)
+                Text(tr("Borrar la contraseña guardada"), color = AppTheme.colors.text)
             }
         }
 

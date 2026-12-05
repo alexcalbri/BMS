@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm.mcp
 
+import com.ideasdeveloper.bms.modules.crm.fields.answersTo
+
 import com.ideasdeveloper.bms.modules.crm.mcp.CrmMcpTools.actor
 import com.ideasdeveloper.bms.modules.crm.mcp.CrmMcpTools.context
 import com.ideasdeveloper.bms.modules.crm.mcp.CrmMcpTools.json
@@ -193,7 +195,7 @@ internal object CrmLeadWriteTools {
     private fun customValues(call: McpToolCall, context: CrmScreens.Context): Map<String, String> {
         val sent = call.arguments["customFields"] as? JsonObject ?: return emptyMap()
         return sent.entries.associate { (name, value) ->
-            val field = context.fields.firstOrNull { it.key == name || it.label.equals(name.trim(), ignoreCase = true) }
+            val field = context.fields.firstOrNull { it.key == name || it.answersTo(name) }
                 ?: throw McpToolException("No existe el campo personalizado $name (ver list_pipeline).")
             if (field.type == CrmFieldType.Files) throw McpToolException("Los archivos de ${field.label} se adjuntan desde la app.")
             if (field.type == CrmFieldType.Button) throw McpToolException("${field.label} es un boton, no guarda valores: usa press_lead_button.")

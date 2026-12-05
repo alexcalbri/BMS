@@ -41,26 +41,25 @@ internal class HomeSummariesController {
         val api = try {
             HomeSummariesApi(link.serverUrl)
         } catch (_: IllegalArgumentException) {
-            fail(tr("No se pudieron cargar los resumenes."))
+            fail(tr("No se pudieron cargar los resúmenes."))
             return
         }
         // Un 429 (ya hay una peticion igual en curso en el servidor) se reintenta en silencio tras 1 s, hasta dos veces; la espera se
         // cancela con la corrutina. Solo si sigue fallando se muestra el error.
-        var result: HomeSummariesLoad
-        var retries = 0
-        while (true) {
-            result = try {
-                api.load(link.accessToken, link.companyCode, query)
-            } catch (exception: Throwable) {
-                api.close()
-                throw exception
+        val result = try {
+            var current = api.load(link.accessToken, link.companyCode, query)
+            var retries = 0
+            while (current is HomeSummariesLoad.Busy && retries < BusyRetries) {
+                retries++
+                delay(BusyRetryDelayMillis)
+                if (!epoch.isCurrent(ticket)) break
+                current = api.load(link.accessToken, link.companyCode, query)
             }
-            if (result !is HomeSummariesLoad.Busy || retries >= BusyRetries) break
-            retries++
-            delay(BusyRetryDelayMillis)
-            if (!epoch.isCurrent(ticket)) break
+            current
+        } finally {
+            // Tambien al cancelarse durante la espera del reintento.
+            api.close()
         }
-        api.close()
         if (!epoch.isCurrent(ticket)) return
         when (result) {
             is HomeSummariesLoad.Busy -> fail(result.message)
@@ -74,7 +73,7 @@ internal class HomeSummariesController {
                 summaries = null
                 phase = HomeSummariesPhase.Unsupported
             } else {
-                fail(tr("No se pudieron cargar los resumenes."))
+                fail(tr("No se pudieron cargar los resúmenes."))
             }
             is HomeSummariesLoad.Failed -> fail(result.message)
         }
@@ -95,7 +94,7 @@ internal class HomeSummariesController {
         val api = try {
             HomeSummariesApi(link.serverUrl)
         } catch (_: IllegalArgumentException) {
-            return tr("No se pudo guardar la eleccion.")
+            return tr("No se pudo guardar la elección.")
         }
         val result = try {
             api.saveSelection(link.accessToken, link.companyCode, ids)
@@ -104,7 +103,7 @@ internal class HomeSummariesController {
         }
         return when (result) {
             HomeSummariesSave.Saved -> null
-            HomeSummariesSave.TooMany -> tr("Hay demasiados resumenes elegidos. Quita alguno e intentalo de nuevo.")
+            HomeSummariesSave.TooMany -> tr("Hay demasiados resúmenes elegidos. Quita alguno e inténtalo de nuevo.")
             is HomeSummariesSave.Failed -> result.message
         }
     }

@@ -99,10 +99,10 @@ fun CompanyUsersSection(
     resettingUser?.let { target ->
         TwoFactorResetDialog(
             targetName = target.displayName?.takeIf { it.isNotBlank() } ?: target.username,
-            hint = if (switcherSession) tr("Entraste a esta empresa desde el servidor: escribe tu contrasena del servidor.") else null,
+            hint = if (switcherSession) tr("Entraste a esta empresa desde el servidor: escribe tu contraseña del servidor.") else null,
             submit = { currentPassword ->
                 val activeServerUrl = serverUrl ?: throw CompanyException(tr("Configura el servidor."))
-                val token = accessToken ?: throw CompanyException(tr("Inicia sesion de nuevo."))
+                val token = accessToken ?: throw CompanyException(tr("Inicia sesión de nuevo."))
                 val code = companyCode ?: throw CompanyException(tr("Configura el servidor."))
                 CompanyApi(activeServerUrl).use { api -> api.resetUserTwoFactor(token, code, target.userId, currentPassword, resetViaServer) }
             },
@@ -133,7 +133,7 @@ fun CompanyUsersSection(
     Text(tr("Usuarios y permisos"), style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.accentText)
     Text(description, color = AppTheme.colors.muted)
     // El alta es independiente de la lista: empieza cerrada para ver los usuarios primero.
-    CollapsibleSection(tr("Nuevo usuario"), primaryColor, subtitle = tr("Usuario, nombre, correo, contrasena y permisos")) {
+    CollapsibleSection(tr("Nuevo usuario"), primaryColor, subtitle = tr("Usuario, nombre, correo, contraseña y permisos")) {
         OutlinedTextField(
             value = newUsername,
             onValueChange = { newUsername = it },
@@ -162,7 +162,7 @@ fun CompanyUsersSection(
         OutlinedTextField(
             value = newPassword,
             onValueChange = { newPassword = it },
-            label = { Text(tr("Contrasena inicial")) },
+            label = { Text(tr("Contraseña inicial")) },
             singleLine = true,
             enabled = !isLoading,
             modifier = Modifier.fillMaxWidth(),
@@ -241,12 +241,12 @@ fun CompanyUsersSection(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(user.displayName?.let { "$it (${user.username})" } ?: user.username, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.accentText)
-            Text(user.email ?: tr("Sin correo: lo completa al iniciar sesion"), color = AppTheme.colors.muted)
-            if (user.userCode.isNotBlank()) CopyableCode(label = tr("Codigo de usuario"), code = user.userCode)
+            Text(user.email ?: tr("Sin correo: lo completa al iniciar sesión"), color = AppTheme.colors.muted)
+            if (user.userCode.isNotBlank()) CopyableCode(label = tr("Código de usuario"), code = user.userCode)
             Text(if (user.isActive) tr("Activo") else tr("Inactivo"), color = AppTheme.colors.muted)
             user.twoFactorEnabled?.let { enabled ->
                 Text(
-                    if (enabled) tr("Verificacion en dos pasos: activada") else tr("Verificacion en dos pasos: desactivada"),
+                    if (enabled) tr("Verificación en dos pasos: activada") else tr("Verificación en dos pasos: desactivada"),
                     color = AppTheme.colors.muted,
                 )
             }
@@ -273,7 +273,7 @@ fun CompanyUsersSection(
                                 users = users.map { if (it.userId == updated.userId) updated else it }
                                 editingUserId = null
                                 message = if (user.isBusinessOwner && request.password.isNotEmpty()) {
-                                    tr("Datos actualizados. Tus sesiones se cerraron: inicia sesion con la contrasena nueva.")
+                                    tr("Datos actualizados. Tus sesiones se cerraron: inicia sesión con la contraseña nueva.")
                                 } else {
                                     tr("Usuario actualizado.")
                                 }
@@ -323,7 +323,7 @@ fun CompanyUsersSection(
                             message = null
                         },
                     ) {
-                        Text(tr("Desactivar verificacion en dos pasos"), color = AppTheme.colors.danger)
+                        Text(tr("Desactivar verificación en dos pasos"), color = AppTheme.colors.danger)
                     }
                 }
             }
@@ -360,8 +360,8 @@ private fun UserEditForm(
         (!email.trim().equals(user.email.orEmpty().trim(), ignoreCase = true) || password.isNotEmpty() || currentPasswordError != null)
     val renamed = username.trim() != user.username
     val passwordProblem = when {
-        password.isNotEmpty() && password.length < 12 -> tr("Minimo 12 caracteres.")
-        user.isBusinessOwner && renamed && password.isEmpty() -> tr("Para cambiar el usuario del business owner escribe una contrasena nueva.")
+        password.isNotEmpty() && password.length < 12 -> tr("Mínimo 12 caracteres.")
+        user.isBusinessOwner && renamed && password.isEmpty() -> tr("Para cambiar el usuario del business owner escribe una contraseña nueva.")
         else -> null
     }
 
@@ -390,14 +390,14 @@ private fun UserEditForm(
         modifier = Modifier.fillMaxWidth(),
     )
     if (needsCurrentPassword) {
-        Text(tr("Para cambiar el correo o la contrasena, confirma tu contrasena actual."), color = AppTheme.colors.muted)
+        Text(tr("Para cambiar el correo o la contraseña, confirma tu contraseña actual."), color = AppTheme.colors.muted)
         OutlinedTextField(
             value = currentPassword,
             onValueChange = {
                 currentPassword = it
                 onCurrentPasswordEdited()
             },
-            label = { Text(tr("Contrasena actual")) },
+            label = { Text(tr("Contraseña actual")) },
             singleLine = true,
             enabled = !busy,
             visualTransformation = PasswordVisualTransformation(),
@@ -409,7 +409,7 @@ private fun UserEditForm(
     OutlinedTextField(
         value = password,
         onValueChange = { password = it },
-        label = { Text(tr("Contrasena nueva")) },
+        label = { Text(tr("Contraseña nueva")) },
         singleLine = true,
         enabled = !busy,
         visualTransformation = PasswordVisualTransformation(),
@@ -417,9 +417,9 @@ private fun UserEditForm(
         supportingText = {
             Text(
                 passwordProblem ?: if (user.isBusinessOwner) {
-                    tr("Vacia mantiene la actual. Si la cambias se cierran las sesiones del business owner en todas sus empresas.")
+                    tr("Vacía mantiene la actual. Si la cambias se cierran las sesiones del business owner en todas sus empresas.")
                 } else {
-                    tr("Vacia mantiene la actual. Si la cambias se cierran las sesiones del usuario.")
+                    tr("Vacía mantiene la actual. Si la cambias se cierran las sesiones del usuario.")
                 }
             )
         },
@@ -428,7 +428,7 @@ private fun UserEditForm(
     if (!user.isBusinessOwner) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = active, onCheckedChange = { active = it }, enabled = !busy)
-            Text(if (active) tr("Activo: puede iniciar sesion") else tr("Inactivo: no puede iniciar sesion"), color = AppTheme.colors.text)
+            Text(if (active) tr("Activo: puede iniciar sesión") else tr("Inactivo: no puede iniciar sesión"), color = AppTheme.colors.text)
         }
         Text(tr("Permisos"), fontWeight = FontWeight.SemiBold, color = AppTheme.colors.accentText)
         permissions.forEach { permission ->

@@ -49,23 +49,23 @@ fun TwoFactorResetDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(tr("Desactivar verificacion en dos pasos")) },
+        title = { Text(tr("Desactivar verificación en dos pasos")) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(tr("Vas a desactivar la verificacion en dos pasos de {0}.", targetName), color = AppTheme.colors.text)
+                Text(tr("Vas a desactivar la verificación en dos pasos de {0}.", targetName), color = AppTheme.colors.text)
                 Text(
-                    tr("Se cerraran todas sus sesiones, se desconectaran sus agentes de IA y recibira un aviso. Despues podra entrar solo con su contrasena y debera activar la verificacion de nuevo."),
+                    tr("Se cerrarán todas sus sesiones, se desconectarán sus agentes de IA y recibirá un aviso. Después podrá entrar solo con su contraseña y deberá activar la verificación de nuevo."),
                     color = AppTheme.colors.warning,
                 )
-                Text(tr("Para confirmar escribe tu contrasena actual."), color = AppTheme.colors.muted)
+                Text(tr("Para confirmar escribe tu contraseña actual."), color = AppTheme.colors.muted)
                 hint?.let { Text(it, color = AppTheme.colors.muted) }
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(tr("Contrasena actual")) },
+                    label = { Text(tr("Contraseña actual")) },
                     singleLine = true,
                     enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
@@ -85,15 +85,15 @@ fun TwoFactorResetDialog(
                         try {
                             val result = submit(password)
                             password = ""
-                            onDone(result.message.ifBlank { tr("Se desactivo la verificacion en dos pasos de {0}.", targetName) })
+                            onDone(result.message.ifBlank { tr("Se desactivó la verificación en dos pasos de {0}.", targetName) })
                         } catch (exception: CompanyException) {
                             when (exception.code) {
                                 "TWO_FACTOR_REAUTH_REQUIRED" -> {
-                                    CompanySwitch.requestReauth(exception.message ?: tr("Vuelve a iniciar sesion con tu codigo de dos pasos."))
+                                    CompanySwitch.requestReauth(exception.message ?: tr("Vuelve a iniciar sesión con tu código de dos pasos."))
                                     onDismiss()
                                 }
                                 // Ya no la tenia activa: se cierra y el llamador actualiza la lista.
-                                "TWO_FACTOR_NOT_ENABLED" -> onDone(exception.message ?: tr("Esa persona ya no tiene la verificacion en dos pasos activa."))
+                                "TWO_FACTOR_NOT_ENABLED" -> onDone(exception.message ?: tr("Esa persona ya no tiene la verificación en dos pasos activa."))
                                 else -> error = exception.message
                             }
                         } finally {

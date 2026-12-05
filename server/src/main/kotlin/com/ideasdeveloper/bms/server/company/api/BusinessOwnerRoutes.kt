@@ -50,9 +50,9 @@ internal fun Route.businessOwnerRoutes(authorizer: ServerActorResolver, provisio
     // The business owner of a company, for the server owner to edit it.
     get("/companies/{code}/business-owner") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner.")) ?: return@get
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner.")) ?: return@get
         val service = provisioning
-            ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
         val code = call.parameters["code"].orEmpty()
         try {
             call.respond(
@@ -75,12 +75,12 @@ internal fun Route.businessOwnerRoutes(authorizer: ServerActorResolver, provisio
     // User, name, email and password of a company's business owner, by the server owner.
     put("/companies/{code}/business-owner") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner.")) ?: return@put
         val serverOwnerRole = actor.executorRole
         val service = provisioning
-            ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuracion de provisioning disponible.")))
+            ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse("PROVISIONING_NOT_CONFIGURED", tr("El servidor no tiene configuración de provisioning disponible.")))
         val request = runCatching { call.receive<UpdateBusinessOwnerRequest>() }.getOrNull()
-            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         val code = call.parameters["code"].orEmpty()
         try {
             call.respond(
@@ -110,7 +110,7 @@ internal fun Route.businessOwnerRoutes(authorizer: ServerActorResolver, provisio
 
     put("/companies/{code}/owner-password") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val actor = call.serverActor(authorizer, tr("Debes iniciar sesion como server_owner para cambiar la contrasena del business owner.")) ?: return@put
+        val actor = call.serverActor(authorizer, tr("Debes iniciar sesión como server_owner para cambiar la contraseña del business owner.")) ?: return@put
         val serverOwnerRole = actor.executorRole
 
         val service = provisioning
@@ -119,7 +119,7 @@ internal fun Route.businessOwnerRoutes(authorizer: ServerActorResolver, provisio
                 HttpStatusCode.ServiceUnavailable,
                 CompanyErrorResponse(
                     code = "PROVISIONING_NOT_CONFIGURED",
-                    message = tr("El servidor no tiene configuracion de provisioning disponible."),
+                    message = tr("El servidor no tiene configuración de provisioning disponible."),
                 ),
             )
             return@put
@@ -128,10 +128,10 @@ internal fun Route.businessOwnerRoutes(authorizer: ServerActorResolver, provisio
         val request = try {
             call.receive<ResetBusinessOwnerPasswordRequest>()
         } catch (_: BadRequestException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         } catch (_: ContentTransformationException) {
-            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+            call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
             return@put
         }
 
@@ -147,7 +147,7 @@ internal fun Route.businessOwnerRoutes(authorizer: ServerActorResolver, provisio
         } catch (exception: CompanyProvisioningException) {
             call.respond(
                 HttpStatusCode.Conflict,
-                CompanyErrorResponse("PASSWORD_NOT_UPDATED", exception.message ?: tr("No se pudo cambiar la contrasena.")),
+                CompanyErrorResponse("PASSWORD_NOT_UPDATED", exception.message ?: tr("No se pudo cambiar la contraseña.")),
             )
             return@put
         } catch (exception: SQLException) {

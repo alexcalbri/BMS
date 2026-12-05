@@ -580,13 +580,13 @@ fun App(initialServerUrl: String = "") {
         reauthMessage?.let { message ->
             AlertDialog(
                 onDismissRequest = { CompanySwitch.clearReauthRequired() },
-                title = { Text(tr("Vuelve a iniciar sesion")) },
+                title = { Text(tr("Vuelve a iniciar sesión")) },
                 text = { Text(message) },
                 confirmButton = {
                     TextButton(onClick = {
                         CompanySwitch.clearReauthRequired()
                         logout()
-                    }) { Text(tr("Cerrar sesion e iniciar de nuevo")) }
+                    }) { Text(tr("Cerrar sesión e iniciar de nuevo")) }
                 },
                 dismissButton = { TextButton(onClick = { CompanySwitch.clearReauthRequired() }) { Text(tr("Cancelar")) } },
             )
@@ -603,7 +603,7 @@ fun App(initialServerUrl: String = "") {
             AlertDialog(
                 onDismissRequest = { SessionStore.acknowledgeViewAsEnded() },
                 title = { Text(tr("La observación terminó")) },
-                text = { Text(tr("Has vuelto a tu sesion.")) },
+                text = { Text(tr("Has vuelto a tu sesión.")) },
                 confirmButton = { TextButton(onClick = { SessionStore.acknowledgeViewAsEnded() }) { Text(tr("Entendido")) } },
             )
         }
@@ -620,9 +620,9 @@ fun App(initialServerUrl: String = "") {
         // Va al final para quedar encima del dialogo de perfil obligatorio.
         if (confirmingLogout && currentSession != null) {
             ConfirmDialog(
-                title = tr("Cerrar sesion"),
-                message = tr("Se cerrara tu sesion en este dispositivo y tendras que volver a iniciar sesion. Los cambios que no hayas guardado se perderan."),
-                confirmLabel = tr("Cerrar sesion"),
+                title = tr("Cerrar sesión"),
+                message = tr("Se cerrará tu sesión en este dispositivo y tendrás que volver a iniciar sesión. Los cambios que no hayas guardado se perderán."),
+                confirmLabel = tr("Cerrar sesión"),
                 onConfirm = {
                     confirmingLogout = false
                     logout()
@@ -654,12 +654,12 @@ private fun OpenAssistantEffect(onOpen: () -> Unit, onDone: () -> Unit) {
 // Convierte ids de modulo en titulos legibles para las pantallas internas.
 private fun String.toModuleTitle(): String = when (this) {
     "empresa" -> tr("Empresa")
-    "server-modules" -> tr("Modulos del servidor")
+    "server-modules" -> tr("Módulos del servidor")
     "server-staff" -> tr("Empresa del servidor")
     "server-logs" -> tr("Errores del servidor")
     "server-update" -> tr("Actualizar servidor")
     "server-admins" -> tr("Administradores del servidor")
-    "server-audit" -> tr("Registro de auditoria")
+    "server-audit" -> tr("Registro de auditoría")
     "company-activity" -> tr("Registro de actividad")
     "assistant" -> tr("Asistente")
     "server-assistant" -> tr("Asistente del servidor")

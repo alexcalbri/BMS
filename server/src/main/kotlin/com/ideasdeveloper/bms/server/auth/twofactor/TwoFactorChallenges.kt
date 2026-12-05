@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  * session was opened, the caller gets [token] for step 2 (POST /auth/login/two-factor).
  */
 class TwoFactorRequiredException(val token: String, val expiresInSeconds: Long, val emailRecovery: Boolean = false) :
-    Exception(tr("Escribe el codigo de tu aplicacion de autenticacion."))
+    Exception(tr("Escribe el código de tu aplicación de autenticación."))
 
 /**
  * Pending second steps, in memory (a restart only sends people back to step 1). Each challenge is
@@ -78,6 +78,6 @@ class TwoFactorSignInException(val code: String, message: String, val attemptsLe
     companion object {
         const val ChallengeExpired = "TWO_FACTOR_CHALLENGE_EXPIRED"
 
-        fun expired() = TwoFactorSignInException(ChallengeExpired, tr("La verificacion vencio. Vuelve a iniciar sesion."))
+        fun expired() = TwoFactorSignInException(ChallengeExpired, tr("La verificación venció. Vuelve a iniciar sesión."))
     }
 }

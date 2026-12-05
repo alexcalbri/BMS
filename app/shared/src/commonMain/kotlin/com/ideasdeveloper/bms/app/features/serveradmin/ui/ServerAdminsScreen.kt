@@ -158,8 +158,8 @@ fun ServerAdminsScreen(
     }
 
     val newPasswordProblem = when {
-        newPassword.isNotEmpty() && newPassword.length < ServerPasswordMinimum -> tr("Minimo {0} caracteres.", ServerPasswordMinimum)
-        newConfirmation.isNotEmpty() && newConfirmation != newPassword -> tr("Las contrasenas no coinciden.")
+        newPassword.isNotEmpty() && newPassword.length < ServerPasswordMinimum -> tr("Mínimo {0} caracteres.", ServerPasswordMinimum)
+        newConfirmation.isNotEmpty() && newConfirmation != newPassword -> tr("Las contraseñas no coinciden.")
         else -> null
     }
     val canCreate = !busy && newLogin.isNotBlank() && newName.isNotBlank() && newEmail.isNotBlank() &&
@@ -180,7 +180,7 @@ fun ServerAdminsScreen(
                         try {
                             ServerAdminApi(url).use { api -> api.resetPassword(accessToken, target.id, password) }
                             resettingPassword = null
-                            message = tr("Contrasena de {0} cambiada: debera cambiarla al iniciar sesion y sus sesiones se cerraron.", target.login)
+                            message = tr("Contraseña de {0} cambiada: deberá cambiarla al iniciar sesión y sus sesiones se cerraron.", target.login)
                             error = null
                             reload()
                         } catch (exception: CompanyException) {
@@ -200,7 +200,7 @@ fun ServerAdminsScreen(
             targetName = target.displayName.ifBlank { target.login },
             submit = { currentPassword ->
                 val url = serverUrl ?: throw CompanyException(tr("Configura el servidor."))
-                val accessToken = token ?: throw CompanyException(tr("Inicia sesion de nuevo."))
+                val accessToken = token ?: throw CompanyException(tr("Inicia sesión de nuevo."))
                 ServerAdminApi(url).use { api -> api.resetTwoFactor(accessToken, target.id, currentPassword) }
             },
             onDone = { resultMessage ->
@@ -216,7 +216,7 @@ fun ServerAdminsScreen(
     deleting?.let { target ->
         ConfirmDialog(
             title = tr("Eliminar administrador"),
-            message = tr("Se eliminara a {0} ({1}) y se cerraran sus sesiones. Sus acciones pasadas siguen en el registro de auditoria. No se puede deshacer.", target.displayName.ifBlank { target.login }, target.login),
+            message = tr("Se eliminará a {0} ({1}) y se cerrarán sus sesiones. Sus acciones pasadas siguen en el registro de auditoría. No se puede deshacer.", target.displayName.ifBlank { target.login }, target.login),
             confirmLabel = tr("Eliminar"),
             onConfirm = {
                 deleting = null
@@ -261,7 +261,7 @@ fun ServerAdminsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            tr("Un administrador solo puede hacer lo que sus permisos indican y, si se limita por empresas, solo en ellas. Solo el dueno del servidor gestiona administradores."),
+                            tr("Un administrador solo puede hacer lo que sus permisos indican y, si se limita por empresas, solo en ellas. Solo el dueño del servidor gestiona administradores."),
                             color = colors.muted,
                         )
                         // Politica de verificacion en dos pasos para los administradores (solo el dueno).
@@ -307,7 +307,7 @@ fun ServerAdminsScreen(
                             OutlinedTextField(
                                 value = newPassword,
                                 onValueChange = { newPassword = it },
-                                label = { Text(tr("Contrasena inicial (minimo {0})", ServerPasswordMinimum)) },
+                                label = { Text(tr("Contraseña inicial (mínimo {0})", ServerPasswordMinimum)) },
                                 singleLine = true,
                                 enabled = !busy,
                                 visualTransformation = PasswordVisualTransformation(),
@@ -316,13 +316,13 @@ fun ServerAdminsScreen(
                             OutlinedTextField(
                                 value = newConfirmation,
                                 onValueChange = { newConfirmation = it },
-                                label = { Text(tr("Confirmar contrasena")) },
+                                label = { Text(tr("Confirmar contraseña")) },
                                 singleLine = true,
                                 enabled = !busy,
                                 visualTransformation = PasswordVisualTransformation(),
                                 isError = newPasswordProblem != null,
                                 supportingText = {
-                                    Text(newPasswordProblem ?: tr("El administrador debera cambiarla en su primer inicio de sesion."))
+                                    Text(newPasswordProblem ?: tr("El administrador deberá cambiarla en su primer inicio de sesión."))
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -356,7 +356,7 @@ fun ServerAdminsScreen(
                                             permissions = newPermissions.toList(),
                                         )
                                         perform(
-                                            tr("Administrador {0} creado. Debera cambiar la contrasena inicial al entrar.", request.login),
+                                            tr("Administrador {0} creado. Deberá cambiar la contraseña inicial al entrar.", request.login),
                                             { api, accessToken -> api.createAdmin(accessToken, request) },
                                         ) {
                                             newLogin = ""
@@ -379,7 +379,7 @@ fun ServerAdminsScreen(
                         message?.let { Text(it, color = colors.success) }
                         if (loading) Text(tr("Cargando administradores..."), color = colors.muted)
                         if (!loading && error == null && admins.isEmpty()) {
-                            Text(tr("Aun no hay administradores del servidor."), color = colors.muted)
+                            Text(tr("Aún no hay administradores del servidor."), color = colors.muted)
                         }
                     }
 
@@ -499,13 +499,13 @@ private fun AdminCard(
         )
         admin.twoFactorEnabled?.let { enabled ->
             Text(
-                if (enabled) tr("Verificacion en dos pasos: activada") else tr("Verificacion en dos pasos: desactivada"),
+                if (enabled) tr("Verificación en dos pasos: activada") else tr("Verificación en dos pasos: desactivada"),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted,
             )
         }
         if (admin.mustChangePassword) {
-            Text(tr("Aun debe cambiar su contrasena inicial."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
+            Text(tr("Aún debe cambiar su contraseña inicial."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
         }
         Text(
             if (admin.allCompanies) tr("Empresas: todas")
@@ -567,17 +567,17 @@ private fun AdminCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (editing) {
-                Button(enabled = !busy, onClick = onCancelEdit, colors = secondaryButtonColors()) { Text(tr("Cerrar edicion")) }
+                Button(enabled = !busy, onClick = onCancelEdit, colors = secondaryButtonColors()) { Text(tr("Cerrar edición")) }
             } else {
                 Button(enabled = !busy, onClick = onStartEdit, colors = secondaryButtonColors()) { Text(tr("Editar")) }
             }
             Button(enabled = !busy, onClick = onToggleActive, colors = secondaryButtonColors()) {
                 Text(if (admin.active) tr("Desactivar") else tr("Activar"))
             }
-            Button(enabled = !busy, onClick = onResetPassword, colors = secondaryButtonColors()) { Text(tr("Restablecer contrasena")) }
+            Button(enabled = !busy, onClick = onResetPassword, colors = secondaryButtonColors()) { Text(tr("Restablecer contraseña")) }
             // Solo el dueno (esta pantalla): para quien perdio su autenticador y sus codigos.
             if (admin.twoFactorEnabled == true) {
-                Button(enabled = !busy, onClick = onResetTwoFactor, colors = secondaryButtonColors()) { Text(tr("Desactivar verificacion en dos pasos")) }
+                Button(enabled = !busy, onClick = onResetTwoFactor, colors = secondaryButtonColors()) { Text(tr("Desactivar verificación en dos pasos")) }
             }
             Button(
                 enabled = !busy,
@@ -602,7 +602,7 @@ private fun CompanyScopeEditor(
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = allCompanies, onCheckedChange = onAllCompaniesChange, enabled = enabled)
-            Text(tr("Todas las empresas (tambien las que se creen despues)"), color = colors.text)
+            Text(tr("Todas las empresas (también las que se creen después)"), color = colors.text)
         }
         if (!allCompanies) {
             if (companies.isEmpty()) Text(tr("No hay empresas para elegir."), color = colors.muted)
@@ -619,7 +619,7 @@ private fun CompanyScopeEditor(
                 }
             }
             if (selected.isEmpty()) {
-                Text(tr("Sin empresas elegidas: no podra actuar sobre ninguna empresa."), color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Sin empresas elegidas: no podrá actuar sobre ninguna empresa."), color = colors.warning, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -635,7 +635,7 @@ private fun PermissionsEditor(
 ) {
     val colors = AppTheme.colors
     if (catalog.isEmpty()) {
-        Text(tr("No se pudo cargar el catalogo de permisos."), color = colors.muted)
+        Text(tr("No se pudo cargar el catálogo de permisos."), color = colors.muted)
         return
     }
     val groups = catalog.groupBy { it.group }
@@ -663,7 +663,7 @@ private fun PermissionsEditor(
                             Text(permission.description, style = MaterialTheme.typography.bodySmall, color = colors.muted)
                         }
                         if (high) {
-                            Text(tr("Riesgo alto: conceder solo a personas de maxima confianza."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
+                            Text(tr("Riesgo alto: conceder solo a personas de máxima confianza."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
                         }
                         if (permission.scoped) {
                             Text(tr("Se limita a las empresas del administrador."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
@@ -687,23 +687,23 @@ private fun ResetAdminPasswordDialog(
     var password by remember(admin.id) { mutableStateOf("") }
     var confirmation by remember(admin.id) { mutableStateOf("") }
     val problem = when {
-        password.isNotEmpty() && password.length < ServerPasswordMinimum -> tr("Minimo {0} caracteres.", ServerPasswordMinimum)
-        confirmation.isNotEmpty() && confirmation != password -> tr("Las contrasenas no coinciden.")
+        password.isNotEmpty() && password.length < ServerPasswordMinimum -> tr("Mínimo {0} caracteres.", ServerPasswordMinimum)
+        confirmation.isNotEmpty() && confirmation != password -> tr("Las contraseñas no coinciden.")
         else -> null
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(tr("Restablecer contrasena de {0}", admin.login)) },
+        title = { Text(tr("Restablecer contraseña de {0}", admin.login)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    tr("Se cerraran sus sesiones y debera cambiar esta contrasena al iniciar sesion."),
+                    tr("Se cerrarán sus sesiones y deberá cambiar esta contraseña al iniciar sesión."),
                     color = AppTheme.colors.muted,
                 )
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(tr("Contrasena nueva (minimo {0})", ServerPasswordMinimum)) },
+                    label = { Text(tr("Contraseña nueva (mínimo {0})", ServerPasswordMinimum)) },
                     singleLine = true,
                     enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
@@ -712,7 +712,7 @@ private fun ResetAdminPasswordDialog(
                 OutlinedTextField(
                     value = confirmation,
                     onValueChange = { confirmation = it },
-                    label = { Text(tr("Confirmar contrasena")) },
+                    label = { Text(tr("Confirmar contraseña")) },
                     singleLine = true,
                     enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
@@ -727,7 +727,7 @@ private fun ResetAdminPasswordDialog(
             TextButton(
                 enabled = !busy && password.length >= ServerPasswordMinimum && password == confirmation,
                 onClick = { onConfirm(password) },
-            ) { Text(tr("Cambiar contrasena")) }
+            ) { Text(tr("Cambiar contraseña")) }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("Cancelar")) } },
     )

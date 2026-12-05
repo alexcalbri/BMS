@@ -4,7 +4,7 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import java.io.InputStream
 import java.nio.file.Files
 
-class FileTooLargeException(val maxBytes: Long) : Exception(tr("El archivo supera el maximo de {0} MB.", maxBytes / (1024 * 1024)))
+class FileTooLargeException(val maxBytes: Long) : Exception(tr("El archivo supera el máximo de {0} MB.", maxBytes / (1024 * 1024)))
 
 /** A file written for a module: what the module stores in its table to read or delete it later. */
 data class StoredFileRef(val backend: String, val ref: String, val size: Long)

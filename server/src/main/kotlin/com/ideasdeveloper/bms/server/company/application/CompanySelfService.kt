@@ -136,7 +136,7 @@ class CompanySelfService(
         }
         val language = request.defaultLanguage?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         if (language != null && language !in I18n.Languages) {
-            throw CompanySelfException(tr("El idioma no es valido."))
+            throw CompanySelfException(tr("El idioma no es válido."))
         }
 
         val before = context.profile
@@ -225,11 +225,11 @@ class CompanySelfService(
         try {
             CompanyMail.validate(input)
         } catch (failure: MailException) {
-            throw CompanyMailRejectedException(failure.message ?: tr("Servidor de correo no valido."))
+            throw CompanyMailRejectedException(failure.message ?: tr("Servidor de correo no válido."))
         }
         val box = secrets
         if (!input.password.isNullOrEmpty() && (box == null || !box.available)) {
-            throw CompanyMailRejectedException(tr("No se pueden guardar secretos: falta la llave maestra del servidor (BMS_MASTER_KEY). Avisa al dueno del servidor."))
+            throw CompanyMailRejectedException(tr("No se pueden guardar secretos: falta la llave maestra del servidor (BMS_MASTER_KEY). Avisa al dueño del servidor."))
         }
         try {
             return context.audited("server_workspace.mail_updated", auditDetails("host" to input.host)) {
@@ -248,9 +248,9 @@ class CompanySelfService(
                 }
             }
         } catch (failure: SecretsUnavailableException) {
-            throw CompanyMailRejectedException(tr("No se pueden guardar secretos: falta la llave maestra del servidor (BMS_MASTER_KEY). Avisa al dueno del servidor."))
+            throw CompanyMailRejectedException(tr("No se pueden guardar secretos: falta la llave maestra del servidor (BMS_MASTER_KEY). Avisa al dueño del servidor."))
         } catch (failure: IllegalArgumentException) {
-            throw CompanyMailRejectedException(tr("La contrasena no es valida."))
+            throw CompanyMailRejectedException(tr("La contraseña no es válida."))
         } catch (failure: SQLException) {
             LoggerFactory.getLogger(CompanySelfService::class.java).error("No se pudo guardar el correo de la empresa {}", companyCode, failure)
             throw CompanyMailStorageException(tr("No se pudo guardar el correo de la empresa."))
@@ -298,7 +298,7 @@ class CompanySelfService(
                 is ServerActorLookup.Found -> if (lookup.actor.has(ServerPermission.Workspace)) lookup.actor.audit
                     else throw CompanySelfException(tr("Necesitas el permiso {0}.", ServerPermission.Workspace.id))
                 is ServerActorLookup.PasswordChangeRequired -> throw CompanySelfException(
-                    if (lookup.twoFactorSetup) tr("Activa la verificacion en dos pasos para continuar.") else tr("Cambia tu contrasena antes de continuar."),
+                    if (lookup.twoFactorSetup) tr("Activa la verificación en dos pasos para continuar.") else tr("Cambia tu contraseña antes de continuar."),
                 )
                 else -> null
             }
@@ -315,7 +315,7 @@ class CompanySelfService(
                     query.setString(1, code)
                     query.executeQuery().use { rows ->
                         if (!rows.next()) {
-                            throw CompanySelfException(tr("El espacio del servidor aun no existe; activa un modulo para el servidor."))
+                            throw CompanySelfException(tr("El espacio del servidor aún no existe; activa un módulo para el servidor."))
                         }
                         rows.getString("database_name") to CompanyProfileResponse(
                             code = rows.getString("code"),
@@ -329,7 +329,7 @@ class CompanySelfService(
                 }
             }
             val tenant = loginDatabases.tenantConfig(workspace.first)
-                ?: throw CompanySelfException(tr("El espacio del servidor no tiene conexion configurada."))
+                ?: throw CompanySelfException(tr("El espacio del servidor no tiene conexión configurada."))
             return BusinessOwnerContext(
                 companyCode = code,
                 databaseName = workspace.first,
@@ -398,7 +398,7 @@ class CompanySelfService(
         }
         // Comprueba la sesion dentro de la base tenant, no en la base central.
         val tenant = loginDatabases.tenantConfig(company.databaseName)
-            ?: throw CompanySelfException(tr("La empresa no tiene conexion tenant configurada."))
+            ?: throw CompanySelfException(tr("La empresa no tiene conexión tenant configurada."))
         val tokenHash = tokenGenerator.hash(accessToken)
         val ownerUserId = tenantConnection(tenant).use { connection ->
             connection.prepareStatement(
@@ -415,14 +415,14 @@ class CompanySelfService(
             ).use { query ->
                 query.setString(1, tokenHash)
                 query.executeQuery().use { rows ->
-                    if (!rows.next()) throw CompanySelfException(tr("Debes iniciar sesion como business_owner."))
+                    if (!rows.next()) throw CompanySelfException(tr("Debes iniciar sesión como business_owner."))
                     Triple(rows.getObject("id", UUID::class.java), rows.getString("postgres_role"), rows.getString("display_name"))
                 }
             }
         }
         // A session opened from the switcher keeps working only while its opener may still enter.
         if (!loginDatabases.companySessionAllowed(company.code, accessToken)) {
-            throw CompanySelfException(tr("Debes iniciar sesion como business_owner."))
+            throw CompanySelfException(tr("Debes iniciar sesión como business_owner."))
         }
         return BusinessOwnerContext(
             companyCode = company.code,

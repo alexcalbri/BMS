@@ -92,7 +92,7 @@ class NotificationApi(serverUrl: String) {
             throw exception
         } catch (exception: NotificationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             throw NotificationException(tr("No se pudo comunicar con el servidor."))
         }
     }

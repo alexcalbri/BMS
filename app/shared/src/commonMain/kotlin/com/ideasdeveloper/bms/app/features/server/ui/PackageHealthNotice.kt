@@ -30,7 +30,7 @@ fun PackageHealthNotice(
     val colors = AppTheme.colors
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(tr("Incompatible con este Core"), style = MaterialTheme.typography.titleSmall, color = colors.danger)
-        Text(tr("No logra ofrecer sus herramientas. Reinstalalo."), style = MaterialTheme.typography.bodySmall, color = colors.danger)
+        Text(tr("No logra ofrecer sus herramientas. Reinstálalo."), style = MaterialTheme.typography.bodySmall, color = colors.danger)
         health.builtWithCore?.takeIf { it.isNotBlank() }?.let { core ->
             Text(tr("Compilado con el Core {0}", core), style = MaterialTheme.typography.bodySmall, color = colors.muted)
         }

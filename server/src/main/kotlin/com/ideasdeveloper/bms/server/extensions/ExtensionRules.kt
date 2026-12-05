@@ -40,7 +40,7 @@ object ExtensionLifecycle {
 
     fun require(from: String?, to: String) {
         if (!canTransition(from, to)) {
-            throw ExtensionException("invalid_transition", tr("La extension no puede pasar de {0} a {1}.", from ?: tr("no instalada"), to))
+            throw ExtensionException("invalid_transition", tr("La extensión no puede pasar de {0} a {1}.", from ?: tr("no instalada"), to))
         }
     }
 
@@ -69,15 +69,15 @@ sealed class ExtensionGateDecision {
             ExtensionStatus.Enabled -> Open
             ExtensionStatus.Incompatible -> Closed(
                 HttpStatusCode.Conflict,
-                ModuleAccessErrorResponse("extension_incompatible", tr("La extension no es compatible con la version del modulo.")),
+                ModuleAccessErrorResponse("extension_incompatible", tr("La extensión no es compatible con la versión del módulo.")),
             )
             ExtensionStatus.Installed, ExtensionStatus.Disabled -> Closed(
                 HttpStatusCode.Forbidden,
-                ModuleAccessErrorResponse("extension_disabled", tr("La extension esta desactivada en esta empresa.")),
+                ModuleAccessErrorResponse("extension_disabled", tr("La extensión está desactivada en esta empresa.")),
             )
             else -> Closed(
                 HttpStatusCode.NotFound,
-                ModuleAccessErrorResponse("extension_not_installed", tr("La extension no esta instalada en esta empresa.")),
+                ModuleAccessErrorResponse("extension_not_installed", tr("La extensión no está instalada en esta empresa.")),
             )
         }
     }
@@ -91,7 +91,7 @@ object UninstallChoices {
     fun resolve(options: List<ExtensionUninstallOption>, answers: Map<String, String>): Map<String, String> {
         val known = options.map { it.id }.toSet()
         answers.keys.firstOrNull { it !in known }?.let {
-            throw ExtensionException("unknown_uninstall_option", tr("La opcion '{0}' no existe en esta extension.", it), ExtensionException.Kind.BadRequest)
+            throw ExtensionException("unknown_uninstall_option", tr("La opción '{0}' no existe en esta extensión.", it), ExtensionException.Kind.BadRequest)
         }
         val valid = setOf(UninstallDefault.Keep, UninstallDefault.Delete)
         val missing = mutableListOf<String>()
@@ -155,15 +155,15 @@ object GroupTargetValidator {
     fun problem(facts: GroupTargetFacts, sourceCode: String): String? = when {
         facts.companyCode == sourceCode -> tr("La empresa de origen no puede ser destino.")
         !facts.exists -> tr("La empresa no existe.")
-        !facts.active -> tr("La empresa no esta activa.")
+        !facts.active -> tr("La empresa no está activa.")
         !facts.sameGroup -> tr("La empresa no pertenece al grupo.")
-        facts.suspended -> tr("La empresa esta suspendida en el grupo hasta que el dueno del servidor la revise.")
+        facts.suspended -> tr("La empresa está suspendida en el grupo hasta que el dueño del servidor la revise.")
         facts.expectedOwnerEmail.isNullOrBlank() || facts.ownerEmail.isNullOrBlank() ->
             tr("No se pudo verificar el business owner de la empresa.")
         !facts.expectedOwnerEmail.equals(facts.ownerEmail, ignoreCase = true) -> tr("El business owner de la empresa no es el del grupo.")
-        !facts.moduleInstalled -> tr("El modulo no esta instalado en el servidor.")
-        !facts.moduleEnabled -> tr("El modulo no esta activo en la empresa.")
-        !facts.compatible -> tr("La version del modulo es menor que la que la extension necesita.")
+        !facts.moduleInstalled -> tr("El módulo no está instalado en el servidor.")
+        !facts.moduleEnabled -> tr("El módulo no está activo en la empresa.")
+        !facts.compatible -> tr("La versión del módulo es menor que la que la extensión necesita.")
         else -> null
     }
 }
@@ -237,7 +237,7 @@ class OperationRunner(private val store: ExtensionOperationStore) {
     fun retryFailed(operationId: Long, validate: (String) -> String?, execute: (String) -> Unit) {
         val failed = store.targets(operationId).filter { it.status == TargetStatus.Failed }
         if (failed.isEmpty()) {
-            throw ExtensionException("nothing_to_retry", tr("La operacion no tiene destinos fallidos."))
+            throw ExtensionException("nothing_to_retry", tr("La operación no tiene destinos fallidos."))
         }
         failed.forEach { run(operationId, it.companyCode, it.attempts + 1, validate, execute) }
         store.finish(operationId, OperationStatus.of(store.targets(operationId)))

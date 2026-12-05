@@ -1,9 +1,7 @@
 package com.ideasdeveloper.bms.app.features.modules.ui
 
 import com.ideasdeveloper.bms.app.core.i18n.tr
-import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.features.viewas.viewAsBlocksAction
-import androidx.compose.runtime.collectAsState
 import com.ideasdeveloper.bms.app.core.theme.AppColors
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveGrid
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveLayout
@@ -147,8 +145,8 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun ModuleForm(node: UiForm, context: ModuleRenderContext) {
     // Observacion de solo lectura («ver como»): un formulario que guarda se ve con su aviso, sin campos editables ni boton.
-    val session by SessionStore.session.collectAsState()
-    val readOnlyForm = node.submit?.let { viewAsBlocksAction(session, it.action) } == true
+    // Un formulario con autoguardado y sin submit escribe por la peticion del autoguardado (en observacion no hay controlador): tambien es solo lectura.
+    val readOnlyForm = (node.submit?.action ?: node.autosave?.save)?.let { viewAsBlocksAction(context.readOnlyObservation, it) } == true
     // Con guardado automatico no hay boton Guardar: un pie dice el estado. Sin controlador todo es como siempre.
     val autosave = context.autosave(node.id)
     // Valores que puso una sugerencia elegida en claves que no son campos (p. ej. el id del cliente).
@@ -188,6 +186,8 @@ internal fun ModuleForm(node: UiForm, context: ModuleRenderContext) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        // Aviso arriba, antes de los campos atenuados, para que se entienda por que no se pueden editar.
+        if (readOnlyForm) Text(tr("Solo lectura: estás viendo como otro usuario."), color = context.colors.muted, fontSize = 12.sp)
         groups.forEach { (section, fields) ->
             // Con collapsibleSections cada seccion con nombre es un acordeon; empieza cerrado salvo las de openSections.
             val collapsible = node.collapsibleSections && section.isNotBlank()
@@ -206,8 +206,8 @@ internal fun ModuleForm(node: UiForm, context: ModuleRenderContext) {
                 val field = fields[index]
                 val suggest = field.suggest
                 if (field.type == "files") {
-                    FilesField(node, field, context)
-                } else if (suggest != null && !field.readOnly) {
+                    FilesField(node, field, context, readOnlyForm)
+                } else if (suggest != null && !field.readOnly && !readOnlyForm) {
                     SuggestingField(node, field, suggest, context, chosenExtraKeys, autosave) { chosenExtraKeys = it }
                 } else {
                     ModuleField(
@@ -220,7 +220,6 @@ internal fun ModuleForm(node: UiForm, context: ModuleRenderContext) {
                 }
             }
         }
-        if (readOnlyForm) Text(tr("Solo lectura: estas viendo como otro usuario."), color = context.colors.muted, fontSize = 12.sp)
         if (autosave != null) FormAutosaveFooter(node, autosave, context)
         // Con el autoguardado detenido (403, 404...) vuelve el boton para ver el estado del servidor.
         if (autosave == null || !autosave.active) node.submit?.let { submit ->

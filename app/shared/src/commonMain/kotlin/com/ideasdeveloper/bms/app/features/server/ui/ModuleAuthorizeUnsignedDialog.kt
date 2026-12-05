@@ -88,13 +88,13 @@ fun ModuleAuthorizeUnsignedDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    tr("{0} no tiene una firma valida, asi que nadie garantiza su origen. Una vez instalado, su codigo corre con los privilegios del servidor: puede leer y escribir datos de todas las empresas.", displayName),
+                    tr("{0} no tiene una firma válida, así que nadie garantiza su origen. Una vez instalado, su código corre con los privilegios del servidor: puede leer y escribir datos de todas las empresas.", displayName),
                     color = colors.text,
                 )
                 Text(tr("Autoriza solo paquetes que hayas revisado y de una fuente de confianza."), color = colors.warning)
                 if (loading) Text(tr("Descargando y revisando el paquete..."), color = colors.muted)
                 if (current != null) {
-                    Text(tr("Esto es lo que se descargo ahora:"), color = colors.text, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Esto es lo que se descargó ahora:"), color = colors.text, style = MaterialTheme.typography.titleSmall)
                     Text(tr("Commit {0}", current.commit.take(8)), color = colors.text)
                     if (current.commitUrl.isNotBlank()) {
                         TextButton(onClick = { runCatching { uriHandler.openUri(current.commitUrl) } }) {
@@ -105,7 +105,7 @@ fun ModuleAuthorizeUnsignedDialog(
                     Text(tr("Hash {0}...", current.packageSha256.take(12)), color = colors.text)
                     CopyableCode(label = tr("Hash completo"), code = current.packageSha256)
                     if (current.signed) {
-                        Text(tr("El paquete esta firmado: no necesita autorizacion."), color = colors.success)
+                        Text(tr("El paquete está firmado: no necesita autorización."), color = colors.success)
                     }
                     current.signatureProblem?.let {
                         Text(tr("El paquete trae una firma que no vale ({0}). No se puede autorizar.", it), color = colors.danger)
@@ -115,7 +115,7 @@ fun ModuleAuthorizeUnsignedDialog(
                         OutlinedTextField(
                             value = typed,
                             onValueChange = { typed = it },
-                            label = { Text(tr("Texto de confirmacion")) },
+                            label = { Text(tr("Texto de confirmación")) },
                             singleLine = true,
                             enabled = !busy,
                             colors = appFieldColors(),
@@ -144,7 +144,7 @@ fun ModuleAuthorizeUnsignedDialog(
                         } catch (exception: CompanyException) {
                             if (exception.status == 409) {
                                 // PACKAGE_CHANGED: lo descargado ya no es lo revisado; se inspecciona otra vez.
-                                notice = tr("El paquete cambio desde que lo revisaste; revisalo de nuevo.")
+                                notice = tr("El paquete cambió desde que lo revisaste; revísalo de nuevo.")
                                 inspectTick += 1
                             } else {
                                 error = exception.message

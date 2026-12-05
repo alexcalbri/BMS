@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm.routes
 
+import com.ideasdeveloper.bms.modules.crm.fields.CrmFieldTexts
+
 import com.ideasdeveloper.bms.modules.crm.CrmReservationNames
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiNotice
@@ -191,30 +193,44 @@ internal object CrmSettingsActions {
                 show("settings", UiNotice(tr("Etapa {0} guardada.", input.name), UiTone.Success), emptyMap())
             }
             "settings:fieldSave" -> {
+                // Saved by the autosave while the person types: no provider (see CrmFieldTexts.envWithoutProvider).
+                val autosave = params[CrmSettingsAutosave.Param] == "1"
                 val editing = uuid("id")?.let { id -> context.fields.firstOrNull { it.id == id } }
                 if (uuid("id") != null && editing == null) return show("settings", UiNotice(tr("Ese campo ya no existe."), UiTone.Warning), emptyMap())
+                var untranslated = false
                 val field = try {
                     CrmFields.save(
                         tenant, editing?.id,
                         CrmFields.parseDefinition(
                             values, editing, context.sections, CrmMail.templates(tenant),
                             CrmAutomationStore.all(tenant).filter { it.trigger.type == CrmTriggerType.Manual },
-                        ),
+                            if (autosave) CrmFieldTexts.envWithoutProvider(tenant, permissions.companyCode) else CrmFieldTexts.env(tenant, permissions.companyCode),
+                        ).also { untranslated = it.untranslated && !autosave },
                         context.fields,
                         actor.activity,
                     )
                 } catch (failure: CrmValidationException) {
                     return show("settings", UiNotice(failure.message.orEmpty(), UiTone.Danger), params - "op", values)
                 }
+                if (untranslated) return show("settings", UiNotice(tr("Campo {0} guardado. {1}", field.label, CrmFieldTexts.untranslatedNote()), UiTone.Warning), emptyMap())
                 show("settings", UiNotice(tr("Campo {0} guardado.", field.label), UiTone.Success), emptyMap())
             }
             "settings:sectionSave" -> {
+                val autosave = params[CrmSettingsAutosave.Param] == "1"
                 val id = uuid("id")
+                var untranslated = false
                 val section = try {
-                    CrmFieldSections.save(tenant, id, CrmFieldSections.parse(values, context.sections, id), context.sections, actor.activity)
+                    CrmFieldSections.save(
+                        tenant, id, CrmFieldSections.parse(
+                            values, context.sections, id,
+                            if (autosave) CrmFieldTexts.envWithoutProvider(tenant, permissions.companyCode) else CrmFieldTexts.env(tenant, permissions.companyCode),
+                        ).also { untranslated = it.untranslated && !autosave },
+                        context.sections, actor.activity,
+                    )
                 } catch (failure: CrmValidationException) {
                     return show("settings", UiNotice(failure.message.orEmpty(), UiTone.Danger), params - "op", values)
                 }
+                if (untranslated) return show("settings", UiNotice(tr("Seccion {0} guardada. {1}", section.name, CrmFieldTexts.untranslatedNote()), UiTone.Warning), emptyMap())
                 show("settings", UiNotice(tr("Seccion {0} guardada.", section.name), UiTone.Success), emptyMap())
             }
             "settings:sectionDelete" -> {
@@ -225,7 +241,7 @@ internal object CrmSettingsActions {
                 } catch (failure: CrmValidationException) {
                     return show("settings", UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap())
                 }
-                show("settings", UiNotice(tr("Seccion {0} eliminada; sus campos quedaron en {1}.", section.name, tr(CrmFields.Section)), UiTone.Success), emptyMap())
+                show("settings", UiNotice(tr("Seccion {0} eliminada; sus campos pasaron a {1}.", section.name, context.fieldTexts.section(CrmFieldSections.home(context.sections))), UiTone.Success), emptyMap())
             }
             "settings:sectionMove" -> {
                 val moved = uuid("id")?.let { CrmFieldSections.move(tenant, context.sections, it, params["dir"] == "up", actor.activity) } == true

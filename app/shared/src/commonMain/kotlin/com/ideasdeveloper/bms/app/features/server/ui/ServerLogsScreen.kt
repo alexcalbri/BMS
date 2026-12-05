@@ -62,7 +62,7 @@ fun ServerLogsScreen(
         val url = serverUrl
         val token = session?.accessToken
         if (url == null || token == null) {
-            error = tr("No hay una sesion de server owner activa.")
+            error = tr("No hay una sesión de server owner activa.")
             return
         }
         loading = true
@@ -90,7 +90,7 @@ fun ServerLogsScreen(
         topBar = {
             AuthenticatedTopBar(
                 title = tr("Errores del servidor"),
-                subtitle = tr("Ultimos errores registrados desde el inicio del servidor"),
+                subtitle = tr("Últimos errores registrados desde el inicio del servidor"),
                 primaryColor = colors.accent,
                 onReturnToDashboard = onReturnToDashboard,
                 onSettings = onSettings,
@@ -110,7 +110,7 @@ fun ServerLogsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    tr("Se conservan hasta 100 errores en memoria; se pierden al reiniciar el servidor. Los valores que parezcan contrasenas o tokens se ocultan."),
+                    tr("Se conservan hasta 100 errores en memoria; se pierden al reiniciar el servidor. Los valores que parezcan contraseñas o tokens se ocultan."),
                     color = AppTheme.colors.muted,
                 )
                 Button(

@@ -59,7 +59,7 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
     /**
      * Signs the business owner of [fromCode] (session [token]) into [toCode] as the business owner
      * of [toCode], without a password, when both companies are active and share the owner group
-     * (control V008). Only the server owner puts companies in a group (duplicating with the same
+     * (control V008) and neither is suspended in the group (group_suspended). Only the server owner puts companies in a group (duplicating with the same
      * owner or linking them), so the group says both owners are the same person even when each
      * company has its own user. Null when any of that does not hold.
      */
@@ -74,6 +74,7 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
                 WHERE origin.code = ? AND target.code = ?
                   AND origin.is_active AND target.is_active
                   AND NOT origin.is_server_workspace AND NOT target.is_server_workspace
+                  AND NOT origin.group_suspended AND NOT target.group_suspended
                 """.trimIndent()
             ).use { query ->
                 query.setString(1, fromCode)
@@ -333,7 +334,9 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
 
     // Active companies (no server workspace): all of them, or those of the owner group of [groupOf].
     internal fun companies(groupOf: String?): List<SwitchTarget> = facade.central.connection.use { connection ->
-        val filter = if (groupOf == null) "" else "AND owner_group = (SELECT owner_group FROM companies WHERE code = ?)"
+        // Dentro de un grupo, nada si el origen está suspendido ni se ofrecen destinos suspendidos (igual que OwnerGroupScope.companies).
+        val filter = if (groupOf == null) "" else
+            "AND NOT group_suspended AND owner_group = (SELECT owner_group FROM companies WHERE code = ? AND NOT group_suspended)"
         connection.prepareStatement("SELECT code, name FROM companies WHERE is_active AND NOT is_server_workspace $filter ORDER BY name, code").use { query ->
             groupOf?.let { query.setString(1, it) }
             query.executeQuery().use { rows -> buildList { while (rows.next()) add(SwitchTarget(rows.getString(1), rows.getString(2))) } }

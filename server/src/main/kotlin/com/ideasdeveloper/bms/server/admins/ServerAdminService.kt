@@ -47,7 +47,7 @@ class ServerAdminService(
         by.requireOwner()
         val name = login.trim()
         if (!loginPattern.matches(name)) {
-            throw ServerAdminException("INVALID_LOGIN", tr("El usuario debe iniciar con una letra minuscula y usar solo letras, numeros o guion bajo."))
+            throw ServerAdminException("INVALID_LOGIN", tr("El usuario debe iniciar con una letra minúscula y usar solo letras, números o guion bajo."))
         }
         profileProblem(displayName, email)
         ServerAdminPasswords.problem(password)?.let { throw ServerAdminException("WEAK_PASSWORD", it) }
@@ -131,19 +131,19 @@ class ServerAdminService(
      */
     fun changeOwnPassword(by: ServerActor, accessToken: String, currentPassword: String, newPassword: String) {
         if (by.isOwner) {
-            throw ServerAdminException("SERVER_ADMIN_REQUIRED", tr("El dueno del servidor cambia su contrasena con el codigo por correo."), 403)
+            throw ServerAdminException("SERVER_ADMIN_REQUIRED", tr("El dueño del servidor cambia su contraseña con el código por correo."), 403)
         }
-        val admin = store.find(by.userId)?.takeIf { it.usable } ?: throw ServerAdminException("INVALID_SESSION", tr("La sesion no es valida."), 401)
+        val admin = store.find(by.userId)?.takeIf { it.usable } ?: throw ServerAdminException("INVALID_SESSION", tr("La sesión no es válida."), 401)
         val key = "/server-admin/${admin.login}"
         if (passwordAttempts.isBlocked(key)) {
-            throw ServerAdminException("TOO_MANY_ATTEMPTS", tr("Demasiados intentos. Espera unos minutos e intentalo de nuevo."), 429)
+            throw ServerAdminException("TOO_MANY_ATTEMPTS", tr("Demasiados intentos. Espera unos minutos e inténtalo de nuevo."), 429)
         }
         if (!ServerAdminPasswords.verify(currentPassword, admin.passwordHash)) {
             passwordAttempts.recordFailure(key)
-            throw ServerAdminException("INVALID_PASSWORD", tr("La contrasena actual no es correcta."))
+            throw ServerAdminException("INVALID_PASSWORD", tr("La contraseña actual no es correcta."))
         }
         ServerAdminPasswords.problem(newPassword)?.let { throw ServerAdminException("WEAK_PASSWORD", it) }
-        if (newPassword == currentPassword) throw ServerAdminException("SAME_PASSWORD", tr("La contrasena nueva debe ser distinta de la actual."))
+        if (newPassword == currentPassword) throw ServerAdminException("SAME_PASSWORD", tr("La contraseña nueva debe ser distinta de la actual."))
         store.setPassword(admin.userId, ServerAdminPasswords.encode(newPassword), mustChange = false)
         store.revokeSessions(admin.userId, keepTokenHash = tokens.hash(accessToken))
         revokeCompanySessions(admin.userId)
@@ -152,7 +152,7 @@ class ServerAdminService(
 
     /** Password recovery with an email code (AccountService): sets it and ends every session. */
     fun recoverPassword(userId: UUID, password: String) {
-        val admin = store.find(userId)?.takeIf { it.usable } ?: throw ServerAdminException("INVALID_CODE", tr("El codigo no es valido o ya vencio. Pide uno nuevo."))
+        val admin = store.find(userId)?.takeIf { it.usable } ?: throw ServerAdminException("INVALID_CODE", tr("El código no es válido o ya venció. Pide uno nuevo."))
         ServerAdminPasswords.problem(password)?.let { throw ServerAdminException("WEAK_PASSWORD", it) }
         store.setPassword(userId, ServerAdminPasswords.encode(password), mustChange = false)
         endSessions(userId)

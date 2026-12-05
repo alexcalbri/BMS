@@ -115,7 +115,7 @@ internal fun ConfigureExtensionDialog(
                     if (setting.secret && setting.isSet) {
                         if (isCleared) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("Se borrara al guardar."), color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Se borrará al guardar."), color = colors.warning, style = MaterialTheme.typography.bodySmall)
                                 TextButton(enabled = !busy, onClick = { cleared = cleared - setting.key }) { Text(tr("Deshacer"), color = colors.accentText) }
                             }
                         } else {
@@ -200,7 +200,7 @@ internal fun UninstallExtensionDialog(
             ) {
                 val loaded = preview
                 when {
-                    loaded == null && error == null -> Text(tr("Calculando que se va a borrar..."), color = colors.muted)
+                    loaded == null && error == null -> Text(tr("Calculando qué se va a borrar..."), color = colors.muted)
                     loaded == null -> Unit
                     step == 0 -> {
                         Text(tr("Esto es lo que encontramos en esta empresa:"), color = colors.text)
@@ -216,21 +216,21 @@ internal fun UninstallExtensionDialog(
                         Text(tr("Los clientes y contactos nunca se borran."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
                     step == 1 -> {
-                        if (options.isEmpty()) Text(tr("Esta extension no tiene opciones que elegir."), color = colors.muted)
+                        if (options.isEmpty()) Text(tr("Esta extensión no tiene opciones que elegir."), color = colors.muted)
                         options.forEach { option ->
                             Text(option.label.ifBlank { option.id }, color = colors.text, style = MaterialTheme.typography.titleSmall)
                             ChoiceRow(tr("Conservar"), choices[option.id] == "keep", !busy) { choices[option.id] = "keep" }
                             ChoiceRow(tr("Borrar"), choices[option.id] == "delete", !busy) { choices[option.id] = "delete" }
-                            if (choices[option.id] == null) Text(tr("Debes elegir una opcion."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
+                            if (choices[option.id] == null) Text(tr("Debes elegir una opción."), style = MaterialTheme.typography.bodySmall, color = colors.warning)
                         }
                     }
                     else -> {
-                        Text(tr("Se desinstalara {0} de esta empresa con estas decisiones:", extension.displayName), color = colors.text)
+                        Text(tr("Se desinstalará {0} de esta empresa con estas decisiones:", extension.displayName), color = colors.text)
                         options.forEach { option ->
                             val answer = if (choices[option.id] == "delete") tr("borrar") else tr("conservar")
                             Text("${option.label.ifBlank { option.id }}: $answer", color = colors.text)
                         }
-                        Text(tr("No se puede deshacer; la extension se puede volver a instalar despues."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        Text(tr("No se puede deshacer; la extensión se puede volver a instalar después."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
                 }
                 error?.let { Text(it, color = colors.danger) }
@@ -260,7 +260,7 @@ internal fun UninstallExtensionDialog(
         },
         dismissButton = {
             Row {
-                if (step > 0) TextButton(onClick = { step -= 1 }, enabled = !busy) { Text(tr("Atras")) }
+                if (step > 0) TextButton(onClick = { step -= 1 }, enabled = !busy) { Text(tr("Atrás")) }
                 TextButton(onClick = onDismiss, enabled = !busy) { Text(tr("Cancelar")) }
             }
         },
@@ -319,7 +319,7 @@ internal fun ApplyToGroupDialog(
     }
 
     AlertDialog(
-        onDismissRequest = { if (!busy) onDone(result?.let { tr("Aplicacion de {0} terminada.", extension.displayName) }) },
+        onDismissRequest = { if (!busy) onDone(result?.let { tr("Aplicación de {0} terminada.", extension.displayName) }) },
         title = { Text(tr("Aplicar {0} al grupo", extension.displayName)) },
         text = {
             Column(
@@ -328,7 +328,7 @@ internal fun ApplyToGroupDialog(
             ) {
                 when (step) {
                     0 -> {
-                        Text(tr("Elige las empresas del grupo que recibiran la extension con los ajustes de esta empresa."), color = colors.text)
+                        Text(tr("Elige las empresas del grupo que recibirán la extensión con los ajustes de esta empresa."), color = colors.text)
                         members.forEach { member ->
                             val checked = selected[member.code] == true && !member.suspended
                             Row(
@@ -359,7 +359,7 @@ internal fun ApplyToGroupDialog(
                                 }
                             }
                         }
-                        if (applicable.isEmpty()) Text(tr("Ninguna empresa puede recibir la extension."), color = colors.warning)
+                        if (applicable.isEmpty()) Text(tr("Ninguna empresa puede recibir la extensión."), color = colors.warning)
                     }
                     else -> {
                         result?.targets.orEmpty().forEach { target ->
@@ -417,7 +417,7 @@ internal fun ApplyToGroupDialog(
                             },
                         ) { Text(if (busy) tr("Reintentando...") else tr("Reintentar fallidas")) }
                     }
-                    TextButton(onClick = { onDone(tr("Aplicacion de {0} terminada.", extension.displayName)) }, enabled = !busy) { Text(tr("Cerrar")) }
+                    TextButton(onClick = { onDone(tr("Aplicación de {0} terminada.", extension.displayName)) }, enabled = !busy) { Text(tr("Cerrar")) }
                 }
             }
         },

@@ -76,9 +76,9 @@ val ActivityActionIds: List<Pair<String, String>> = listOf(
     "attachment_added" to "Adjunto agregado",
     "attachment_removed" to "Adjunto eliminado",
     "settings_changed" to "Cambio de ajustes",
-    "imported" to "Importacion",
-    "signed_in" to "Inicio de sesion",
-    "sign_in_failed" to "Inicio de sesion fallido",
-    "signed_out" to "Cierre de sesion",
+    "imported" to "Importación",
+    "signed_in" to "Inicio de sesión",
+    "sign_in_failed" to "Inicio de sesión fallido",
+    "signed_out" to "Cierre de sesión",
     "permission_changed" to "Cambio de permisos",
 )

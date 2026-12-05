@@ -31,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +54,7 @@ import com.ideasdeveloper.bms.app.core.platform.saveBinaryFile
 import com.ideasdeveloper.bms.app.core.platform.saveTextFile
 import com.ideasdeveloper.bms.app.core.platform.supportsEmbeddedWebView
 import com.ideasdeveloper.bms.app.core.session.SessionStore
+import com.ideasdeveloper.bms.app.features.viewas.viewAsReadOnly
 import com.ideasdeveloper.bms.app.features.shell.ui.LocalSidebarShowsNavigation
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleException
@@ -268,10 +271,14 @@ fun NativeModuleHost(
     val currentExecute by rememberUpdatedState<(UiAction) -> Unit> { action -> execute(action) }
     // Se recrea solo si cambia algo que el contexto expone; las lambdas leen `forms` al ejecutarse, asi que
     // quienes llaman a formValue desde la composicion siguen observando los cambios.
-    val renderContext = remember(colors, busy, context, ui.entry) {
+    // «Ver como» (solo lectura): se calcula una vez aqui y solo reinicia el contexto si la observacion empieza o termina.
+    val sessionState = SessionStore.session.collectAsState()
+    val readOnlyObservation by remember { derivedStateOf { viewAsReadOnly(sessionState.value) } }
+    val renderContext = remember(colors, busy, context, ui.entry, readOnlyObservation) {
         ModuleRenderContext(
             colors = colors,
             busy = busy,
+            readOnlyObservation = readOnlyObservation,
             formValue = { formId, key -> forms[formId]?.get(key).orEmpty() },
             setFormValue = { formId, key, value ->
                 val changed = forms[formId]?.get(key).orEmpty() != value
@@ -524,8 +531,10 @@ fun WebModuleHost(moduleId: String, context: ModuleCallContext, companyAccent: C
                 }
             } catch (exception: ModuleException) {
                 error = exception.message
-            } catch (exception: Exception) {
-                error = tr("No se pudo abrir el modulo: {0}", exception.message)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Throwable) {
+                error = tr("No se pudo abrir el módulo: {0}", exception.message)
             }
         }
     }
@@ -541,7 +550,7 @@ fun WebModuleHost(moduleId: String, context: ModuleCallContext, companyAccent: C
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
             when {
                 error != null -> Text(error.orEmpty(), color = AppTheme.colors.danger)
-                openedOutside -> Text(tr("El modulo se abrio en tu navegador."), color = AppTheme.colors.onScreen)
+                openedOutside -> Text(tr("El módulo se abrió en tu navegador."), color = AppTheme.colors.onScreen)
                 else -> {
                     CircularProgressIndicator(color = AppTheme.colors.onScreen)
                     progress?.let { Text(it, color = AppTheme.colors.onScreen) }
@@ -591,7 +600,7 @@ private object ModuleImageCache {
             bytes.decodeToImageBitmap()
         } catch (exception: CancellationException) {
             throw exception
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             return null
         }
         if (images.size >= MaxEntries) images.remove(images.keys.first())

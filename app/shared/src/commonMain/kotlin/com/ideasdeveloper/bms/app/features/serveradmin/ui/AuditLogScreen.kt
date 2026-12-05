@@ -86,7 +86,7 @@ fun AuditLogScreen(
         val url = serverUrl
         val token = session?.accessToken
         if (url == null || token == null) {
-            error = tr("No hay una sesion activa.")
+            error = tr("No hay una sesión activa.")
             return
         }
         loading = true
@@ -123,8 +123,8 @@ fun AuditLogScreen(
         modifier = modifier.background(colors.screenBrush),
         topBar = {
             AuthenticatedTopBar(
-                title = tr("Registro de auditoria"),
-                subtitle = tr("Quien hizo que en el servidor"),
+                title = tr("Registro de auditoría"),
+                subtitle = tr("Quién hizo qué en el servidor"),
                 primaryColor = colors.accent,
                 onReturnToDashboard = onReturnToDashboard,
                 onSettings = onSettings,
@@ -144,7 +144,7 @@ fun AuditLogScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (!allowed) {
-                    Text(tr("No tienes permiso para ver el registro de auditoria."), color = colors.danger)
+                    Text(tr("No tienes permiso para ver el registro de auditoría."), color = colors.danger)
                     return@Column
                 }
                 if (activitySupported) {
@@ -152,7 +152,7 @@ fun AuditLogScreen(
                         FilterChip(
                             selected = !activityTab,
                             onClick = { activityTab = false },
-                            label = { Text(tr("Auditoria del servidor")) },
+                            label = { Text(tr("Auditoría del servidor")) },
                         )
                         FilterChip(
                             selected = activityTab,
@@ -178,7 +178,7 @@ fun AuditLogScreen(
                         OutlinedTextField(
                             value = company,
                             onValueChange = { company = it.trim().lowercase() },
-                            label = { Text(tr("Empresa (codigo)")) },
+                            label = { Text(tr("Empresa (código)")) },
                             singleLine = true,
                             enabled = !loading,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
@@ -187,7 +187,7 @@ fun AuditLogScreen(
                         OutlinedTextField(
                             value = action,
                             onValueChange = { action = it.trim() },
-                            label = { Text(tr("Accion")) },
+                            label = { Text(tr("Acción")) },
                             singleLine = true,
                             enabled = !loading,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
@@ -196,7 +196,7 @@ fun AuditLogScreen(
                         OutlinedTextField(
                             value = actor,
                             onValueChange = { actor = it.trim() },
-                            label = { Text(tr("Usuario que actuo")) },
+                            label = { Text(tr("Usuario que actuó")) },
                             singleLine = true,
                             enabled = !loading,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
@@ -255,7 +255,7 @@ fun AuditLogScreen(
                             onClick = { load(history.last(), history.dropLast(1)) },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceAlt, contentColor = colors.accentText),
                         ) { Text(tr("Anterior")) }
-                        Text(tr("Pagina {0}", history.size + 1), color = colors.onScreen)
+                        Text(tr("Página {0}", history.size + 1), color = colors.onScreen)
                         Button(
                             enabled = !loading && page.hasMore,
                             onClick = { load(page.page + 1, history + listOf(requestedPage)) },

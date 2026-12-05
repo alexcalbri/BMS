@@ -40,6 +40,7 @@ internal object ClientesLog {
     const val Note = "customer_note"
     const val HistoryEntry = "customer_history_entry"
     const val Field = "customer_field"
+    const val Section = "customer_field_section"
     const val CompanyLink = "company_link"
     const val AccountLink = "customer_account_link"
     const val Review = "customer_review"
@@ -48,6 +49,7 @@ internal object ClientesLog {
     val CustomerLabels = linkedMapOf("displayName" to "Nombre", "primaryEmail" to "Correo", "primaryPhone" to "Telefono")
     val FieldLabels = linkedMapOf(
         "fieldKey" to "Clave", "label" to "Etiqueta", "fieldType" to "Tipo", "required" to "Obligatorio", "displayOrder" to "Orden",
+        "section" to "Seccion", "options" to "Opciones", "translations" to "Traducciones",
     )
 
     /** Runs [block] in one transaction of [db] (or inside the one the caller already opened), so the change and its rows commit together. */
@@ -141,7 +143,12 @@ internal object ClientesLog {
     }
 
     fun fieldValues(field: CustomerFieldResponse): Map<String, Any?> = mapOf(
-        "fieldKey" to field.fieldKey, "label" to field.label, "fieldType" to field.fieldType, "required" to field.required, "displayOrder" to field.displayOrder,
+        "fieldKey" to field.fieldKey, "label" to field.baseLabel.ifEmpty { field.label }, "fieldType" to field.fieldType, "required" to field.required, "displayOrder" to field.displayOrder,
+        "section" to field.section.ifEmpty { null },
+        "options" to field.options.joinToString(", ").ifEmpty { null },
+        // Only the names written for the field (definition), never values of customers.
+        "translations" to (field.labelTranslations.entries.map { "${it.key}: ${it.value}" } + field.optionTranslations.map { (option, byLanguage) -> "$option -> " + byLanguage.entries.joinToString(", ") { "${it.key}: ${it.value}" } })
+            .joinToString("; ").ifEmpty { null },
     )
 
     /** Who a sharing step acts as: the job when nobody asked for it, the person's automation when a change of theirs triggered it. */

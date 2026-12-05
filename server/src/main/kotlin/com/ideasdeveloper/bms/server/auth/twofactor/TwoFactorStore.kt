@@ -24,9 +24,9 @@ class TwoFactorException(val code: String, message: String) : Exception(message)
         const val NotEnabled = "TWO_FACTOR_NOT_ENABLED"
         const val RequiredByServer = "TWO_FACTOR_REQUIRED_BY_SERVER"
 
-        fun unavailable() = TwoFactorException(Unavailable, tr("La verificacion en dos pasos no esta disponible en este servidor."))
-        fun invalidCode() = TwoFactorException(InvalidCode, tr("El codigo no es valido."))
-        fun tooManyAttempts() = TwoFactorException(TooManyAttempts, tr("Demasiados codigos incorrectos. Espera unos minutos e intentalo de nuevo."))
+        fun unavailable() = TwoFactorException(Unavailable, tr("La verificación en dos pasos no está disponible en este servidor."))
+        fun invalidCode() = TwoFactorException(InvalidCode, tr("El código no es válido."))
+        fun tooManyAttempts() = TwoFactorException(TooManyAttempts, tr("Demasiados códigos incorrectos. Espera unos minutos e inténtalo de nuevo."))
     }
 }
 
@@ -95,7 +95,7 @@ class TwoFactorStore(private val secrets: SecretBox, private val clock: () -> In
     fun startSetup(connection: Connection, userId: UUID): String {
         if (!available(connection) || !secrets.available) throw TwoFactorException.unavailable()
         if (isEnabled(connection, userId)) {
-            throw TwoFactorException(TwoFactorException.AlreadyEnabled, tr("La verificacion en dos pasos ya esta activa. Desactivala antes de configurarla de nuevo."))
+            throw TwoFactorException(TwoFactorException.AlreadyEnabled, tr("La verificación en dos pasos ya está activa. Desactívala antes de configurarla de nuevo."))
         }
         val secret = Totp.base32(Totp.newSecret())
         val sealed = try {
@@ -113,7 +113,7 @@ class TwoFactorStore(private val secrets: SecretBox, private val clock: () -> In
         ).use { upsert ->
             upsert.setObject(1, userId)
             upsert.setString(2, sealed)
-            if (upsert.executeUpdate() != 1) throw TwoFactorException(TwoFactorException.AlreadyEnabled, tr("La verificacion en dos pasos ya esta activa. Desactivala antes de configurarla de nuevo."))
+            if (upsert.executeUpdate() != 1) throw TwoFactorException(TwoFactorException.AlreadyEnabled, tr("La verificación en dos pasos ya está activa. Desactívala antes de configurarla de nuevo."))
         }
         return secret
     }
@@ -129,8 +129,8 @@ class TwoFactorStore(private val secrets: SecretBox, private val clock: () -> In
             query.setObject(1, userId)
             query.executeQuery().use { rows -> if (rows.next()) rows.getBoolean(1) else null }
         }
-        if (pending == null) throw TwoFactorException(TwoFactorException.NotPending, tr("Primero configura la verificacion en dos pasos."))
-        if (!pending) throw TwoFactorException(TwoFactorException.AlreadyEnabled, tr("La verificacion en dos pasos ya esta activa. Desactivala antes de configurarla de nuevo."))
+        if (pending == null) throw TwoFactorException(TwoFactorException.NotPending, tr("Primero configura la verificación en dos pasos."))
+        if (!pending) throw TwoFactorException(TwoFactorException.AlreadyEnabled, tr("La verificación en dos pasos ya está activa. Desactívala antes de configurarla de nuevo."))
         when (check(connection, userId, code, allowRecovery = false, enabledOnly = false)) {
             CodeCheck.Authenticator -> Unit
             CodeCheck.Throttled -> throw TwoFactorException.tooManyAttempts()
@@ -139,7 +139,7 @@ class TwoFactorStore(private val secrets: SecretBox, private val clock: () -> In
         return transaction(connection) {
             connection.prepareStatement("UPDATE $Table SET enabled_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND enabled_at IS NULL").use { update ->
                 update.setObject(1, userId)
-                if (update.executeUpdate() != 1) throw TwoFactorException(TwoFactorException.NotPending, tr("Primero configura la verificacion en dos pasos."))
+                if (update.executeUpdate() != 1) throw TwoFactorException(TwoFactorException.NotPending, tr("Primero configura la verificación en dos pasos."))
             }
             val codes = replaceRecoveryCodes(connection, userId)
             inTransaction(connection)
@@ -223,7 +223,7 @@ class TwoFactorStore(private val secrets: SecretBox, private val clock: () -> In
         }
     }
 
-    fun notEnabled() = TwoFactorException(TwoFactorException.NotEnabled, tr("La verificacion en dos pasos no esta activa."))
+    fun notEnabled() = TwoFactorException(TwoFactorException.NotEnabled, tr("La verificación en dos pasos no está activa."))
 
     /**
      * Checks [code] (authenticator, or with [allowRecovery] a recovery code, which is then spent) for

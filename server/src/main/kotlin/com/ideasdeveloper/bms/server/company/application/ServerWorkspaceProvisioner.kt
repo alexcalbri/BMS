@@ -69,7 +69,7 @@ internal class ServerWorkspaceProvisioner(
         val databaseName = ServerWorkspace.DatabaseName
         central.connection.use { connection ->
             if (connection.exists("companies", "code", code)) {
-                throw CompanyProvisioningException(tr("Ya existe una empresa con el codigo {0}; cambia su codigo para crear el espacio del servidor.", code))
+                throw CompanyProvisioningException(tr("Ya existe una empresa con el código {0}; cambia su código para crear el espacio del servidor.", code))
             }
         }
         tenantSchema.adminConnection(provisioningRole).use { admin ->

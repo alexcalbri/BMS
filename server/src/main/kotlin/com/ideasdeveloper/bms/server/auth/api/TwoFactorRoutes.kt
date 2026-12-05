@@ -93,17 +93,17 @@ fun Route.twoFactorRoutes(service: TwoFactorAccountService) {
 
 /** The owner's rule for administrators (TWO_FACTOR.md §5): owner only (ServerRoutePolicies), audited. */
 fun Route.twoFactorPolicyRoutes(resolver: ServerActorResolver, central: DataSource?) {
-    val notOwner = tr("Debes iniciar sesion como server_owner para cambiar la verificacion en dos pasos del servidor.")
+    val notOwner = tr("Debes iniciar sesión como server_owner para cambiar la verificación en dos pasos del servidor.")
     get("/server/two-factor-policy") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         call.serverActor(resolver, notOwner) ?: return@get
-        val source = central ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse(TwoFactorException.Unavailable, tr("La verificacion en dos pasos no esta disponible en este servidor.")))
+        val source = central ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse(TwoFactorException.Unavailable, tr("La verificación en dos pasos no está disponible en este servidor.")))
         call.respond(HttpStatusCode.OK, TwoFactorPolicyResponse(withContext(Dispatchers.IO) { TwoFactorPolicy.requireForAdmins(source) }))
     }
     put("/server/two-factor-policy") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
         val actor = call.serverActor(resolver, notOwner) ?: return@put
-        val source = central ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse(TwoFactorException.Unavailable, tr("La verificacion en dos pasos no esta disponible en este servidor.")))
+        val source = central ?: return@put call.respond(HttpStatusCode.ServiceUnavailable, CompanyErrorResponse(TwoFactorException.Unavailable, tr("La verificación en dos pasos no está disponible en este servidor.")))
         val request = runCatching { call.receive<TwoFactorPolicyRequest>() }.getOrNull()
             ?: return@put call.respond(HttpStatusCode.BadRequest, CompanyErrorResponse("INVALID_REQUEST", tr("Debes enviar requireForAdmins.")))
         try {
@@ -119,7 +119,7 @@ private suspend fun ApplicationCall.twoFactorSession(): String? {
     response.headers.append(HttpHeaders.CacheControl, "no-store")
     val token = request.headers[HttpHeaders.Authorization]
         ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substringAfter(' ')?.trim()?.takeIf { it.isNotEmpty() }
-    if (token == null) respond(HttpStatusCode.Unauthorized, AuthErrorResponse("INVALID_SESSION", tr("La sesion es requerida.")))
+    if (token == null) respond(HttpStatusCode.Unauthorized, AuthErrorResponse("INVALID_SESSION", tr("La sesión es requerida.")))
     return token
 }
 
@@ -127,7 +127,7 @@ private fun ApplicationCall.companyHeader(): String? = request.headers["X-Compan
 
 private suspend inline fun <reified T : Any> ApplicationCall.twoFactorBody(): T? = runCatching { receive<T>() }.getOrNull()
     ?: run {
-        respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON valido.")))
+        respond(HttpStatusCode.BadRequest, AuthErrorResponse("INVALID_REQUEST", tr("Debes enviar un JSON válido.")))
         null
     }
 
@@ -153,7 +153,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.twoFactorAnswer(sta
         }
         return respond(code, AuthErrorResponse(failure.code, failure.message.orEmpty()))
     } catch (_: SQLException) {
-        return respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("ACCOUNT_UNAVAILABLE", tr("No se pudo completar la operacion. Intentalo mas tarde.")))
+        return respond(HttpStatusCode.ServiceUnavailable, AuthErrorResponse("ACCOUNT_UNAVAILABLE", tr("No se pudo completar la operación. Inténtalo más tarde.")))
     }
     if (status == HttpStatusCode.NoContent) respond(HttpStatusCode.NoContent) else respond(status, result)
 }
@@ -172,11 +172,11 @@ fun Route.twoFactorRecoveryLinkRoutes(recovery: () -> TwoFactorEmailRecovery?) {
         if (call.wantsJson()) return@get call.respondLinkJson(RecoveryLinkResponse(valid = language != null))
         val page = if (language == null) I18n.withLanguage(I18n.language()) { invalidLinkPage() } else I18n.withLanguage(language) {
             recoveryPage(
-                tr("Cancelar la recuperacion del acceso"),
-                tr("Alguien inicio la recuperacion del acceso a tu cuenta por correo. Si no fuiste tu, cancelala y cambia tu contrasena."),
+                tr("Cancelar la recuperación del acceso"),
+                tr("Alguien inició la recuperación del acceso a tu cuenta por correo. Si no fuiste tú, cancélala y cambia tu contraseña."),
                 """<form method="post" action="/auth/two-factor/recovery-cancel"><input type="hidden" name="t" value="${html(token)}">""" +
                     (company?.let { """<input type="hidden" name="c" value="${html(it)}">""" } ?: "") +
-                    """<button type="submit">${html(tr("Cancelar la recuperacion"))}</button></form>""",
+                    """<button type="submit">${html(tr("Cancelar la recuperación"))}</button></form>""",
             )
         }
         call.respondText(page, ContentType.Text.Html.withCharset(Charsets.UTF_8))
@@ -191,7 +191,7 @@ fun Route.twoFactorRecoveryLinkRoutes(recovery: () -> TwoFactorEmailRecovery?) {
         val cancelled = language != null && withContext(Dispatchers.IO) { service?.cancelByLink(company, token) == true }
         if (call.wantsJson()) return@post call.respondLinkJson(RecoveryLinkResponse(cancelled = cancelled))
         val page = if (!cancelled) I18n.withLanguage(I18n.language()) { invalidLinkPage() } else I18n.withLanguage(language!!) {
-            recoveryPage(tr("Recuperacion cancelada"), tr("Se cancelo la recuperacion del acceso. Si no la pediste tu, cambia tu contrasena."), "")
+            recoveryPage(tr("Recuperación cancelada"), tr("Se canceló la recuperación del acceso. Si no la pediste tú, cambia tu contraseña."), "")
         }
         call.respondText(page, ContentType.Text.Html.withCharset(Charsets.UTF_8))
     }
@@ -222,7 +222,7 @@ private fun html(value: String): String = buildString {
     }
 }
 
-private fun invalidLinkPage(): String = recoveryPage(tr("Enlace no valido"), tr("Este enlace ya no es valido: la recuperacion termino, se cancelo o el enlace ya se uso."), "")
+private fun invalidLinkPage(): String = recoveryPage(tr("Enlace no válido"), tr("Este enlace ya no es válido: la recuperación terminó, se canceló o el enlace ya se usó."), "")
 
 private fun recoveryPage(title: String, text: String, body: String): String =
     "<!doctype html><html lang=\"${I18n.language()}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +

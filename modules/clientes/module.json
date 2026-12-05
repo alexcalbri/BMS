@@ -2,8 +2,8 @@
   "id": "clientes",
   "displayName": "Clientes",
   "description": "Gestiona la identidad compartida de clientes.",
-  "version": "0.15.0",
-  "minCoreVersion": "0.14.0",
+  "version": "0.16.0",
+  "minCoreVersion": "0.23.0",
   "bundled": true,
   "extensionPermissions": []
 }

@@ -225,7 +225,7 @@ fun ServerDrivenModuleScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = tr("Este modulo necesita la app {0} o superior. Tu app es {1}. Actualiza la app.", definition.minAppVersion, ClientVersion),
+                    text = tr("Este módulo necesita la app {0} o superior. Tu app es {1}. Actualiza la app.", definition.minAppVersion, ClientVersion),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.text,
                 )
@@ -327,16 +327,16 @@ fun ServerDrivenModuleScreen(
                         loading -> CircularProgressIndicator(color = AppTheme.colors.accentText)
                         error != null -> Text(error.orEmpty(), color = AppTheme.colors.danger)
                         metadata != null && ui != null && callContext == null -> Text(
-                            tr("Este modulo requiere iniciar sesion en una empresa."),
+                            tr("Este módulo requiere iniciar sesión en una empresa."),
                             color = AppTheme.colors.danger,
                         )
                         metadata != null && ui != null -> Text(
-                            tr("Este modulo usa un tipo de interfaz ({0}) que esta version de la app no conoce.", ui.type),
+                            tr("Este módulo usa un tipo de interfaz ({0}) que esta versión de la app no conoce.", ui.type),
                             color = AppTheme.colors.muted,
                         )
                         metadata != null -> {
                             Text(metadata?.description.orEmpty(), color = AppTheme.colors.text, fontWeight = FontWeight.SemiBold)
-                            Text(tr("Este modulo no declara una interfaz para la app."), color = AppTheme.colors.muted)
+                            Text(tr("Este módulo no declara una interfaz para la app."), color = AppTheme.colors.muted)
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))

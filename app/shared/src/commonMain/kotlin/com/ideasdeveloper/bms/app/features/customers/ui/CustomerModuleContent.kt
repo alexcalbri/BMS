@@ -70,6 +70,7 @@ import com.ideasdeveloper.bms.app.features.auth.data.can
 import com.ideasdeveloper.bms.app.features.modules.data.CreateCustomerFieldRequest
 import com.ideasdeveloper.bms.app.features.modules.data.CreateCustomerRequest
 import com.ideasdeveloper.bms.app.features.modules.data.CustomerFieldResponse
+import com.ideasdeveloper.bms.app.features.modules.data.CustomerFieldSectionResponse
 import com.ideasdeveloper.bms.app.features.modules.data.CustomerResponse
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleDefinition
@@ -93,13 +94,13 @@ import com.ideasdeveloper.bms.app.features.modules.ui.ModuleCallContext
 import com.ideasdeveloper.bms.app.features.modules.ui.NativeModuleHost
 
 // Tipos de campo dinamico de Clientes que acepta el servidor (clave del servidor, nombre en pantalla).
-private fun customerFieldTypes() = listOf(
+internal fun customerFieldTypes() = listOf(
     "text" to tr("Texto"),
     "textarea" to tr("Texto largo"),
-    "number" to tr("Numero"),
+    "number" to tr("Número"),
     "date" to tr("Fecha"),
     "datetime" to tr("Fecha y hora"),
-    "boolean" to tr("Si/No"),
+    "boolean" to tr("Sí/No"),
 )
 
 @Composable
@@ -114,6 +115,10 @@ internal fun CustomerServerDrivenContent(
     val scope = rememberCoroutineScope()
     var customers by remember { mutableStateOf<List<CustomerResponse>>(emptyList()) }
     var fields by remember { mutableStateOf<List<CustomerFieldResponse>>(emptyList()) }
+    // Secciones de los campos (en su orden; «Datos del cliente» primero). Un servidor antiguo no las manda: los campos salen en una lista plana, como antes.
+    var sections by remember { mutableStateOf<List<CustomerFieldSectionResponse>>(emptyList()) }
+    // «Ver como otro usuario»: solo lectura, sin controles que escriban.
+    val observing = session?.viewAs != null
     var editingId by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -122,13 +127,11 @@ internal fun CustomerServerDrivenContent(
     // Claves que el usuario edito y valores originales del cliente (JSON intacto) para no corromper los que no toco.
     var dynamicEdited by remember { mutableStateOf<Set<String>>(emptySet()) }
     var originalDynamic by remember { mutableStateOf(JsonObject(emptyMap())) }
-    var newFieldKey by remember { mutableStateOf("") }
-    var newFieldLabel by remember { mutableStateOf("") }
-    var newFieldRequired by remember { mutableStateOf(false) }
-    var newFieldType by remember { mutableStateOf("text") }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    // Accion en curso del editor de campos dinamicos: aparte de [loading] para que una recarga de la lista no apague (ni encienda) su indicador.
+    var fieldsBusy by remember { mutableStateOf(false) }
     // Cliente cuya ficha (notas generales e historial por empresa) esta abierta.
     var profileCustomerId by remember { mutableStateOf(initialProfileId) }
     // Si el formulario de crear cliente esta abierto (al editar se abre solo).
@@ -143,14 +146,44 @@ internal fun CustomerServerDrivenContent(
         return Triple(activeServerUrl, activeSession.accessToken, companyCode)
     }
 
+    // Numero de la ultima peticion de campos/secciones y de la ultima de la lista: una respuesta tardia de una peticion anterior se descarta.
+    val structureGeneration = remember { IntArray(1) }
+    val customersGeneration = remember { IntArray(1) }
+
+    // Tras una accion de campos o secciones solo cambian campos y secciones (los valores de los clientes se conservan y la lista no los
+    // muestra): se vuelve a pedir solo eso, y la accion espera a que llegue.
+    suspend fun reloadStructure() {
+        val (activeServerUrl, token, companyCode) = activeContext() ?: return
+        structureGeneration[0] += 1
+        val ticket = structureGeneration[0]
+        try {
+            val loaded = ModuleApi(activeServerUrl).use { api -> api.customerFields(token, companyCode) }
+            if (ticket == structureGeneration[0]) {
+                fields = loaded.fields
+                sections = loaded.sections
+            }
+        } catch (exception: ModuleException) {
+            error = exception.message
+        }
+    }
+
     fun loadAll() {
         val (activeServerUrl, token, companyCode) = activeContext() ?: return
         loading = true
         scope.launch {
             try {
                 ModuleApi(activeServerUrl).use { api ->
-                    fields = api.customerFields(token, companyCode).fields
-                    customers = api.customers(token, companyCode, emailFilter).customers
+                    structureGeneration[0] += 1
+                    val structureTicket = structureGeneration[0]
+                    val loaded = api.customerFields(token, companyCode)
+                    if (structureTicket == structureGeneration[0]) {
+                        fields = loaded.fields
+                        sections = loaded.sections
+                    }
+                    customersGeneration[0] += 1
+                    val customersTicket = customersGeneration[0]
+                    val list = api.customers(token, companyCode, emailFilter).customers
+                    if (customersTicket == customersGeneration[0]) customers = list
                 }
                 error = null
             } catch (exception: ModuleException) {
@@ -191,6 +224,8 @@ internal fun CustomerServerDrivenContent(
         loadAll()
     }
 
+    // Los grupos de campos del formulario solo se recalculan cuando cambian los campos o las secciones.
+    val fieldGroups = remember(fields, sections) { groupCustomerFields(fields, sections) }
     val secondaryButtonColors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText)
     val dangerButtonColors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.danger)
     // Lambdas estables para las filas: llaman a la version mas reciente de lo que capturan.
@@ -235,7 +270,8 @@ internal fun CustomerServerDrivenContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item {
+        // En «Ver como» no hay formulario ni administracion de campos: solo se mira.
+        if (!observing) item {
             // El formulario empieza cerrado para ver la lista; Editar lo abre con los datos del cliente.
             CollapsibleSection(
                 title = if (editingId == null) tr("Crear cliente") else tr("Editar cliente"),
@@ -245,8 +281,11 @@ internal fun CustomerServerDrivenContent(
             ) {
                 OutlinedTextField(name, { name = it }, label = { Text(tr("Nombre *")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(email, { email = it }, label = { Text(tr("Correo")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(phone, { phone = it }, label = { Text(tr("Telefono")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                fields.forEach { field ->
+                OutlinedTextField(phone, { phone = it }, label = { Text(tr("Teléfono")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                // Cada seccion con su titulo (ya en el idioma de quien mira); sin secciones (servidor antiguo) una lista plana.
+                fieldGroups.forEach { group ->
+                    group.title?.let { title -> Text(title, color = AppTheme.colors.accentText, style = MaterialTheme.typography.titleSmall) }
+                    group.fields.forEach { field ->
                     val fieldLabel = field.label + if (field.required) " *" else ""
                     val fieldValue = dynamicValues[field.fieldKey].orEmpty()
                     val update = { value: String ->
@@ -285,6 +324,7 @@ internal fun CustomerServerDrivenContent(
                         )
                         }
                     }
+                    }
                 }
                 Button(
                     enabled = !loading && name.isNotBlank(),
@@ -312,67 +352,33 @@ internal fun CustomerServerDrivenContent(
                     colors = accentButtonColors(),
                 ) { Text(if (editingId == null) tr("Crear cliente") else tr("Guardar cambios")) }
                 if (editingId != null) {
-                    Button(onClick = { clearForm() }, colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText)) { Text(tr("Cancelar edicion")) }
+                    Button(onClick = { clearForm() }, colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText)) { Text(tr("Cancelar edición")) }
                 }
             }
         }
-        item {
+        if (!observing) item {
             // Se configuran una vez: empiezan cerrados.
             CollapsibleSection(
-                tr("Campos dinamicos de Clientes"),
+                tr("Campos dinámicos de Clientes"),
                 primaryColor,
                 open = dynamicFieldsOpen,
                 onToggle = { dynamicFieldsOpen = !dynamicFieldsOpen },
                 subtitle = tr("Campos extra de la ficha de todos los clientes"),
             ) {
-                OutlinedTextField(newFieldKey, { newFieldKey = it }, label = { Text(tr("Clave del campo, ej: direccion")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(newFieldLabel, { newFieldLabel = it }, label = { Text(tr("Etiqueta, ej: Direccion")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                var typeMenuOpen by remember { mutableStateOf(false) }
-                Text(tr("Tipo de dato"), color = AppTheme.colors.muted, style = MaterialTheme.typography.labelMedium)
-                Box {
-                    OutlinedButton(onClick = { typeMenuOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            customerFieldTypes().firstOrNull { it.first == newFieldType }?.second ?: tr("Texto"),
-                            color = AppTheme.colors.text,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("v", color = AppTheme.colors.muted)
-                    }
-                    DropdownMenu(expanded = typeMenuOpen, onDismissRequest = { typeMenuOpen = false }) {
-                        customerFieldTypes().forEach { (type, name) ->
-                            DropdownMenuItem(text = { Text(name) }, onClick = { newFieldType = type; typeMenuOpen = false })
-                        }
-                    }
+                activeContext()?.let { (activeServerUrl, token, companyCode) ->
+                    CustomerFieldsAdmin(
+                        serverUrl = activeServerUrl,
+                        token = token,
+                        companyCode = companyCode,
+                        fields = fields,
+                        sections = sections,
+                        scope = scope,
+                        busy = loading || fieldsBusy,
+                        onBusy = { fieldsBusy = it },
+                        onResult = { ok, failure -> message = ok; error = failure },
+                        onReload = { reloadStructure() },
+                    )
                 }
-                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = newFieldRequired, onCheckedChange = { newFieldRequired = it })
-                    Text(tr("Requerido"))
-                }
-                Button(
-                    enabled = !loading && newFieldKey.isNotBlank() && newFieldLabel.isNotBlank(),
-                    onClick = {
-                        val (activeServerUrl, token, companyCode) = activeContext() ?: return@Button
-                        loading = true
-                        scope.launch {
-                            try {
-                                ModuleApi(activeServerUrl).use { api ->
-                                    api.createCustomerField(token, companyCode, CreateCustomerFieldRequest(newFieldKey, newFieldLabel, newFieldType, required = newFieldRequired))
-                                }
-                                newFieldKey = ""
-                                newFieldLabel = ""
-                                newFieldRequired = false
-                                newFieldType = "text"
-                                message = tr("Campo dinamico creado.")
-                                loadAll()
-                            } catch (exception: ModuleException) {
-                                error = exception.message
-                            } finally {
-                                loading = false
-                            }
-                        }
-                    },
-                    colors = accentButtonColors(),
-                ) { Text(tr("Agregar campo")) }
             }
         }
         message?.let { text -> item { Text(text, color = AppTheme.colors.success) } }
@@ -380,7 +386,7 @@ internal fun CustomerServerDrivenContent(
         item { Text(tr("Clientes"), style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.accentText) }
         item { EmailStateFilter(selected = emailFilter, enabled = !loading, onSelect = { emailFilter = it }) }
         if (customers.isEmpty()) {
-            item { Text(if (emailFilter == null) tr("Aun no hay clientes.") else tr("No hay clientes con ese estado del correo."), color = AppTheme.colors.muted) }
+            item { Text(if (emailFilter == null) tr("Aún no hay clientes.") else tr("No hay clientes con ese estado del correo."), color = AppTheme.colors.muted) }
         } else {
             items(customers, key = { it.id }) { customer ->
                 CustomerRow(
@@ -390,6 +396,7 @@ internal fun CustomerServerDrivenContent(
                     onEdit = onEditCustomer,
                     onDelete = onDeleteCustomer,
                     onProfile = onCustomerProfile,
+                    readOnly = observing,
                 )
             }
         }
@@ -460,11 +467,12 @@ private fun CustomerRow(
     onEdit: (CustomerResponse) -> Unit,
     onDelete: (String) -> Unit,
     onProfile: (String) -> Unit,
+    readOnly: Boolean = false,
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(AppTheme.colors.surfaceAlt, MaterialTheme.shapes.small).padding(10.dp)) {
         Text(listOf(customer.displayName, customer.primaryEmail, customer.primaryPhone).filter { it.isNotBlank() }.joinToString(" - ") + if (customer.customerType != "general") " (${customer.customerType})" else "", color = AppTheme.colors.text, fontWeight = FontWeight.SemiBold)
         if (customer.customerCode.isNotBlank()) {
-            CopyableCode(label = tr("Codigo de cliente"), code = customer.customerCode)
+            CopyableCode(label = tr("Código de cliente"), code = customer.customerCode)
         }
         // Estado del correo cuando el cliente lo trae (lo da el servidor; sin valor no se muestra nada).
         when (customer.emailStatus) {
@@ -473,8 +481,10 @@ private fun CustomerRow(
             else -> Unit
         }
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onEdit(customer) }, colors = secondaryButtonColors) { Text(tr("Editar")) }
-            Button(onClick = { onDelete(customer.id) }, colors = dangerButtonColors) { Text(tr("Eliminar")) }
+            if (!readOnly) {
+                Button(onClick = { onEdit(customer) }, colors = secondaryButtonColors) { Text(tr("Editar")) }
+                Button(onClick = { onDelete(customer.id) }, colors = dangerButtonColors) { Text(tr("Eliminar")) }
+            }
             Button(onClick = { onProfile(customer.id) }, colors = secondaryButtonColors) { Text(tr("Ficha")) }
         }
     }

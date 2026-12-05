@@ -105,7 +105,7 @@ class CompanyFiles(
     }
 
     private fun backend(id: String) = backends.firstOrNull { it.id == id }
-        ?: throw IllegalStateException(tr("El almacenamiento '{0}' no esta disponible en este servidor.", id))
+        ?: throw IllegalStateException(tr("El almacenamiento '{0}' no está disponible en este servidor.", id))
 
     fun module(companyCode: String, moduleId: String) = ModuleFiles(this, companyCode, moduleId)
 

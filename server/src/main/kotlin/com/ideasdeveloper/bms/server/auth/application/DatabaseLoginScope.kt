@@ -214,7 +214,7 @@ private val server: Boolean,
                 failedSignIns.failed(challenge.username, challenge.clientAddress.ifBlank { "desconocida" })
                 val left = databases.challenges.attemptsLeft(challenge)
                 if (left == 0) databases.challenges.finish(challengeToken)
-                throw TwoFactorSignInException(TwoFactorException.InvalidCode, tr("El codigo no es valido."), left)
+                throw TwoFactorSignInException(TwoFactorException.InvalidCode, tr("El código no es válido."), left)
             }
             is CodeCheck.Recovery, CodeCheck.Authenticator -> {
                 databases.challenges.finish(challengeToken)
@@ -251,7 +251,7 @@ private val server: Boolean,
                 failedSignIns.failed(challenge.username, challenge.clientAddress.ifBlank { "desconocida" })
                 val left = databases.challenges.attemptsLeft(challenge)
                 if (left == 0) databases.challenges.finish(challengeToken)
-                throw TwoFactorSignInException(TwoFactorException.InvalidCode, tr("El codigo no es valido."), left)
+                throw TwoFactorSignInException(TwoFactorException.InvalidCode, tr("El código no es válido."), left)
             }
             EmailRecoveryCheck.Completed -> {
                 databases.challenges.finish(challengeToken)

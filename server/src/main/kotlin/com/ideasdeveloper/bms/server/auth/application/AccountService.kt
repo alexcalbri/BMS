@@ -79,7 +79,7 @@ class AccountService(
 
     fun profile(accessToken: String, companyCode: String?): AccountProfile = database(companyCode).use { connection ->
         val account = sessionAccount(connection, accessToken, companyCode)
-            ?: throw AccountException("INVALID_SESSION", tr("La sesion no es valida."))
+            ?: throw AccountException("INVALID_SESSION", tr("La sesión no es válida."))
         // An observation never writes: the code that is still missing is not made up (it is shown empty) while observing.
         val code = if (com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) account.userCode.orEmpty() else ApplicationUserCodes.ensure(connection, account.id)
         account.profile(code, userLanguage(connection, account.id))
@@ -98,11 +98,11 @@ class AccountService(
         UserProfileRules.problem(displayName, email, checkReserved = false)?.let { throw AccountException("INVALID_PROFILE", it.replaceFirstChar(Char::uppercase)) }
         val newLanguage = language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         if (newLanguage != null && newLanguage != KeepLanguage && newLanguage !in I18n.Languages) {
-            throw AccountException("INVALID_LANGUAGE", tr("El idioma no es valido."))
+            throw AccountException("INVALID_LANGUAGE", tr("El idioma no es válido."))
         }
         return database(companyCode).use { connection ->
             val account = sessionAccount(connection, accessToken, companyCode)
-                ?: throw AccountException("INVALID_SESSION", tr("La sesion no es valida."))
+                ?: throw AccountException("INVALID_SESSION", tr("La sesión no es válida."))
             UserProfileRules.reservedProblem(displayName, account.displayName)?.let { throw AccountException("INVALID_PROFILE", it.replaceFirstChar(Char::uppercase)) }
             // Cambiar el correo propio exige la contrasena actual; cambiar solo el nombre no.
             val emailChanges = EmailChangeRule.isChange(account.email, email)
@@ -177,7 +177,7 @@ class AccountService(
      */
     fun requestPasswordReset(username: String, companyCode: String?) {
         val settings = mail()?.takeIf { it.isUsable }
-            ?: throw AccountException("MAIL_NOT_CONFIGURED", tr("El servidor no tiene correo configurado. Pide al administrador que cambie tu contrasena."))
+            ?: throw AccountException("MAIL_NOT_CONFIGURED", tr("El servidor no tiene correo configurado. Pide al administrador que cambie tu contraseña."))
         val name = username.trim()
         if (!identifierPattern.matches(name) || (companyCode != null && !identifierPattern.matches(companyCode))) return
         // Todo el trabajo (consulta, codigo y correo SMTP) va en segundo plano: la respuesta tarda
@@ -238,11 +238,11 @@ class AccountService(
         try {
             // In the user's own language when set, else the language of the request that asked for it.
             val (subject, body) = I18n.withLanguage(account.language ?: language) {
-                tr("Codigo para cambiar tu contrasena de BMS") to
+                tr("Código para cambiar tu contraseña de BMS") to
                     tr("Hola {0}:", account.displayName ?: account.username) + "\n\n" +
-                    tr("Tu codigo para cambiar la contrasena del usuario {0}", account.username) +
-                    (companyCode?.let { tr(" (empresa {0})", it) } ?: tr(" (dueno del servidor)")) + tr(" es:") + "\n\n    $code\n\n" +
-                    tr("Vence en {0} minutos. Si no lo pediste, ignora este correo; tu contrasena no cambia.", CodeLifetime.toMinutes()) + "\n"
+                    tr("Tu código para cambiar la contraseña del usuario {0}", account.username) +
+                    (companyCode?.let { tr(" (empresa {0})", it) } ?: tr(" (dueño del servidor)")) + tr(" es:") + "\n\n    $code\n\n" +
+                    tr("Vence en {0} minutos. Si no lo pediste, ignora este correo; tu contraseña no cambia.", CodeLifetime.toMinutes()) + "\n"
             }
             MailSender.sendText(settings, account.email!!, subject, body)
         } catch (failure: MailException) {
@@ -254,14 +254,14 @@ class AccountService(
     /** Returns whether every AI agent of the account could be disconnected (false: they must be revoked by hand). */
     fun confirmPasswordReset(username: String, companyCode: String?, code: String, newPassword: String, twoFactorCode: String? = null): Boolean {
         var agentsDisconnected = true
-        val invalid = AccountException("INVALID_CODE", tr("El codigo no es valido o ya vencio. Pide uno nuevo."))
+        val invalid = AccountException("INVALID_CODE", tr("El código no es válido o ya venció. Pide uno nuevo."))
         val name = username.trim()
         if (!identifierPattern.matches(name) || (companyCode != null && !identifierPattern.matches(companyCode))) throw invalid
         if (!codePattern.matches(code.trim())) throw invalid
-        if (newPassword.length < 12) throw AccountException("WEAK_PASSWORD", tr("La contrasena debe tener al menos 12 caracteres."))
+        if (newPassword.length < 12) throw AccountException("WEAK_PASSWORD", tr("La contraseña debe tener al menos 12 caracteres."))
         // Server owners sign in to PostgreSQL itself, with the installer's rule.
         if (companyCode == null && (newPassword.length < 16 || newPassword.any { it !in ' '..'~' })) {
-            throw AccountException("WEAK_PASSWORD", tr("La contrasena del dueno del servidor debe tener al menos 16 caracteres ASCII."))
+            throw AccountException("WEAK_PASSWORD", tr("La contraseña del dueño del servidor debe tener al menos 16 caracteres ASCII."))
         }
         val connection = databaseOrNull(companyCode) ?: throw invalid
         connection.use {
@@ -348,15 +348,15 @@ class AccountService(
         val store = loginDatabases.twoFactor
         if (!store.isEnabled(connection, userId)) return null
         val typed = twoFactorCode?.trim()?.takeIf { it.isNotEmpty() }
-            ?: throw AccountException("TWO_FACTOR_REQUIRED", tr("Escribe tambien el codigo de tu aplicacion de autenticacion o un codigo de recuperacion."))
+            ?: throw AccountException("TWO_FACTOR_REQUIRED", tr("Escribe también el código de tu aplicación de autenticación o un código de recuperación."))
         val check = try {
             store.check(connection, userId, typed.take(64), allowRecovery = true)
         } catch (failure: com.ideasdeveloper.bms.server.auth.twofactor.TwoFactorException) {
             throw AccountException(failure.code, failure.message.orEmpty())
         }
         return when (check) {
-            com.ideasdeveloper.bms.server.auth.twofactor.CodeCheck.Throttled -> throw AccountException("TWO_FACTOR_TOO_MANY_ATTEMPTS", tr("Demasiados codigos incorrectos. Espera unos minutos e intentalo de nuevo."))
-            com.ideasdeveloper.bms.server.auth.twofactor.CodeCheck.Invalid -> throw AccountException("TWO_FACTOR_INVALID_CODE", tr("El codigo no es valido."))
+            com.ideasdeveloper.bms.server.auth.twofactor.CodeCheck.Throttled -> throw AccountException("TWO_FACTOR_TOO_MANY_ATTEMPTS", tr("Demasiados códigos incorrectos. Espera unos minutos e inténtalo de nuevo."))
+            com.ideasdeveloper.bms.server.auth.twofactor.CodeCheck.Invalid -> throw AccountException("TWO_FACTOR_INVALID_CODE", tr("El código no es válido."))
             is com.ideasdeveloper.bms.server.auth.twofactor.CodeCheck.Recovery -> check
             com.ideasdeveloper.bms.server.auth.twofactor.CodeCheck.Authenticator -> null
         }
@@ -384,8 +384,8 @@ class AccountService(
         background.launch {
             try {
                 val (subject, body) = I18n.withLanguage(language) {
-                    tr("Se cambio la contrasena del dueno del servidor") to
-                        tr("La contrasena del usuario {0} (dueno del servidor) se cambio con un codigo enviado a este correo. Si no fuiste tu, revisa el servidor de inmediato.", account.username) + "\n"
+                    tr("Se cambió la contraseña del dueño del servidor") to
+                        tr("La contraseña del usuario {0} (dueño del servidor) se cambió con un código enviado a este correo. Si no fuiste tú, revisa el servidor de inmediato.", account.username) + "\n"
                 }
                 MailSender.sendText(settings, email, subject, body)
             } catch (cancelled: CancellationException) {
@@ -627,7 +627,7 @@ class AccountService(
 
     // The central database for server owners (no company), or the active company's tenant database.
     private fun database(companyCode: String?): Connection =
-        databaseOrNull(companyCode) ?: throw AccountException("COMPANY_NOT_FOUND", tr("La empresa no esta activa."))
+        databaseOrNull(companyCode) ?: throw AccountException("COMPANY_NOT_FOUND", tr("La empresa no está activa."))
 
     private fun databaseOrNull(companyCode: String?): Connection? {
         if (companyCode == null) return central.connection
@@ -695,7 +695,7 @@ class AccountService(
         query.executeQuery().use { rows -> if (rows.next()) account(rows) else null }
     }?.also { account ->
         if (server && mustChangePassword(connection, account.id)) {
-            throw AccountException("PASSWORD_CHANGE_REQUIRED", tr("Cambia tu contrasena antes de continuar."))
+            throw AccountException("PASSWORD_CHANGE_REQUIRED", tr("Cambia tu contraseña antes de continuar."))
         }
     }
 

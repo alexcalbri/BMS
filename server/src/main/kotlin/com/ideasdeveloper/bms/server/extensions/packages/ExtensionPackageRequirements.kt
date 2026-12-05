@@ -31,7 +31,7 @@ object ExtensionRequirementGate {
         if (ModuleVersion.compare(coreVersion, minimum) >= 0) return null
         return ModuleRequirementProblem(
             NeedsCore,
-            tr("Esta extension necesita el Core {0} o superior; el servidor tiene {1}. Actualiza el servidor primero.", minimum, coreVersion),
+            tr("Esta extensión necesita el Core {0} o superior; el servidor tiene {1}. Actualiza el servidor primero.", minimum, coreVersion),
         )
     }
 }

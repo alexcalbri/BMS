@@ -150,7 +150,7 @@ fun ServerModuleManagementScreen(
                 val finished = modules.filter { it.status == "installing" || it.status == "restarting" }
                     .mapNotNull { previous -> latest.firstOrNull { it.moduleId == previous.moduleId && it.installed && it.status == null } }
                 modules = latest
-                finished.forEach { message = tr("Modulo {0} instalado y cargado.", it.displayName) }
+                finished.forEach { message = tr("Módulo {0} instalado y cargado.", it.displayName) }
                 if (latest.none { it.status == "installing" || it.status == "restarting" }) return@LaunchedEffect
             } catch (_: CompanyException) {
                 // El servidor se esta reiniciando para cargar el modulo.
@@ -177,8 +177,8 @@ fun ServerModuleManagementScreen(
         modifier = modifier.background(colors.screenBrush),
         topBar = {
             AuthenticatedTopBar(
-                title = tr("Modulos del servidor"),
-                subtitle = tr("Catalogo activo"),
+                title = tr("Módulos del servidor"),
+                subtitle = tr("Catálogo activo"),
                 primaryColor = primaryColor,
                 onReturnToDashboard = onReturnToDashboard,
                 onSettings = onSettings,
@@ -210,19 +210,19 @@ fun ServerModuleManagementScreen(
                         modifier = Modifier.widthIn(max = ContentWidth.Form).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                    if (canViewModules) Text(tr("Modulos instalados"), style = MaterialTheme.typography.titleLarge, color = AppTheme.colors.accentText)
-                    if (isOwner) Text(tr("Repositorio de modulos"), style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.accentText)
+                    if (canViewModules) Text(tr("Módulos instalados"), style = MaterialTheme.typography.titleLarge, color = AppTheme.colors.accentText)
+                    if (isOwner) Text(tr("Repositorio de módulos"), style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.accentText)
                     // El servidor solo acepta catalogos por https (sin usuario ni contrasena en la URL).
                     val catalogNotHttps = catalogUrl.isNotBlank() && !catalogUrl.trim().startsWith("https://", ignoreCase = true)
                     if (isOwner) OutlinedTextField(
                         value = catalogUrl,
                         onValueChange = { catalogUrl = it },
-                        label = { Text(tr("URL del repositorio de modulos (solo https)")) },
+                        label = { Text(tr("URL del repositorio de módulos (solo https)")) },
                         singleLine = true,
                         isError = catalogNotHttps,
                         supportingText = {
                             Text(
-                                if (catalogNotHttps) tr("La URL debe empezar por https://") else tr("Solo https://: el servidor rechaza las demas direcciones."),
+                                if (catalogNotHttps) tr("La URL debe empezar por https://") else tr("Solo https://: el servidor rechaza las demás direcciones."),
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -245,7 +245,7 @@ fun ServerModuleManagementScreen(
                                             catalogUrl = CompanyApi(activeServerUrl).use { api ->
                                                 api.updateServerModuleCatalog(activeSession.accessToken, catalogUrl).catalogUrl
                                             }
-                                            message = tr("Catalogo actualizado.")
+                                            message = tr("Catálogo actualizado.")
                                             refreshModules()
                                         } catch (exception: CompanyException) {
                                             error = exception.message
@@ -257,7 +257,7 @@ fun ServerModuleManagementScreen(
                             },
                             colors = accentButtonColors(),
                         ) {
-                            Text(tr("Guardar catalogo"))
+                            Text(tr("Guardar catálogo"))
                         }
                         Button(
                             enabled = !isLoading,
@@ -273,7 +273,7 @@ fun ServerModuleManagementScreen(
                     error?.let { Text(it, color = AppTheme.colors.danger) }
                     message?.let { Text(it, color = AppTheme.colors.success) }
                     if (isLoading) {
-                        Text(tr("Cargando modulos..."), color = AppTheme.colors.muted)
+                        Text(tr("Cargando módulos..."), color = AppTheme.colors.muted)
                     }
                     }
 
@@ -302,7 +302,7 @@ fun ServerModuleManagementScreen(
                                                 api.rebuildServerModule(activeSession.accessToken, module.moduleId)
                                             }
                                             modules = modules.map { if (it.moduleId == rebuilt.moduleId) rebuilt else it }
-                                            message = tr("Recompilando {0}: el servidor compila el modulo contra su Core y luego se reinicia unos segundos.", rebuilt.displayName)
+                                            message = tr("Recompilando {0}: el servidor compila el módulo contra su Core y luego se reinicia unos segundos.", rebuilt.displayName)
                                         } catch (exception: CompanyException) {
                                             error = exception.message
                                         } finally {
@@ -328,9 +328,9 @@ fun ServerModuleManagementScreen(
                                             }
                                             message = when (installed.status) {
                                                 "installing", "restarting" ->
-                                                    tr("Instalando {0}: el servidor descarga y compila el modulo y luego se reinicia unos segundos.", installed.displayName)
+                                                    tr("Instalando {0}: el servidor descarga y compila el módulo y luego se reinicia unos segundos.", installed.displayName)
                                                 "failed" -> null
-                                                else -> tr("Modulo {0} instalado.", installed.displayName)
+                                                else -> tr("Módulo {0} instalado.", installed.displayName)
                                             }?.let { text ->
                                                 installed.warning?.takeIf { it.isNotBlank() }?.let { "$text $it" } ?: text
                                             }
@@ -394,7 +394,7 @@ fun ServerModuleManagementScreen(
                                                 }
                                             }
                                             pendingDeletion = null
-                                            message = tr("Modulo {0} eliminado del servidor.", module.displayName)
+                                            message = tr("Módulo {0} eliminado del servidor.", module.displayName)
                                         } catch (exception: CompanyException) {
                                             error = exception.message
                                         } finally {
@@ -452,7 +452,7 @@ private fun ServerModuleRow(
         val minApp = if (installing) module.latestMinAppVersion ?: module.minAppVersion else module.minAppVersion
         val blockedReason = module.installBlockedReason?.takeIf { it.isNotBlank() }
             ?: if (installing && isAppOlderThan(minApp)) {
-                tr("Este modulo necesita la app {0} o superior; tu app es {1}. Actualizala antes de instalar.", minApp, ClientVersion)
+                tr("Este módulo necesita la app {0} o superior; tu app es {1}. Actualízala antes de instalar.", minApp, ClientVersion)
             } else {
                 null
             }
@@ -471,11 +471,11 @@ private fun ServerModuleRow(
         Text(module.description, color = AppTheme.colors.muted)
         Text(
             text = buildString {
-                append(tr("Version instalada: {0}", module.version))
+                append(tr("Versión instalada: {0}", module.version))
                 when {
                     module.updateAvailable -> append(tr(" · Disponible: {0}", module.latestVersion))
                     // Cambiar a un catalogo con una version anterior nunca degrada el modulo.
-                    module.newerThanCatalog -> append(tr(" · Mas nueva que la del catalogo ({0})", module.latestVersion))
+                    module.newerThanCatalog -> append(tr(" · Más nueva que la del catálogo ({0})", module.latestVersion))
                 }
             },
             style = MaterialTheme.typography.bodySmall,
@@ -498,7 +498,7 @@ private fun ServerModuleRow(
         }
         Text(
             text = when {
-                module.locked -> tr("Modulo base del sistema")
+                module.locked -> tr("Módulo base del sistema")
                 !module.installed -> tr("Disponible para instalar")
                 module.activeCompanyCount > 0 -> tr("Activo en {0} empresa(s)", module.activeCompanyCount)
                 else -> tr("Instalado sin empresas activas")
@@ -516,7 +516,7 @@ private fun ServerModuleRow(
                     enabled = enabled && !fixed,
                 )
                 Text(
-                    text = if (fixed) tr("Usar en el servidor (modulo base, siempre activo)") else tr("Usar en el servidor"),
+                    text = if (fixed) tr("Usar en el servidor (módulo base, siempre activo)") else tr("Usar en el servidor"),
                     style = MaterialTheme.typography.bodySmall,
                     color = AppTheme.colors.text,
                 )
@@ -527,7 +527,7 @@ private fun ServerModuleRow(
                 text = when (module.status) {
                     "installing" -> tr("Instalando: {0}...", status)
                     "restarting" -> "$status..."
-                    "attention" -> tr("Atencion: {0}", status)
+                    "attention" -> tr("Atención: {0}", status)
                     else -> tr("No se pudo instalar: {0}", status)
                 },
                 style = MaterialTheme.typography.bodySmall,

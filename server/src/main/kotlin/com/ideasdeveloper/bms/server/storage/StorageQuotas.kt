@@ -69,7 +69,7 @@ class StorageQuotas(private val central: DataSource, private val clock: () -> Lo
     }
 
     private fun validate(quotaBytes: Long) {
-        if (quotaBytes < 0 || quotaBytes > MaxQuotaBytes) throw IllegalArgumentException(tr("La cuota debe estar entre 0 (sin limite) y 1 PB."))
+        if (quotaBytes < 0 || quotaBytes > MaxQuotaBytes) throw IllegalArgumentException(tr("La cuota debe estar entre 0 (sin límite) y 1 PB."))
     }
 
     private fun write(key: String, value: Long?, actor: AuditActor, action: String, companyCode: String?, details: String) {

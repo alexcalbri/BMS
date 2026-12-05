@@ -83,9 +83,9 @@ class TwoFactorResetService(
     fun checkActor(actor: Actor, token: String, currentPassword: String?) {
         val actorUsesIt = loginDatabases.accountSource(actor.companyCode)?.connection?.use { store.isEnabled(it, actor.userId) } == true
         if (actorUsesIt && !loginDatabases.sessionPassedSecondFactor(actor.sessionCompanyCode, token)) {
-            throw TwoFactorResetException("TWO_FACTOR_REAUTH_REQUIRED", 403, tr("Para hacerlo tienes que haber iniciado sesion con tu codigo de verificacion en dos pasos. Cierra sesion y vuelve a entrar con tu codigo."))
+            throw TwoFactorResetException("TWO_FACTOR_REAUTH_REQUIRED", 403, tr("Para hacerlo tienes que haber iniciado sesión con tu código de verificación en dos pasos. Cierra sesión y vuelve a entrar con tu código."))
         }
-        PasswordConfirmation.require(currentPassword, passwordAttempts, "two-factor-reset/${actor.companyCode.orEmpty()}/${actor.login}", tr("Escribe tu contrasena actual.")) { password ->
+        PasswordConfirmation.require(currentPassword, passwordAttempts, "two-factor-reset/${actor.companyCode.orEmpty()}/${actor.login}", tr("Escribe tu contraseña actual.")) { password ->
             loginDatabases.verifyPassword(actor.companyCode, actor.login, password)
         }
         val key = "${actor.audit.kind}/${actor.userId}"
@@ -93,7 +93,7 @@ class TwoFactorResetService(
         val recent = resets.computeIfAbsent(key) { mutableListOf() }
         synchronized(recent) {
             recent.removeIf { it.isBefore(now.minus(Duration.ofHours(1))) }
-            if (recent.size >= MaxResetsPerHour) throw AccountException("TOO_MANY_ATTEMPTS", tr("Demasiados intentos. Espera unos minutos e intentalo de nuevo."))
+            if (recent.size >= MaxResetsPerHour) throw AccountException("TOO_MANY_ATTEMPTS", tr("Demasiados intentos. Espera unos minutos e inténtalo de nuevo."))
             recent += now
         }
     }
@@ -117,8 +117,8 @@ class TwoFactorResetService(
                 q.setObject(1, targetUserId)
                 q.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getString(2) else null }
             } ?: throw TwoFactorResetException("USER_NOT_FOUND", 404, tr("Usuario no encontrado."))
-            if (!store.available(connection)) throw TwoFactorResetException(TwoFactorException.Unavailable, 503, tr("La verificacion en dos pasos no esta disponible en este servidor."))
-            if (!store.isEnabled(connection, targetUserId)) throw TwoFactorResetException(TwoFactorException.NotEnabled, 409, tr("La verificacion en dos pasos no esta activa."))
+            if (!store.available(connection)) throw TwoFactorResetException(TwoFactorException.Unavailable, 503, tr("La verificación en dos pasos no está disponible en este servidor."))
+            if (!store.isEnabled(connection, targetUserId)) throw TwoFactorResetException(TwoFactorException.NotEnabled, 409, tr("La verificación en dos pasos no está activa."))
             val previous = connection.autoCommit
             connection.autoCommit = false
             val sessions = try {
@@ -161,8 +161,8 @@ class TwoFactorResetService(
             )
         }
         tell(companyCode, targetUserId, login, email as String?, language, actor.name)
-        val message = tr("Se desactivo la verificacion en dos pasos de {0}. Se cerraron sus sesiones; debe iniciar sesion de nuevo y volver a configurarla.", login) +
-            if (agents.complete) "" else " " + tr("No se pudieron desconectar sus agentes de IA: revocalos a mano desde la app.")
+        val message = tr("Se desactivó la verificación en dos pasos de {0}. Se cerraron sus sesiones; debe iniciar sesión de nuevo y volver a configurarla.", login) +
+            if (agents.complete) "" else " " + tr("No se pudieron desconectar sus agentes de IA: revócalos a mano desde la app.")
         return TwoFactorResetResponse(targetUserId.toString(), false, closed, agents.ended, !agents.complete, message)
     }
 
@@ -170,8 +170,8 @@ class TwoFactorResetService(
     private fun tell(companyCode: String?, userId: UUID, login: String, email: String?, language: String, actorName: String) {
         val now = stamp.format(clock())
         I18n.withLanguage(language) {
-            val subject = tr("Se desactivo la verificacion en dos pasos de tu cuenta de BMS")
-            val text = tr("{0} desactivo la verificacion en dos pasos de tu cuenta {1} el {2}. Inicia sesion con tu contrasena y vuelve a configurarla. Si no lo pediste, avisa a tu administrador.", actorName, login, now)
+            val subject = tr("Se desactivó la verificación en dos pasos de tu cuenta de BMS")
+            val text = tr("{0} desactivó la verificación en dos pasos de tu cuenta {1} el {2}. Inicia sesión con tu contraseña y vuelve a configurarla. Si no lo pediste, avisa a tu administrador.", actorName, login, now)
             val settings = mail()?.takeIf { it.isUsable }
             val address = email?.trim()?.takeIf { UserProfileRules.validEmail(it) }
             if (settings != null && address != null) {

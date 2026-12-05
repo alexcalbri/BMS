@@ -35,7 +35,7 @@ fun CompanyProfileFields(
     OutlinedTextField(
         value = logoUrl,
         onValueChange = onLogoUrlChange,
-        label = { Text("Logo URL") },
+        label = { Text(tr("URL del logo")) },
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
     )

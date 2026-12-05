@@ -125,8 +125,8 @@ internal fun outcomeOf(reply: AutosaveReply): AutosaveOutcome = when (reply) {
     is AutosaveReply.Refused -> when {
         reply.status >= 500 || reply.status == 423 || reply.code == UiAutosaveProtocol.CodeBusy -> AutosaveOutcome.Retry
         reply.code == ViewAsIds.ReadOnly -> AutosaveOutcome.Stop(tr("Solo lectura"))
-        reply.status == 404 -> AutosaveOutcome.Stop(reply.message?.takeIf { it.isNotBlank() } ?: tr("Ese registro ya no esta disponible."))
-        reply.status == 403 -> AutosaveOutcome.Stop(reply.message?.takeIf { it.isNotBlank() } ?: tr("No tienes permiso para esta accion."))
+        reply.status == 404 -> AutosaveOutcome.Stop(reply.message?.takeIf { it.isNotBlank() } ?: tr("Ese registro ya no está disponible."))
+        reply.status == 403 -> AutosaveOutcome.Stop(reply.message?.takeIf { it.isNotBlank() } ?: tr("No tienes permiso para esta acción."))
         else -> AutosaveOutcome.Stop(reply.message?.takeIf { it.isNotBlank() } ?: tr("No se pudo guardar."))
     }
 }

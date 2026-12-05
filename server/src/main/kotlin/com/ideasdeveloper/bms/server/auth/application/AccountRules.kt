@@ -64,7 +64,7 @@ object EmailChangeRule {
     ) {
         if (!isChange(storedEmail, requestedEmail)) return
         PasswordConfirmation.require(
-            currentPassword, attempts, attemptKey, tr("Escribe tu contrasena actual para cambiar el correo."), passwordMatches,
+            currentPassword, attempts, attemptKey, tr("Escribe tu contraseña actual para cambiar el correo."), passwordMatches,
         )
     }
 }
@@ -85,11 +85,11 @@ object PasswordConfirmation {
         if (currentPassword.isNullOrEmpty()) throw AccountException("PASSWORD_REQUIRED", requiredMessage)
         // El bloqueo se mira antes de comparar: un usuario bloqueado no sirve de oraculo de contrasenas.
         if (attempts != null && attempts.isBlocked(attemptKey)) {
-            throw AccountException("TOO_MANY_ATTEMPTS", tr("Demasiados intentos. Espera unos minutos e intentalo de nuevo."))
+            throw AccountException("TOO_MANY_ATTEMPTS", tr("Demasiados intentos. Espera unos minutos e inténtalo de nuevo."))
         }
         if (!passwordMatches(currentPassword)) {
             attempts?.recordFailure(attemptKey)
-            throw AccountException("INVALID_PASSWORD", tr("La contrasena actual no es correcta."))
+            throw AccountException("INVALID_PASSWORD", tr("La contraseña actual no es correcta."))
         }
     }
 }
@@ -160,6 +160,6 @@ class AccountPasswords(
     val businessOwner: (companyCode: String, password: String) -> Unit,
     // Server administrators (central database, server_admins): sets the hash and revokes their sessions.
     val serverAdmin: (userId: UUID, password: String) -> Unit = { _, _ ->
-        throw AccountException("PASSWORD_NOT_UPDATED", tr("No se pudo cambiar la contrasena."))
+        throw AccountException("PASSWORD_NOT_UPDATED", tr("No se pudo cambiar la contraseña."))
     },
 )

@@ -23,7 +23,7 @@ actual fun saveTextFile(fileName: String, content: String, mimeType: String): St
 
 actual fun saveBinaryFile(fileName: String, bytes: ByteArray, mimeType: String): String {
     val context = AndroidFileExport.applicationContext
-        ?: return tr("No se pudo guardar el archivo: la app no esta inicializada.")
+        ?: return tr("No se pudo guardar el archivo: la app no está inicializada.")
     val name = File(fileName).name
     return try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
