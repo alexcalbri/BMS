@@ -2,6 +2,7 @@ package com.ideasdeveloper.bms.app.features.viewas
 
 import com.ideasdeveloper.bms.ViewAsIds
 import com.ideasdeveloper.bms.ViewAsTarget
+import com.ideasdeveloper.bms.app.core.company.CompanyIdentity
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
 import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
@@ -43,6 +44,17 @@ internal fun viewAsVisibility(observing: Boolean, canStart: Boolean): ViewAsVisi
     startEntry = canStart && !observing,
 )
 
+/** Durante una observacion los controles nativos que escriben se ocultan (el servidor ya rechaza cualquier escritura con 403). */
+internal fun viewAsReadOnly(session: LoginResponse?): Boolean = session?.viewAs != null
+
+/** Empresa observada: la de la sesion del observado o, si el servidor no la marca, la que se eligio al empezar desde el servidor. */
+internal fun observedCompanyCode(observedSessionCompany: String?, chosenServerCompany: String?): String? =
+    observedSessionCompany ?: chosenServerCompany
+
+/** Marca minima de la empresa observada cuando su perfil no se pudo leer: su nombre (o su codigo) sobre los colores de [base]. */
+internal fun observedIdentityFallback(code: String, name: String?, base: CompanyIdentity): CompanyIdentity =
+    base.copy(id = code, code = code, name = name?.takeIf { it.isNotBlank() } ?: code)
+
 /** Minutos que quedan, redondeados hacia arriba (1 hasta el ultimo segundo); 0 sin dato o ya vencida. */
 internal fun viewAsMinutesLeft(remainingSeconds: Long?): Int {
     val seconds = remainingSeconds ?: return 0
@@ -69,7 +81,7 @@ internal fun filterViewAsTargets(targets: List<ViewAsTarget>, query: String): Li
 
 /** Mensaje breve y neutro de los rechazos propios de una observacion; null si el codigo es otro. */
 internal fun viewAsErrorMessage(code: String?): String? = when (code) {
-    ViewAsIds.ReadOnly -> tr("Solo lectura: mientras ves como otro usuario no se pueden hacer cambios")
+    ViewAsIds.ReadOnly -> tr("Solo lectura: estas viendo como otro usuario.")
     ViewAsIds.Unavailable -> tr("No disponible mientras ves como otro usuario")
     else -> null
 }

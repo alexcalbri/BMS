@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.app.features.shell.ui
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.theme.wcagLuminance
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,6 +46,9 @@ import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.features.notifications.ui.NotificationBell
 import com.ideasdeveloper.bms.app.features.viewas.ui.LocalViewAsMenu
 import com.ideasdeveloper.bms.app.features.viewas.viewAsVisibility
+
+/** Apagado: el selector de empresa del titulo se sustituyo por el de la barra lateral. */
+private const val TitleCompanyMenu = false
 
 @Composable
 // Renderiza la barra superior compartida por pantallas autenticadas.
@@ -57,6 +64,8 @@ fun AuthenticatedTopBar(
     titleMenu: List<TopBarMenuItem> = emptyList(),
 ) {
     val colors = AppTheme.colors
+    // El cambio de empresa vive en la barra lateral: aqui el titulo solo informa (dos selectores se desincronizaban).
+    val shownTitleMenu = if (TitleCompanyMenu) titleMenu else emptyList()
     var titleMenuExpanded by remember { mutableStateOf(false) }
     // Controla el menu de acciones y anima el icono cuando se abre.
     var menuExpanded by remember { mutableStateOf(false) }
@@ -113,7 +122,7 @@ fun AuthenticatedTopBar(
             Box {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = if (titleMenu.isEmpty()) Modifier else Modifier
+                    modifier = if (shownTitleMenu.isEmpty()) Modifier else Modifier
                         .clickable(
                             onClickLabel = tr("Cambiar de empresa"),
                             role = Role.Button,
@@ -126,14 +135,14 @@ fun AuthenticatedTopBar(
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    if (titleMenu.isNotEmpty()) {
+                    if (shownTitleMenu.isNotEmpty()) {
                         Spacer(Modifier.width(6.dp))
                         // Indicador decorativo: lo describe el Row clicable.
                         Text("v", modifier = Modifier.clearAndSetSemantics {}, color = colors.onScreenMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 DropdownMenu(expanded = titleMenuExpanded, onDismissRequest = { titleMenuExpanded = false }) {
-                    titleMenu.forEach { item ->
+                    shownTitleMenu.forEach { item ->
                         DropdownMenuItem(
                             text = {
                                 Column {
@@ -173,15 +182,9 @@ fun AuthenticatedTopBar(
                     .graphicsLayer { rotationZ = menuRotation.value }
                     .semantics { contentDescription = tr("Menú") },
             ) {
-                // Siempre "|||" girado (gira al abrirse) para no confundirse con la X de cerrar.
+                // Engranaje dibujado (no depende de que la fuente traiga el glifo); gira al abrirse.
                 // Es decorativo: la descripcion accesible la da el boton.
-                Text(
-                    modifier = Modifier.clearAndSetSemantics {},
-                    text = "|||",
-                    color = colors.onScreen,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                GearGlyph(color = colors.onScreen, modifier = Modifier.size(22.dp).clearAndSetSemantics {})
             }
             DropdownMenu(
                 expanded = menuExpanded,
@@ -266,4 +269,20 @@ fun String.toComposeColor(fallback: Color): Color {
     val hex = trim().removePrefix("#")
     if (hex.length != 6) return fallback
     return hex.toLongOrNull(16)?.let { Color((0xFF000000L or it).toInt()) } ?: fallback
+}
+
+/** Engranaje del menu de la cuenta: aro con ocho dientes, dibujado para verse igual en todas las plataformas. */
+@Composable
+private fun GearGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val side = size.minDimension
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val tooth = Size(side * 0.2f, side * 0.24f)
+        repeat(8) { index ->
+            rotate(degrees = index * 45f, pivot = center) {
+                drawRect(color = color, topLeft = Offset(center.x - tooth.width / 2f, center.y - side / 2f), size = tooth)
+            }
+        }
+        drawCircle(color = color, radius = side * 0.27f, center = center, style = Stroke(width = side * 0.2f))
+    }
 }

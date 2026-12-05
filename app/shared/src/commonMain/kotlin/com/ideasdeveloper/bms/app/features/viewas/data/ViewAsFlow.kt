@@ -2,10 +2,13 @@ package com.ideasdeveloper.bms.app.features.viewas.data
 
 import com.ideasdeveloper.bms.ViewAsIds
 import com.ideasdeveloper.bms.ViewAsTarget
+import com.ideasdeveloper.bms.app.core.company.CompanyIdentityStore
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.features.company.data.CompanySwitch
 import com.ideasdeveloper.bms.app.features.company.data.loadCompanyIdentity
+import com.ideasdeveloper.bms.app.features.viewas.observedCompanyCode
+import com.ideasdeveloper.bms.app.features.viewas.observedIdentityFallback
 
 /**
  * Entrar y salir de una observacion. Los dos pasos van por el mismo camino serializado que el cambio de empresa
@@ -14,8 +17,8 @@ import com.ideasdeveloper.bms.app.features.company.data.loadCompanyIdentity
  */
 internal object ViewAsFlow {
 
-    /** Devuelve null si entro, o el mensaje de error para mostrar. [serverCompany] solo con una sesion de servidor. */
-    suspend fun start(serverUrl: String, target: ViewAsTarget, serverCompany: String?): String? = CompanySwitch.exclusive { current ->
+    /** Devuelve null si entro, o el mensaje de error para mostrar. [serverCompany] (y su nombre) solo con una sesion de servidor. */
+    suspend fun start(serverUrl: String, target: ViewAsTarget, serverCompany: String?, serverCompanyName: String? = null): String? = CompanySwitch.exclusive { current ->
         val session = current ?: return@exclusive tr("La sesion ya no esta activa.")
         if (session.viewAs != null) return@exclusive tr("Ya estas viendo como otro usuario.")
         try {
@@ -24,9 +27,12 @@ internal object ViewAsFlow {
             if (next.viewAs == null) return@exclusive tr("El servidor no admite ver como otro usuario.")
             // Marca de la empresa observada si es otra: la misma carga del perfil que el cambio de empresa, con el token de origen (aun
             // vigente) por si el usuario observado no puede leer el perfil. Si falla, la observacion sigue con la marca anterior.
-            val observedCompany = next.companyCode
+            // Si el perfil no se lee con ninguno de los dos tokens, igual se muestra el nombre de la empresa (nunca el del servidor).
+            val observedCompany = observedCompanyCode(next.companyCode, serverCompany)
             val observedIdentity = if (observedCompany != null && observedCompany != session.companyCode) {
                 loadCompanyIdentity(serverUrl, session.accessToken, observedCompany)
+                    ?: loadCompanyIdentity(serverUrl, next.accessToken, observedCompany)
+                    ?: observedIdentityFallback(observedCompany, serverCompanyName, CompanyIdentityStore.current())
             } else null
             SessionStore.enterObservation(next, observedIdentity)
             null

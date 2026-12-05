@@ -43,6 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ideasdeveloper.bms.app.core.i18n.tr
+import com.ideasdeveloper.bms.app.core.session.SessionStore
+import com.ideasdeveloper.bms.app.features.viewas.viewAsReadOnly
+import androidx.compose.runtime.collectAsState
 import com.ideasdeveloper.bms.ui.UiDataColumn
 import com.ideasdeveloper.bms.ui.UiGroupedTable
 import kotlinx.coroutines.launch
@@ -61,10 +64,12 @@ internal fun <T> List<T>.movedTo(from: Int, to: Int): List<T> {
 
 /**
  * Control «Ordenar» de una tabla agrupada con `prefsId`: abre el dialogo donde la persona elige el orden de las columnas
- * (menos la fija, que no se mueve) y de los grupos.
+ * (menos la fija, que no se mueve) y de los grupos. Guarda preferencias (PUT): durante «ver como» (solo lectura) no se muestra.
  */
 @Composable
 internal fun TableOrderButton(table: UiGroupedTable, pinned: UiDataColumn?, context: ModuleRenderContext) {
+    val session by SessionStore.session.collectAsState()
+    if (viewAsReadOnly(session)) return
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }, enabled = !context.busy) {
         Text(tr("Ordenar"), color = context.colors.accentText, fontWeight = FontWeight.SemiBold)

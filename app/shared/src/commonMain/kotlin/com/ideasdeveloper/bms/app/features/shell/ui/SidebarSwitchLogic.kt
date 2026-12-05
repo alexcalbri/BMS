@@ -33,6 +33,14 @@ internal fun selectorPick(optionId: String, viewingAll: Boolean, sessionCompany:
 }
 
 /**
+ * Tras un cambio de sesion real (otra empresa o el servidor) la pantalla abierta es de la empresa anterior: puede no existir en la
+ * nueva (el servidor no tiene modulos de empresa) o no estar activada. Se vuelve al inicio en cuanto la sesion cambia, sin esperar
+ * a que llegue el menu nuevo (si no, la pantalla vieja se ve con la sesion nueva y dice que requiere una empresa). Elegir «Todas» o
+ * volver a la empresa de la sesion no cambia la sesion: el inicio se abre al terminar de cargar la vista.
+ */
+internal fun homeRightAfterSessionSwitch(pick: SelectorPick): Boolean = pick is SelectorPick.Switch
+
+/**
  * Lo recordado entre sesiones del selector. Solo «Todas» se recuerda (no toca la sesion): una empresa concreta ya la recuerda la
  * propia sesion, asi que al arrancar el selector muestra la de la sesion y nunca cambia de empresa por si solo. Cualquier otro
  * valor guardado (versiones anteriores guardaban el codigo de empresa) se ignora.

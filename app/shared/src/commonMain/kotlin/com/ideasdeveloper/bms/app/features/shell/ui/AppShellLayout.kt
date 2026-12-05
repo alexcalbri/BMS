@@ -135,12 +135,21 @@ internal fun AppShellLayout(
         val label = controller.selector?.options?.firstOrNull { it.id == optionId }?.label ?: optionId
         val pick = selectorPick(optionId, controller.viewingAll, active.companyCode, active.workspaceCompanyCode)
         scope.launch {
-            val changed = controller.choose(pick, label, freshLink = { freshLink(url) }) { next -> CompanySwitch.switchTo(url, active, next) }
+            val changed = controller.choose(pick, label, freshLink = { freshLink(url) }) { next ->
+                val failure = CompanySwitch.switchTo(url, active, next)
+                // La sesion ya es otra: la pantalla abierta (de la empresa anterior) se deja ya, sin esperar al menu nuevo.
+                if (failure == null && homeRightAfterSessionSwitch(pick)) {
+                    currentSwitched()
+                    controller.activeId = null
+                    drawerOpen = false
+                    currentHome()
+                }
+                failure
+            }
             if (changed) {
-                if (pick is SelectorPick.Switch) currentSwitched()
                 controller.activeId = null
                 drawerOpen = false
-                currentHome()
+                if (!homeRightAfterSessionSwitch(pick)) currentHome()
             }
         }
     }

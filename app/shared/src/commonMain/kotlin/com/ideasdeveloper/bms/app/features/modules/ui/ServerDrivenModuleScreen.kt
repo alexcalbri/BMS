@@ -151,7 +151,11 @@ fun ServerDrivenModuleScreen(
             val failure = CompanySwitch.switchTo(activeServerUrl, activeSession, target)
             switchingCompany = false
             switchMessage = failure
-            if (failure == null) onCompanySwitched()
+            if (failure == null) {
+                onCompanySwitched()
+                // La pantalla abierta era de la empresa anterior: al inicio de la nueva.
+                onReturnToDashboard()
+            }
         }
     }
 
@@ -189,6 +193,11 @@ fun ServerDrivenModuleScreen(
     val companyCode = session?.companyCode ?: session?.workspaceCompanyCode
     val callContext = remember(serverUrl, session?.accessToken, companyCode) {
         if (serverUrl != null && session != null && companyCode != null) ModuleCallContext(serverUrl, session.accessToken, companyCode) else null
+    }
+
+    // Un modulo de empresa abierto sin empresa (la sesion paso al servidor): no hay nada que mostrar aqui, se vuelve al panel.
+    LaunchedEffect(ui != null, companyCode == null) {
+        if (ui != null && companyCode == null) onReturnToDashboard()
     }
 
     // El modulo pide una app mas nueva que esta: se avisa en lugar de mostrar su interfaz.

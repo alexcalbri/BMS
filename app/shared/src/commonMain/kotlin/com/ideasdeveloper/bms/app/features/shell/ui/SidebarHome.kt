@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveGrid
+import com.ideasdeveloper.bms.app.core.session.SessionStore
+import com.ideasdeveloper.bms.app.features.viewas.viewAsReadOnly
+import androidx.compose.runtime.collectAsState
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import com.ideasdeveloper.bms.ui.UiHomeSummaries
@@ -56,6 +59,9 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
     val link = controller.connection
     val chosen = controller.chosen
     val switching = controller.switching
+    // «Configurar» guarda la eleccion (PUT): durante «ver como» (solo lectura) no se ofrece.
+    val session by SessionStore.session.collectAsState()
+    val canConfigure = !viewAsReadOnly(session)
     // Durante un cambio de empresa no se pide nada (seria de la empresa anterior); al terminar la conexion ya es la nueva y se pide.
     LaunchedEffect(link?.serverUrl, link?.companyCode, link?.accessToken, chosen, reload, switching) {
         if (switching) return@LaunchedEffect
@@ -88,7 +94,7 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("Inicio"), style = MaterialTheme.typography.titleLarge, color = colors.text, modifier = Modifier.weight(1f))
-            if (state.phase == HomeSummariesPhase.Ready && summaries != null) {
+            if (canConfigure && state.phase == HomeSummariesPhase.Ready && summaries != null) {
                 TextButton(onClick = { configuring = true }, enabled = !controller.switching) {
                     Text(tr("Configurar"), color = colors.accentText, fontWeight = FontWeight.SemiBold)
                 }
@@ -104,7 +110,7 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
                 Button(onClick = { reload++ }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
             }
             HomeSummariesPhase.Ready -> {
-                if (summaries != null) HomeReady(summaries, enabled = !controller.switching, onOpen = { openItem(it) }, onConfigure = { configuring = true })
+                if (summaries != null) HomeReady(summaries, enabled = !controller.switching, canConfigure = canConfigure, onOpen = { openItem(it) }, onConfigure = { configuring = true })
             }
         }
     }
@@ -135,14 +141,14 @@ private fun HomeLoading() {
 }
 
 @Composable
-private fun HomeReady(summaries: UiHomeSummaries, enabled: Boolean, onOpen: (UiSummaryItem) -> Unit, onConfigure: () -> Unit) {
+private fun HomeReady(summaries: UiHomeSummaries, enabled: Boolean, canConfigure: Boolean, onOpen: (UiSummaryItem) -> Unit, onConfigure: () -> Unit) {
     val colors = AppTheme.colors
     val items = orderedItems(summaries)
     if (items.isEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("No hay resumenes que mostrar."), color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(tr("Elige cuales quieres ver con Configurar."), color = colors.muted, fontSize = 13.sp)
-            if (summaries.catalog.isNotEmpty()) Button(onClick = onConfigure, enabled = enabled, colors = accentButtonColors()) { Text(tr("Configurar")) }
+            if (canConfigure) Text(tr("Elige cuales quieres ver con Configurar."), color = colors.muted, fontSize = 13.sp)
+            if (canConfigure && summaries.catalog.isNotEmpty()) Button(onClick = onConfigure, enabled = enabled, colors = accentButtonColors()) { Text(tr("Configurar")) }
         }
         return
     }

@@ -103,7 +103,7 @@ internal fun ViewAsDialog(serverUrl: String?, session: LoginResponse, onDismiss:
         starting = true
         error = null
         scope.launch {
-            val failure = ViewAsFlow.start(url, target, serverCompany = if (serverLevel) companyCode else null)
+            val failure = ViewAsFlow.start(url, target, serverCompany = if (serverLevel) companyCode else null, serverCompanyName = company?.title)
             starting = false
             if (failure == null) onDismiss() else error = failure
         }

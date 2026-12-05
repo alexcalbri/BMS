@@ -1,4 +1,4 @@
 // Version of every BMS app (Android, iOS, desktop and web): change it only here.
 // Xcode includes this file (iosApp/Configuration/Config.xcconfig) and Gradle reads it as properties.
-APP_VERSION=0.19.0
-APP_BUILD=20
+APP_VERSION=0.19.1
+APP_BUILD=21

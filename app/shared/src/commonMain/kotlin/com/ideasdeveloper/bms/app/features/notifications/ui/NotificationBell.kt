@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ideasdeveloper.bms.app.core.config.ClientConfigurationStore
 import com.ideasdeveloper.bms.app.core.session.SessionStore
+import com.ideasdeveloper.bms.app.features.viewas.viewAsReadOnly
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.readableOver
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationItem
@@ -64,6 +65,7 @@ val LocalNotificationNavigator = staticCompositionLocalOf<(UiOpenModule) -> Unit
 fun NotificationBell(circleColor: Color, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
     val session by SessionStore.session.collectAsState()
+    val readOnly = viewAsReadOnly(session)
     val state by NotificationCenter.state.collectAsState()
     val navigate = LocalNotificationNavigator.current
     val scope = rememberCoroutineScope()
@@ -138,7 +140,8 @@ fun NotificationBell(circleColor: Color, modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(tr("Notificaciones"), color = colors.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    TextButton(
+                    // Marcar como leidas escribe: durante «ver como» (solo lectura) no se ofrece ni se hace.
+                    if (!readOnly) TextButton(
                         onClick = { scope.launch { NotificationCenter.markAllRead(notifications) } },
                         enabled = state.unread > 0,
                     ) {
@@ -152,7 +155,7 @@ fun NotificationBell(circleColor: Color, modifier: Modifier = Modifier) {
                     else -> state.items.forEach { item ->
                         NotificationRow(item) {
                             open = false
-                            NotificationCenter.markReadInBackground(notifications, item.id)
+                            if (!readOnly) NotificationCenter.markReadInBackground(notifications, item.id)
                             item.target?.let { navigate(UiOpenModule(item.moduleId, it.screen, it.params)) }
                         }
                         HorizontalDivider(color = colors.border)

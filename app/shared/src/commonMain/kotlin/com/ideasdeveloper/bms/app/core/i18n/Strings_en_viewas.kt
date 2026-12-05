@@ -11,7 +11,7 @@ internal fun englishViewAsPart(): Map<String, String> = mapOf(
     "Viendo como {0} · solo lectura · queda menos de 1 min" to "Viewing as {0} · read-only · less than 1 min left",
     "La observación terminó" to "The observation ended",
     "Has vuelto a tu sesion." to "You are back in your own session.",
-    "Solo lectura: mientras ves como otro usuario no se pueden hacer cambios" to "Read-only: you cannot make changes while viewing as another user",
+    "Solo lectura: estas viendo como otro usuario." to "Read-only: you are viewing as another user.",
     "No disponible mientras ves como otro usuario" to "Not available while viewing as another user",
     "No se pudo cargar la lista de usuarios." to "Could not load the list of users.",
     "No se pudo abrir la vista de ese usuario." to "Could not open the view of that user.",
