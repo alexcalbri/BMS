@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ideasdeveloper.bms.app.core.company.CompanyIdentityStore
-import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
 import com.ideasdeveloper.bms.app.features.company.data.CompanyException
 import com.ideasdeveloper.bms.app.features.company.data.CompanySwitch
 import com.ideasdeveloper.bms.app.features.company.data.OwnedCompany
@@ -74,6 +73,7 @@ import com.ideasdeveloper.bms.app.features.modules.data.CustomerResponse
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleDefinition
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleException
+import com.ideasdeveloper.bms.app.features.shell.data.StartupProbes
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedScreen
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedTopBar
 import com.ideasdeveloper.bms.app.features.shell.ui.ClosableView
@@ -132,13 +132,11 @@ fun ServerDrivenModuleScreen(
         if (!canSwitchCompany) return@LaunchedEffect
         val activeServerUrl = serverUrl ?: return@LaunchedEffect
         val activeSession = session ?: return@LaunchedEffect
-        val api = CompanyApi(activeServerUrl)
         try {
-            switchTargets = api.switchTargets(activeSession.accessToken, switchCompanyCode)
+            // El panel pide lo mismo a la vez: StartupProbes lo hace una sola vez.
+            switchTargets = StartupProbes.switchTargets(activeServerUrl, activeSession, switchCompanyCode)
         } catch (exception: CompanyException) {
             switchMessage = exception.message ?: tr("No se pudieron cargar las empresas.")
-        } finally {
-            api.close()
         }
     }
 

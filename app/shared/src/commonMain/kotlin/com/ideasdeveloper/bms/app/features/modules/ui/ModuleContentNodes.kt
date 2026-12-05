@@ -1,6 +1,9 @@
 package com.ideasdeveloper.bms.app.features.modules.ui
 
 import com.ideasdeveloper.bms.app.core.i18n.tr
+import com.ideasdeveloper.bms.app.core.session.SessionStore
+import com.ideasdeveloper.bms.app.features.viewas.viewAsBlocksAction
+import androidx.compose.runtime.collectAsState
 import com.ideasdeveloper.bms.app.core.theme.AppColors
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveGrid
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveLayout
@@ -292,6 +295,9 @@ internal fun ModuleTable(node: UiTable, colors: ModuleColors) {
 
 @Composable
 internal fun ModuleButton(node: UiButton, context: ModuleRenderContext) {
+    // Observacion de solo lectura («ver como»): los botones que escriben no se pintan.
+    val session by SessionStore.session.collectAsState()
+    if (viewAsBlocksAction(session, node.action)) return
     val colors = context.colors
     val enabled = node.enabled && !context.busy && node.action !is UiUnknownAction
     when (node.style) {

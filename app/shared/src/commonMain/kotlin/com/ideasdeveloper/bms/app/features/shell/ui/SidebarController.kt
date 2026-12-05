@@ -13,6 +13,8 @@ import com.ideasdeveloper.bms.app.features.shell.data.SidebarQuery
 import com.ideasdeveloper.bms.ui.UiSidebar
 import com.ideasdeveloper.bms.ui.UiSidebarNode
 import com.ideasdeveloper.bms.ui.UiSidebarSelector
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 internal enum class SidebarPhase {
     // Pidiendo la barra por primera vez.
@@ -168,7 +170,37 @@ internal class SidebarController(userId: String) {
     suspend fun loadHome() {
         if (switching) return
         val current = connection ?: return
-        home.load(current, summariesQuery(chosen))
+        requestHome(current)
+    }
+
+    // Lo que identifica una peticion de resumenes: la conexion, la vista elegida y el contador de recargas.
+    private data class HomeRequest(val link: SidebarConnection, val query: SidebarQuery, val reload: Int)
+
+    // La ultima peticion de resumenes empezada (en curso o terminada).
+    private var homeRequest: HomeRequest? = null
+
+    /**
+     * Pide los resumenes de la vista elegida con [link], salvo que ya se hayan pedido con exactamente lo mismo (conexion, vista y
+     * recarga): asi el cambio de empresa, que los pide en paralelo con el arbol, no los repite al terminar, y una recomposicion que
+     * reinicia el efecto de AppShellLayout tampoco. Si la peticion se cancela se olvida, para que la siguiente la haga.
+     */
+    private suspend fun requestHome(link: SidebarConnection) {
+        val request = HomeRequest(link, summariesQuery(chosen), homeReload)
+        if (homeRequest == request) return
+        homeRequest = request
+        var finished = false
+        try {
+            home.load(request.link, request.query)
+            finished = true
+        } finally {
+            if (!finished && homeRequest == request) homeRequest = null
+        }
+    }
+
+    /** Pide a la vez el arbol de la barra y los resumenes del inicio (con [switching] verdadero, que [loadHome] no pide por si solo). */
+    private suspend fun loadTreeAndHome() = coroutineScope {
+        connection?.let { link -> launch { requestHome(link) } }
+        load()
     }
 
     // Guarda la vista elegida (nula = la empresa de la sesion) por usuario y dispositivo.
@@ -202,7 +234,7 @@ internal class SidebarController(userId: String) {
                     // El arbol de la vista anterior no se queda a la vista mientras llega el nuevo.
                     nodes = emptyList()
                     phase = SidebarPhase.Loading
-                    load()
+                    loadTreeAndHome()
                     true
                 } finally {
                     machine.finish(ticket)
@@ -247,7 +279,8 @@ internal class SidebarController(userId: String) {
                 nodes = emptyList()
                 phase = SidebarPhase.Loading
                 if (target != null) selected = target.code
-                load()
+                // Los resumenes de la empresa nueva salen a la vez que su arbol, sin esperar a que termine el cambio.
+                loadTreeAndHome()
             }
             return true
         } finally {

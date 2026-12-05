@@ -105,10 +105,8 @@ fun DashboardScreen(
         val url = serverUrl ?: return@LaunchedEffect
         val active = session ?: return@LaunchedEffect
         if (!canSwitch && !canRenameServer) return@LaunchedEffect
-        targets = runCatching {
-            val api = CompanyApi(url)
-            try { api.switchTargets(active.accessToken, companyCode) } finally { api.close() }
-        }.getOrNull()
+        // El menu de la barra hace la misma consulta al abrir un modulo: StartupProbes la reutiliza unos segundos.
+        targets = runCatching { StartupProbes.switchTargets(url, active, companyCode) }.getOrNull()
         // Al volver al servidor se muestra el nombre que tiene ahora.
         if (companyCode == null) targets?.serverName?.let { CompanyIdentityStore.save(serverIdentity(it)) }
     }
@@ -153,6 +151,7 @@ fun DashboardScreen(
                         val api = CompanyApi(url)
                         val saved = try { api.updateServerName(active.accessToken, name) } finally { api.close() }
                         CompanyIdentityStore.save(serverIdentity(saved.name))
+                        StartupProbes.forgetSwitchTargets()
                         targets = targets?.copy(serverName = saved.name)
                         renamingServer = false
                         null

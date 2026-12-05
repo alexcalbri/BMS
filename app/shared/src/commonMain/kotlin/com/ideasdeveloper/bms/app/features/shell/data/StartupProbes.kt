@@ -4,9 +4,14 @@ import com.ideasdeveloper.bms.app.core.version.VersionApi
 import com.ideasdeveloper.bms.app.core.version.VersionResponse
 import com.ideasdeveloper.bms.app.features.activitylog.data.ActivityLogApi
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
+import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
+import com.ideasdeveloper.bms.app.features.company.data.SwitchTargetsResponse
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.coroutineContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.ensureActive
 
 /**
@@ -52,6 +57,47 @@ internal object StartupProbes {
             activityValue = available
             available
         }
+    }
+
+    private val targetsLock = Mutex()
+    private var targetsKey: Pair<Key, String?>? = null
+    private var targetsValue: SwitchTargetsResponse? = null
+    private var targetsAt: TimeMark? = null
+
+    // Las empresas a las que puede cambiar la lista cambian con poca frecuencia, pero se pueden crear o renombrar desde la propia app:
+    // la respuesta solo se reutiliza unos segundos (lo que tardan en pedirla a la vez el panel y la pantalla del modulo).
+    private val targetsTtl = 5.seconds
+
+    /**
+     * Respuesta de /auth/switch-targets de la sesion y la empresa dadas. La reutilizan las pantallas que la piden casi a la vez
+     * (el panel y la de un modulo); con otra sesion, otro token, otra empresa o pasados unos segundos se vuelve a pedir. Los
+     * fallos (CompanyException) no se guardan y los ve cada quien que pide.
+     */
+    suspend fun switchTargets(serverUrl: String, session: LoginResponse, companyCode: String?): SwitchTargetsResponse {
+        val key = keyOf(serverUrl, session) to companyCode
+        return targetsLock.withLock {
+            val value = targetsValue
+            val at = targetsAt
+            if (targetsKey == key && value != null && at != null && at.elapsedNow() < targetsTtl) return@withLock value
+            val api = CompanyApi(serverUrl)
+            val targets = try {
+                api.switchTargets(session.accessToken, companyCode)
+            } finally {
+                api.close()
+            }
+            coroutineContext.ensureActive()
+            targetsKey = key
+            targetsValue = targets
+            targetsAt = TimeSource.Monotonic.markNow()
+            targets
+        }
+    }
+
+    /** Olvida la lista de empresas guardada (al cambiar el nombre del servidor). */
+    fun forgetSwitchTargets() {
+        targetsKey = null
+        targetsValue = null
+        targetsAt = null
     }
 
     /** Respuesta de /version pedida con la sesion; no se guarda si falla (null) para poder reintentar. */

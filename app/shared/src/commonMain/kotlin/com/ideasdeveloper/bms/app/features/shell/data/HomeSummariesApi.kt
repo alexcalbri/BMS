@@ -33,6 +33,9 @@ sealed interface HomeSummariesLoad {
 
     data object NotFound : HomeSummariesLoad
 
+    // 429: el servidor ya tiene una peticion igual en curso; se reintenta solo en un momento.
+    data class Busy(val message: String) : HomeSummariesLoad
+
     data class Failed(val message: String) : HomeSummariesLoad
 }
 
@@ -80,6 +83,8 @@ class HomeSummariesApi(serverUrl: String) {
             return when {
                 response.status.isSuccess() -> HomeSummariesLoad.Loaded(UiJson.decodeFromString(UiHomeSummaries.serializer(), text))
                 response.status == HttpStatusCode.NotFound -> HomeSummariesLoad.NotFound
+                response.status == HttpStatusCode.TooManyRequests ->
+                    HomeSummariesLoad.Busy(errorMessage(text) ?: tr("No se pudieron cargar los resumenes."))
                 else -> HomeSummariesLoad.Failed(errorMessage(text) ?: tr("No se pudieron cargar los resumenes."))
             }
         } catch (exception: CancellationException) {

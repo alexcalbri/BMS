@@ -8,6 +8,8 @@ import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
 import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
 import com.ideasdeveloper.bms.app.features.auth.data.can
 import com.ideasdeveloper.bms.app.features.auth.data.isServerLevel
+import com.ideasdeveloper.bms.ui.UiAction
+import com.ideasdeveloper.bms.ui.UiRequest
 
 // Logica pura (sin Compose) de «ver como otro usuario» (VER_COMO_DISENO.md): quien puede empezar, que se muestra durante la
 // observacion, la cuenta atras y los mensajes de los errores del servidor.
@@ -46,6 +48,13 @@ internal fun viewAsVisibility(observing: Boolean, canStart: Boolean): ViewAsVisi
 
 /** Durante una observacion los controles nativos que escriben se ocultan (el servidor ya rechaza cualquier escritura con 403). */
 internal fun viewAsReadOnly(session: LoginResponse?): Boolean = session?.viewAs != null
+
+/**
+ * Durante una observacion, una accion de modulo que escribe (una peticion que no es GET: guardar, borrar, mover...) no se ofrece: el
+ * servidor la rechazaria con 403. Las acciones que solo leen (abrir una pantalla, filtrar, descargar) siguen como siempre.
+ */
+internal fun viewAsBlocksAction(session: LoginResponse?, action: UiAction): Boolean =
+    viewAsReadOnly(session) && action is UiRequest && !action.method.equals("GET", ignoreCase = true)
 
 /** Empresa observada: la de la sesion del observado o, si el servidor no la marca, la que se eligio al empezar desde el servidor. */
 internal fun observedCompanyCode(observedSessionCompany: String?, chosenServerCompany: String?): String? =

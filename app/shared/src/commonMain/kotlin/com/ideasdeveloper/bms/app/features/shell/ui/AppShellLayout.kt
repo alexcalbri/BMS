@@ -32,6 +32,7 @@ import com.ideasdeveloper.bms.app.features.company.data.CompanySwitch
 import com.ideasdeveloper.bms.app.features.company.data.OwnedCompany
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiSidebarNode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Conexion con el token vigente: justo tras un cambio de empresa la recomposicion aun no la ha actualizado y el token anterior ya esta revocado.
@@ -41,6 +42,9 @@ private fun freshLink(serverUrl: String): SidebarConnection? =
 // Desde este ancho la barra lateral va fija a la izquierda; por debajo es un cajon que abre el boton del menu.
 private val WideShellWidth = 840.dp
 private val SidebarWidth = 280.dp
+
+// Pausa antes de pedir los resumenes: junta los reinicios en cascada del efecto en una sola peticion.
+private const val HomeRequestDebounceMillis = 150L
 
 /**
  * Vista principal con barra lateral: en pantallas anchas la barra va fija a la izquierda y la pantalla a su derecha; en
@@ -89,6 +93,9 @@ internal fun AppShellLayout(
     // Los resumenes del inicio se piden en cuanto hay conexion, sin esperar al arbol de la barra lateral.
     val link = controller.connection
     LaunchedEffect(link?.serverUrl, link?.companyCode, link?.accessToken, controller.chosen, controller.homeReload, controller.switching) {
+        // Al entrar o salir de una observacion (o cambiar de empresa) cambian en cascada sesion, identidad y seleccion y este efecto
+        // se reinicia varias veces: una pausa corta hace que los reinicios seguidos se cancelen antes de salir a la red (una sola peticion).
+        delay(HomeRequestDebounceMillis)
         controller.loadHome()
     }
     // La funcion marcada es la de la ultima pulsacion; al volver al inicio ya no hay ninguna.

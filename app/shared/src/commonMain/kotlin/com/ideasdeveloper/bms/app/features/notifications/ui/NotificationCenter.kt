@@ -5,8 +5,10 @@ import com.ideasdeveloper.bms.app.features.notifications.data.NotificationApi
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationException
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationItem
 import com.ideasdeveloper.bms.app.features.notifications.data.NotificationPage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 // Estado de las notificaciones del usuario conectado, compartido por todas las pantallas (cada una
 // tiene su campana): asi el contador no parte de cero al cambiar de pantalla.
@@ -46,6 +52,10 @@ object NotificationCenter {
     const val PageSize = 30
     private const val MaxPage = 100
 
+    // Cada pantalla tiene su campana y todas comparten este estado: al navegar o cambiar de sesion varias piden a la vez.
+    // Una actualizacion automatica no se repite si la ultima de la misma sesion empezo hace menos de esto.
+    private val MinRefreshGap = 5.seconds
+
     private val _state = MutableStateFlow(NotificationState())
     val state = _state.asStateFlow()
 
@@ -62,6 +72,11 @@ object NotificationCenter {
     // Sube con cada cambio local; una respuesta pedida antes de ese cambio ya no vale.
     private var generation = 0L
 
+    // La actualizacion en curso (y de que sesion es) y cuando termino bien la ultima de [owner]; se cambian con [lock] tomado.
+    private var inFlight: CompletableDeferred<Boolean>? = null
+    private var inFlightOwner: String? = null
+    private var lastDone: TimeMark? = null
+
     /**
      * La sesion de consulta. Es idempotente: mientras el servidor sea el mismo se reutiliza el cliente HTTP,
      * que solo se cierra en [clear] (al cerrar sesion de verdad), nunca porque una campana salga de pantalla.
@@ -77,12 +92,41 @@ object NotificationCenter {
         NotificationSession(client, accessToken, companyCode)
     }
 
-    // Trae las mas nuevas (al menos una pagina, o las ya cargadas) y el contador.
-    suspend fun refresh(session: NotificationSession) {
-        val (started, size) = lock.withLock {
+    // Trae las mas nuevas (al menos una pagina, o las ya cargadas) y el contador. Con [force] falso (la actualizacion automatica
+    // de la campana) no se repite lo que otra campana de la misma sesion acaba de pedir: si hay una en curso se espera a ella y,
+    // si termino bien, vale; si termino hace menos de [MinRefreshGap], tambien. Abrir el panel o recuperarse de un fallo piden
+    // con [force] verdadero.
+    suspend fun refresh(session: NotificationSession, force: Boolean = true) {
+        var pending: CompletableDeferred<Boolean>? = null
+        var mine: CompletableDeferred<Boolean>? = null
+        var started = 0L
+        var size = PageSize
+        lock.withLock {
             adopt(session)
-            generation to _state.value.items.size.coerceIn(PageSize, MaxPage)
+            if (!force) {
+                val running = inFlight
+                if (running != null && inFlightOwner == session.key) {
+                    pending = running
+                } else if (lastDone?.let { it.elapsedNow() < MinRefreshGap } == true) {
+                    return
+                }
+            }
+            if (pending == null) {
+                mine = CompletableDeferred<Boolean>().also {
+                    inFlight = it
+                    inFlightOwner = session.key
+                }
+                started = generation
+                size = _state.value.items.size.coerceIn(PageSize, MaxPage)
+            }
         }
+        pending?.let { running ->
+            // Si la otra se cancelo (su campana salio de pantalla) o fallo, se pide de nuevo.
+            if (running.await()) return
+            return refresh(session, force = true)
+        }
+        val request = mine ?: return
+        var done = false
         try {
             val page = session.api.list(session.accessToken, session.companyCode, limit = size)
             lock.withLock {
@@ -90,8 +134,18 @@ object NotificationCenter {
                     _state.update { it.copy(items = page.items, unread = page.unread, hasMore = page.hasMore, loaded = true, error = null) }
                 }
             }
+            done = true
         } catch (failure: NotificationException) {
             lock.withLock { if (generation == started) _state.update { it.copy(error = failure.message) } }
+        } finally {
+            // Tambien al cancelarse: quien esperaba esta respuesta tiene que poder pedirla el mismo.
+            withContext(NonCancellable) {
+                lock.withLock {
+                    if (inFlight === request) inFlight = null
+                    if (done && owner == session.key) lastDone = TimeSource.Monotonic.markNow()
+                }
+                request.complete(done)
+            }
         }
     }
 
@@ -167,6 +221,7 @@ object NotificationCenter {
             generation++
             _state.value = NotificationState()
             owner = null
+            lastDone = null
             api?.close()
             api = null
             apiServerUrl = null
@@ -177,6 +232,7 @@ object NotificationCenter {
     private fun adopt(session: NotificationSession) {
         if (owner != session.key) {
             owner = session.key
+            lastDone = null
             generation++
             _state.value = NotificationState()
         }

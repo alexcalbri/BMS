@@ -10,6 +10,7 @@ import com.ideasdeveloper.bms.app.features.shell.data.HomeSummariesLoad
 import com.ideasdeveloper.bms.app.features.shell.data.HomeSummariesSave
 import com.ideasdeveloper.bms.app.features.shell.data.SidebarQuery
 import com.ideasdeveloper.bms.ui.UiHomeSummaries
+import kotlinx.coroutines.delay
 
 internal enum class HomeSummariesPhase {
     Loading,
@@ -43,13 +44,26 @@ internal class HomeSummariesController {
             fail(tr("No se pudieron cargar los resumenes."))
             return
         }
-        val result = try {
-            api.load(link.accessToken, link.companyCode, query)
-        } finally {
-            api.close()
+        // Un 429 (ya hay una peticion igual en curso en el servidor) se reintenta en silencio tras 1 s, hasta dos veces; la espera se
+        // cancela con la corrutina. Solo si sigue fallando se muestra el error.
+        var result: HomeSummariesLoad
+        var retries = 0
+        while (true) {
+            result = try {
+                api.load(link.accessToken, link.companyCode, query)
+            } catch (exception: Throwable) {
+                api.close()
+                throw exception
+            }
+            if (result !is HomeSummariesLoad.Busy || retries >= BusyRetries) break
+            retries++
+            delay(BusyRetryDelayMillis)
+            if (!epoch.isCurrent(ticket)) break
         }
+        api.close()
         if (!epoch.isCurrent(ticket)) return
         when (result) {
+            is HomeSummariesLoad.Busy -> fail(result.message)
             is HomeSummariesLoad.Loaded -> {
                 summaries = result.summaries
                 errorMessage = null
@@ -64,6 +78,11 @@ internal class HomeSummariesController {
             }
             is HomeSummariesLoad.Failed -> fail(result.message)
         }
+    }
+
+    private companion object {
+        const val BusyRetries = 2
+        const val BusyRetryDelayMillis = 1_000L
     }
 
     private fun fail(message: String) {

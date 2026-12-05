@@ -87,7 +87,8 @@ fun NotificationBell(circleColor: Color, modifier: Modifier = Modifier) {
         val notifications = NotificationCenter.session(serverUrl, token, companyCode)
         current = notifications
         while (true) {
-            NotificationCenter.refresh(notifications)
+            // Automatica: si otra campana acaba de pedirlas con esta misma sesion (al navegar), no se repite.
+            NotificationCenter.refresh(notifications, force = false)
             delay(NotificationCenter.RefreshSeconds * 1000)
         }
     }
