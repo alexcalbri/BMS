@@ -519,6 +519,8 @@ data class CrmLeadFacts(
     val cloudbedsReady: Boolean = true,
     // The automations have no form, so the reservation needs the default guest country of Integraciones.
     val guestCountry: Boolean = true,
+    // A generic email counts as the email the reservation needs: the run asks the person (CrmPreflight) instead of reporting the email as missing.
+    val genericEmailOk: Boolean = false,
 )
 
 /** Names of the stay dates for the messages ("Fecha de ingreso", the label of the mapped field). */
@@ -540,7 +542,7 @@ object CrmAutomationRequirements {
             } else if (facts.startDate != null && facts.endDate != null && facts.chosenRooms.any { it.first != facts.startDate || it.second != facts.endDate }) {
                 add(tr("habitacion elegida para las fechas del lead ({0} a {1})", facts.startDate, facts.endDate))
             }
-            if (!CrmContacts.sendable(facts.email)) add(tr("correo del lead"))
+            if (!CrmContacts.sendable(facts.email) && !(facts.genericEmailOk && facts.email.isNotBlank())) add(tr("correo del lead"))
             if (!facts.guestCountry) add(CrmReservationNames.named { tr("pais por defecto del huesped (Integraciones > {0})", it) } ?: tr("pais por defecto del huesped (en la integracion de reservas)"))
         }
         CrmActionKind.CloudbedsCheckIn -> buildList {
@@ -641,7 +643,12 @@ object CrmAutomationSchedule {
 object CrmAutomationKeys {
     fun date(value: LocalDate) = "date:$value"
     fun warn(value: LocalDate) = "warn:$value"
-    fun event(now: Instant, nonce: String) = "evt:${now.toEpochMilli()}-$nonce"
+    fun event(now: Instant, nonce: String, confirmed: Boolean = false) = "evt:${now.toEpochMilli()}-$nonce" + if (confirmed) ConfirmedSuffix else ""
+
+    /** An event run queued after a person confirmed the notice of the preflight of its actions (CrmPreflight): its actions run with the confirmation. */
+    const val ConfirmedSuffix = ":ok"
+
+    fun isConfirmed(key: String) = key.endsWith(ConfirmedSuffix)
     fun button(press: UUID) = "btn:$press"
 
     /** message_received runs at most once per rule, lead and day (so a rule that answers cannot ping-pong with an autoresponder). */

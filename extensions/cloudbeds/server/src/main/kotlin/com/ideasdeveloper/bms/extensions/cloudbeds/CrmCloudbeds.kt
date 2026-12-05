@@ -261,6 +261,10 @@ object CrmCloudbeds {
 
     fun forLead(tenant: Connection, leadId: UUID) = CrmHost.reservationsForLead(tenant, leadId)
 
+    /** Who the welcome goes to: the lead's real email, else the reservation's; never a generic address (even if it was sent to Cloudbeds as the guest's). */
+    fun welcomeRecipient(host: CrmHost, leadEmail: String, guestEmail: String): String =
+        host.externalEmail(leadEmail).ifEmpty { host.externalEmail(guestEmail) }
+
     /**
      * Welcome emails: reservations not canceled whose check-in is [CrmCloudbedsSettings.welcomeDaysBefore]
      * days away or less (and not past), once the welcome hour has come. Each goes out once.
@@ -280,7 +284,7 @@ object CrmCloudbeds {
         var queued = 0
         due.forEach { reservation ->
             val lead = host.lead(tenant, reservation.leadId) ?: return@forEach
-            val to = host.externalEmail(lead.email).ifEmpty { host.externalEmail(reservation.guestEmail) }
+            val to = welcomeRecipient(host, lead.email, reservation.guestEmail)
             if (!host.isEmail(to)) return@forEach
             // Dates, rooms and number of the reservation replace the lead's; translated to the guest's language when the template asks for it.
             val mail = host.renderFor(

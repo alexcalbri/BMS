@@ -1108,6 +1108,30 @@ JSON contract or database table changes, and the extensions are not touched.
 - Characterization tests (`CrmContractSnapshotTest`) pin the JSON of the screens integrations, lead, rooms and properties, the
   names of the MCP tools and the result of `get_integrations`.
 
+## 0.44.3: no person on screen, no stage change
+
+- Every origin without a person to confirm (agent tools `move_lead`, `update_lead` and `bulk_update_leads`, the "change the stage" action of a rule in a chain or by date,
+  integrations through `CrmHost.winLead`, the sale of an item) now refuses the stage change when an action that the change would fire has a preflight notice
+  (`CrmRepository.moveLead`/`updateLead` check it unless the caller passes the confirmation). The stage and the rest of the same change stay as they were, nothing is queued,
+  and the caller gets the notice (agent: tool error; chain: the action fails with it; bulk: that lead is skipped and the rest go on). The history of the lead gets
+  "Etapa no cambiada: <notice>" and the users who can edit leads and see the lead get a bell notice. The sale of an item and `winLead` keep their main operation
+  (the sale, the reservation already made) and only skip the stage change, saying so.
+- Nothing is refused where no rule can fire (inside an import, which suppresses event rules, or too deep in a chain): there is nothing to confirm.
+- The queued run stays as a last guard (manual buttons, dates): without the confirmation in its key it stops with "Accion detenida".
+
+## 0.44.2: preflight of the actions of extensions
+
+- `CrmActionProvider.preflight(kind, lead): String?` (additive, default null) lets an action say "ask the person first" with a notice; `CrmActionContext.confirmed` tells the
+  action the person said continue. Cloudbeds 2.0.2 uses it for the generic email (`CloudbedsGuestEmail`).
+- When a person changes the stage on screen (board drag, bulk move of the board and of the list, stage field of the lead form), the CRM looks at the active "stage changed"
+  rules that would run (same conditions and required data as the run) and asks their actions (`CrmPreflight.forStageChange`). With a notice and without `confirmPreflight=1`
+  nothing is changed and the screen answers with a card "Continuar / Cancelar" (`CrmStageConfirm`); "Continuar" repeats the request with the confirmation, the queued runs
+  carry it in their key (`:ok`) and the action receives `confirmed = true`. The automatic save of the lead form does not save the stage and says why on the stage field.
+- Any other origin (agents, rule chains, imports, dates, integrations, the item sale) has nobody to ask: the action does not run, the run is `failed` with the notice
+  ("Accion detenida: ..."), the history of the lead gets that line and the users who can edit leads (view + manage) and see that lead get one bell notice each.
+  A generic email no longer counts as "missing email" for the reserve action at run time: the notice replaces it.
+- `bulk_update_leads` (preview) warns that those automations will not run from an agent.
+
 ## 0.44.1: review of the automatic save
 
 - **A lead still waiting to announce itself** (`crm_lead_deferred_events` row: not "done" yet and under 2 minutes) that gets a `customerId`, or an email or phone of an existing

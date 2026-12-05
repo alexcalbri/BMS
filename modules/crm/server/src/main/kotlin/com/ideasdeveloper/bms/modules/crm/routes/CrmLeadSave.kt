@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmRepository
 import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.leads.CrmDeferredEvents
 import com.ideasdeveloper.bms.modules.crm.people.CrmNotify
 import com.ideasdeveloper.bms.server.i18n.tr
@@ -15,6 +16,9 @@ import java.util.UUID
 /** What saving the lead form did: refused (the message and the field it is about, "" for the whole form) or saved. */
 internal sealed interface CrmLeadSaved {
     data class Invalid(val field: String, val message: String) : CrmLeadSaved
+
+    /** The new stage has automations whose actions ask for a confirmation (CrmPreflight) and the request did not bring it: nothing was saved. */
+    data class NeedsConfirmation(val notices: List<String>) : CrmLeadSaved
 
     /** [visible]: the lead is still inside the user's scope (a new interest can take it out of it). */
     data class Saved(val visible: Boolean) : CrmLeadSaved
@@ -42,8 +46,15 @@ internal fun CrmActionRequest.saveLeadForm(lead: CrmLead, values: Map<String, St
     if (input.interestId != lead.interestId && !context.scope.canUseInterest(input.interestId)) {
         return CrmLeadSaved.Invalid("interest", tr("No puedes asignar ese interes."))
     }
+    val confirmed = CrmPreflight.confirmed(params)
+    if (!confirmed && input.stageId != lead.stageId) {
+        // The lead as this save leaves it (the email may be corrected in the same save).
+        val after = lead.copy(name = input.name, email = input.email, phone = input.phone)
+        val notices = context.stage(input.stageId)?.let { CrmPreflight.forStageChange(tenant, after, it) }.orEmpty()
+        if (notices.isNotEmpty()) return CrmLeadSaved.NeedsConfirmation(notices)
+    }
     val change = try {
-        CrmRepository.updateLead(tenant, lead, input, context.stages, context.names, actor, context.fields, before, mergeHistory = mergeHistory)
+        CrmRepository.updateLead(tenant, lead, input, context.stages, context.names, actor, context.fields, before, mergeHistory = mergeHistory, confirmed = confirmed)
     } catch (failure: CrmValidationException) {
         return CrmLeadSaved.Invalid(failure.field.orEmpty(), failure.message.orEmpty())
     }

@@ -13,6 +13,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmAssignees
 import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
 import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.api.CrmScope
 import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.modules.crm.api.CrmUser
@@ -132,6 +133,16 @@ object CrmBulkActions {
     }
 
     /**
+     * The notices (CrmPreflight) the automations of the stage [stageName] have for [leads] that a "move to stage" would move: "lead: notice" lines, empty when
+     * nothing needs confirming. The screens ask before applying; [apply] with `confirmed` then carries the confirmation to the actions.
+     */
+    fun stageNotices(context: CrmScreens.Context, leads: List<CrmLead>, stageName: String): List<String> {
+        val stage = context.stages.firstOrNull { it.name == stageName } ?: return emptyList()
+        return writable(context.scope, leads).first.filter { !CrmRepository.wonNeedsReservation(context.tenant, it.id, stage) }
+            .flatMap { lead -> CrmPreflight.forStageChange(context.tenant, lead, stage).map { "${lead.name}: $it" } }
+    }
+
+    /**
      * Applies [action] (one of the CrmImportScreens.Action* labels) to [leads], which must already be
      * filtered to the user's scope. [value] is the stage name or the user name (add / remove an assigned user;
      * "Sin asignar" takes no value and removes everybody). A lead that cannot take the action is skipped and
@@ -139,7 +150,7 @@ object CrmBulkActions {
      */
     fun apply(
         context: CrmScreens.Context, requested: List<CrmLead>, action: String, value: String, actor: CrmActor, notifier: ModuleNotifier? = null,
-        origin: String = OutboundOrigin.User,
+        origin: String = OutboundOrigin.User, confirmed: Boolean = false,
     ): String {
         val tenant = context.tenant
         if (requested.isEmpty()) throw CrmActionNotice(tr("Marca al menos un lead."), warning = true)
@@ -161,7 +172,7 @@ object CrmBulkActions {
                         return@forEach
                     }
                     try {
-                        CrmRepository.moveLead(tenant, lead, stage, context.stages, actor, origin)
+                        CrmRepository.moveLead(tenant, lead, stage, context.stages, actor, origin, confirmed)
                         doneLeads += lead
                     } catch (failure: CrmValidationException) {
                         skip(failure.message.orEmpty().ifBlank { tr("no se pudieron mover") })

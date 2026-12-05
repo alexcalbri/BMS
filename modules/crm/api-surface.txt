@@ -2,6 +2,7 @@
 # Extensions are not rebuilt when the module updates: removing or changing a line breaks them (CRM_EXTENSION_API.md 2.5).
 # Regenerate only locally, with -Dbms.api.writeSurface=true, and review the diff by hand. CrmApiSurfaceTest checks it.
 class com.ideasdeveloper.bms.modules.crm.api.CrmActionContext final
+class com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider$DefaultImpls final
 class com.ideasdeveloper.bms.modules.crm.api.CrmActionResult final
 class com.ideasdeveloper.bms.modules.crm.api.CrmActionSpec final
 class com.ideasdeveloper.bms.modules.crm.api.CrmActor final
@@ -65,6 +66,7 @@ class com.ideasdeveloper.bms.modules.crm.api.StageTone$Companion final
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#<init>(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/List;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/util/Map;)V
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#<init>(Ljava/sql/Connection;Ljava/util/UUID;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;Ljava/util/List;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getActor()Lcom/ideasdeveloper/bms/modules/crm/api/CrmActor;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getConfirmed()Z
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getLead()Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getLeadId()Ljava/util/UUID;
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getStages()Ljava/util/List;
@@ -72,6 +74,8 @@ com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getTenant()Ljava/sql/Con
 com.ideasdeveloper.bms.modules.crm.api.CrmActionContext#getValues()Ljava/util/Map;
 com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider#actionSpecs()Ljava/util/List; abstract
 com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider#execute(Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionContext;)Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionResult; abstract
+com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider#preflight(Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;)Ljava/lang/String;
+com.ideasdeveloper.bms.modules.crm.api.CrmActionProvider$DefaultImpls#preflight(Lcom/ideasdeveloper/bms/modules/crm/api/CrmActionProvider;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmLead;)Ljava/lang/String;
 com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#<init>(Ljava/lang/String;Z)V
 com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#<init>(Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 com.ideasdeveloper.bms.modules.crm.api.CrmActionResult#component1()Ljava/lang/String;

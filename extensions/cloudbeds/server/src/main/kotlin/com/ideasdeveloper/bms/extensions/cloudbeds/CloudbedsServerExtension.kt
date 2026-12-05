@@ -72,7 +72,7 @@ object CrmCloudbedsExtension : ServerExtension, CrmActionProvider, CrmScreenProv
         module = "crm",
         displayName = "Cloudbeds",
         description = "Busca habitaciones libres, crea reservas y hace el check-in en Cloudbeds desde el lead; envia la bienvenida y archiva al salir el huesped.",
-        version = "2.0.0",
+        version = "2.0.2",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
@@ -112,6 +112,12 @@ object CrmCloudbedsExtension : ServerExtension, CrmActionProvider, CrmScreenProv
         CrmActionSpec(CheckInAction, msg("Cloudbeds: hacer el check-in")),
     )
 
+    /** Comprobacion previa: con un correo generico en el lead, el aviso que el CRM muestra (continuar/cancelar) antes de cambiar la etapa que dispara la reserva. */
+    override fun preflight(kind: String, lead: CrmLead): String? = when (kind) {
+        ReserveAction -> CloudbedsGuestEmail.genericOf(CrmHost, lead.email)?.let { CloudbedsGuestEmail.warning(it) }
+        else -> null
+    }
+
     override fun execute(kind: String, context: CrmActionContext): CrmActionResult {
         val tenant = context.tenant
         val lead = context.lead
@@ -127,7 +133,8 @@ object CrmCloudbedsExtension : ServerExtension, CrmActionProvider, CrmScreenProv
                         }
                         // Sin pais: reserveForLead usa el pais por defecto de Integraciones > Cloudbeds.
                     }
-                    CrmActionResult(CloudbedsItemActions.reserve(host, tenant, context.stages, lead, values, context.actor).message)
+                    // Una persona confirmo el aviso del correo generico en pantalla (preflight): solo entonces se envia el generico a Cloudbeds.
+                    CrmActionResult(CloudbedsItemActions.reserve(host, tenant, context.stages, lead, values, context.actor, context.confirmed).message)
                 }
                 CheckInAction -> CrmActionResult(checkInForLead(host, tenant, lead.id, context.actor))
                 else -> throw CrmValidationException(tr("Accion desconocida: {0}.", kind))
@@ -242,7 +249,7 @@ object CrmCloudbedsExtension : ServerExtension, CrmActionProvider, CrmScreenProv
         if (op != "reserve") return null
         val back = mapOf("id" to lead.id.toString())
         return try {
-            val reservation = CloudbedsItemActions.reserve(CrmHost, context.tenant, context.stages, lead, values, actor)
+            val reservation = CloudbedsItemActions.reserve(CrmHost, context.tenant, context.stages, lead, values, actor, params[CloudbedsGuestEmail.ConfirmParam] == "1")
             CrmExtensionActionResult("lead", UiNotice(reservation.message, if (reservation.warning) UiTone.Warning else UiTone.Success), back)
         } catch (notice: CloudbedsNotice) {
             // Rules (no rooms, mixed dates) reopen the lead; bad input keeps what the user typed.

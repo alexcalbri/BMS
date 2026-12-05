@@ -152,12 +152,16 @@ object CrmCloudbedsScreens {
                 listOf("adults_${room.id}" to room.data["adults"].orEmpty().ifEmpty { "2" }, "children_${room.id}" to room.data["children"].orEmpty().ifEmpty { "0" })
             }.toMap() + ("payment" to (CrmCloudbedsStore.paymentLabels[settings.paymentMethod] ?: CrmCloudbedsStore.paymentLabels.getValue("cash"))) +
                 ("country" to settings.defaultCountry)
+            // A generic email goes to Cloudbeds as the guest's, so the button asks first; the server also demands the confirmation (CloudbedsGuestEmail).
+            val generic = CloudbedsGuestEmail.genericOf(CrmHost, lead.email)
+            val confirm = tr("Se crea la reserva en Cloudbeds con {0} habitacion(es) y el lead pasa a ganado. Continuar?", rooms.size)
             UiForm(
                 "reservation", fields, values,
                 submit = UiButton(
                     tr("Confirmar reserva"),
-                    UiRequest(UiRoute + "/lead", params = mapOf("id" to lead.id.toString(), "op" to "reserve"), formId = "reservation",
-                        confirm = tr("Se crea la reserva en Cloudbeds con {0} habitacion(es) y el lead pasa a ganado. Continuar?", rooms.size)),
+                    UiRequest(UiRoute + "/lead", params = mapOf("id" to lead.id.toString(), "op" to "reserve") +
+                        (if (generic != null) mapOf(CloudbedsGuestEmail.ConfirmParam to "1") else emptyMap()), formId = "reservation",
+                        confirm = if (generic != null) CloudbedsGuestEmail.warning(generic) + " " + confirm else confirm),
                 ),
                 minFieldWidth = 200,
             )

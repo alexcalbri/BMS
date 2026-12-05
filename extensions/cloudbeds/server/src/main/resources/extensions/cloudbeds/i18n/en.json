@@ -50,6 +50,7 @@
   "Error: {0}": "Error: {0}",
   "Escribe la API key de Cloudbeds en Integraciones.": "Enter the Cloudbeds API key in Integrations.",
   "Ese lead ya no esta disponible.": "That lead is no longer available.",
+  "Este lead tiene un correo generico ({0}). Se enviara a Cloudbeds como correo del huesped. Se recomienda actualizar el correo del lead antes de reservar.": "This lead has a generic email ({0}). It will be sent to Cloudbeds as the guest's email. We recommend updating the lead's email before booking.",
   "Falta el pais del huesped: escribelo o pon un pais por defecto en Integraciones > Cloudbeds.": "The guest's country is missing: enter it or set a default country in Integrations > Cloudbeds.",
   "Fechas de la estadia (Fechas de estadia, mas abajo): {0} Son las fechas que Cloudbeds propone al buscar habitaciones.": "Stay dates (Stay dates, below): {0} These are the dates Cloudbeds proposes when searching for rooms.",
   "Guardar": "Save",

@@ -106,6 +106,10 @@ object CrmAutosave {
         }
         return when (val saved = saveLeadForm(own, merged.values, mergeHistory = true)) {
             is CrmLeadSaved.Invalid -> CrmAutosaveResult.Invalid(mapOf(saved.field to saved.message))
+            // The automatic save has no way to ask (the app cannot open a question from this answer): the change of stage is not saved and the field says why.
+            is CrmLeadSaved.NeedsConfirmation -> CrmAutosaveResult.Invalid(
+                mapOf("stage" to (saved.notices.joinToString(" ") + " " + tr("Para continuar, cambia la etapa desde el tablero o la lista de leads."))),
+            )
             is CrmLeadSaved.Saved -> {
                 val after = visible(own.id)
                 if (!saved.visible || after == null) {

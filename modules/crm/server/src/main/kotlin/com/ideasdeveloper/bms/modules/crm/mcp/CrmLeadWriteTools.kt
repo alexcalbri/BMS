@@ -31,6 +31,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmLeadInput
 import com.ideasdeveloper.bms.modules.crm.CrmMentions
 import com.ideasdeveloper.bms.modules.crm.people.CrmNotify
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.CrmRestoreCheck
 import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.modules.crm.api.CrmStage
@@ -96,6 +97,13 @@ internal object CrmLeadWriteTools {
         if (input.interestId != lead.interestId && !context.scope.canUseInterest(input.interestId)) throw McpToolException("El usuario no puede asignar ese interes.")
         // Checked before saving anything: an archived lead does not change stage.
         if (call.has("stage") && parsed.stageId != lead.stageId && lead.archivedAt != null) throw McpToolException("Restaura el lead antes de moverlo.")
+        // A stage change that an automation of the new stage wants a person to confirm is refused before anything of this change is saved.
+        if (call.has("stage") && parsed.stageId != lead.stageId && lead.archivedAt == null) {
+            context.stage(parsed.stageId)?.let { target ->
+                CrmPreflight.refusal(call.tenant, lead.copy(name = parsed.name, email = parsed.email, phone = parsed.phone), target, actor(call))
+                    ?.let { throw McpToolException("No se guardo nada: la etapa no se cambio. $it Corrige el correo del lead y vuelve a intentarlo.") }
+            }
+        }
         val ownersChanged = CrmRepository.updateLead(call.tenant, lead, input, context.stages, context.names, actor(call), context.fields, origin = OutboundOrigin.Agent)
         // Only the users really added are told.
         CrmNotify.assigned(call.tenant, call.notifier, lead.id, ownersChanged.added, context.scope.userId)

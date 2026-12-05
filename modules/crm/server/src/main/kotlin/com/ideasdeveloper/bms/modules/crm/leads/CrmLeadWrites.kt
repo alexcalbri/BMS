@@ -38,6 +38,8 @@ import com.ideasdeveloper.bms.modules.crm.CrmAssignees
 import com.ideasdeveloper.bms.modules.crm.CrmAttachments
 import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
 import com.ideasdeveloper.bms.modules.crm.automation.CrmAutomationEvents
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
+import com.ideasdeveloper.bms.modules.crm.CrmOutboundKeys
 import com.ideasdeveloper.bms.modules.crm.customers.CrmCustomerEvents
 import com.ideasdeveloper.bms.modules.crm.CrmExit
 import com.ideasdeveloper.bms.modules.crm.api.CrmField
@@ -204,12 +206,20 @@ internal object CrmLeadWrites {
         ownersBefore: List<UUID>? = null,
         origin: String = OutboundOrigin.User,
         mergeHistory: Boolean = false,
+        confirmed: Boolean = false,
     ): CrmAssignees.Change {
         // A lead that still waits to announce itself (automatic save, CrmDeferredEvents) announces no change: it goes out as new, once.
         val deferred = CrmDeferredEvents.pending(tenant, lead.id)
         val dated = withStayDates(tenant, entered, lead.customFields, fields)
         // While it waits, a customer that was already there is only completed (as fillMissingContact does), never overwritten by what is still being typed.
         val input = if (deferred && CrmLeadRelink.sharedCustomer(tenant, lead)) keepSharedContact(lead, dated) else dated
+        // A change of stage that a notice of an automation refuses (no person confirmed it) changes nothing of this save.
+        if (!confirmed && !deferred && input.stageId != lead.stageId) {
+            stages.firstOrNull { it.id == input.stageId }?.let { target ->
+                CrmPreflight.refusal(tenant, lead.copy(name = input.name, email = input.email, phone = input.phone), target, actor)
+                    ?.let { throw CrmValidationException(tr("La etapa no se cambio: {0} Corrige el correo del lead y vuelve a mover el lead.", it)) }
+            }
+        }
         var ownersChange = CrmAssignees.Change(emptyList(), emptyList())
         var stageMoved = false
         var linked = emptyList<CrmAttachments.Change>()
@@ -284,7 +294,7 @@ internal object CrmLeadWrites {
         CrmCustomerEvents.changed(tenant, lead.customerId)
         // Everything is saved: the automations of the stage change and of the changed fields run now (best effort).
         if (deferred) return ownersChange
-        if (stageMoved) CrmAutomationEvents.stageChanged(tenant, lead.id, input.stageId)
+        if (stageMoved) CrmAutomationEvents.stageChanged(tenant, lead.id, input.stageId, confirmed)
         val changedFields = changedFieldKeys(lead, input, fields)
         if (changedFields.isNotEmpty()) CrmAutomationEvents.fieldsChanged(tenant, lead.id, changedFields)
         // Notices to the external services (best effort): what changed in the lead and the files that were added.
@@ -308,6 +318,16 @@ internal object CrmLeadWrites {
         if (lines.isNotEmpty()) addActivity(tenant, leadId, "files", lines.joinToString("\n"), actor, audit = CrmLeadAudit.None)
         return changes.map { it.second }
     }
+    fun moveLead(tenant: Connection, lead: CrmLead, stage: CrmStage, stages: List<CrmStage>, actor: CrmActor, origin: String, confirmed: Boolean) {
+        if (!confirmed) CrmPreflight.refusal(tenant, lead, stage, actor)?.let { throw CrmValidationException(tr("La etapa no se cambio: {0} Corrige el correo del lead y vuelve a mover el lead.", it)) }
+        // Moved: the "cambio a una etapa" automations run (best effort). A caller inside a transaction uses [applyMove] and fires them after committing.
+        if (applyMove(tenant, lead, stage, stages, actor)) {
+            CrmAutomationEvents.stageChanged(tenant, lead.id, stage.id, confirmed)
+            // The notice to the external services (best effort; the queue uses a savepoint if the caller's transaction is open).
+            CrmOutbound.updated(tenant, lead.id, listOf(CrmOutboundKeys.Stage), origin)
+        }
+    }
+
     /** [moveLead] without the automations; true when the lead really changed stage (or closed state). */
     internal fun applyMove(tenant: Connection, lead: CrmLead, stage: CrmStage, stages: List<CrmStage>, actor: CrmActor): Boolean {
         // Archived leads sit outside the stages (a stage change would mix them back into the pipeline).

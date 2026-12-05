@@ -194,13 +194,13 @@ object CrmAutomationEngine {
     }
 
     /** What the lead has; the reservations data is only read when some action needs it. */
-    fun facts(tenant: Connection, lead: CrmLead, actions: List<CrmAction>, refs: CrmAutomationRefs): CrmLeadFacts {
+    fun facts(tenant: Connection, lead: CrmLead, actions: List<CrmAction>, refs: CrmAutomationRefs, genericEmailOk: Boolean = false): CrmLeadFacts {
         if (actions.none { it.kind.isCloudbeds }) return CrmLeadFacts(email = lead.email, startDate = lead.targetStart, endDate = lead.targetEnd, cloudbedsReady = refs.cloudbedsReady)
         val rooms = CrmHost.chosenRooms(tenant, lead.id).map { it.startsOn to it.endsOn }
         return CrmLeadFacts(
             email = lead.email, startDate = lead.targetStart, endDate = lead.targetEnd, chosenRooms = rooms,
             reservationStatuses = CrmHost.reservationsForLead(tenant, lead.id).map { it.status }, cloudbedsReady = refs.cloudbedsReady,
-            guestCountry = CrmModuleExtensions.reservationSettings(tenant).guestCountryKnown,
+            guestCountry = CrmModuleExtensions.reservationSettings(tenant).guestCountryKnown, genericEmailOk = genericEmailOk,
         )
     }
 
@@ -280,7 +280,8 @@ object CrmAutomationEngine {
             return CrmRunOutcome(CrmRunOutcome.Skipped, detail)
         }
         val stay = CrmStay.effective(CrmStay.load(tenant), refs.fields)
-        val missing = CrmAutomationRequirements.missing(automation.actions, facts(tenant, lead, automation.actions, refs), stayLabels(refs, stay), stay)
+        // A generic email is not "missing": a person confirms it (CrmPreflight) or the action stops with its notice, below.
+        val missing = CrmAutomationRequirements.missing(automation.actions, facts(tenant, lead, automation.actions, refs, genericEmailOk = true), stayLabels(refs, stay), stay)
         if (missing.isNotEmpty()) {
             val detail = "Faltan datos: ${CrmAutomationRequirements.sentence(missing)}. No se ejecuto."
             record(tenant, lead, automation, detail, doer)
@@ -298,6 +299,18 @@ object CrmAutomationEngine {
             if (tell) CrmAutomationNotices.deliver(tenant, notifier, lead, CrmAutomationNotices.missingRecipients(tenant, automation, lead)) { CrmAutomationNotices.missingTexts(automation, lead, missing, null, ran = true) }
             return CrmRunOutcome(CrmRunOutcome.MissingData, detail)
         }
+        // Nobody confirmed the notice of an action (an agent, a chain of rules, an import, a date, an integration): it does not run; the run, the history of the
+        // lead and the people who can edit it say why. A rule launched by a person on screen carries the confirmation in its key.
+        val confirmed = CrmAutomationKeys.isConfirmed(runKey)
+        if (!confirmed) {
+            val warning = automation.actions.firstNotNullOfOrNull { action -> CrmModuleExtensions.providerFor(action.kind.id)?.takeIf { action.kind.isCloudbeds }?.let { CrmPreflight.actionWarning(it, action, lead) } }
+            if (warning != null) {
+                val detail = "Accion detenida: $warning No se ejecuto."
+                record(tenant, lead, automation, detail, doer)
+                tellPreflight(tenant, automation, lead, warning, notifier)
+                return CrmRunOutcome(CrmRunOutcome.Failed, detail)
+            }
+        }
         val results = mutableListOf<String>()
         var step = 0
         val outcome = try {
@@ -305,17 +318,28 @@ object CrmAutomationEngine {
                 automation.actions.forEachIndexed { index, action ->
                     step = index + 1
                     val current = CrmRepository.lead(tenant, lead.id) ?: throw CrmValidationException("El lead ya no existe.")
-                    results += executeAction(tenant, automation, action, current, refs, doer, notifier, http)
+                    results += executeAction(tenant, automation, action, current, refs, doer, notifier, http, CrmAutomationKeys.isConfirmed(runKey))
                 }
             }
             CrmRunOutcome(CrmRunOutcome.Done, results.joinToString(" "))
         } catch (failure: Exception) {
             val message = failureText(failure)
+            if (failure is CrmPreflightBlocked) tellPreflight(tenant, automation, lead, failure.message.orEmpty(), notifier)
             val done = if (results.isEmpty()) "" else "Hecho: ${results.joinToString(" ")} "
             CrmRunOutcome(CrmRunOutcome.Failed, "${done}Fallo la accion $step (${automation.actions.getOrNull(step - 1)?.let { CrmAutomationSummary.action(it, refs) }.orEmpty()}): $message")
         }
         record(tenant, lead, automation, outcome.detail, doer)
         return outcome
+    }
+
+    /**
+     * An action refused to run without the confirmation of a person (CrmPreflight): its notice is in the run and in the history of the lead (the note of the
+     * run); here the people who can edit the lead are told once each in the bell. A button is answered on screen.
+     */
+    private fun tellPreflight(tenant: Connection, automation: CrmAutomation, lead: CrmLead, warning: String, notifier: ModuleNotifier?) {
+        if (automation.trigger.type == CrmTriggerType.Manual) return
+        runCatching { CrmPreflight.tell(tenant, notifier, lead, automation.name, warning) }
+            .onFailure { log.warn("No se pudo avisar una accion detenida por su comprobacion previa ({}).", it.javaClass.simpleName) }
     }
 
     /**
@@ -345,7 +369,7 @@ object CrmAutomationEngine {
     }
 
     private fun failureText(failure: Exception): String = when (failure) {
-        is CrmActionNotice, is CrmValidationException -> failure.message.orEmpty()
+        is CrmActionNotice, is CrmValidationException, is CrmPreflightBlocked -> failure.message.orEmpty()
         else -> {
             log.warn("Fallo inesperado en una automatizacion ({}).", failure.javaClass.simpleName)
             "error inesperado (${failure.javaClass.simpleName})"
@@ -361,7 +385,7 @@ object CrmAutomationEngine {
 
     private fun executeAction(
         tenant: Connection, automation: CrmAutomation, action: CrmAction, lead: CrmLead, refs: CrmAutomationRefs,
-        actor: CrmActor, notifier: ModuleNotifier?, http: CrmHttp,
+        actor: CrmActor, notifier: ModuleNotifier?, http: CrmHttp, confirmed: Boolean = false,
     ): String = when (action.kind) {
         CrmActionKind.SendTemplate -> {
             val templateId = action.templateId ?: throw CrmValidationException("La accion no tiene plantilla.")
@@ -393,7 +417,11 @@ object CrmAutomationEngine {
         CrmActionKind.CloudbedsReserve, CrmActionKind.CloudbedsCheckIn -> {
             val provider = CrmModuleExtensions.providerFor(action.kind.id)
                 ?: throw CrmValidationException(tr(ReservationsMissing))
-            provider.execute(action.kind.id, CrmActionContext(tenant, lead.id, lead, refs.stages, actor)).message
+            // A person confirmed the notice on screen (the key of the run says so); anything else (an agent, a chain, a date) does not: the action stops here.
+            if (!confirmed) CrmPreflight.actionWarning(provider, action, lead)?.let { throw CrmPreflightBlocked(it) }
+            val context = CrmActionContext(tenant, lead.id, lead, refs.stages, actor)
+            context.confirmed = confirmed
+            provider.execute(action.kind.id, context).message
         }
     }
 
@@ -531,8 +559,9 @@ object CrmAutomationEvents {
 
     fun leadCreated(tenant: Connection, leadId: UUID) = dispatch(tenant, CrmTriggerType.LeadCreated, leadId) { true }
 
-    fun stageChanged(tenant: Connection, leadId: UUID, stageId: UUID) =
-        dispatch(tenant, CrmTriggerType.StageChanged, leadId) { it.trigger.stageId == stageId }
+    /** [confirmed]: a person changed the stage on screen and confirmed the notices of the preflight of the actions (CrmPreflight): the queued runs carry it. */
+    fun stageChanged(tenant: Connection, leadId: UUID, stageId: UUID, confirmed: Boolean = false) =
+        dispatch(tenant, CrmTriggerType.StageChanged, leadId, confirmed) { it.trigger.stageId == stageId }
 
     /** [keys]: custom field keys (or the follow-up key) whose value changed. */
     fun fieldsChanged(tenant: Connection, leadId: UUID, keys: Collection<String>) {
@@ -550,7 +579,7 @@ object CrmAutomationEvents {
      * never waits for a translation or a reservation. Conditions are checked here to queue only what can run. message_received queues one run per
      * rule, lead and day; every rule is also capped per lead and hour, which cuts loops between rules that trigger each other.
      */
-    private fun dispatch(tenant: Connection, type: CrmTriggerType, leadId: UUID, matches: (CrmAutomation) -> Boolean) {
+    private fun dispatch(tenant: Connection, type: CrmTriggerType, leadId: UUID, confirmed: Boolean = false, matches: (CrmAutomation) -> Boolean) {
         if (CrmAutomationGuard.blocked()) return
         try {
             val automations = CrmAutomationStore.enabledOf(tenant, type).filter(matches).filter { !CrmAutomationGuard.isActive(it.id) }
@@ -562,7 +591,7 @@ object CrmAutomationEvents {
                 runCatching {
                     if (CrmAutomationConditions.failing(automation.conditions, lead) != null) return@runCatching
                     if (CrmRunStates.eventLoopLimitReached(CrmAutomationStore.recentRunCount(tenant, automation.id, lead.id, 60))) return@runCatching
-                    val key = if (type == CrmTriggerType.MessageReceived) CrmAutomationKeys.message(day) else CrmAutomationKeys.event(now, UUID.randomUUID().toString().take(8))
+                    val key = if (type == CrmTriggerType.MessageReceived) CrmAutomationKeys.message(day) else CrmAutomationKeys.event(now, UUID.randomUUID().toString().take(8), confirmed)
                     CrmAutomationStore.enqueue(tenant, automation.id, lead.id, key)
                 }.onFailure { log.warn("No se pudo poner en cola una automatizacion de evento ({}).", it.javaClass.simpleName) }
             }

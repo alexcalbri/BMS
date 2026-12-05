@@ -329,7 +329,14 @@ object CrmImportMcpTools {
         )
         if (leads.size < ids.size) rows += McpPreviewRow("Omitidos", "${ids.size - leads.size} id(s) no existen o no son visibles para el usuario")
         when (call.requiredString("action", 20)) {
-            "move" -> rows += McpPreviewRow("Etapa destino", call.requiredString("stage", 100).let { wanted -> context.stages.firstOrNull { it.name.equals(wanted, ignoreCase = true) }?.name ?: wanted })
+            "move" -> {
+                val target = call.requiredString("stage", 100).let { wanted -> context.stages.firstOrNull { it.name.equals(wanted, ignoreCase = true) }?.name ?: wanted }
+                rows += McpPreviewRow("Etapa destino", target)
+                // An agent cannot confirm a notice of an automation of the new stage: those leads do NOT change stage (the reason is in their history and the editors are told).
+                CrmBulkActions.stageNotices(context, leads, target).takeIf { it.isNotEmpty() }?.let { notices ->
+                    rows += McpPreviewRow("Advertencia de automatizaciones", "Estos leads NO cambiaran de etapa desde aqui porque una automatizacion de la etapa pide confirmacion de una persona: ${notices.take(10).joinToString(" | ")}")
+                }
+            }
             "assign" -> {
                 val change = CrmMcpTools.ownersRequiredForBulk(call.arguments, context.canAssign, context.users, CrmBulkActions.legacyOf(context, leads))
                 rows += McpPreviewRow("Modo", change.mode.toString())

@@ -25,7 +25,14 @@ class CrmActionContext(
     val stages: List<CrmStage>,
     val actor: CrmActor,
     val values: Map<String, String> = emptyMap(),
-)
+) {
+    /**
+     * CRM 0.44.2: la persona que cambio la etapa en pantalla ya vio y confirmo el aviso de [CrmActionProvider.preflight] de esta accion.
+     * Solo es true en ese caso; los agentes, las cadenas de automatizaciones, las importaciones y las fechas la dejan en false.
+     */
+    var confirmed: Boolean = false
+        internal set
+}
 
 /**
  * Implementado por extensiones del CRM (p. ej. la extension de reservas) para aportar la ejecucion de acciones de
@@ -34,6 +41,14 @@ class CrmActionContext(
 interface CrmActionProvider {
     fun actionSpecs(): List<CrmActionSpec>
     fun execute(kind: String, context: CrmActionContext): CrmActionResult
+
+    /**
+     * CRM 0.44.2, comprobacion previa: antes de que una persona cambie la etapa de [lead] en pantalla, el CRM pregunta a la accion [kind] si
+     * necesita un aviso. Devuelve el texto del aviso (el CRM lo muestra con continuar/cancelar) o null si no hay nada que avisar. Con la
+     * confirmacion, [execute] recibe [CrmActionContext.confirmed] = true; sin ella (origenes no interactivos) la accion debe negarse sola.
+     * No debe escribir nada ni llamar a sistemas externos.
+     */
+    fun preflight(kind: String, lead: CrmLead): String? = null
 }
 
 

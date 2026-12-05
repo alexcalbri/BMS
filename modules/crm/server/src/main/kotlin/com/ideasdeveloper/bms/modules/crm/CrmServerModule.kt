@@ -289,7 +289,7 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.44.1",
+        version = "0.44.3",
         minCoreVersion = "0.22.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,

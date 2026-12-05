@@ -259,7 +259,7 @@ object CloudbedsMcpTools {
             values["payment"] = CrmCloudbedsStore.paymentLabels.entries.firstOrNull { it.key == wanted || it.value.equals(wanted, ignoreCase = true) }?.value
                 ?: throw McpToolException("Metodo de pago desconocido. Opciones: ${CrmCloudbedsStore.paymentLabels.keys.joinToString()}.")
         }
-        val reservation = checked { CloudbedsItemActions.reserve(CrmHost, call.tenant, CrmHost.stages(call.tenant), lead, values, actor(call)) }
+        val reservation = checked { CloudbedsItemActions.reserve(CrmHost, call.tenant, CrmHost.stages(call.tenant), lead, values, actor(call), confirmedGenericEmail = true) }
         return result(reservation.message)
     }
 
@@ -300,9 +300,16 @@ object CloudbedsMcpTools {
         val settings = CloudbedsSettingsStore.load(CrmHost, call.tenant)
         val rows = mutableListOf(
             McpPreviewRow("Huesped (lead)", lead.name),
-            McpPreviewRow("Correo del huesped (se envia a Cloudbeds)", shown(CrmHost.externalEmail(lead.email))),
+            McpPreviewRow("Correo del huesped (se envia a Cloudbeds)", shown(lead.email.trim())),
             McpPreviewRow("Telefono del huesped (se envia a Cloudbeds)", shown(lead.phone)),
         )
+        // Generic address: it is sent to Cloudbeds as the guest's email, so the agent must tell the user before confirming.
+        CloudbedsGuestEmail.genericOf(CrmHost, lead.email)?.let { generic ->
+            rows += McpPreviewRow(
+                "Advertencia: correo generico",
+                "El correo del lead es generico ($generic) y se enviara a Cloudbeds como correo del huesped. Se recomienda actualizar el correo del lead antes de reservar.",
+            )
+        }
         rooms.forEach { element ->
             val room = element as? JsonObject ?: throw McpToolException("Cada habitacion de 'rooms' debe ser un objeto.")
             fun field(key: String) = (room[key] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()

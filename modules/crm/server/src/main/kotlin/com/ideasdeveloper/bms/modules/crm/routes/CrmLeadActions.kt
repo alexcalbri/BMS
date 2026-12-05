@@ -1,12 +1,14 @@
 package com.ideasdeveloper.bms.modules.crm.routes
 
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.ui.UiNavigate
 import com.ideasdeveloper.bms.ui.UiNotice
 import com.ideasdeveloper.bms.ui.UiScreen
 import com.ideasdeveloper.bms.ui.UiTone
 import java.util.UUID
 import kotlinx.serialization.json.put
 import com.ideasdeveloper.bms.modules.crm.CrmActionNotice
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.screens.CrmAdminScreens
 import com.ideasdeveloper.bms.modules.crm.CrmAssignees
 import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
@@ -37,12 +39,20 @@ private fun CrmActionRequest.back(notice: UiNotice, consumed: Set<String>): UiSc
     if (params["from"] == "list") show("leads", notice, params - consumed - "from" + (CrmScreens.ViewKey to CrmScreens.ViewList))
     else show("pipeline", notice, params - consumed)
 
+/** The pipeline (or the list) with the question of a stage change that needs confirmation; "Continuar" repeats the request confirmed, "Cancelar" leaves everything as it was. */
+private fun CrmActionRequest.askBack(texts: List<String>, consumed: Set<String>, notice: String): UiScreen {
+    val toList = params["from"] == "list"
+    val target = if (toList) "leads" else "pipeline"
+    val targetParams = (if (toList) params - consumed - "from" + (CrmScreens.ViewKey to CrmScreens.ViewList) else params - consumed)
+    return CrmStageConfirm.ask(back(UiNotice(notice, UiTone.Warning), consumed), texts, CrmStageConfirm.again(this), UiNavigate(target, targetParams))
+}
+
 /** Las acciones de pantalla de los leads (tablero, alta, ficha, notas, envios, elementos y reservas); [handle] devuelve nulo si la accion no es de este grupo. */
 internal object CrmLeadActions {
     fun handle(request: CrmActionRequest, key: String): UiScreen? = with(request) {
         when (key) {
             "pipeline:move" -> {
-                val moved = setOf("op", "card", "column")
+                val moved = setOf("op", "card", "column", CrmPreflight.ConfirmParam)
                 val lead = visibleLead("card") ?: return back(
                     UiNotice(
                         if (readableLead("card") != null) tr("Ves ese lead porque te mencionaron: puedes leerlo y responder con notas, no moverlo.") else tr("Ese lead ya no esta disponible."),
@@ -59,11 +69,16 @@ internal object CrmLeadActions {
                 if (CrmRepository.wonNeedsReservation(tenant, lead.id, stage)) {
                     return back(UiNotice(tr("{0} tiene habitaciones asignadas: confirma la reserva desde su ficha.", lead.name), UiTone.Warning), moved)
                 }
-                CrmRepository.moveLead(tenant, lead, stage, context.stages, actor)
+                val confirmed = CrmPreflight.confirmed(params)
+                // An automation of the new stage asks first (the extension's preflight): nothing moves until the person continues.
+                val notices = if (confirmed) emptyList() else CrmPreflight.forStageChange(tenant, lead, stage)
+                if (notices.isNotEmpty()) return askBack(notices, moved, tr("{0} no se movio a {1}: falta confirmar.", lead.name, stage.name))
+                CrmRepository.moveLead(tenant, lead, stage, context.stages, actor, confirmed = confirmed)
                 back(UiNotice(tr("{0} paso a {1}.", lead.name, stage.name), UiTone.Success), moved)
             }
             "pipeline:action" -> {
-                fun notice(text: String, tone: String) = back(UiNotice(text, tone), setOf("op", "action", "cards", "value"))
+                val consumed = setOf("op", "action", "cards", "value", CrmPreflight.ConfirmParam)
+                fun notice(text: String, tone: String) = back(UiNotice(text, tone), consumed)
                 try {
                     val actionId = params["action"].orEmpty()
                     // Only the actions the board offers this user (same rule as its declaration; "remove_owner" is the list's, with the same permission as the others of assigning).
@@ -93,11 +108,16 @@ internal object CrmLeadActions {
                         CrmBoardActions.Restore -> found.filter { it.archivedAt != null }.also { rejected += found.size - it.size }
                         else -> found
                     }
+                    val confirmed = CrmPreflight.confirmed(params)
+                    if (actionId == CrmBoardActions.Move && !confirmed) {
+                        val notices = CrmBulkActions.stageNotices(context, requested, value)
+                        if (notices.isNotEmpty()) return askBack(notices, consumed, tr("No se movio ningun lead: falta confirmar."))
+                    }
                     val message = if (actionId == CrmBoardActions.AssignMe) {
                         val me = context.users.first { it.id == context.scope.userId }
                         CrmBulkActions.assign(context, requested, CrmAssignees.Mode.Add, listOf(me.id), actor, notifier)
                     } else {
-                        CrmBulkActions.apply(context, requested, CrmBoardActions.bulkAction(actionId)!!, value, actor, notifier)
+                        CrmBulkActions.apply(context, requested, CrmBoardActions.bulkAction(actionId)!!, value, actor, notifier, confirmed = confirmed)
                     }
                     val extra = if (rejected > 0) tr(" {0} rechazados (no disponibles para esta accion).", rejected) else ""
                     notice("$message$extra", UiTone.Success)
@@ -117,6 +137,11 @@ internal object CrmLeadActions {
                 val lead = visibleLead("id") ?: return show("leads", UiNotice(tr("Ese lead ya no esta disponible."), UiTone.Warning), emptyMap())
                 when (val saved = saveLeadForm(lead, values, mergeHistory = false)) {
                     is CrmLeadSaved.Invalid -> show("lead", UiNotice(saved.message, UiTone.Danger), submitted = values)
+                    // The form keeps what was typed; "Continuar" sends it again (formId) confirmed, "Cancelar" goes back to the lead as it is.
+                    is CrmLeadSaved.NeedsConfirmation -> CrmStageConfirm.ask(
+                        show("lead", UiNotice(tr("No se guardo el cambio de etapa: falta confirmar."), UiTone.Warning), params - "op" - CrmPreflight.ConfirmParam, values),
+                        saved.notices, CrmStageConfirm.again(this, formId = "lead"), UiNavigate("lead", params - "op" - CrmPreflight.ConfirmParam),
+                    )
                     is CrmLeadSaved.Saved ->
                         if (saved.visible) show("lead", UiNotice(tr("Cambios guardados."), UiTone.Success))
                         else show("leads", UiNotice(tr("Cambios guardados. El lead paso a un interes que no ves."), UiTone.Success), emptyMap())
@@ -255,7 +280,16 @@ internal object CrmLeadActions {
                 val action = values["action"].orEmpty()
                 val value = if (action == CrmImportScreens.ActionAddOwner || action == CrmImportScreens.ActionRemoveOwner) values["owner"].orEmpty() else values["stage"].orEmpty()
                 try {
-                    show("leads", UiNotice(CrmBulkActions.apply(context, selected, action, value, actor, notifier), UiTone.Success), keep)
+                    val confirmed = CrmPreflight.confirmed(params)
+                    if (action == CrmImportScreens.ActionStage && !confirmed) {
+                        val notices = CrmBulkActions.stageNotices(context, selected, value)
+                        if (notices.isNotEmpty()) {
+                            val shown = show("leads", UiNotice(tr("No se movio ningun lead: falta confirmar."), UiTone.Warning), keep - CrmPreflight.ConfirmParam, values)
+                            // The checkboxes and the action are form values: "Continuar" sends the same form again, confirmed.
+                            return CrmStageConfirm.ask(shown, notices, CrmStageConfirm.again(this, formId = "bulk"), UiNavigate("leads", keep - CrmPreflight.ConfirmParam))
+                        }
+                    }
+                    show("leads", UiNotice(CrmBulkActions.apply(context, selected, action, value, actor, notifier, confirmed = confirmed), UiTone.Success), keep - CrmPreflight.ConfirmParam)
                 } catch (notice: CrmActionNotice) {
                     show("leads", UiNotice(notice.message.orEmpty(), if (notice.warning) UiTone.Warning else UiTone.Danger), keep)
                 }

@@ -449,8 +449,8 @@ object CrmRepository {
         ownersBefore: List<UUID>? = null,
         origin: String = OutboundOrigin.User,
         // Automatic save: the "Modificado" row joins the user's previous one of the last 10 minutes (CrmHistoryMerge).
-        mergeHistory: Boolean = false,
-    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin, mergeHistory)
+        mergeHistory: Boolean = false, confirmed: Boolean = false, // confirmed: a person confirmed the notices of CrmPreflight
+    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin, mergeHistory, confirmed)
 
     /** Keys of the custom fields (and of the follow-up date) whose value this save changes: the ones a "field changed" automation watches. */
     fun changedFieldKeys(lead: CrmLead, input: CrmLeadInput, fields: List<CrmField>): List<String> {
@@ -510,14 +510,9 @@ object CrmRepository {
         return pendingRooms && !reserved
     }
 
-    fun moveLead(tenant: Connection, lead: CrmLead, stage: CrmStage, stages: List<CrmStage>, actor: CrmActor, origin: String = OutboundOrigin.User) {
-        // Moved: the "cambio a una etapa" automations run (best effort). A caller inside a transaction uses [applyMove] and fires them after committing.
-        if (applyMove(tenant, lead, stage, stages, actor)) {
-            CrmAutomationEvents.stageChanged(tenant, lead.id, stage.id)
-            // The notice to the external services (best effort; the queue uses a savepoint if the caller's transaction is open).
-            CrmOutbound.updated(tenant, lead.id, listOf(CrmOutboundKeys.Stage), origin)
-        }
-    }
+    // Moves a lead to another stage (the automations of the stage run after it; without a person to confirm, a notice of one of their actions refuses it: CrmPreflight).
+    fun moveLead(tenant: Connection, lead: CrmLead, stage: CrmStage, stages: List<CrmStage>, actor: CrmActor, origin: String = OutboundOrigin.User, confirmed: Boolean = false) =
+        CrmLeadWrites.moveLead(tenant, lead, stage, stages, actor, origin, confirmed)
 
     /**
      * Brings an archived lead back: it keeps the stage it had and its closed_at. Idempotent: returns false

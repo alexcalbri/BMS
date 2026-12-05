@@ -59,9 +59,10 @@ object CloudbedsItemActions {
     /**
      * Crea en Cloudbeds la reserva de las habitaciones elegidas del lead. [values]:
      * adults_<itemId>, children_<itemId>, country, zip, payment (etiqueta de [CrmCloudbedsStore.paymentLabels]).
+     * [confirmedGenericEmail]: el usuario confirmo enviar el correo generico del lead como correo del huesped; sin ello un lead con correo generico no reserva.
      * Lanza [CloudbedsNotice]; mover el lead a ganado lo hace quien llama.
      */
-    fun reserveForLead(host: CrmHost, tenant: Connection, lead: CrmLead, values: Map<String, String>, actor: CrmActor): CloudbedsReservation {
+    fun reserveForLead(host: CrmHost, tenant: Connection, lead: CrmLead, values: Map<String, String>, actor: CrmActor, confirmedGenericEmail: Boolean = false): CloudbedsReservation {
         val rooms = host.chosenRooms(tenant, lead.id)
         val start = rooms.firstOrNull()?.startsOn
         val end = rooms.firstOrNull()?.endsOn
@@ -79,7 +80,9 @@ object CloudbedsItemActions {
         if (country.isEmpty()) throw CloudbedsNotice(tr("Falta el pais del huesped: escribelo o pon un pais por defecto en Integraciones > Cloudbeds."), warning = true)
         if (!country.matches(CrmCloudbedsStore.CountryCode)) throw CloudbedsNotice(tr("El pais es un codigo de 2 letras, por ejemplo NI o US."))
         val (first, last) = host.splitName(lead.name)
-        val guest = CbGuest(first, last, host.externalEmail(lead.email), host.normalizePhone(lead.phone), country, values["zip"].orEmpty().trim().take(20))
+        val email = CloudbedsGuestEmail.decide(host, lead.email, confirmedGenericEmail)
+        if (email.needsConfirmation) throw CloudbedsNotice(CloudbedsGuestEmail.warning(lead.email.trim()), warning = true)
+        val guest = CbGuest(first, last, email.send, host.normalizePhone(lead.phone), country, values["zip"].orEmpty().trim().take(20))
         val result = try {
             val payment = CrmCloudbedsStore.paymentLabels.entries.firstOrNull { it.value == values["payment"] }?.key
             CrmCloudbeds.reserve(host, tenant, lead.id, start, end, guest, requests, payment, lead.estimatedValue)
@@ -88,7 +91,7 @@ object CloudbedsItemActions {
         } catch (failure: CrmValidationException) {
             throw CloudbedsNotice(failure.message.orEmpty())
         }
-        saveReserved(host, tenant, lead, result, start, end, rooms, requests, actor)
+        saveReserved(host, tenant, lead, result, start, end, rooms, requests, actor, email.send)
         return if (result.unassigned > 0) {
             CloudbedsReservation(tr("Reserva {0} creada, pero Cloudbeds dejo {1} habitacion(es) sin asignar (puede que se ocupara o que la propiedad no permita elegir habitacion). Revisala en Cloudbeds.", result.reservationId, result.unassigned), warning = true)
         } else {
@@ -99,11 +102,11 @@ object CloudbedsItemActions {
     /** The reservation Cloudbeds created, its rooms and its rows, saved together (the call to Cloudbeds already happened). */
     fun saveReserved(
         host: CrmHost, tenant: Connection, lead: CrmLead, result: CrmReservationResult, start: LocalDate, end: LocalDate,
-        rooms: List<CrmItem>, requests: List<CbRoomRequest>, actor: CrmActor,
+        rooms: List<CrmItem>, requests: List<CbRoomRequest>, actor: CrmActor, sentEmail: String = host.externalEmail(lead.email),
     ) {
         val roomNames = rooms.joinToString { it.title }
         CrmAudit.atomically(tenant) {
-            host.saveReservation(tenant, lead.id, result, start, end, roomNames, host.externalEmail(lead.email))
+            host.saveReservation(tenant, lead.id, result, start, end, roomNames, sentEmail)
             rooms.zip(requests).forEach { (room, request) ->
                 host.setItemStatus(tenant, room, "booked")
                 host.setItemData(tenant, room, room.data + mapOf("adults" to request.adults.toString(), "children" to request.children.toString(), "reservation" to result.reservationId))
@@ -121,8 +124,10 @@ object CloudbedsItemActions {
     }
 
     /** Crea la reserva de las habitaciones elegidas y gana el lead (decision del CRM, no de Cloudbeds); [reserveForLead] sola no lo mueve de etapa. */
-    fun reserve(host: CrmHost, tenant: Connection, stages: List<CrmStage>, lead: CrmLead, values: Map<String, String>, actor: CrmActor): CloudbedsReservation {
-        val reservation = reserveForLead(host, tenant, lead, values, actor)
+    fun reserve(
+        host: CrmHost, tenant: Connection, stages: List<CrmStage>, lead: CrmLead, values: Map<String, String>, actor: CrmActor, confirmedGenericEmail: Boolean = false,
+    ): CloudbedsReservation {
+        val reservation = reserveForLead(host, tenant, lead, values, actor, confirmedGenericEmail)
         host.winLead(tenant, lead, stages, actor)
         return reservation
     }

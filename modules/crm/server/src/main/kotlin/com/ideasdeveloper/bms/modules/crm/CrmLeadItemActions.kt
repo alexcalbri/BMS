@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.crm
 import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.modules.crm.api.CrmActor
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
 import com.ideasdeveloper.bms.modules.crm.api.CrmItem
 import com.ideasdeveloper.bms.modules.crm.api.CrmLead
@@ -43,13 +44,16 @@ object CrmLeadItemActions {
             // The text of a LinkageError only names classes: the user reads a generic notice, not that.
             throw CrmActionNotice(if (failure is LinkageError) tr("No se pudo completar la accion.") else tr("La venta no se cerro: {0}", failure.message))
         }
+        // The sale is made either way; if an action of the won stage asks for a person (CrmPreflight), the lead keeps its stage.
+        val won = context.stages.firstOrNull { it.kind == StageKind.Won }?.takeIf { lead.archivedAt == null }
+        val refused = won?.let { CrmPreflight.refusal(tenant, lead, it, actor) }
         CrmAudit.atomically(tenant) {
             CrmItems.setStatus(tenant, item, "sold", price ?: item.price)
             CrmRepository.addActivity(tenant, lead.id, "item", "Venta cerrada: ${item.title}${price?.let { " por ${it.toPlainString()}" }.orEmpty()} el $date. Marcada como vendida en el sitio.", actor)
             // The lead is won: first won stage of the pipeline.
-            context.stages.firstOrNull { it.kind == StageKind.Won }?.takeIf { lead.archivedAt == null }?.let { won -> CrmRepository.moveLead(tenant, lead, won, context.stages, actor) }
+            if (won != null && refused == null) CrmRepository.moveLead(tenant, lead, won, context.stages, actor)
         }
-        return tr("Venta cerrada y propiedad marcada como vendida.")
+        return tr("Venta cerrada y propiedad marcada como vendida.") + refused?.let { " " + tr("El lead no cambio de etapa: {0}", it) }.orEmpty()
     }
 
     private fun saleDate(raw: String?, today: LocalDate): LocalDate =

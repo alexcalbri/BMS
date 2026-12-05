@@ -29,6 +29,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.modules.crm.CrmMail
 import com.ideasdeveloper.bms.modules.crm.CrmModuleExtensions
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
+import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.CrmSecrets
 import com.ideasdeveloper.bms.modules.crm.CrmStay
 import com.ideasdeveloper.bms.modules.crm.CrmTemplateMailer
@@ -183,7 +184,10 @@ object CrmHost {
 
     /** Mueve el lead a la primera etapa de ganado si sigue abierto (no hace nada si ya está archivado o no hay etapa). */
     fun winLead(tenant: Connection, lead: CrmLead, stages: List<CrmStage>, actor: CrmActor) {
-        stages.firstOrNull { it.kind == StageKind.Won }?.takeIf { lead.archivedAt == null }?.let { won -> CrmRepository.moveLead(tenant, lead, won, stages, actor) }
+        // The reservation is already made; if an action of the new stage asks for a person (CrmPreflight), the lead keeps its stage and the history and the editors say so.
+        stages.firstOrNull { it.kind == StageKind.Won }?.takeIf { lead.archivedAt == null }?.let { won ->
+            if (CrmPreflight.refusal(tenant, lead, won, actor) == null) CrmRepository.moveLead(tenant, lead, won, stages, actor)
+        }
     }
 
     // ---- Contactos ----
@@ -335,7 +339,7 @@ object CrmHost {
     // ---- Reservas ----
 
     fun saveReservation(tenant: Connection, leadId: UUID, result: CrmReservationResult, start: LocalDate, end: LocalDate, rooms: String, email: String) =
-        CrmReservations.save(tenant, leadId, result, start, end, rooms, CrmGenericEmail.real(email))
+        CrmReservations.save(tenant, leadId, result, start, end, rooms, email)
 
     fun reservationsForLead(tenant: Connection, leadId: UUID): List<CrmReservation> = CrmReservations.forLead(tenant, leadId)
 
