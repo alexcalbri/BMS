@@ -31,6 +31,9 @@ interface ServerModule {
     // Override it with a getter.
     val navigation: ModuleNavigation?
         get() = null
+    // The summaries the module offers to the main view of the app (see ModuleSummaries); null = none. Override it with a getter.
+    val summaries: ModuleSummaries?
+        get() = null
     // Names (without the module prefix) of tools in [mcp] that only make sense for an MCP agent, never offered to the in-app
     // assistant: they feed arguments only the agents' bridge implements (acting_company). The assistant leaves out the
     // sentences that name them too. Override it with a getter.
@@ -281,6 +284,17 @@ class ModuleRegistry(
             module.navigation
         } catch (e: LinkageError) {
             linkageFailed(moduleId, "navigation", e)
+            null
+        }
+    }
+
+    /** The summaries of an installed module, or null when it declares none or does not link with this Core (an older package). */
+    fun summaries(moduleId: String): ModuleSummaries? {
+        val module = modulesById[moduleId]?.takeIf { installedIds.contains(moduleId) } ?: return null
+        return try {
+            module.summaries
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "summaries", e)
             null
         }
     }

@@ -1,0 +1,75 @@
+package com.ideasdeveloper.bms.app.features.viewas
+
+import com.ideasdeveloper.bms.ViewAsIds
+import com.ideasdeveloper.bms.ViewAsTarget
+import com.ideasdeveloper.bms.app.core.i18n.tr
+import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
+import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
+import com.ideasdeveloper.bms.app.features.auth.data.can
+import com.ideasdeveloper.bms.app.features.auth.data.isServerLevel
+
+// Logica pura (sin Compose) de «ver como otro usuario» (VER_COMO_DISENO.md): quien puede empezar, que se muestra durante la
+// observacion, la cuenta atras y los mensajes de los errores del servidor.
+
+/** Como puede empezar la sesion una observacion: [None] no puede; [Company] a un usuario de su empresa; [Server] elige antes la empresa. */
+internal enum class ViewAsEntryKind { None, Company, Server }
+
+/**
+ * Que entrada mostrar en el menu de la cuenta segun la sesion. Una sesion de empresa solo puede si tiene el permiso de empresa, que la
+ * app no conoce: [Company] es una candidata y la confirma el servidor (la lista de usuarios; sin permiso responde 403).
+ * Nunca dentro de una observacion ni mientras hay un bloqueo pendiente (cambio de contrasena, dos pasos).
+ */
+internal fun viewAsEntryKind(session: LoginResponse?): ViewAsEntryKind {
+    if (session == null || session.viewAs != null || session.mustChangePassword || session.twoFactorSetupRequired) return ViewAsEntryKind.None
+    if (session.isServerLevel) return if (session.can(ServerPermission.CompaniesViewAs)) ViewAsEntryKind.Server else ViewAsEntryKind.None
+    return if (session.companyCode != null) ViewAsEntryKind.Company else ViewAsEntryKind.None
+}
+
+/** Lo que muestra el menu de la cuenta y el resto de la app segun se observe o no. Durante la observacion solo se quita lo que el servidor rechaza. */
+internal data class ViewAsVisibility(
+    val assistantButton: Boolean,
+    val adminEntries: Boolean,
+    val settings: Boolean,
+    val logout: Boolean,
+    val startEntry: Boolean,
+)
+
+internal fun viewAsVisibility(observing: Boolean, canStart: Boolean): ViewAsVisibility = ViewAsVisibility(
+    assistantButton = !observing,
+    adminEntries = !observing,
+    settings = !observing,
+    // Cerrar sesion dejaria la sesion de origen abierta sin salida: se sale con el boton del aviso.
+    logout = !observing,
+    startEntry = canStart && !observing,
+)
+
+/** Minutos que quedan, redondeados hacia arriba (1 hasta el ultimo segundo); 0 sin dato o ya vencida. */
+internal fun viewAsMinutesLeft(remainingSeconds: Long?): Int {
+    val seconds = remainingSeconds ?: return 0
+    if (seconds <= 0) return 0
+    return ((seconds + 59) / 60).toInt()
+}
+
+/** La observacion ya caduco segun el reloj local. */
+internal fun viewAsExpired(remainingSeconds: Long?): Boolean = remainingSeconds != null && remainingSeconds <= 0
+
+/** Texto del aviso permanente. */
+internal fun viewAsBannerText(targetName: String, remainingSeconds: Long?): String {
+    val minutes = viewAsMinutesLeft(remainingSeconds)
+    return if (minutes <= 1) tr("Viendo como {0} · solo lectura · queda menos de 1 min", targetName)
+    else tr("Viendo como {0} · solo lectura · quedan {1} min", targetName, minutes)
+}
+
+/** Usuarios que coinciden con [query] (nombre o usuario, sin distinguir mayusculas); vacio = todos. */
+internal fun filterViewAsTargets(targets: List<ViewAsTarget>, query: String): List<ViewAsTarget> {
+    val needle = query.trim().lowercase()
+    if (needle.isEmpty()) return targets
+    return targets.filter { it.name.lowercase().contains(needle) || it.username.lowercase().contains(needle) }
+}
+
+/** Mensaje breve y neutro de los rechazos propios de una observacion; null si el codigo es otro. */
+internal fun viewAsErrorMessage(code: String?): String? = when (code) {
+    ViewAsIds.ReadOnly -> tr("Solo lectura: mientras ves como otro usuario no se pueden hacer cambios")
+    ViewAsIds.Unavailable -> tr("No disponible mientras ves como otro usuario")
+    else -> null
+}

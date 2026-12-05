@@ -116,6 +116,7 @@ internal class CompanyPermissionCatalog(
                                 // Stored in Spanish from the module definitions; shown in the user's language.
                                 title = trIn(I18n.moduleNamespace(rows.getString("module_id")), rows.getString("title")),
                                 description = trIn(I18n.moduleNamespace(rows.getString("module_id")), rows.getString("description")),
+                                risk = if (rows.getString("permission_id") in com.ideasdeveloper.bms.ViewAsIds.HighRiskPermissions) "high" else null,
                             )
                         )
                     }

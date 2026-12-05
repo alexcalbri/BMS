@@ -22,12 +22,16 @@ class TenantPools(
     private val entries = ConcurrentHashMap<String, Entry>()
     @Volatile private var closed = false
 
-    fun connection(jdbcUrl: String, username: String, password: String): Connection =
-        poolFor(jdbcUrl, username, password).connection
+    /**
+     * A connection of the company database. With [readOnly] (a read-only observation, VER_COMO_DISENO.md §3.3) it comes from a pool of its
+     * own whose connections the database itself refuses to write with (readOnlyMode=always), whatever the code that holds it does.
+     */
+    fun connection(jdbcUrl: String, username: String, password: String, readOnly: Boolean = false): Connection =
+        poolFor(jdbcUrl, username, password, readOnly).connection
 
-    private fun poolFor(jdbcUrl: String, username: String, password: String): HikariDataSource {
+    private fun poolFor(jdbcUrl: String, username: String, password: String, readOnly: Boolean): HikariDataSource {
         check(!closed) { "Los pools de empresas ya estan cerrados." }
-        val key = key(jdbcUrl, username)
+        val key = key(jdbcUrl, username) + if (readOnly) "|ro" else ""
         val digest = sha256(password)
         var replaced: HikariDataSource? = null
         val entry = entries.compute(key) { _, old ->
@@ -35,15 +39,16 @@ class TenantPools(
                 old
             } else {
                 replaced = old?.pool
-                Entry(digest, create(key, jdbcUrl, username, password))
+                Entry(digest, create(key, jdbcUrl, username, password, readOnly))
             }
         }!!
         replaced?.let(::retire)
         return entry.pool
     }
 
-    private fun create(key: String, jdbcUrl: String, username: String, password: String) = HikariDataSource(HikariConfig().apply {
-        this.jdbcUrl = jdbcUrl
+    private fun create(key: String, jdbcUrl: String, username: String, password: String, readOnly: Boolean) = HikariDataSource(HikariConfig().apply {
+        this.jdbcUrl = if (readOnly) com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.url(jdbcUrl) else jdbcUrl
+        isReadOnly = readOnly
         this.username = username
         this.password = password
         poolName = "tenant-" + key.hashCode().toUInt().toString(16)

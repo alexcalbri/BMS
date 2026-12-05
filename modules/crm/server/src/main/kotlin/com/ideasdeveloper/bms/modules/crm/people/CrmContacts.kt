@@ -31,6 +31,9 @@ object CrmContacts {
 
     fun isEmail(value: String): Boolean = emailPattern.matches(value)
 
+    /** The one door to sending: a valid address that is not a generic placeholder (CrmGenericEmail), which is never a mailbox. */
+    fun sendable(email: String): Boolean = isEmail(email) && !CrmGenericEmail.isGeneric(email)
+
     private val providerTypos = mapOf(
         "gmail" to setOf("gmial", "gmai", "gamil", "gmal", "gmaill", "gnail", "gmil", "gmaul", "gimail", "gmali", "gmeil", "gemail", "gmsil", "gmaik"),
         "hotmail" to setOf("hotmal", "hotmial", "hotmai", "homail", "hotmil", "hotamil", "htomail", "hotmaill", "hotnail", "hormail", "hotmsil"),

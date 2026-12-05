@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.crm.leads
 
+import com.ideasdeveloper.bms.modules.crm.CrmRepository
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.modules.crm.CrmRepository.CustomerSuggestion
 import com.ideasdeveloper.bms.modules.crm.CrmRepository.SuggestionResult
 import com.ideasdeveloper.bms.modules.crm.CrmRepository.acceptCustomer
@@ -56,7 +58,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmRepository.bind
 internal object CrmLeadWrites {
     internal fun insertLead(
         tenant: Connection, entered: CrmLeadInput, stage: CrmStage, actor: CrmActor, chosenCustomerId: UUID?, fields: List<CrmField>, scope: CrmScope?,
-        linked: MutableList<CrmAttachments.Change>,
+        linked: MutableList<CrmAttachments.Change>, deferNotices: Boolean = false, onInserted: ((UUID) -> Unit)? = null,
     ): UUID = transaction(tenant) {
         // target_start and target_end are copied from the mapped date fields (empty without mapping).
         val input = withStayDates(tenant, entered, JsonObject(emptyMap()), fields)
@@ -64,20 +66,28 @@ internal object CrmLeadWrites {
         fun allowed(id: UUID) = acceptCustomer(scope?.let(::customerSearchRestricted) ?: false) { customerInScope(tenant, scope!!, id) }
         val existing = chosenCustomerId?.takeIf { activeCustomer(tenant, it) && allowed(it) }
             ?: matchCustomer(tenant, input.email, input.phone)?.takeIf { allowed(it) }
-        val customerId = existing?.also { CrmInbox.fillMissingContact(tenant, it, input.email, input.phone, actor.activity) } ?: UUID.randomUUID().also { id ->
+        // "No tengo el correo" (or an agent): a customer that has none gets the next generic address (CrmGenericEmail), marked "por verificar".
+        val wantsGeneric = input.genericEmail && input.email.isEmpty()
+        val customerId = existing?.also {
+            val generic = if (wantsGeneric && customerEmail(tenant, it).isEmpty()) CrmGenericEmail.next(tenant, input.name) else ""
+            CrmInbox.fillMissingContact(tenant, it, input.email.ifEmpty { generic }, input.phone, actor.activity)
+            if (generic.isNotEmpty()) CrmGenericEmail.markUnverified(tenant, it)
+        } ?: UUID.randomUUID().also { id ->
+            val email = if (wantsGeneric) CrmGenericEmail.next(tenant, input.name) else input.email
             tenant.prepareStatement(
                 "INSERT INTO customers (id, display_name, primary_email, primary_phone, status, customer_type) VALUES (?, ?, ?, ?, 'prospect', 'crm')"
             ).use { insert ->
                 insert.setObject(1, id)
                 insert.setString(2, input.name)
-                insert.setString(3, input.email)
+                insert.setString(3, email)
                 insert.setString(4, input.phone)
                 insert.executeUpdate()
             }
+            CrmGenericEmail.markUnverified(tenant, id)
             // The customer is born in Clientes: its own history does not show who created it from the CRM.
             CrmAuditRules.customer(
                 tenant, actor.activity, id, input.name, ActivityActions.Created, "Creo el cliente ${input.name} desde el CRM.",
-                ActivityChanges.created(CrmAuditRules.customerValues(input.name, input.email, input.phone), CrmAudit.CustomerLabels),
+                ActivityChanges.created(CrmAuditRules.customerValues(input.name, email, input.phone), CrmAudit.CustomerLabels),
             )
         }
         val id = UUID.randomUUID()
@@ -99,7 +109,7 @@ internal object CrmLeadWrites {
                 ActivityActions.Created, "Creo el lead ${input.name} en la etapa ${stage.name}.",
                 CrmAuditRules.leadCreated(
                     mapOf(
-                        "name" to input.name, "email" to input.email, "phone" to input.phone, "stage" to stage.name, "source" to input.source,
+                        "name" to input.name, "email" to (if (wantsGeneric) customerEmail(tenant, customerId) else input.email), "phone" to input.phone, "stage" to stage.name, "source" to input.source,
                         "language" to input.language, "message" to input.message, "details" to input.details, "estimatedValue" to input.estimatedValue,
                         "followUpOn" to input.followUpOn, "owners" to input.ownerUserIds.orEmpty().size.takeIf { it > 0 }?.let { "$it usuario(s)" },
                     ),
@@ -109,8 +119,21 @@ internal object CrmLeadWrites {
             ),
         )
         linked += linkFiles(tenant, id, input, fields, actor)
+        if (deferNotices) CrmDeferredEvents.defer(tenant, id, actor.userId)
+        onInserted?.invoke(id)
         id
     }
+    /** [input] with the contact data of a shared customer kept: only an email (or generic one) or a phone it did not have is taken from the form. */
+    private fun keepSharedContact(lead: CrmLead, input: CrmLeadInput): CrmLeadInput = input.copy(
+        name = lead.name,
+        email = if (lead.email.isEmpty() || CrmGenericEmail.isGeneric(lead.email)) input.email.ifEmpty { lead.email } else lead.email,
+        phone = lead.phone.ifEmpty { input.phone },
+    )
+    private fun customerEmail(tenant: Connection, id: UUID): String =
+        tenant.prepareStatement("SELECT primary_email FROM customers WHERE id = ?").use { query ->
+            query.setObject(1, id)
+            query.executeQuery().use { rows -> if (rows.next()) rows.getString(1).orEmpty() else "" }
+        }
     private fun activeCustomer(tenant: Connection, id: UUID): Boolean =
         tenant.prepareStatement("SELECT 1 FROM customers WHERE id = ? AND status <> 'archived' AND ${CustomerSql.Visible}").use { query ->
             query.setObject(1, id)
@@ -127,14 +150,15 @@ internal object CrmLeadWrites {
         val typed = query.trim()
         val typedDigits = typed.filter { it.isDigit() }
         val (typedCondition, typedValue) = when (field) {
-            "email" -> "lower(c.primary_email) LIKE ?" to "${like(typed.lowercase())}%"
+            "email" -> "(lower(c.primary_email) LIKE ? AND ${CrmGenericEmail.notGenericSql("c.primary_email")})" to "${like(typed.lowercase())}%"
             "phone" -> "regexp_replace(c.primary_phone, '[^0-9]', '', 'g') LIKE ?" to (if (typedDigits.length >= 3) "%${like(typedDigits)}%" else "")
             else -> "lower(c.display_name) LIKE ?" to "%${like(typed.lowercase())}%"
         }
-        val exactEmail = email.trim()
+        // A generic address is a placeholder: neither typed nor exact, it never suggests a customer.
+        val exactEmail = CrmGenericEmail.real(email)
         val exactPhone = phoneDigits(phone)
         if (typedValue.isEmpty() && exactEmail.isEmpty() && exactPhone.isEmpty()) return emptyList()
-        val exact = "((? <> '' AND lower(c.primary_email) = lower(?)) OR (? <> '' AND regexp_replace(c.primary_phone, '[^0-9]', '', 'g') = ?))"
+        val exact = "((? <> '' AND lower(c.primary_email) = lower(?) AND ${CrmGenericEmail.notGenericSql("c.primary_email")}) OR (? <> '' AND regexp_replace(c.primary_phone, '[^0-9]', '', 'g') = ?))"
         val restriction = customerScopeSql(scope)
         // The count of open leads only counts the ones inside the scope too (its parameters come first in the statement).
         val visible = if (restriction != null) scope.sqlCondition() else null
@@ -179,8 +203,13 @@ internal object CrmLeadWrites {
         fields: List<CrmField> = emptyList(),
         ownersBefore: List<UUID>? = null,
         origin: String = OutboundOrigin.User,
+        mergeHistory: Boolean = false,
     ): CrmAssignees.Change {
-        val input = withStayDates(tenant, entered, lead.customFields, fields)
+        // A lead that still waits to announce itself (automatic save, CrmDeferredEvents) announces no change: it goes out as new, once.
+        val deferred = CrmDeferredEvents.pending(tenant, lead.id)
+        val dated = withStayDates(tenant, entered, lead.customFields, fields)
+        // While it waits, a customer that was already there is only completed (as fillMissingContact does), never overwritten by what is still being typed.
+        val input = if (deferred && CrmLeadRelink.sharedCustomer(tenant, lead)) keepSharedContact(lead, dated) else dated
         var ownersChange = CrmAssignees.Change(emptyList(), emptyList())
         var stageMoved = false
         var linked = emptyList<CrmAttachments.Change>()
@@ -237,10 +266,13 @@ internal object CrmLeadWrites {
         }
             val changes = CrmLeadFormAudit.leadChanges(lead, input, fields, names)
             leadChanges(lead, input, fields)?.let {
-                addActivity(
-                    tenant, lead.id, "updated", it, actor,
-                    audit = if (changes.isEmpty()) CrmLeadAudit.None else CrmLeadAudit.Row(ActivityActions.Updated, "Modifico el lead ${input.name}.", changes, label = input.name),
-                )
+                val audit = if (changes.isEmpty()) CrmLeadAudit.None else CrmLeadAudit.Row(ActivityActions.Updated, "Modifico el lead ${input.name}.", changes, label = input.name)
+                // Automatic save: the previous "updated" row of this user (last 10 minutes) takes the change; the company log still gets its own row.
+                if (mergeHistory && CrmHistoryRows.mergeInto(tenant, lead.id, actor, it)) {
+                    CrmRepository.recordLeadAudit(tenant, lead.id, "updated", it, actor, audit)
+                } else {
+                    addActivity(tenant, lead.id, "updated", it, actor, audit = audit)
+                }
             }
             // An interest changed on its own (no other field): it still gets its row.
             if (input.interestId != lead.interestId && changes.none { it.field == "interest" }) {
@@ -251,6 +283,7 @@ internal object CrmLeadWrites {
         // Name, email and phone belong to the customer: they change at once in every company it is shared with.
         CrmCustomerEvents.changed(tenant, lead.customerId)
         // Everything is saved: the automations of the stage change and of the changed fields run now (best effort).
+        if (deferred) return ownersChange
         if (stageMoved) CrmAutomationEvents.stageChanged(tenant, lead.id, input.stageId)
         val changedFields = changedFieldKeys(lead, input, fields)
         if (changedFields.isNotEmpty()) CrmAutomationEvents.fieldsChanged(tenant, lead.id, changedFields)

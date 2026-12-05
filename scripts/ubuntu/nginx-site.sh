@@ -123,6 +123,9 @@ NGINX
     bms_nginx_location '= /version' "$port"
     printf '    # Centro de notificaciones de la app.\n'
     bms_nginx_location /notifications "$port"
+    printf '    # Resumenes de la vista principal y orden de columnas de las tablas: solo estos subprefijos (el resto de /home y /ui sigue en la SPA).\n'
+    bms_nginx_location /home/summaries "$port"
+    bms_nginx_location /ui/table-prefs/ "$port"
     printf '    # OAuth discovery for AI agents (claude.ai custom connectors); the module answers 404 when not installed.\n'
     bms_nginx_location /.well-known/oauth- "$port"
     # Module screens may be shown in a same-origin iframe of the web app (EmbeddedWebView).
@@ -283,7 +286,7 @@ bms_nginx_unknown_lines() {
 ^limit_(req|conn)_status 429;$
 ^include /etc/nginx/bms\.d/\*\.conf;$
 ^add_header (X-Content-Type-Options|X-Frame-Options|Referrer-Policy|Content-Security-Policy|Strict-Transport-Security|Alt-Svc|Cache-Control) .+ always;$
-^location (/auth/|/companies|/companies/me/assistant/|/server|= /version|/notifications|/\.well-known/oauth-|/modules|/|= /companies/me/backups/import|= /server/extensions/upload|= /modules/crm/ui/import) \{$
+^location (/auth/|/companies|/companies/me/assistant/|/server|= /version|/notifications|/home/summaries|/ui/table-prefs/|/\.well-known/oauth-|/modules|/|= /companies/me/backups/import|= /server/extensions/upload|= /modules/crm/ui/import) \{$
 ^location ~ \\\.map\$ \{$
 ^location ~ "\^/modules/\[a-z\]\[a-z0-9_\]\{0,62\}/ui/(files|import)\$" \{$
 ^location /\.well-known/acme-challenge/ \{ root [^;]+; \}$

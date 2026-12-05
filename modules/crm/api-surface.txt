@@ -288,6 +288,7 @@ com.ideasdeveloper.bms.modules.crm.api.CrmHost#customerInScope(Ljava/sql/Connect
 com.ideasdeveloper.bms.modules.crm.api.CrmHost#customerScopeSql(Lcom/ideasdeveloper/bms/modules/crm/api/CrmScope;)Lkotlin/Pair;
 com.ideasdeveloper.bms.modules.crm.api.CrmHost#enqueueMail$default(Lcom/ideasdeveloper/bms/modules/crm/api/CrmHost;Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;Ljava/util/UUID;ILjava/lang/Object;)V
 com.ideasdeveloper.bms.modules.crm.api.CrmHost#enqueueMail(Ljava/sql/Connection;Ljava/lang/String;Ljava/lang/String;Lcom/ideasdeveloper/bms/modules/crm/api/CrmEmail;Ljava/util/UUID;)V
+com.ideasdeveloper.bms.modules.crm.api.CrmHost#externalEmail(Ljava/lang/String;)Ljava/lang/String;
 com.ideasdeveloper.bms.modules.crm.api.CrmHost#extensionEnabled(Ljava/sql/Connection;Ljava/lang/String;)Z
 com.ideasdeveloper.bms.modules.crm.api.CrmHost#extensionInactiveReason(Ljava/sql/Connection;Ljava/lang/String;)Ljava/lang/String;
 com.ideasdeveloper.bms.modules.crm.api.CrmHost#fields(Ljava/sql/Connection;)Ljava/util/List;

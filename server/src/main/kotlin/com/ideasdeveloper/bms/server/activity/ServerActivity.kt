@@ -84,7 +84,7 @@ class ServerActivity(
         val companies = companies(actor, company)
         if (company?.trim()?.isNotEmpty() == true) {
             val only = companies.single()
-            return withTenant(only) { ActivityLogReader.page(it, filter, moduleName, only.code) }
+            return withTenant(only) { ActivityLogReader.page(it, filter, moduleName, only.code, withViewAs = true) }
         }
         val depth = (filter.pageIndex + 1) * filter.size
         if (depth > MaxMergedDepth) {
@@ -102,7 +102,7 @@ class ServerActivity(
         val companies = companies(actor, company)
         val rows = if (company?.trim()?.isNotEmpty() == true) {
             val only = companies.single()
-            withTenant(only) { ActivityLogReader.rows(it, filter, ActivityLogReader.MaxExportRows, 0, moduleName, only.code) }
+            withTenant(only) { ActivityLogReader.rows(it, filter, ActivityLogReader.MaxExportRows, 0, moduleName, only.code, withViewAs = true) }
         } else {
             merged(companies, filter, ActivityLogReader.MaxExportRows).first
         }
@@ -139,7 +139,7 @@ class ServerActivity(
         fun remainingMillis() = (deadline - System.nanoTime()) / 1_000_000
         val cursors = companies.map(::Cursor)
         fun read(cursor: Cursor, timeout: Long): List<ActivityLogRow> =
-            withTenant(cursor.company, timeout) { ActivityLogReader.rows(it, filter, batch, cursor.offset, moduleName, cursor.company.code) }
+            withTenant(cursor.company, timeout) { ActivityLogReader.rows(it, filter, batch, cursor.offset, moduleName, cursor.company.code, withViewAs = true) }
         fun accept(cursor: Cursor, rows: List<ActivityLogRow>) {
             cursor.buffer.addAll(rows)
             cursor.offset += rows.size

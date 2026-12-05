@@ -10,6 +10,7 @@ import com.ideasdeveloper.bms.server.modules.ModuleDefinition
 import com.ideasdeveloper.bms.server.modules.ModuleJob
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import com.ideasdeveloper.bms.server.modules.ModuleNavigation
+import com.ideasdeveloper.bms.server.modules.ModuleSummaries
 import com.ideasdeveloper.bms.server.modules.ModulePermissionDefinition
 import com.ideasdeveloper.bms.server.modules.ModulePermissionLookup
 import com.ideasdeveloper.bms.server.modules.ServerModule
@@ -126,12 +127,15 @@ object TareasServerModule : ServerModule {
     override val navigation: ModuleNavigation
         get() = TareasNavigation
 
+    override val summaries: ModuleSummaries
+        get() = TareasSummaries
+
     override val definition = ModuleDefinition(
         id = TareasModule.id,
         displayName = TareasModule.displayName,
         description = "Tableros de tareas con grupos, varios responsables, revisor, lista de comprobacion, comentarios, adjuntos, avisos de vencimiento y vistas de lista, kanban, agenda y carga de trabajo.",
-        version = "0.8.0",
-        minCoreVersion = "0.19.0",
+        version = "0.9.0",
+        minCoreVersion = "0.20.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(

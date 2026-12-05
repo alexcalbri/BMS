@@ -461,7 +461,7 @@ object CrmAutomationConditions {
         CrmConditionKind.FieldNotEquals -> !fieldMatches(lead.customFields[condition.field], condition.value)
         CrmConditionKind.FieldEmpty -> isEmpty(lead.customFields[condition.field])
         CrmConditionKind.FieldFilled -> !isEmpty(lead.customFields[condition.field])
-        CrmConditionKind.HasEmail -> CrmContacts.isEmail(lead.email)
+        CrmConditionKind.HasEmail -> CrmContacts.sendable(lead.email)
         CrmConditionKind.HasPhone -> lead.phone.isNotBlank()
     }
 
@@ -530,7 +530,7 @@ object CrmAutomationRequirements {
     val CheckInStatuses = setOf("confirmed", "not_confirmed")
 
     fun missing(action: CrmAction, facts: CrmLeadFacts, labels: CrmStayLabels = CrmStayLabels(), reservedBefore: Boolean = false): List<String> = when (action.kind) {
-        CrmActionKind.SendTemplate -> if (CrmContacts.isEmail(facts.email)) emptyList() else listOf(tr("correo del lead"))
+        CrmActionKind.SendTemplate -> if (CrmContacts.sendable(facts.email)) emptyList() else listOf(tr("correo del lead"))
         CrmActionKind.CloudbedsReserve -> buildList {
             if (!facts.cloudbedsReady) add(CrmReservationNames.named { tr("integracion de {0} activa", it) } ?: tr("integracion de reservas activa"))
             if (facts.startDate == null) add(labels.start)
@@ -540,7 +540,7 @@ object CrmAutomationRequirements {
             } else if (facts.startDate != null && facts.endDate != null && facts.chosenRooms.any { it.first != facts.startDate || it.second != facts.endDate }) {
                 add(tr("habitacion elegida para las fechas del lead ({0} a {1})", facts.startDate, facts.endDate))
             }
-            if (!CrmContacts.isEmail(facts.email)) add(tr("correo del lead"))
+            if (!CrmContacts.sendable(facts.email)) add(tr("correo del lead"))
             if (!facts.guestCountry) add(CrmReservationNames.named { tr("pais por defecto del huesped (Integraciones > {0})", it) } ?: tr("pais por defecto del huesped (en la integracion de reservas)"))
         }
         CrmActionKind.CloudbedsCheckIn -> buildList {

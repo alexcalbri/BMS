@@ -17,6 +17,12 @@ object CompanyIdentityStore {
         PersistentCompanyIdentityStore.save(identity)
     }
 
+    // Cambia la marca que se pinta solo en memoria, sin tocar el almacenamiento persistente: la usa «ver como otro usuario»
+    // para mostrar la marca de la empresa observada y devolver exactamente la de origen (null = sin identidad cargada).
+    fun showInMemory(identity: CompanyIdentity?) {
+        _identity.value = identity
+    }
+
     // Recupera la identidad visual guardada al iniciar la app.
     fun restore(): CompanyIdentity? {
         val restored = PersistentCompanyIdentityStore.load()

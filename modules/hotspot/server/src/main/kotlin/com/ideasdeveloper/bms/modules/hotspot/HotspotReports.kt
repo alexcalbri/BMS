@@ -30,6 +30,9 @@ object HotspotReports {
 
     data class RangeSummary(val registrations: Long, val visitors: Long, val connections: Long, val failures: Long)
 
+    // Access mode of the registrations made with the portal form (the free WiFi), as the table stores it.
+    const val FormAccessMode = "formulario"
+
     data class Page(val rows: List<Map<String, String>>, val total: Long)
 
     fun summary(connection: Connection, from: LocalDate, to: LocalDate) = RangeSummary(
@@ -79,11 +82,13 @@ object HotspotReports {
     fun latest(connection: Connection, from: LocalDate, to: LocalDate, limit: Int): List<Map<String, String>> =
         registrations(connection, "registrations.created_at::date BETWEEN ? AND ?", listOf(Date.valueOf(from), Date.valueOf(to)), limit, 0)
 
-    // Visitor list with a case-insensitive search over name, email and phone.
-    fun visitors(connection: Connection, search: String, limit: Int, offset: Int): Page {
+    // Visitor list with a case-insensitive search over name, email and phone; [since] and [accessMode] narrow it to the registrations
+    // from that day on and made with that access mode (the filter the summary "Personas del formulario gratuito" opens).
+    fun visitors(connection: Connection, search: String, limit: Int, offset: Int, since: LocalDate? = null, accessMode: String? = null): Page {
         val pattern = "%" + search.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        val filter = "(registrations.name ILIKE ? OR registrations.email ILIKE ? OR registrations.phone ILIKE ?)"
-        val arguments = listOf(pattern, pattern, pattern)
+        val searchFilter = "(registrations.name ILIKE ? OR registrations.email ILIKE ? OR registrations.phone ILIKE ?)"
+        val filter = listOfNotNull(searchFilter, since?.let { "registrations.created_at::date >= ?" }, accessMode?.let { "registrations.access_mode = ?" }).joinToString(" AND ")
+        val arguments = listOfNotNull(pattern, pattern, pattern, since?.let { Date.valueOf(it) }, accessMode)
         val total = connection.prepareStatement("SELECT count(*) FROM hotspot_registrations registrations WHERE $filter").use { query ->
             arguments.forEachIndexed { index, value -> query.setObject(index + 1, value) }
             query.executeQuery().use { rows -> if (rows.next()) rows.getLong(1) else 0 }

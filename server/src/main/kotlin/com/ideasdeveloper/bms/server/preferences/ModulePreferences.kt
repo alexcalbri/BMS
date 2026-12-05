@@ -42,6 +42,8 @@ object ModulePreferences {
      * a server person needs none. A person that already keeps [MaxKeys] keys cannot add another (false).
      */
     fun set(tenant: Connection, principal: PrefsPrincipal, key: String, value: String): Boolean {
+        // Seeing the app as someone else changes nothing of theirs, not even a remembered view.
+        if (com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return true
         if (!Key.matches(key) || value.isEmpty() || value.length > MaxValue) return false
         val saved = tenant.prepareStatement(
             """

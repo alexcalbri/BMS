@@ -80,7 +80,9 @@ class AccountService(
     fun profile(accessToken: String, companyCode: String?): AccountProfile = database(companyCode).use { connection ->
         val account = sessionAccount(connection, accessToken, companyCode)
             ?: throw AccountException("INVALID_SESSION", tr("La sesion no es valida."))
-        account.profile(ApplicationUserCodes.ensure(connection, account.id), userLanguage(connection, account.id))
+        // An observation never writes: the code that is still missing is not made up (it is shown empty) while observing.
+        val code = if (com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) account.userCode.orEmpty() else ApplicationUserCodes.ensure(connection, account.id)
+        account.profile(code, userLanguage(connection, account.id))
     }
 
     fun updateProfile(
@@ -607,6 +609,7 @@ class AccountService(
 
     // The person behind a company session: the user, or the server person of a switcher session.
     private fun sessionActivityActor(connection: Connection, companyCode: String, accessToken: String, userId: UUID, username: String): ActivityActor {
+        loginDatabases.observationActor(connection, companyCode, accessToken)?.let { return it }
         val own = CoreActivity.tenantPerson(connection, userId) ?: ActivityActor.user(userId, username)
         val opener = loginDatabases.companySessionOpener(companyCode, accessToken) ?: return own
         return ActivityActor.switcher(userId, own.name, opener.kind, opener.userId, opener.name)
@@ -636,10 +639,11 @@ class AccountService(
         } ?: return null
         val tenant = loginDatabases.tenantConfig(databaseName) ?: return null
         return PGSimpleDataSource().apply {
-            setURL(tenant.jdbcUrl)
+            // Read-only for the database itself while an observation goes on (GET /auth/profile reads the account of the observed user).
+            setURL(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.urlForNow(tenant.jdbcUrl))
             user = tenant.user
             password = tenant.password
-        }.connection
+        }.connection.let(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly::forNow)
     }
 
     // In the central database only server owners and active server administrators have accounts that sign in.

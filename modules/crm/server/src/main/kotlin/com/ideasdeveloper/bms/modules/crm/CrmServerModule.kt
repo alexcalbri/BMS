@@ -7,7 +7,9 @@ import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModuleDefinition
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import com.ideasdeveloper.bms.server.modules.ModuleNavigation
+import com.ideasdeveloper.bms.server.modules.ModuleSummaries
 import com.ideasdeveloper.bms.modules.crm.screens.CrmNavigation
+import com.ideasdeveloper.bms.modules.crm.summaries.CrmSummaries
 import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import com.ideasdeveloper.bms.server.modules.SettingsTable
 import com.ideasdeveloper.bms.server.modules.ModuleJob
@@ -38,6 +40,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import com.ideasdeveloper.bms.server.ui.isUiAutosave
+import com.ideasdeveloper.bms.server.ui.respondAutosaveError
+import com.ideasdeveloper.bms.server.ui.respondFormSaved
+import com.ideasdeveloper.bms.modules.crm.routes.CrmAutosave
+import com.ideasdeveloper.bms.modules.crm.routes.CrmAutosaveReplies
+import com.ideasdeveloper.bms.modules.crm.routes.CrmAutosaveReply
+import com.ideasdeveloper.bms.modules.crm.leads.CrmDeferredEvents
 import com.ideasdeveloper.bms.server.http.PublicOrigin
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveText
@@ -109,6 +118,7 @@ object CrmServerModule : ServerModule {
         "modules/crm/migrations/V024__import_job_actor.sql",
         "modules/crm/migrations/V025__stage_color.sql",
         "modules/crm/migrations/V026__list_columns.sql",
+        "modules/crm/migrations/V027__autosave.sql",
     )
 
     override val runtimeTables = listOf(
@@ -175,6 +185,9 @@ object CrmServerModule : ServerModule {
     override val navigation: ModuleNavigation
         get() = CrmNavigation
 
+    override val summaries: ModuleSummaries
+        get() = CrmSummaries
+
     override val customerTimeline: CustomerTimeline
         get() = CrmCustomerTimeline.timeline
 
@@ -209,6 +222,8 @@ object CrmServerModule : ServerModule {
         ModuleJob("followups", Duration.ofMinutes(15)) { context -> CrmNotify.followUpsDue(context.tenant, context.notifier, java.time.Instant.now()) },
         // Replies of customers by email.
         ModuleJob("imap", Duration.ofMinutes(5)) { context -> readMailbox(context.tenant, context.access.secrets) },
+        // New-lead notices, webhook and automations that wait for the form to be left (or 2 minutes).
+        ModuleJob("lead-deferred-events", Duration.ofMinutes(1)) { context -> CrmDeferredEvents.flushDue(context.tenant, context.notifier) },
         // Date automations: run (once per lead and value of the date) or warn about missing data.
         ModuleJob("automations", Duration.ofMinutes(5)) { context -> CrmAutomationEngine.runDue(context.tenant, context.notifier) },
         // Event automations (lead created, stage or field changed, new message) are queued when the event happens and run here, up to 50 a minute;
@@ -274,8 +289,8 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.42.0",
-        minCoreVersion = "0.19.0",
+        version = "0.44.1",
+        minCoreVersion = "0.22.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,
         permissions = listOf(
@@ -445,6 +460,9 @@ object CrmServerModule : ServerModule {
                 if (required != null && !permissions.has(required)) {
                     return@post call.respond(HttpStatusCode.Forbidden, CrmErrorResponse("missing_permission", tr("No tienes permiso para esta accion.")))
                 }
+                if (call.isUiAutosave()) {
+                    return@post call.respondAutosave(access, permissions, screen, params, values)
+                }
                 call.respondScreen(access) { tenant -> CrmScreenActions.run(tenant, permissions, access.serverMail, PublicOrigin.forRequest(call), screen, params, values, access.userIdentity(tenant, permissions), access.notificationsFor(CrmModule.id)) }
             }
         }
@@ -455,6 +473,32 @@ object CrmServerModule : ServerModule {
         val screen = if (requested == "home") CrmScreens.home(permissions) else requested.takeIf { CrmScreens.isScreen(it) }?.let { if (canonical) CrmScreens.canonical(it) else it }
         if (screen == null) respond(HttpStatusCode.NotFound, CrmErrorResponse("UNKNOWN_SCREEN", tr("Seccion no encontrada o sin permisos.")))
         return screen
+    }
+
+    // The automatic save of a form (X-Ui-Autosave: 1): the same actions as the buttons, answered as a UiFormSaved (AUTOGUARDADO_CONTRATO.md).
+    private suspend fun ApplicationCall.respondAutosave(access: ModuleAccessService, permissions: ModulePermissions, screen: String, params: Map<String, String>, values: Map<String, String>) {
+        val companyCode = access.companyCode(this)
+            ?: return respond(HttpStatusCode.BadRequest, CrmErrorResponse("MISSING_COMPANY", tr("La empresa es requerida.")))
+        val connection = withContext(Dispatchers.IO) { access.tenantConnectionForCompany(companyCode) }
+            ?: return respond(HttpStatusCode.Forbidden, CrmErrorResponse("TENANT_UNAVAILABLE", tr("No se pudo abrir la empresa.")))
+        try {
+            val reply = connection.use { tenant ->
+                withContext(Dispatchers.IO) {
+                    CrmAutosaveReplies.of(
+                        CrmAutosave.run(
+                            tenant, permissions, access.serverMail, PublicOrigin.forRequest(this@respondAutosave), screen, params, values,
+                            access.userIdentity(tenant, permissions), access.notificationsFor(CrmModule.id),
+                        ),
+                    )
+                }
+            }
+            when (reply) {
+                is CrmAutosaveReply.Form -> respondFormSaved(reply.status, reply.body)
+                is CrmAutosaveReply.Refused -> respondAutosaveError(reply.status, reply.code, reply.message)
+            }
+        } catch (failure: SQLException) {
+            respond(HttpStatusCode.InternalServerError, CrmErrorResponse("DATABASE_ERROR", tr("No se pudo completar la operacion.")))
+        }
     }
 
     // Opens the tenant database of the authorized company, runs [block] and responds with its screen.

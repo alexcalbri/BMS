@@ -234,31 +234,41 @@ object CrmFields {
      */
     fun parseValues(values: Map<String, String>, fields: List<CrmField>, stored: JsonObject = JsonObject(emptyMap())): Map<String, JsonElement?> = buildMap {
         fields.filter { it.type != CrmFieldType.Files && it.type != CrmFieldType.Button && it.key in values }.forEach { field ->
-            val raw = values[field.key].orEmpty().trim()
-            val label = field.label
-            val value: JsonElement? = when (field.type) {
-                CrmFieldType.Boolean -> JsonPrimitive(raw == "true")
-                CrmFieldType.Dropdown -> {
-                    val chosen = UiFieldValues.options(raw)
-                    // An option removed from the list stays valid in the leads that already had it.
-                    val kept = when (val previous = stored[field.key]) {
-                        is JsonArray -> previous.mapNotNull { it.jsonPrimitive.contentOrNull }.toSet()
-                        is JsonPrimitive -> setOfNotNull(previous.contentOrNull)
-                        else -> emptySet()
-                    }
-                    chosen.firstOrNull { it !in field.options && it !in kept }?.let { throw CrmValidationException(tr("{0}: la opcion {1} no existe.", label, it)) }
-                    if (!field.multiple && chosen.size > 1) throw CrmValidationException(tr("{0} admite una sola opcion.", label))
-                    when {
-                        chosen.isEmpty() -> null
-                        field.multiple -> JsonArray(chosen.map { JsonPrimitive(it) })
-                        else -> JsonPrimitive(chosen.single())
-                    }
-                }
-                else -> raw.takeIf { it.isNotEmpty() }?.let { text -> JsonPrimitive(validText(field, text)) }
+            try {
+                put(field.key, parseValue(field, values, stored))
+            } catch (failure: CrmValidationException) {
+                // The message is about this field: the automatic save shows it under it.
+                if (failure.field == null) failure.field = field.key
+                throw failure
             }
-            if (field.required && value == null) throw CrmValidationException(tr("Completa el campo {0}.", label))
-            put(field.key, value)
         }
+    }
+
+    private fun parseValue(field: CrmField, values: Map<String, String>, stored: JsonObject): JsonElement? {
+        val raw = values[field.key].orEmpty().trim()
+        val label = field.label
+        val value: JsonElement? = when (field.type) {
+            CrmFieldType.Boolean -> JsonPrimitive(raw == "true")
+            CrmFieldType.Dropdown -> {
+                val chosen = UiFieldValues.options(raw)
+                // An option removed from the list stays valid in the leads that already had it.
+                val kept = when (val previous = stored[field.key]) {
+                    is JsonArray -> previous.mapNotNull { it.jsonPrimitive.contentOrNull }.toSet()
+                    is JsonPrimitive -> setOfNotNull(previous.contentOrNull)
+                    else -> emptySet()
+                }
+                chosen.firstOrNull { it !in field.options && it !in kept }?.let { throw CrmValidationException(tr("{0}: la opcion {1} no existe.", label, it)) }
+                if (!field.multiple && chosen.size > 1) throw CrmValidationException(tr("{0} admite una sola opcion.", label))
+                when {
+                    chosen.isEmpty() -> null
+                    field.multiple -> JsonArray(chosen.map { JsonPrimitive(it) })
+                    else -> JsonPrimitive(chosen.single())
+                }
+            }
+            else -> raw.takeIf { it.isNotEmpty() }?.let { text -> JsonPrimitive(validText(field, text)) }
+        }
+        if (field.required && value == null) throw CrmValidationException(tr("Completa el campo {0}.", label))
+        return value
     }
 
     private fun validText(field: CrmField, text: String): String {
@@ -282,7 +292,7 @@ object CrmFields {
         return keys.filter { (key, _) -> key in values }.associate { (key, label) ->
             val ids = UiFieldValues.files(values[key].orEmpty()).mapNotNull { runCatching { UUID.fromString(it.id) }.getOrNull() }.distinct()
             val required = fields.firstOrNull { it.key == key }?.required == true
-            if (required && ids.isEmpty()) throw CrmValidationException(tr("Adjunta al menos un archivo en {0}.", label))
+            if (required && ids.isEmpty()) throw CrmValidationException(key, tr("Adjunta al menos un archivo en {0}.", label))
             key to ids
         }
     }

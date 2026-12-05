@@ -37,6 +37,7 @@ import com.ideasdeveloper.bms.server.http.ClientAddresses
 import com.ideasdeveloper.bms.server.http.PublicOrigin
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.navigation.navigationRoutes
+import com.ideasdeveloper.bms.server.summaries.summaryRoutes
 import com.ideasdeveloper.bms.server.tableprefs.tablePrefsRoutes
 import com.ideasdeveloper.bms.server.modules.PackageInstallQueue
 import com.ideasdeveloper.bms.server.storage.CompanyFiles
@@ -91,6 +92,8 @@ import java.nio.file.Path
 import java.sql.SQLException
 import java.util.ServiceLoader
 import javax.sql.DataSource
+import com.ideasdeveloper.bms.server.viewas.installViewAsGuard
+import com.ideasdeveloper.bms.server.viewas.viewAsRoutes
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
@@ -556,7 +559,20 @@ fun Application.module() {
             log.error("Activity log verification failed to run", failure)
         }
     }, 10, 60, java.util.concurrent.TimeUnit.MINUTES)
+    // Every minute: observations ("ver como") that expired without anyone asking again are closed and their end is logged once (expired).
+    val viewAsJob = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "view-as-expiry").apply { isDaemon = true } }
+    viewAsJob.scheduleWithFixedDelay({
+        try {
+            migrationsDone.await()
+            loginDatabases.viewAs.closeExpired()
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (failure: Throwable) {
+            log.error("Closing expired view-as observations failed to run", failure)
+        }
+    }, 20, 60, java.util.concurrent.TimeUnit.SECONDS)
     monitor.subscribe(ApplicationStopped) {
+        viewAsJob.shutdownNow()
         integrityJob.shutdownNow()
         assistantJob.shutdownNow()
         assistantModels.close()
@@ -571,6 +587,8 @@ fun Application.module() {
         DatabaseFactory.close()
     }
     log.info("PostgreSQL connection verified")
+    // "Ver como otro usuario": the guard sees every request before the routing does (VER_COMO_DISENO.md §3).
+    installViewAsGuard(loginDatabases.viewAs)
     routing {
         get("/") {
             call.respondText(sayHello("Ktor"))
@@ -622,7 +640,13 @@ fun Application.module() {
                 includeLogin = false,
             )
             // The sidebar of the app (D8): modules and functions of the session's company, and of the others its switcher offers.
-            navigationRoutes(com.ideasdeveloper.bms.server.navigation.NavigationService(moduleAccessService, moduleRegistry, loginDatabases::switchTargets))
+            navigationRoutes(com.ideasdeveloper.bms.server.navigation.NavigationService(moduleAccessService, moduleRegistry, loginDatabases::switchTargets, loginDatabases::switchNeedsSecondFactor))
+            // The summaries of the main view (Core 0.20.0): what each module declares, for the companies of the same rule.
+            summaryRoutes(
+                com.ideasdeveloper.bms.server.summaries.HomeSummaryService(
+                    moduleAccessService, moduleRegistry, com.ideasdeveloper.bms.server.navigation.CompanyScope(moduleAccessService, loginDatabases::switchTargets, loginDatabases::switchNeedsSecondFactor),
+                ),
+            )
             // The order of columns and groups each user chose for a grouped table (Core 0.19.0).
             tablePrefsRoutes(tablePrefs)
             accountProfileRoutes(accountService)
@@ -668,6 +692,7 @@ fun Application.module() {
             storageRoutes(serverActors, StorageAdmin(DatabaseFactory.getDataSource(), storageQuotas, storageGuard, companyFilesRoot))
             // The company's own activity log (ACTIVITY_LOG.md §3).
             companyActivityRoutes(moduleAccessService, activityModuleName)
+            viewAsRoutes(loginDatabases.viewAs, serverActors)
             // The in-app assistant (GLOBAL_AGENT.md): company routes (SSE turns) and the server's settings.
             assistantRoutes(assistantService)
             assistantServerRoutes(serverActors, com.ideasdeveloper.bms.server.assistant.AssistantServerAdmin(DatabaseFactory.getDataSource(), assistantService))

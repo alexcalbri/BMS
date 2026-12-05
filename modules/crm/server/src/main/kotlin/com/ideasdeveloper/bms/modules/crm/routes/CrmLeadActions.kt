@@ -105,58 +105,21 @@ internal object CrmLeadActions {
                     notice(failure.message.orEmpty(), if (failure.warning) UiTone.Warning else UiTone.Danger)
                 }
             }
-            "new:create" -> {
-                val input = try {
-                    CrmForms.parseLead(values, context.stages, context.interests, context.interestsEnabled, context.users, context.fields, stay = context.stay)
-                } catch (failure: CrmValidationException) {
-                    return show("new", UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap(), values)
+            "new:create" -> when (val created = createLeadForm(values, deferNotices = false)) {
+                is CrmLeadCreated.Invalid -> show("new", UiNotice(created.message, if (created.warning) UiTone.Warning else UiTone.Danger), emptyMap(), values)
+                is CrmLeadCreated.Created -> {
+                    CrmNotify.newLead(tenant, created.id)
+                    CrmNotify.assigned(tenant, notifier, created.id, created.owners, context.scope.userId)
+                    show("lead", UiNotice(tr("Lead creado."), UiTone.Success), mapOf("id" to created.id.toString()))
                 }
-                if (!context.scope.canUseInterest(input.interestId)) {
-                    return show("new", UiNotice(tr("No puedes crear leads de ese interes."), UiTone.Danger), emptyMap(), values)
-                }
-                val stage = context.stage(input.stageId)!!
-                // Without the assign permission the assigned user stays as the form defaulted it (the user).
-                val owned = if (context.canAssign) input else input.copy(ownerUserIds = listOfNotNull(context.scope.userId?.takeIf { id -> context.users.any { it.id == id } }))
-                val chosen = values["customerId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-                // A customer picked by id must pass the same filter as the suggestions (otherwise it is "not found").
-                if (chosen != null && !CrmRepository.customerInScope(tenant, context.scope, chosen)) {
-                    return show("new", UiNotice(tr("Ese cliente ya no esta disponible."), UiTone.Warning), emptyMap(), values)
-                }
-                val id = CrmRepository.createLead(tenant, owned, stage, actor, chosen, context.fields, context.scope)
-                CrmNotify.newLead(tenant, id)
-                CrmNotify.assigned(tenant, notifier, id, owned.ownerUserIds.orEmpty(), context.scope.userId)
-                show("lead", UiNotice(tr("Lead creado."), UiTone.Success), mapOf("id" to id.toString()))
             }
             "lead:save" -> {
                 val lead = visibleLead("id") ?: return show("leads", UiNotice(tr("Ese lead ya no esta disponible."), UiTone.Warning), emptyMap())
-                val parsed = try {
-                    // Assigned users without access can be unchecked in the form (their labels end in "(sin acceso)"), never added.
-                    CrmForms.parseLead(
-                        values, context.stages, context.interests, context.interestsEnabled,
-                        context.users + CrmRepository.legacyUsers(tenant, context.users, lead.ownerUserIds), context.fields, lead.customFields, context.stay,
-                    )
-                } catch (failure: CrmValidationException) {
-                    return show("lead", UiNotice(failure.message.orEmpty(), UiTone.Danger), submitted = values)
-                }
-                // Only assigners change the assigned users; for the rest they are not touched at all (null).
-                val input = parsed.copy(ownerUserIds = CrmAssignees.wanted(context.canAssign, parsed.ownerUserIds))
-                // The list the form was drawn with: only the difference with the new one is applied.
-                val before = params[CrmScreens.OwnersBeforeKey]?.let { raw -> raw.split(',').mapNotNull { runCatching { UUID.fromString(it.trim()) }.getOrNull() } }
-                if (input.interestId != lead.interestId && !context.scope.canUseInterest(input.interestId)) {
-                    return show("lead", UiNotice(tr("No puedes asignar ese interes."), UiTone.Danger), submitted = values)
-                }
-                val change = try {
-                    CrmRepository.updateLead(tenant, lead, input, context.stages, context.names, actor, context.fields, before)
-                } catch (failure: CrmValidationException) {
-                    return show("lead", UiNotice(failure.message.orEmpty(), UiTone.Danger), submitted = values)
-                }
-                // Only the users really added are told (not a stale picture of the list).
-                CrmNotify.assigned(tenant, notifier, lead.id, change.added, context.scope.userId)
-                val owners = CrmAssignees.of(tenant, lead.id)
-                if (context.scope.canSee(input.interestId, owners)) {
-                    show("lead", UiNotice(tr("Cambios guardados."), UiTone.Success))
-                } else {
-                    show("leads", UiNotice(tr("Cambios guardados. El lead paso a un interes que no ves."), UiTone.Success), emptyMap())
+                when (val saved = saveLeadForm(lead, values, mergeHistory = false)) {
+                    is CrmLeadSaved.Invalid -> show("lead", UiNotice(saved.message, UiTone.Danger), submitted = values)
+                    is CrmLeadSaved.Saved ->
+                        if (saved.visible) show("lead", UiNotice(tr("Cambios guardados."), UiTone.Success))
+                        else show("leads", UiNotice(tr("Cambios guardados. El lead paso a un interes que no ves."), UiTone.Success), emptyMap())
                 }
             }
             "lead:restore" -> {

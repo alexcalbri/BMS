@@ -206,6 +206,8 @@ class ModuleRenderContext(
     // mensaje de error o null si se guardo. Las listas vacias vuelven al orden por defecto.
     val saveTablePrefs: suspend (prefsId: String, columns: List<String>, groups: List<String>) -> String? =
         { _, _, _ -> tr("Este host no puede guardar el orden de la tabla.") },
+    // Controlador del guardado automatico del formulario (UiForm.autosave); null = sin autoguardado: el formulario es como siempre.
+    val autosave: (formId: String) -> FormAutosaveController? = { null },
 )
 
 @Composable
@@ -269,13 +271,15 @@ private fun groupFlowCards(children: List<UiNode>): List<List<UiNode>> {
  */
 @Composable
 private fun ModuleChildren(children: List<UiNode>, spacing: Dp, context: ModuleRenderContext) {
+    // El bloque de filtros de una lista va en un contenedor plegable.
+    val filters = remember(children) { filterBlocks(children) }
     if (!AdaptiveLayout.roomy) {
-        children.forEach { ModuleNode(it, context) }
+        children.forEach { ModuleNodeOrFilters(it, filters, context) }
         return
     }
     val groups = remember(children) { groupFlowCards(children) }
     groups.forEach { group ->
-        if (group.size == 1) ModuleNode(group[0], context)
+        if (group.size == 1) ModuleNodeOrFilters(group[0], filters, context)
         else AdaptiveGrid(modifier = Modifier.fillMaxWidth(), minItemWidth = 360.dp, gap = spacing, equalHeight = false) {
             group.forEach { ModuleNode(it, context) }
         }

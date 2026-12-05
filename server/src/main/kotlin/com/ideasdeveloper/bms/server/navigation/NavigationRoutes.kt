@@ -8,6 +8,7 @@ import com.ideasdeveloper.bms.ui.UiSidebar
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -29,14 +30,8 @@ private val CompanyCode = Regex("[a-z][a-z0-9_]{0,62}")
 fun Route.navigationRoutes(service: NavigationService) {
     get("/modules/navigation") {
         call.response.headers.append(HttpHeaders.CacheControl, "no-store")
-        val company = call.request.queryParameters["company"]?.trim()?.takeIf { it.isNotEmpty() }
-        val companies = call.request.queryParameters["companies"]?.trim()?.takeIf { it.isNotEmpty() }
-        val query = when {
-            company != null && companies != null -> null
-            company != null -> NavigationQuery.Company(company).takeIf { CompanyCode.matches(company) }
-            companies != null -> NavigationQuery.All.takeIf { companies == "all" }
-            else -> NavigationQuery.Default
-        } ?: return@get call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
+        val query = call.navigationQuery()
+            ?: return@get call.respond(HttpStatusCode.BadRequest, ModuleAccessErrorResponse("invalid_request", tr("Peticion no valida.")))
         val result = try {
             service.navigate(call, query)
         } catch (_: SQLException) {
@@ -44,13 +39,40 @@ fun Route.navigationRoutes(service: NavigationService) {
         }
         when (result) {
             is NavigationResult.Found -> call.respondText(UiJson.encodeToString(UiSidebar.serializer(), result.sidebar), ContentType.Application.Json)
-            is NavigationResult.Denied -> when (val decision = result.decision) {
-                is ModuleAccessDecision.Unauthorized -> call.respond(HttpStatusCode.Unauthorized, ModuleAccessErrorResponse(decision.code, decision.message))
-                is ModuleAccessDecision.Forbidden -> call.respond(HttpStatusCode.Forbidden, ModuleAccessErrorResponse(decision.code, decision.message))
-                ModuleAccessDecision.Allowed -> call.respond(HttpStatusCode.Forbidden, ModuleAccessErrorResponse("forbidden", tr("No tienes acceso.")))
-            }
+            is NavigationResult.Denied -> call.respondDenied(result.decision)
             NavigationResult.NotFound -> call.respond(HttpStatusCode.NotFound, ModuleAccessErrorResponse("company_not_found", tr("La empresa no esta disponible.")))
+            NavigationResult.Busy -> call.respondBusy()
             NavigationResult.Unavailable -> call.respond(HttpStatusCode.ServiceUnavailable, ModuleAccessErrorResponse("navigation_unavailable", tr("No se pudo cargar la navegacion. Intentalo mas tarde.")))
         }
     }
+}
+
+/**
+ * The companies a request asks for, with the rules of GET /modules/navigation and GET /home/summaries: nothing (the session's company),
+ * `?company=<code>` or `?companies=all`; null when the parameters are not valid (both at once, a malformed code, another value).
+ */
+internal fun ApplicationCall.navigationQuery(): NavigationQuery? {
+    val company = request.queryParameters["company"]?.trim()?.takeIf { it.isNotEmpty() }
+    val companies = request.queryParameters["companies"]?.trim()?.takeIf { it.isNotEmpty() }
+    return when {
+        company != null && companies != null -> null
+        company != null -> NavigationQuery.Company(company).takeIf { CompanyCode.matches(company) }
+        companies != null -> NavigationQuery.All.takeIf { companies == "all" }
+        else -> NavigationQuery.Default
+    }
+}
+
+/** The answer to a request whose session was not accepted. */
+internal suspend fun ApplicationCall.respondDenied(decision: ModuleAccessDecision) {
+    when (decision) {
+        is ModuleAccessDecision.Unauthorized -> respond(HttpStatusCode.Unauthorized, ModuleAccessErrorResponse(decision.code, decision.message))
+        is ModuleAccessDecision.Forbidden -> respond(HttpStatusCode.Forbidden, ModuleAccessErrorResponse(decision.code, decision.message))
+        ModuleAccessDecision.Allowed -> respond(HttpStatusCode.Forbidden, ModuleAccessErrorResponse("forbidden", tr("No tienes acceso.")))
+    }
+}
+
+/** 429: the session already has an answer for several companies running; ask again in a moment. */
+internal suspend fun ApplicationCall.respondBusy() {
+    response.headers.append(HttpHeaders.RetryAfter, "2")
+    respond(HttpStatusCode.TooManyRequests, ModuleAccessErrorResponse("too_many_requests", tr("Ya hay una peticion igual en curso. Intentalo de nuevo en unos segundos.")))
 }

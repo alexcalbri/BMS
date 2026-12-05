@@ -12,6 +12,7 @@ import com.ideasdeveloper.bms.server.modules.CustomerTimeline
 import com.ideasdeveloper.bms.server.modules.ModuleJob
 import com.ideasdeveloper.bms.server.modules.ModuleJobSchedule
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
+import com.ideasdeveloper.bms.server.modules.ModuleSummaries
 import com.ideasdeveloper.bms.server.modules.ModulePermissionDefinition
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
@@ -126,8 +127,8 @@ object HotspotServerModule : ServerModule {
         id = HotspotModule.id,
         displayName = HotspotModule.displayName,
         description = "Portal cautivo WiFi con acceso por formulario, codigo de cliente validado por etapa CRM y codigo de usuario revocable.",
-        version = "0.18.0",
-        minCoreVersion = "0.17.0",
+        version = "0.19.0",
+        minCoreVersion = "0.20.0",
         supportsExtensions = true,
         permissions = listOf(
             ModulePermissionDefinition(HotspotScreens.View, "Usar el hotspot", "Permite abrir el modulo y ver el propio codigo de acceso WiFi."),
@@ -143,6 +144,9 @@ object HotspotServerModule : ServerModule {
     override fun linkExtensions(extensions: List<ServerExtension>) {
         HotspotModuleExtensions.link(extensions)
     }
+
+    override val summaries: ModuleSummaries
+        get() = HotspotSummaries
 
     override val mcp: ModuleMcp
         get() = HotspotMcpTools.mcp

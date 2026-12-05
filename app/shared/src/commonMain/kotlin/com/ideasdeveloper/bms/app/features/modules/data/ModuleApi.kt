@@ -28,6 +28,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import com.ideasdeveloper.bms.app.core.session.SessionExpiry
+import com.ideasdeveloper.bms.app.features.viewas.viewAsErrorMessage
+import com.ideasdeveloper.bms.ui.UiAutosaveProtocol
+import com.ideasdeveloper.bms.ui.UiFormSaved
 import com.ideasdeveloper.bms.ui.UiJson
 import com.ideasdeveloper.bms.ui.UiRequest
 import com.ideasdeveloper.bms.ui.UiScreen
@@ -237,6 +240,43 @@ class ModuleApi(serverUrl: String) {
     }
 
     /**
+     * Guardado automatico de un formulario (UiAutosave): POST con la cabecera X-Ui-Autosave y el cuerpo plano {clave: texto}.
+     * No lanza por el estado HTTP: el llamador decide segun [AutosaveReply] (guardado, rechazo con codigo o sin conexion).
+     */
+    suspend fun autosave(accessToken: String, companyCode: String, action: UiRequest, body: Map<String, String>): AutosaveReply {
+        // Las rutas vienen del servidor; solo se permiten las de modulos del mismo servidor.
+        if (!action.route.startsWith("/modules/") || action.route.contains("..")) return AutosaveReply.Refused(400, null, tr("La accion no es valida."))
+        return try {
+            val response = client.request("$baseUrl${action.route}") {
+                method = HttpMethod.Post
+                bearerAuth(accessToken)
+                header("X-Company-Code", companyCode)
+                header(UiAutosaveProtocol.Header, "1")
+                action.params.forEach { (key, value) -> if (value.isNotBlank()) parameter(key, value) }
+                contentType(ContentType.Application.Json)
+                setBody(JsonObject(body.mapValues { JsonPrimitive(it.value) }).toString())
+            }
+            val text = response.bodyAsText()
+            val status = response.status.value
+            // 200 (guardado) y 422 (validacion) traen un UiFormSaved; cualquier otra cosa se resuelve por el codigo.
+            if (response.status.isSuccess() || status == 422) {
+                val saved = runCatching { UiJson.decodeFromString(UiFormSaved.serializer(), text) }.getOrNull()
+                if (saved != null) return AutosaveReply.Saved(saved, status)
+            }
+            val error = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+            AutosaveReply.Refused(
+                status,
+                (error?.get("code") as? JsonPrimitive)?.contentOrNull,
+                (error?.get("message") as? JsonPrimitive)?.contentOrNull,
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            AutosaveReply.Offline
+        }
+    }
+
+    /**
      * Descarga los bytes de una imagen de pieza UiImage. Las rutas de modulo usan la sesion;
      * las URL externas se piden sin credenciales y pueden seguir redirecciones (CDN).
      */
@@ -291,6 +331,7 @@ class ModuleApi(serverUrl: String) {
             val text = response.bodyAsText()
             if (response.status.isSuccess()) return UiJson.decodeFromString(UiFileRef.serializer(), text)
             val message = runCatching { Json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            viewAsErrorMessage(runCatching { Json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull }.getOrNull())?.let { throw ModuleException(it) }
             throw ModuleException(message ?: tr("No se pudo subir {0} ({1}).", name, response.status.value))
         } catch (exception: CancellationException) {
             throw exception
@@ -310,7 +351,11 @@ class ModuleApi(serverUrl: String) {
                 header("X-Company-Code", companyCode)
                 timeout { requestTimeoutMillis = 10 * 60_000 }
             }
-            if (!response.status.isSuccess()) throw ModuleException(tr("No se pudo descargar el archivo ({0}).", response.status.value))
+            if (!response.status.isSuccess()) {
+                val code = runCatching { Json.parseToJsonElement(response.bodyAsText()).jsonObject["code"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+                viewAsErrorMessage(code)?.let { throw ModuleException(it) }
+                throw ModuleException(tr("No se pudo descargar el archivo ({0}).", response.status.value))
+            }
             return response.readRawBytes()
         } catch (exception: CancellationException) {
             throw exception
@@ -367,6 +412,8 @@ class ModuleApi(serverUrl: String) {
             }.getOrNull()
             val code = (error?.get("code") as? JsonPrimitive)?.contentOrNull
             val message = (error?.get("message") as? JsonPrimitive)?.contentOrNull
+            // Rechazos propios de «ver como otro usuario»: un mensaje breve y neutro, sin codigos HTTP.
+            viewAsErrorMessage(code)?.let { throw ModuleException(it) }
             val details = buildList {
                 add("HTTP ${response.status.value}")
                 code?.takeIf { it.isNotBlank() }?.let { add(it) }
@@ -394,6 +441,13 @@ class ModuleApi(serverUrl: String) {
 }
 
 class ModuleException(message: String) : Exception(message)
+
+/** Resultado de un guardado automatico: [Saved] (200, o 422 con errores por campo), [Refused] (otro estado) u [Offline] (sin respuesta). */
+sealed interface AutosaveReply {
+    data class Saved(val result: UiFormSaved, val status: Int) : AutosaveReply
+    data class Refused(val status: Int, val code: String?, val message: String?) : AutosaveReply
+    data object Offline : AutosaveReply
+}
 
 @Serializable
 data class CreateCustomerRequest(

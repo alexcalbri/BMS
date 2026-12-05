@@ -54,7 +54,9 @@ internal object CrmLeadWriteTools {
         val change = ownersChange(call, context, blankNeedsPermission = false)
         val input = parse(values, context)
         if (!context.scope.canUseInterest(input.interestId)) throw McpToolException("El usuario no puede crear leads de ese interes.")
+        // An agent that brings no email creates the lead with a generic one (CrmGenericEmail), like an integration.
         val owned = input.copy(
+            genericEmail = true,
             ownerUserIds = if (change != null) CrmAssignees.combine(emptyList(), change.mode, change.ids)
             else listOfNotNull(context.scope.userId?.takeIf { id -> context.users.any { it.id == id } }),
         )

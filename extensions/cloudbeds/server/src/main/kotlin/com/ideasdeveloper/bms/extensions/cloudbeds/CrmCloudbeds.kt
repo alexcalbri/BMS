@@ -280,7 +280,7 @@ object CrmCloudbeds {
         var queued = 0
         due.forEach { reservation ->
             val lead = host.lead(tenant, reservation.leadId) ?: return@forEach
-            val to = lead.email.ifEmpty { reservation.guestEmail }
+            val to = host.externalEmail(lead.email).ifEmpty { host.externalEmail(reservation.guestEmail) }
             if (!host.isEmail(to)) return@forEach
             // Dates, rooms and number of the reservation replace the lead's; translated to the guest's language when the template asks for it.
             val mail = host.renderFor(

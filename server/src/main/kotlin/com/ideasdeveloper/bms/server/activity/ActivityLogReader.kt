@@ -152,19 +152,29 @@ object ActivityLogReader {
         }
     }
 
+    /**
+     * The rows that "ver como" leaves (start, end, refused attempts) are for the company's business owner, the server owner and the
+     * server administrators only: nobody else can learn that someone was observed, the observed user included. Every read of the log goes
+     * through this one condition; [withViewAs] is true only for those readers, so a new reader hides them unless it says otherwise.
+     */
+    private const val HideViewAs = "(action NOT LIKE 'view\\_as\\_%' ESCAPE '\\' AND COALESCE(origin, '') <> 'view_as')"
+
     /** [moduleName] turns a module id into its name (Spanish, as stored); [companyCode] tags rows of the server route. */
-    fun page(tenant: Connection, filter: ActivityFilter, moduleName: (String) -> String, companyCode: String? = null): ActivityLogPage {
-        val rows = rows(tenant, filter, limit = filter.size + 1, offset = filter.pageIndex.toLong() * filter.size, moduleName, companyCode)
+    fun page(tenant: Connection, filter: ActivityFilter, moduleName: (String) -> String, companyCode: String? = null, withViewAs: Boolean = false): ActivityLogPage {
+        val rows = rows(tenant, filter, limit = filter.size + 1, offset = filter.pageIndex.toLong() * filter.size, moduleName, companyCode, withViewAs)
         return ActivityLogPage(rows.take(filter.size), filter.pageIndex, filter.size, hasMore = rows.size > filter.size)
     }
 
     /** One row by id, or null. */
-    fun entry(tenant: Connection, id: Long, moduleName: (String) -> String, companyCode: String? = null): ActivityLogRow? =
-        select(tenant, "WHERE id = ?", listOf { st, i -> st.setLong(i, id) }, 1, 0, moduleName, companyCode).firstOrNull()
+    fun entry(tenant: Connection, id: Long, moduleName: (String) -> String, companyCode: String? = null, withViewAs: Boolean = false): ActivityLogRow? =
+        select(tenant, "WHERE id = ?" + (if (withViewAs) "" else " AND $HideViewAs"), listOf { st, i -> st.setLong(i, id) }, 1, 0, moduleName, companyCode).firstOrNull()
 
     /** Up to [limit] rows from [offset] matching [filter], newest first. */
-    fun rows(tenant: Connection, filter: ActivityFilter, limit: Int, offset: Long, moduleName: (String) -> String, companyCode: String? = null): List<ActivityLogRow> {
+    fun rows(
+        tenant: Connection, filter: ActivityFilter, limit: Int, offset: Long, moduleName: (String) -> String, companyCode: String? = null, withViewAs: Boolean = false,
+    ): List<ActivityLogRow> {
         val conditions = mutableListOf<String>()
+        if (!withViewAs) conditions += HideViewAs
         val values = mutableListOf<(PreparedStatement, Int) -> Unit>()
         fun like(text: String) = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         filter.user?.trim()?.takeIf { it.isNotEmpty() }?.let { who ->

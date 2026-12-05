@@ -300,7 +300,7 @@ object CloudbedsMcpTools {
         val settings = CloudbedsSettingsStore.load(CrmHost, call.tenant)
         val rows = mutableListOf(
             McpPreviewRow("Huesped (lead)", lead.name),
-            McpPreviewRow("Correo del huesped (se envia a Cloudbeds)", shown(lead.email)),
+            McpPreviewRow("Correo del huesped (se envia a Cloudbeds)", shown(CrmHost.externalEmail(lead.email))),
             McpPreviewRow("Telefono del huesped (se envia a Cloudbeds)", shown(lead.phone)),
         )
         rooms.forEach { element ->

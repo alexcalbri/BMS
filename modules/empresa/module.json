@@ -2,8 +2,8 @@
   "id": "empresa",
   "displayName": "Empresa",
   "description": "Administracion de empresas, identidad y configuracion de cada empresa.",
-  "version": "0.4.0",
-  "minCoreVersion": "0.14.0",
+  "version": "0.5.1",
+  "minCoreVersion": "0.21.0",
   "bundled": true,
   "extensionPermissions": []
 }

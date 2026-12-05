@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -66,7 +67,8 @@ object CrmTemplateMailer {
     ): SentMail {
         val template = CrmMail.templates(tenant).firstOrNull { it.id == templateId } ?: throw CrmValidationException("Esa plantilla ya no existe.")
         val lead = CrmRepository.lead(tenant, leadId) ?: throw CrmValidationException("Ese lead ya no existe.")
-        if (!CrmContacts.isEmail(lead.email)) throw CrmValidationException("El lead no tiene un correo valido.")
+        if (CrmGenericEmail.isGeneric(lead.email)) throw CrmValidationException(tr("El correo del lead esta por verificar: no se envia."))
+        if (!CrmContacts.sendable(lead.email)) throw CrmValidationException("El lead no tiene un correo valido.")
         val mail = renderFor(tenant, template, lead, extra, http)
         val actor = requestedBy ?: CrmActor(null, "Automatizacion", com.ideasdeveloper.bms.server.activity.ActivityActor.automation("Plantilla ${template.name}"))
         // The email in the outbox, its message row (who sent which template to whom, never the body) and the history are saved together.

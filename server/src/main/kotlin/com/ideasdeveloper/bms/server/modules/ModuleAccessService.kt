@@ -183,12 +183,12 @@ class ModuleAccessService(
 
     /**
      * The activity actor of the session [token] of [userId] in [companyCode]: a switcher session is
-     * the business owner user plus the server person who opened it ("<nombre> (desde el servidor)").
+     * the business owner user plus the server person who opened it ("<nombre> (desde el servidor)"); an observation ("ver como") is the real person who observes.
      */
     fun sessionActor(companyCode: String, token: String, userId: UUID, businessOwner: Boolean): ActivityActor {
-        val tenantActor = tenantConnectionForCompany(companyCode)?.use { tenantUserActor(it, userId, businessOwner) }
+        val tenantActor = tenantConnectionForCompany(companyCode)?.use { tenant -> loginDatabases.actorOrObserver(tenant, companyCode, token) { tenantUserActor(tenant, userId, businessOwner) } }
             ?: fallbackActor(businessOwner, false, userId)
-        if (!businessOwner || token.isEmpty()) return tenantActor
+        if (!businessOwner || token.isEmpty() || tenantActor.origin == ActivityActor.Origins.ViewAs) return tenantActor
         val opener = loginDatabases.companySessionOpener(companyCode, token) ?: return tenantActor
         return ActivityActor.switcher(userId, tenantActor.name, opener.kind, opener.userId, opener.name)
     }
@@ -349,16 +349,16 @@ class ModuleAccessService(
      * means the same owner group and the same business owner email in both, read now. [fromTenant] and [fromUserId] are
      * the caller's own company and user; that user must be its active business owner now. Null when
      * any rule fails, without saying which, so the answer never tells whether a company exists.
-     * The caller closes the connection.
+     * [fromTenant] is closed once the origin is checked, before the target's connection is asked for; the caller closes the returned one.
      */
     fun groupOwnerAccess(fromTenant: Connection, fromCode: String, fromUserId: UUID, toCode: String): Pair<Connection, UserModuleAccess>? {
         if (fromCode == toCode || !CompanyCodePattern.matches(toCode) || !CompanyCodePattern.matches(fromCode)) return null
         val fromOwner = OwnerGroupScope.activeBusinessOwner(fromTenant)?.takeIf { it.id == fromUserId } ?: return null
         if (ownerGroupCompanies(fromCode).none { it.code == toCode }) return null
+        fromTenant.close()
         val tenant = tenantConnectionForCompany(toCode) ?: return null
         val granted = try {
-            // The group alone is not enough: both companies must have the same business owner email now,
-            // so a company linked by mistake or whose owner changed is out without waiting for anyone to suspend it.
+            // The group alone is not enough: both companies must have the same business owner email now (a company linked by mistake or whose owner changed is out).
             OwnerGroupScope.activeBusinessOwner(tenant)
                 ?.takeIf { OwnerGroupScope.sameOwner(fromOwner, it) }
                 ?.let { owner -> userAccess(tenant, toCode, owner.id, serverOwner = false) }
@@ -485,8 +485,12 @@ class ModuleAccessService(
     // Central control-plane connection for module-owned central tables such as public_domains.
     fun centralConnection(): Connection {
         noNewConnection()
+        com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("usar la base central")
         return central.connection
     }
+
+    /** A central connection for a read a screen needs (names of companies): while observing it can only read. */
+    fun centralReadConnection(): Connection { noNewConnection(); return central.connection.also { com.ideasdeveloper.bms.server.viewas.ViewAsContext.lockReadOnly(it) } }
 
     /**
      * Runs [block] (a confirmation preview of the in-app assistant) with no way to open another connection or write to
@@ -526,12 +530,6 @@ class ModuleAccessService(
         ?.takeIf { SessionTokenPattern.matches(it) }
 
     /**
-     * Opens an active company's tenant database without a user session.
-     *
-     * Only for public module endpoints (for example a captive portal) that resolved the
-     * company from server-side data such as a registered domain, never from client input.
-     */
-    /**
      * Pooled runtime connection to a company database by its name, active or not (the server's reads of the
      * companies' activity logs); null when the name is not a configured or valid tenant database.
      */
@@ -548,6 +546,7 @@ class ModuleAccessService(
      */
     fun dedicatedTenantConnectionForCompany(companyCode: String): Connection? {
         noNewConnection()
+        com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("abrir una conexion propia")
         val databaseName = findActiveDatabase(companyCode) ?: return null
         val tenantConfig = loginDatabases.tenantConfig(databaseName) ?: return null
         val connection = java.sql.DriverManager.getConnection(tenantConfig.jdbcUrl, tenantConfig.user, tenantConfig.password)
@@ -560,6 +559,7 @@ class ModuleAccessService(
         return connection
     }
 
+    // An active company's database without a user session: only for public endpoints that resolved the company server-side (a domain), never from client input.
     fun tenantConnectionForCompany(companyCode: String): Connection? {
         noNewConnection()
         val databaseName = findActiveDatabase(companyCode) ?: return null
@@ -666,7 +666,7 @@ class ModuleAccessService(
         }
         val token = accessToken(call).orEmpty()
         if (companyCode == ServerWorkspace.Code && isActiveServerOwner(userId)) {
-            return ActivityReaderLookup.Granted(companyCode, userId) { serverPersonActor(userId, companyCode) }
+            return ActivityReaderLookup.Granted(companyCode, userId, seesViewAs = true) { serverPersonActor(userId, companyCode) }
         }
         val (businessOwner, permitted) = tenantConnectionForCompany(companyCode)?.use { tenant ->
             tenant.prepareStatement(
@@ -686,7 +686,7 @@ class ModuleAccessService(
                 ModuleAccessDecision.Forbidden("ACTIVITY_PERMISSION_REQUIRED", tr("Necesitas el permiso para ver el registro de actividad.")),
             )
         }
-        return ActivityReaderLookup.Granted(companyCode, userId) { sessionActor(companyCode, token, userId, businessOwner) }
+        return ActivityReaderLookup.Granted(companyCode, userId, seesViewAs = businessOwner) { sessionActor(companyCode, token, userId, businessOwner) }
     }
 
     // Active companies (the server workspace included) that have [moduleId] enabled; used by module jobs.
@@ -872,7 +872,7 @@ class ModuleAccessService(
 
     // Pooled: closing the returned connection gives it back to the pool of that company database.
     private fun tenantConnection(jdbcUrl: String, username: String, password: String): Connection =
-        tenantPools.connection(jdbcUrl, username, password)
+        tenantPools.connection(jdbcUrl, username, password, readOnly = com.ideasdeveloper.bms.server.viewas.ViewAsContext.active)
 
     private fun moduleEnabled(connection: Connection, moduleId: String): Boolean = connection.prepareStatement(
         "SELECT 1 FROM tenant_modules WHERE module_id = ? AND status = 'enabled'"

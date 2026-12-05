@@ -73,6 +73,8 @@ data class CrmLeadInput(
     val custom: Map<String, JsonElement?> = emptyMap(),
     // Files kept in each files field sent in the form (see CrmFields.parseFiles).
     val files: Map<String, List<UUID>> = emptyMap(),
+    // The manual form's "usar un correo generico": the lead is created with the next generic address when the email is empty (CrmGenericEmail).
+    val genericEmail: Boolean = false,
 )
 
 data class CrmStageInput(val name: String, val kind: StageKind, val tone: StageTone, val position: Int, val color: String? = null)
@@ -124,31 +126,36 @@ object CrmForms {
         stored: JsonObject = JsonObject(emptyMap()),
         // The date fields that are the check-in and check-out (Configuracion > Integraciones); none: no dates.
         stay: CrmStayMapping = CrmStayMapping.None,
+        // The manual new-lead form: the email is required unless "usar un correo generico" is marked (a lead edited later may have none).
+        requireEmail: Boolean = false,
     ): CrmLeadInput {
         // The old names targetStart and targetEnd (agents) are moved to the mapped fields.
         val mapping = CrmStay.effective(stay, fields)
         val values = CrmStay.withAliases(rawValues, mapping)
         fun text(key: String, max: Int, label: String): String {
             val value = values[key].orEmpty().trim()
-            if (value.length > max) throw CrmValidationException(tr("{0} admite hasta {1} caracteres.", label, max))
+            if (value.length > max) throw CrmValidationException(key, tr("{0} admite hasta {1} caracteres.", label, max))
             return value
         }
         val name = text("name", 200, tr("El nombre"))
-        if (name.isEmpty()) throw CrmValidationException(tr("Escribe el nombre del lead."))
-        // Email and phone are optional (chats and calls often bring only one); a typed email must be valid.
+        if (name.isEmpty()) throw CrmValidationException("name", tr("Escribe el nombre del lead."))
+        // The phone is optional (chats and calls often bring only one); a typed email must be valid. The manual form asks for the email
+        // (requireEmail) unless the user chose a generic one.
         val email = text("email", 254, tr("El correo"))
-        if (email.isNotEmpty() && !email.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) throw CrmValidationException("Escribe un correo valido o dejalo vacio.")
+        val genericEmail = values["genericEmail"] == "true"
+        if (email.isNotEmpty() && !email.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) throw CrmValidationException("email", tr("Escribe un correo valido o dejalo vacio."))
+        if (requireEmail && email.isEmpty() && !genericEmail) throw CrmValidationException("email", tr("Escribe el correo o marca «usar uno generico»."))
         val phone = text("phone", 40, tr("El telefono"))
         val stageName = values["stage"].orEmpty()
         val stage = stages.firstOrNull { it.name == stageName } ?: stages.firstOrNull()
-            ?: throw CrmValidationException(tr("Crea al menos una etapa en Configuracion."))
+            ?: throw CrmValidationException("stage", tr("Crea al menos una etapa en Configuracion."))
         val interestName = values["interest"].orEmpty()
         val interest = if (!interestsEnabled || interestName.isBlank() || interestName == NoInterest) null else {
-            interests.firstOrNull { it.name == interestName } ?: throw CrmValidationException(tr("Ese interes ya no existe."))
+            interests.firstOrNull { it.name == interestName } ?: throw CrmValidationException("interest", tr("Ese interes ya no existe."))
         }
         // "owner" is a multiple dropdown (a JSON array of names); an old client sends one plain name.
         val owners = UiFieldValues.options(values["owner"].orEmpty()).filter { it.isNotBlank() && it != Unassigned }.distinct().map { ownerName ->
-            users.firstOrNull { it.name == ownerName } ?: throw CrmValidationException(tr("Ese usuario ya no puede tener leads."))
+            users.firstOrNull { it.name == ownerName } ?: throw CrmValidationException("owner", tr("Ese usuario ya no puede tener leads."))
         }
         val custom = CrmFields.parseValues(values, fields, stored)
         // The internal copy of the dates comes from the mapped fields; the end cannot be before the start.
@@ -167,9 +174,10 @@ object CrmForms {
             targetStart = targetStart,
             targetEnd = targetEnd,
             estimatedValue = money(values["estimatedValue"]),
-            followUpOn = date(values["followUpOn"], tr("La fecha de seguimiento")),
+            followUpOn = date(values["followUpOn"], "followUpOn", tr("La fecha de seguimiento")),
             custom = custom,
             files = CrmFields.parseFiles(values, fields),
+            genericEmail = genericEmail,
         )
     }
 
@@ -200,13 +208,13 @@ object CrmForms {
         return body
     }
 
-    private fun date(raw: String?, label: String): LocalDate? {
+    private fun date(raw: String?, key: String, label: String): LocalDate? {
         val value = raw.orEmpty().trim()
         if (value.isEmpty()) return null
         return try {
             LocalDate.parse(value)
         } catch (failure: DateTimeParseException) {
-            throw CrmValidationException(tr("{0} debe tener el formato AAAA-MM-DD.", label))
+            throw CrmValidationException(key, tr("{0} debe tener el formato AAAA-MM-DD.", label))
         }
     }
 
@@ -214,7 +222,7 @@ object CrmForms {
         val value = raw.orEmpty().trim().replace(",", "")
         if (value.isEmpty()) return null
         val amount = value.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 && it.scale() <= 2 && it < BigDecimal("1000000000000") }
-            ?: throw CrmValidationException(tr("El valor estimado debe ser un numero positivo con hasta 2 decimales."))
+            ?: throw CrmValidationException("estimatedValue", tr("El valor estimado debe ser un numero positivo con hasta 2 decimales."))
         return amount
     }
 }

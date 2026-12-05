@@ -79,7 +79,7 @@ object CloudbedsItemActions {
         if (country.isEmpty()) throw CloudbedsNotice(tr("Falta el pais del huesped: escribelo o pon un pais por defecto en Integraciones > Cloudbeds."), warning = true)
         if (!country.matches(CrmCloudbedsStore.CountryCode)) throw CloudbedsNotice(tr("El pais es un codigo de 2 letras, por ejemplo NI o US."))
         val (first, last) = host.splitName(lead.name)
-        val guest = CbGuest(first, last, lead.email, host.normalizePhone(lead.phone), country, values["zip"].orEmpty().trim().take(20))
+        val guest = CbGuest(first, last, host.externalEmail(lead.email), host.normalizePhone(lead.phone), country, values["zip"].orEmpty().trim().take(20))
         val result = try {
             val payment = CrmCloudbedsStore.paymentLabels.entries.firstOrNull { it.value == values["payment"] }?.key
             CrmCloudbeds.reserve(host, tenant, lead.id, start, end, guest, requests, payment, lead.estimatedValue)
@@ -103,7 +103,7 @@ object CloudbedsItemActions {
     ) {
         val roomNames = rooms.joinToString { it.title }
         CrmAudit.atomically(tenant) {
-            host.saveReservation(tenant, lead.id, result, start, end, roomNames, lead.email)
+            host.saveReservation(tenant, lead.id, result, start, end, roomNames, host.externalEmail(lead.email))
             rooms.zip(requests).forEach { (room, request) ->
                 host.setItemStatus(tenant, room, "booked")
                 host.setItemData(tenant, room, room.data + mapOf("adults" to request.adults.toString(), "children" to request.children.toString(), "reservation" to result.reservationId))

@@ -523,6 +523,28 @@ the user may open now, with the same rules as the screens: reuse the function th
 empty list leaves the module out (no empty groups). A module that throws or takes more than 2 seconds is left out and logged; it never breaks
 the other modules. Return only names and screens (no business data). Set `minCoreVersion` to 0.19.0: an older Core does not know the member.
 
+### The summaries of the main view (`ServerModule.summaries`, Core 0.20.0)
+
+The main view of the app shows numbers at a glance ("Leads nuevos", "Tareas vencidas"). Each module declares the ones it offers, each user chooses which
+ones to see and in which order, and the app (`GET /home/summaries`, `UiHomeSummaries`) never names a module. Override `summaries` with a getter:
+
+```kotlin
+override val summaries: ModuleSummaries
+    get() = ExampleSummaries
+```
+
+- `definitions(access)` returns the `ModuleSummaryDefinition`s (`id` local to the module: lowercase letters, digits and `_`, at most 40; `label` through
+  `tr`; `default`: shown until the user chooses; optional `color` of `UiLabelColor` and `icon`) the user may see **in that company**. A summary the user
+  may not see because of permissions is not declared: reuse the check of the screen it leads to. The app sees the global id `<moduleId>.<id>`.
+- `values(tenant, access, ids)` returns, for the requested local ids, a `ModuleSummaryValue(id, value, action)`: the number (never negative) and where
+  the click leads, a `UiNavigate` of the module with its filter (the same format as the functions of the navigation). It gets the connection and the
+  permissions of ONE company and must count only what the user's data scope shows in the list the click opens. Counting only: no business data.
+- With a company chosen the value is that company's; with «Todas» the Core sums the companies the user can see (the same rule as the sidebar), one
+  connection per module and company, and returns each company's value and destination; the app opens the screen once per company, after switching to it.
+  A module that throws or takes more than 2 s is left out and logged (the answer says `partial`), and so is a company that takes more than 2 s.
+- The user's choice (`PUT /home/summaries/selection`, `{"ids":["crm.leads_new",...]}`) is a preference of the person (`ModulePreferences`, key `home.summaries`,
+  at most 200 characters) kept in the company of their session; ids that no longer exist are ignored. Set `minCoreVersion` to 0.20.0.
+
 ## Colors and themes
 
 The app has two built-in themes that every user picks in **Ajustes >

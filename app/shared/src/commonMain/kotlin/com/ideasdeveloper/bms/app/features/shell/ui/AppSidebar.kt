@@ -64,6 +64,7 @@ private const val IndentDp = 14
 internal fun AppSidebarPanel(
     controller: SidebarController,
     onFunction: (UiSidebarNode) -> Unit,
+    onSelectCompany: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
@@ -77,7 +78,7 @@ internal fun AppSidebarPanel(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         controller.selector?.let { selector ->
-            CompanySelector(selector, controller.selected, enabled = !controller.switching) { id -> scope.launch { controller.choose(id) } }
+            CompanySelector(selector, controller.selected, busy = controller.switching, onSelect = onSelectCompany)
         }
         when (controller.phase) {
             SidebarPhase.Loading -> LoadingIndicator()
@@ -226,7 +227,7 @@ private fun LazyCompanyBody(node: UiSidebarNode, depth: Int, controller: Sidebar
 
 // Selector de empresa: cada empresa y «Todas». Solo se dibuja si el servidor mando el selector.
 @Composable
-private fun CompanySelector(selector: UiSidebarSelector, selected: String?, enabled: Boolean, onSelect: (String) -> Unit) {
+private fun CompanySelector(selector: UiSidebarSelector, selected: String?, busy: Boolean, onSelect: (String) -> Unit) {
     val colors = AppTheme.colors
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
@@ -240,13 +241,17 @@ private fun CompanySelector(selector: UiSidebarSelector, selected: String?, enab
                     .heightIn(min = 44.dp)
                     .clip(shape)
                     .border(1.dp, colors.fieldBorder, shape)
-                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = tr("Cambiar de empresa")) { open = true }
+                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = tr("Cambiar de empresa")) { open = true }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(current?.label ?: tr("Empresa"), color = colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text("▾", color = colors.muted, fontSize = 14.sp, modifier = Modifier.clearAndSetSemantics {})
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.accentText)
+                } else {
+                    Text("▾", color = colors.muted, fontSize = 14.sp, modifier = Modifier.clearAndSetSemantics {})
+                }
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 selector.options.forEach { option ->

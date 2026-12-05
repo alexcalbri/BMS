@@ -15,7 +15,14 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
 import com.ideasdeveloper.bms.ui.UiField
+import com.ideasdeveloper.bms.ui.UiFieldCondition
 import com.ideasdeveloper.bms.ui.UiFieldValues
+import com.ideasdeveloper.bms.ui.UiAutosave
+import com.ideasdeveloper.bms.ui.UiAutosaveFallback
+import com.ideasdeveloper.bms.ui.UiAutosaveMode
+import com.ideasdeveloper.bms.server.ui.unlessObserving
+import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadAutosave
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.ui.UiFiles
 import com.ideasdeveloper.bms.ui.UiForm
 import com.ideasdeveloper.bms.ui.UiNavigate
@@ -65,6 +72,10 @@ internal object CrmLeadDetailScreens {
         legacyOwners: List<CrmUser> = emptyList(),
         suggestCustomers: Boolean = false,
         showCustomerCode: Boolean = false,
+        // The manual new-lead form: the email is required unless "usar uno generico" is checked.
+        creating: Boolean = false,
+        // The lead's email is a generic one ("correo por verificar"): no email is sent to it.
+        genericEmail: Boolean = false,
     ): List<UiField> {
         val suggest = UiSuggest(CustomerSuggestRoute).takeIf { suggestCustomers }
         val customer = tr(CrmFieldSections.system.first { it.first == CrmFieldSections.Customer }.second)
@@ -77,9 +88,23 @@ internal object CrmLeadDetailScreens {
                 add(
                     UiField(
                         "email", tr("Correo"), type = "email", readOnly = readOnly, section = customer, suggest = suggest?.copy(minLength = 3),
-                        help = if (suggestCustomers) tr("Si ya hay un cliente con este correo o telefono, el lead se le asigna.") else "",
+                        required = creating,
+                        visibleWhen = if (creating) UiFieldCondition("genericEmail", listOf("", "false")) else null,
+                        help = when {
+                            genericEmail -> tr("Correo por verificar: no se le envian correos.")
+                            suggestCustomers -> tr("Si ya hay un cliente con este correo o telefono, el lead se le asigna.")
+                            else -> ""
+                        },
                     ),
                 )
+                if (creating) {
+                    add(
+                        UiField(
+                            "genericEmail", tr("No tengo el correo: usar uno generico (queda «correo por verificar»)"), type = "boolean", section = customer,
+                            visibleWhen = UiFieldCondition("email", listOf("")),
+                        ),
+                    )
+                }
                 add(UiField("phone", tr("Telefono"), type = "phone", readOnly = readOnly, section = customer, suggest = suggest?.copy(minLength = 3)))
                 if (showCustomerCode) add(UiField("customerCode", tr("Codigo del cliente"), readOnly = true, section = customer))
                 add(UiField("language", tr("Idioma"), readOnly = readOnly, section = customer))
@@ -159,12 +184,17 @@ internal object CrmLeadDetailScreens {
             // Every custom field is sent even if left untouched, so required ones are checked.
         ) + context.fields.filter { it.type != CrmFieldType.Button }.associate { it.key to "" } + (CrmFields.Documents to "")
         return listOf(
-            UiText(tr("Correo y telefono son opcionales. Mientras escribes se sugieren los clientes existentes; si ya hay uno con ese correo o telefono, el lead se le asigna en lugar de crear otro.")),
+            UiText(tr("El correo es obligatorio; si no lo tienes, usa uno generico. Mientras escribes se sugieren los clientes existentes; si ya hay uno con ese correo o telefono, el lead se le asigna en lugar de crear otro. El lead se crea solo al completar los datos requeridos.")),
             UiCard(
                 listOf(
                     UiForm(
-                        "lead", leadFields(context, readOnly = false, currentInterest = null, suggestCustomers = true), defaults + submitted.orEmpty(),
+                        "lead", leadFields(context, readOnly = false, currentInterest = null, suggestCustomers = true, creating = true), defaults + submitted.orEmpty(),
                         submit = UiButton(tr("Crear lead"), UiRequest(UiRoute + "/new", params = mapOf("op" to "create"), formId = "lead")),
+                        autosave = UiAutosave(
+                            save = UiRequest(UiRoute + "/new", params = mapOf("op" to "create"), formId = "lead"),
+                            mode = UiAutosaveMode.Create,
+                            fallbacks = listOf(UiAutosaveFallback("email", tr("Usar correo generico"), mapOf("genericEmail" to "true"))),
+                        ).unlessObserving(),
                         collapsibleSections = true,
                         openSections = openLeadSections(context),
                     ),
@@ -203,7 +233,7 @@ internal object CrmLeadDetailScreens {
             listOf(
                 UiForm(
                     "lead",
-                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll),
+                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll, genericEmail = CrmGenericEmail.isGeneric(lead.email)),
                     // The customer code (WiFi portal credential) is only for who sees every lead.
                     leadValues(context, lead, legacyOwners).let { if (context.scope.seesAll) it else it - "customerCode" } + submitted.orEmpty() +
                         (if (context.scope.seesAll) mapOf("customerCode" to lead.customerCode) else emptyMap()),
@@ -211,6 +241,7 @@ internal object CrmLeadDetailScreens {
                     submit = if (canEdit) UiButton(tr("Guardar cambios"), UiRequest(UiRoute + "/lead", params = id + ("op" to "save") + (OwnersBeforeKey to lead.ownerUserIds.joinToString(",")), formId = "lead")) else null,
                     collapsibleSections = true,
                     openSections = openLeadSections(context),
+                    autosave = if (canEdit) CrmLeadAutosave.config(lead, created = false).unlessObserving() else null,
                 ),
             ),
             title = tr("Datos del lead"),

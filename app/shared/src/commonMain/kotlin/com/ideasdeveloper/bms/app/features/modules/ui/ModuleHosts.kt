@@ -30,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ import com.ideasdeveloper.bms.app.core.platform.prepareEmbeddedWebView
 import com.ideasdeveloper.bms.app.core.platform.saveBinaryFile
 import com.ideasdeveloper.bms.app.core.platform.saveTextFile
 import com.ideasdeveloper.bms.app.core.platform.supportsEmbeddedWebView
+import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.features.shell.ui.LocalSidebarShowsNavigation
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleException
@@ -70,10 +72,30 @@ import com.ideasdeveloper.bms.ui.UiScreen
 import com.ideasdeveloper.bms.ui.UiTone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 // Datos de sesion necesarios para llamar rutas de un modulo de empresa.
 data class ModuleCallContext(val serverUrl: String, val accessToken: String, val companyCode: String)
+
+// Tiempo maximo que se espera un guardado automatico al salir de un formulario (AUTOGUARDADO_CONTRATO.md §3).
+private const val ExitFlushMillis = 5_000L
+
+// Controladores de guardado automatico de la pantalla actual, por id de formulario. No es estado de Compose: show() lo reemplaza
+// antes de publicar la pantalla nueva, y las lambdas del contexto lo leen al ejecutarse.
+private class AutosaveControllers {
+    var map: Map<String, FormAutosaveController> = emptyMap()
+
+    // El host cambia de pantalla o se destruye: lo pendiente termina fuera del host y se avisa `done`.
+    fun releaseAll() {
+        val old = map
+        map = emptyMap()
+        old.values.forEach { it.release() }
+    }
+}
+
+// Pregunta al salir de un formulario con guardado automatico: [discard] = «¿Descartar lo escrito?»; si no, «No se pudo guardar».
+private class ExitPrompt(val discard: Boolean, val proceed: () -> Unit)
 
 /**
  * Pantalla de otro modulo pedida por una accion UiOpenModule (por ejemplo el lead del CRM desde el
@@ -119,8 +141,36 @@ fun NativeModuleHost(
     var message by remember(ui.entry) { mutableStateOf<UiNotice?>(null) }
     var pendingConfirm by remember(ui.entry) { mutableStateOf<UiRequest?>(null) }
     var lastNavigation by remember(ui.entry) { mutableStateOf(initial ?: UiNavigate(ui.home)) }
+    val controllers = remember(ui.entry) { AutosaveControllers() }
+    var exitPrompt by remember(ui.entry) { mutableStateOf<ExitPrompt?>(null) }
+    val currentContext by rememberUpdatedState(context)
+
+    // Un formulario con `autosave` guarda mientras se edita, salvo durante «ver como» (solo lectura: sigue el boton).
+    fun autosaveControllersFor(next: UiScreen): Map<String, FormAutosaveController> {
+        if (SessionStore.session.value?.viewAs != null) return emptyMap()
+        return buildMap {
+            collectForms(next.body) { form ->
+                val autosave = form.autosave ?: return@collectForms
+                put(
+                    form.id,
+                    FormAutosaveController(
+                        form = form,
+                        autosave = autosave,
+                        values = { forms[form.id].orEmpty() },
+                        applyValues = { merged -> forms = forms + (form.id to merged) },
+                        applyLocation = { location -> lastNavigation = location },
+                        call = { currentContext },
+                        scope = scope,
+                    ),
+                )
+            }
+        }
+    }
 
     fun show(next: UiScreen) {
+        // Antes de cambiar los valores: lo pendiente de los formularios que se van se termina con los valores de ahora.
+        controllers.releaseAll()
+        controllers.map = autosaveControllersFor(next)
         screen = next
         // Cada pantalla trae los valores iniciales de sus formularios.
         forms = buildMap { collectForms(next.body) { form -> put(form.id, form.values) } }
@@ -146,7 +196,7 @@ fun NativeModuleHost(
         }
     }
 
-    fun execute(action: UiAction, confirmed: Boolean = false) {
+    fun perform(action: UiAction, confirmed: Boolean = false) {
         val formValues = action.formId?.let { forms[it] }
         when (action) {
             is UiNavigate -> {
@@ -169,6 +219,46 @@ fun NativeModuleHost(
         }
     }
 
+    // Salir de formularios con guardado automatico: 1) lo pendiente o en vuelo se envia y se espera hasta 5 s; si falla, se pregunta si
+    // se sale perdiendo los cambios; 2) si faltan requeridos y el usuario escribio algo, «¿Descartar?»; 3) se avisa `done` sin esperar.
+    fun leaveForms(proceed: () -> Unit) {
+        val active = controllers.map.values.toList()
+        val pending = active.filter { it.needsExitCheck() }
+        if (pending.isEmpty()) {
+            active.forEach { it.finish() }
+            proceed()
+            return
+        }
+        busy = true
+        scope.launch {
+            val results = withTimeoutOrNull(ExitFlushMillis) { pending.map { it.flush() } }
+            busy = false
+            when {
+                results == null || FlushResult.Failed in results -> exitPrompt = ExitPrompt(discard = false, proceed = proceed)
+                FlushResult.Blocked in results -> exitPrompt = ExitPrompt(discard = true, proceed = proceed)
+                else -> {
+                    active.forEach { it.finish() }
+                    proceed()
+                }
+            }
+        }
+    }
+
+    fun execute(action: UiAction, confirmed: Boolean = false) {
+        val leaves = action is UiNavigate || action is UiRequest || action is UiOpenModule || action is UiOpenExtensions
+        // La pregunta de confirmar va primero; el guardado de salida corre al confirmar.
+        val asksConfirmation = action is UiRequest && action.confirm != null && !confirmed
+        if (!leaves || asksConfirmation || controllers.map.isEmpty()) {
+            perform(action, confirmed)
+        } else {
+            leaveForms { perform(action, confirmed) }
+        }
+    }
+
+    DisposableEffect(ui.entry) {
+        onDispose { controllers.releaseAll() }
+    }
+
     LaunchedEffect(ui.entry, context) { execute(initial ?: UiNavigate(ui.home)) }
 
     val appColors = AppTheme.colors
@@ -183,7 +273,11 @@ fun NativeModuleHost(
             colors = colors,
             busy = busy,
             formValue = { formId, key -> forms[formId]?.get(key).orEmpty() },
-            setFormValue = { formId, key, value -> forms = forms + (formId to (forms[formId].orEmpty() + (key to value))) },
+            setFormValue = { formId, key, value ->
+                val changed = forms[formId]?.get(key).orEmpty() != value
+                forms = forms + (formId to (forms[formId].orEmpty() + (key to value)))
+                if (changed) controllers.map[formId]?.onChanged(key)
+            },
             onAction = { currentExecute(it) },
             loadImage = { url -> ModuleImageCache.load(context, url) },
             suggest = { route, params ->
@@ -215,6 +309,7 @@ fun NativeModuleHost(
                     api.close()
                 }
             },
+            autosave = { formId -> controllers.map[formId] },
             downloadFile = { route, file ->
                 val api = ModuleApi(context.serverUrl)
                 try {
@@ -236,6 +331,25 @@ fun NativeModuleHost(
         onRetry = { execute(lastNavigation) },
         modifier = modifier,
     )
+
+    exitPrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { exitPrompt = null },
+            text = { Text(if (prompt.discard) tr("¿Descartar lo escrito?") else tr("No se pudo guardar. ¿Salir y perder los cambios?")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    exitPrompt = null
+                    // Se sale a proposito: lo pendiente ya no se reintenta.
+                    controllers.map.values.forEach { it.abandon() }
+                    controllers.map.values.forEach { it.finish() }
+                    prompt.proceed()
+                }) { Text(if (prompt.discard) tr("Descartar") else tr("Salir sin guardar")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { exitPrompt = null }) { Text(if (prompt.discard) tr("Seguir editando") else tr("Quedarme")) }
+            },
+        )
+    }
 
     pendingConfirm?.let { request ->
         AlertDialog(
@@ -294,7 +408,10 @@ fun ModuleScreenLayout(
                 }
                 when (screen) {
                     null -> if (context.busy) CircularProgressIndicator(color = colors.accent)
-                    else -> screen.body.forEach { ModuleNode(it, context) }
+                    else -> {
+                        val filters = remember(screen.body) { filterBlocks(screen.body) }
+                        screen.body.forEach { ModuleNodeOrFilters(it, filters, context) }
+                    }
                 }
             }
             }

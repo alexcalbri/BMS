@@ -416,6 +416,7 @@ private val server: Boolean,
     // Who a company session [token] of [companyCode] is for the activity log: its user, or for a switcher session the server person too.
     private fun sessionActor(connection: java.sql.Connection, companyCode: String, user: ApplicationUser, token: String): ActivityActor {
         val userId = java.util.UUID.fromString(user.id.toString())
+        databases.observationActor(connection, companyCode, token)?.let { return it }
         val own = CoreActivity.tenantPerson(connection, userId) ?: ActivityActor.user(userId, user.postgresRole)
         val opener = databases.companySessionOpener(companyCode, token) ?: return own
         return ActivityActor.switcher(userId, own.name, opener.kind, opener.userId, opener.name)

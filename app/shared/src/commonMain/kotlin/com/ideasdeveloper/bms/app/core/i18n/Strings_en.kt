@@ -18,6 +18,8 @@ private fun buildEnglishStrings(): Map<String, String> {
     map.putAll(englishAssistantPart())
     map.putAll(englishTablePart())
     map.putAll(englishShellPart())
+    map.putAll(englishViewAsPart())
+    map.putAll(englishAutosavePart())
     return map
 }
 

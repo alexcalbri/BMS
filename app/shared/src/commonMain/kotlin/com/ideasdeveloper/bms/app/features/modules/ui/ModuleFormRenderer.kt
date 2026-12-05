@@ -143,6 +143,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun ModuleForm(node: UiForm, context: ModuleRenderContext) {
+    // Con guardado automatico no hay boton Guardar: un pie dice el estado. Sin controlador todo es como siempre.
+    val autosave = context.autosave(node.id)
     // Valores que puso una sugerencia elegida en claves que no son campos (p. ej. el id del cliente).
     var chosenExtraKeys by remember(node.id) { mutableStateOf(emptySet<String>()) }
     val openSections = remember(node.id) { mutableStateMapOf<String, Boolean>().apply { node.openSections.forEach { put(it, true) } } }
@@ -200,15 +202,21 @@ internal fun ModuleForm(node: UiForm, context: ModuleRenderContext) {
                 if (field.type == "files") {
                     FilesField(node, field, context)
                 } else if (suggest != null && !field.readOnly) {
-                    SuggestingField(node, field, suggest, context, chosenExtraKeys) { chosenExtraKeys = it }
+                    SuggestingField(node, field, suggest, context, chosenExtraKeys, autosave) { chosenExtraKeys = it }
                 } else {
-                    ModuleField(field, context.formValue(node.id, field.key), !context.busy, context.colors) { value ->
+                    ModuleField(
+                        field, context.formValue(node.id, field.key), !context.busy, context.colors,
+                        onFocusLost = { autosave?.onFocusLost() },
+                        error = autosave?.state?.errors?.get(field.key),
+                    ) { value ->
                         context.setFormValue(node.id, field.key, value)
                     }
                 }
             }
         }
-        node.submit?.let { submit ->
+        if (autosave != null) FormAutosaveFooter(node, autosave, context)
+        // Con el autoguardado detenido (403, 404...) vuelve el boton para ver el estado del servidor.
+        if (autosave == null || !autosave.active) node.submit?.let { submit ->
             val missingField = missing
             val submitButton = remember(submit, missingField == null) { submit.copy(enabled = submit.enabled && missingField == null) }
             ModuleButton(submitButton, context)
@@ -228,12 +236,13 @@ private fun SuggestingField(
     suggest: UiSuggest,
     context: ModuleRenderContext,
     chosenExtraKeys: Set<String>,
+    autosave: FormAutosaveController?,
     onChosenExtraKeys: (Set<String>) -> Unit,
 ) {
     // Con trigger (p. ej. "@") se sugiere solo para la palabra bajo el cursor; sin el, todo sigue igual.
     val trigger = suggest.trigger
     if (trigger != null) {
-        TriggerSuggestingField(form, field, suggest, trigger, context)
+        TriggerSuggestingField(form, field, suggest, trigger, context, autosave)
         return
     }
     val colors = context.colors
@@ -257,7 +266,11 @@ private fun SuggestingField(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        ModuleField(field, value, !context.busy, colors) { input ->
+        ModuleField(
+            field, value, !context.busy, colors,
+            onFocusLost = { autosave?.onFocusLost() },
+            error = autosave?.state?.errors?.get(field.key),
+        ) { input ->
             typed = true
             if (chosenExtraKeys.isNotEmpty() && input != chosenValue) {
                 // El usuario cambio lo que eligio: deja de apuntar al registro sugerido.
@@ -331,7 +344,14 @@ fun findTriggerToken(text: String, cursor: Int, trigger: String): TriggerToken? 
  * Teclado: flechas, Enter/Tab para elegir y Escape para cerrar; tambien se elige con clic o toque.
  */
 @Composable
-private fun TriggerSuggestingField(form: UiForm, field: UiField, suggest: UiSuggest, trigger: String, context: ModuleRenderContext) {
+private fun TriggerSuggestingField(
+    form: UiForm,
+    field: UiField,
+    suggest: UiSuggest,
+    trigger: String,
+    context: ModuleRenderContext,
+    autosave: FormAutosaveController?,
+) {
     val colors = context.colors
     val value = context.formValue(form.id, field.key)
     // El TextFieldValue local manda (conserva el cursor); solo se resincroniza si el valor cambio por fuera
@@ -386,6 +406,8 @@ private fun TriggerSuggestingField(form: UiForm, field: UiField, suggest: UiSugg
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         ModuleField(
             field, value, !context.busy, colors,
+            onFocusLost = { autosave?.onFocusLost() },
+            error = autosave?.state?.errors?.get(field.key),
             textState = current,
             onTextState = { input ->
                 typed = true

@@ -71,6 +71,9 @@ object ServerRoutePolicies {
         put("PUT /companies/{code}/modules/{moduleId}", RoutePolicy.Requires(ServerPermission.CompaniesModules, CompanyFrom.Path, ServerPermission.Workspace))
         put("POST /companies/{code}/duplicate", scoped(ServerPermission.CompaniesCreate))
         put("PUT /companies/{code}/link", owner)
+        // "Ver como otro usuario" from the server: its own permission, with the company in the administrator's scope.
+        put("GET /server/companies/{code}/view-as/targets", scoped(ServerPermission.CompaniesViewAs))
+        put("POST /server/companies/{code}/view-as", scoped(ServerPermission.CompaniesViewAs))
         put("GET /companies/{code}/business-owner", scoped(ServerPermission.CompaniesEdit))
         put("PUT /companies/{code}/business-owner", scoped(ServerPermission.CompaniesEdit))
         put("PUT /companies/{code}/owner-password", scoped(ServerPermission.CompaniesOwnerPassword))

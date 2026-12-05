@@ -73,8 +73,12 @@ internal sealed interface SwitchStep {
  * sesion (el arbol puede ser de antes de un cambio de empresa). El espacio del servidor no es una empresa a la que se
  * entre: con una sesion de servidor ya esta en el, y desde una empresa se vuelve con el cambio al servidor.
  */
-internal fun switchStepFor(node: UiSidebarNode, sessionCompany: String?, workspaceCompany: String?): SwitchStep {
-    val target = node.switchToCompany ?: node.companyCode?.takeIf { sessionCompany != null && it != sessionCompany }
+internal fun switchStepFor(node: UiSidebarNode, sessionCompany: String?, workspaceCompany: String?): SwitchStep =
+    switchStepFor(node.switchToCompany, node.companyCode, sessionCompany, workspaceCompany)
+
+// Lo mismo para cualquier destino con `switchToCompany` y, si falta, la empresa a la que pertenece (las tarjetas de resumen tambien).
+internal fun switchStepFor(switchToCompany: String?, companyCode: String?, sessionCompany: String?, workspaceCompany: String?): SwitchStep {
+    val target = switchToCompany ?: companyCode?.takeIf { sessionCompany != null && it != sessionCompany }
     return when {
         target == null || target == sessionCompany -> SwitchStep.None
         target == workspaceCompany && sessionCompany == null -> SwitchStep.None

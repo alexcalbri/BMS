@@ -83,6 +83,9 @@ class LoginDatabases(
         .toMutableMap()
     private val pools = mutableMapOf<String, HikariDataSource>()
     private val scopes = mutableMapOf<String, DatabaseLoginScope>()
+    // The same, for the work of a read-only observation: pools whose connections the database itself refuses to write with.
+    private val readOnlyPools = mutableMapOf<String, HikariDataSource>()
+    private val readOnlyScopes = mutableMapOf<String, DatabaseLoginScope>()
     private val tenantDatabaseNamePattern = Regex("[a-z][a-z0-9_]{0,62}")
 
     internal val tokens = SessionTokenGenerator()
@@ -93,6 +96,8 @@ class LoginDatabases(
     internal fun companyLoginGlobalKey(company: String, login: String) = "company-login-global/$company/" + login.trim().lowercase()
 
     internal val companySwitcher = CompanySwitcher(this)
+    // Read-only observations ("ver como otro usuario"); what a closed or revoked session opened ends with it.
+    internal val viewAs: com.ideasdeveloper.bms.server.viewas.ViewAsService by lazy { com.ideasdeveloper.bms.server.viewas.ViewAsService(this) }
 
     /** Two-step verification rows of every database (control V017 / tenant V012). */
     val twoFactor = TwoFactorStore(secrets)
@@ -370,6 +375,8 @@ class LoginDatabases(
         configurations[config.databaseName] = config
         scopes.remove(config.databaseName)
         pools.remove(config.databaseName)?.close()
+        readOnlyScopes.remove(config.databaseName)
+        readOnlyPools.remove(config.databaseName)?.close()
     }
 
     @Synchronized
@@ -377,6 +384,8 @@ class LoginDatabases(
         configurations.remove(databaseName)
         scopes.remove(databaseName)
         pools.remove(databaseName)?.close()
+        readOnlyScopes.remove(databaseName)
+        readOnlyPools.remove(databaseName)?.close()
     }
 
     /**
@@ -443,6 +452,14 @@ class LoginDatabases(
      * real person behind it, for the activity log), or null for any other session. Read from the
      * tracking row; not a permission check (companySessionAllowed is).
      */
+    /** The real person behind the company session [token] when it is a read-only observation (never the observed user), as an actor of the log; else null. */
+    fun observationActor(tenant: java.sql.Connection, companyCode: String, token: String): ActivityActor? =
+        viewAs.actorOfObservation(tenant, companyCode, tokens.hash(token))
+
+    /** [observationActor] when [token] is an observation; otherwise what [own] says. */
+    fun actorOrObserver(tenant: java.sql.Connection, companyCode: String, token: String, own: () -> ActivityActor): ActivityActor =
+        (if (token.isEmpty()) null else observationActor(tenant, companyCode, token)) ?: own()
+
     fun companySessionOpener(companyCode: String, token: String): ServerPerson? {
         val opener = openerOf(tokens.hash(token), companyCode) ?: return null
         return serverPerson(opener)
@@ -491,7 +508,10 @@ class LoginDatabases(
                     query.executeQuery().use { result -> if (result.next()) result.getString(1) else null }
                 }
             }?.let { database -> tenantScope(database)?.revokeHash(hash) }
+            viewAs.endChildrenOf(hash)
         }
+        // What the person had open from the server itself (their own server sessions' observations).
+        viewAs.endOpenOf(userId)
         return rows.size
     }
 
@@ -501,6 +521,9 @@ class LoginDatabases(
      * to the companies of its owner group. Null when the session cannot switch.
      */
     fun switchTargets(fromCode: String?, token: String): SwitchTargetsResponse? = companySwitcher.switchTargets(fromCode, token)
+
+    /** True when the session [token] of [fromCode] (null: the server) has not passed the second step that opening [toCode] asks for (the rule of [switchTo]). */
+    fun switchNeedsSecondFactor(fromCode: String?, token: String, toCode: String): Boolean = companySwitcher.secondFactorMissing(fromCode, token, toCode)
 
     /**
      * Moves the session to [toCode] (null: back to the server, server owners only) and returns the
@@ -530,8 +553,14 @@ class LoginDatabases(
         null
     }?.takeIf { it.isNotBlank() } ?: tr("Servidor")
 
+    /**
+     * The login scope of the company database [name]. While the code runs inside a read-only observation ([readOnly], by default) it is the
+     * read-only one: its pool opens connections that the database refuses to write with. "Ver como" itself asks for the writable one
+     * (readOnly = false) for what it must write (closing an observation).
+     */
     @Synchronized
-    internal fun tenantScope(name: String): DatabaseLoginScope? {
+    internal fun tenantScope(name: String, readOnly: Boolean = com.ideasdeveloper.bms.server.viewas.ViewAsContext.active): DatabaseLoginScope? {
+        if (readOnly) return readOnlyTenantScope(name)
         scopes[name]?.let { return it }
         val config = configurations[name]
             ?: name.takeIf { it.matches(tenantDatabaseNamePattern) }?.let { inferredTenantConfig(it) }
@@ -557,6 +586,33 @@ class LoginDatabases(
         }
     }
 
+    private fun readOnlyTenantScope(name: String): DatabaseLoginScope? {
+        readOnlyScopes[name]?.let { return it }
+        val config = configurations[name]
+            ?: name.takeIf { it.matches(tenantDatabaseNamePattern) }?.let { inferredTenantConfig(it) }
+            ?: return null
+        val pool = HikariDataSource(HikariConfig().apply {
+            jdbcUrl = com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.url(config.jdbcUrl)
+            username = config.user
+            password = config.password
+            isReadOnly = true
+            maximumPoolSize = 3
+            minimumIdle = 0
+            connectionTimeout = 5000
+            connectionInitSql = "SET search_path TO public"
+        })
+        try {
+            val locked = com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.dataSource(pool)
+            val result = scope(locked, Database.connect(locked), config.jdbcUrl, false)
+            readOnlyPools[name] = pool
+            readOnlyScopes[name] = result
+            return result
+        } catch (failure: Exception) {
+            pool.close()
+            throw failure
+        }
+    }
+
     private fun inferredTenantConfig(databaseName: String): TenantDatabaseConfig = TenantDatabaseConfig(
         databaseName = databaseName,
         jdbcUrl = tenantJdbcUrlPrefix + databaseName,
@@ -571,6 +627,9 @@ class LoginDatabases(
         pools.values.forEach { it.close() }
         pools.clear()
         scopes.clear()
+        readOnlyPools.values.forEach { it.close() }
+        readOnlyPools.clear()
+        readOnlyScopes.clear()
     }
 }
 

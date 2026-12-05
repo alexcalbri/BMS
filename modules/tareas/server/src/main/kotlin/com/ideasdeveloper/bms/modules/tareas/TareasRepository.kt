@@ -36,7 +36,7 @@ object TareasRepository {
     private const val MaxGroupsPerBoard = 100
     private val log = LoggerFactory.getLogger(TareasRepository::class.java)
     private val NilId = UUID(0L, 0L)
-    private const val OpenStatuses = "('done', 'cancelled')"
+    internal const val OpenStatuses = "('done', 'cancelled')"
 
     /** Today in the server's time zone: the same day the due reminders and the filters use. */
     fun today(): LocalDate = LocalDate.now(ZoneId.systemDefault())
@@ -375,7 +375,7 @@ object TareasRepository {
      * The visibility rule of [TareasScope.seesTask] in SQL: an admin sees everything; otherwise a task is visible when its
      * board is active and company-wide or the user is a member, or the user is a responsible or the reviewer of the task.
      */
-    private fun visibleTasks(tenant: Connection, scope: TareasScope, params: MutableList<Any?>): String {
+    internal fun visibleTasks(tenant: Connection, scope: TareasScope, params: MutableList<Any?>): String {
         params += scope.admin
         params += tenant.uuidArray(scope.memberOf)
         params += scope.userId ?: NilId

@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms
 import com.ideasdeveloper.bms.app.core.i18n.AppLanguage
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +79,11 @@ import com.ideasdeveloper.bms.app.features.shell.ui.ConfirmDialog
 import com.ideasdeveloper.bms.app.features.shell.ui.SidebarController
 import com.ideasdeveloper.bms.app.features.shell.ui.SidebarHome
 import com.ideasdeveloper.bms.app.features.shell.ui.SidebarPhase
+import com.ideasdeveloper.bms.app.features.viewas.data.ViewAsFlow
+import com.ideasdeveloper.bms.app.features.viewas.ui.LocalViewAsMenu
+import com.ideasdeveloper.bms.app.features.viewas.ui.ViewAsBanner
+import com.ideasdeveloper.bms.app.features.viewas.ui.ViewAsDialog
+import com.ideasdeveloper.bms.app.features.viewas.ui.rememberViewAsMenu
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiNavigate
 import com.ideasdeveloper.bms.ui.UiOpenModule
@@ -112,6 +119,11 @@ fun App(initialServerUrl: String = "") {
         var clientConfiguration by remember { mutableStateOf(ClientConfigurationStore.load()) }
         // Trae los temas de los modulos instalados en el servidor configurado.
         LaunchedEffect(clientConfiguration?.serverUrl) { ThemeStore.refresh(clientConfiguration?.serverUrl) }
+        // «Ver como otro usuario»: selector, salida en curso y entrada del menu de la cuenta (solo con permiso y fuera de una observacion).
+        var viewAsDialog by remember { mutableStateOf(false) }
+        var exitingViewAs by remember { mutableStateOf(false) }
+        val viewAsMenu = rememberViewAsMenu(clientConfiguration?.serverUrl, shellSession) { viewAsDialog = true }
+        val observing = currentSession?.viewAs != null
 
         // Regresa al dashboard limpiando pantallas duplicadas de la pila.
         fun openDashboard() {
@@ -151,10 +163,29 @@ fun App(initialServerUrl: String = "") {
             openModuleRoute(moduleId)
         }
 
+        // Sale de la observacion y vuelve a la sesion de origen; sin origen (observacion restaurada) la sesion se cerro y se va al login.
+        fun exitViewAs() {
+            if (exitingViewAs) return
+            exitingViewAs = true
+            scope.launch {
+                val restored = try {
+                    ViewAsFlow.exit(clientConfiguration?.serverUrl)
+                } finally {
+                    exitingViewAs = false
+                }
+                if (!restored) openLogin()
+            }
+        }
+
         // Cierra la sesion: primero avisa al servidor para invalidar el token (best-effort), luego limpia local.
         // [serverUrl] se captura antes de borrar la configuracion local para no perder la llamada al servidor.
         fun logout(serverUrl: String? = clientConfiguration?.serverUrl) {
             val current = SessionStore.session.value
+            // Durante una observacion nunca se cierra ni se borra la sesion de origen: se sale de la observacion.
+            if (current?.viewAs != null) {
+                exitViewAs()
+                return
+            }
             val url = serverUrl
             if (current != null && !url.isNullOrBlank()) {
                 scope.launch {
@@ -187,6 +218,20 @@ fun App(initialServerUrl: String = "") {
             val remaining = SessionStore.remaining() ?: return@LaunchedEffect
             delay(remaining)
             SessionStore.expire()
+        }
+
+        // Al entrar en una observacion o al salir de ella (tambien cuando termina sola) todo se recarga como esa sesion: de vuelta al inicio.
+        var wasObserving by remember { mutableStateOf(observing) }
+        LaunchedEffect(observing) {
+            if (observing == wasObserving) return@LaunchedEffect
+            wasObserving = observing
+            if (SessionStore.session.value != null) openDashboard()
+        }
+
+        // Una observacion restaurada al abrir la app: se comprueba en el servidor que sigue activa (si no, de vuelta al login).
+        LaunchedEffect(Unit) {
+            val url = clientConfiguration?.serverUrl ?: return@LaunchedEffect
+            if (restoredSession?.viewAs != null) ViewAsFlow.verifyRestored(url)
         }
 
         // Sesion vencida (por tiempo o rechazada por el servidor): de vuelta al login, que muestra el aviso.
@@ -251,8 +296,12 @@ fun App(initialServerUrl: String = "") {
                     openModuleRoute(action.moduleId)
                 }
             },
+            LocalViewAsMenu provides viewAsMenu,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+            // Aviso fijo y permanente mientras se ve la app como otro usuario (arriba de todo, tambien en movil).
+            currentSession?.viewAs?.let { info -> ViewAsBanner(info = info, exiting = exitingViewAs, onExit = ::exitViewAs) }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 AppShellLayout(
                     controller = sidebarController,
                     showSidebar = shellSession != null && (currentRoute == "dashboard" || currentRoute == "module/{moduleId}"),
@@ -261,6 +310,7 @@ fun App(initialServerUrl: String = "") {
                     session = shellSession,
                     onOpenFunction = { moduleId, action -> openSidebarFunction(moduleId, action) },
                     onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
+                    onOpenHome = { openDashboard() },
                     onOpenAdmin = { moduleId -> navController.navigate("module/$moduleId") },
                 ) {
                     NavHost(
@@ -292,7 +342,7 @@ fun App(initialServerUrl: String = "") {
                                 // La configuracion guardada ahora apunta a la otra empresa.
                                 onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
                                 // Con la barra lateral los modulos se abren desde ella y el inicio muestra su propio contenido.
-                                homeContent = if (sidebarController.phase == SidebarPhase.Ready) ({ SidebarHome() }) else null,
+                                homeContent = if (sidebarController.phase == SidebarPhase.Ready) ({ SidebarHome(sidebarController) }) else null,
                             )
                         }
                         composable("module/{moduleId}") { backStackEntry ->
@@ -444,6 +494,11 @@ fun App(initialServerUrl: String = "") {
                                 onLogout = ::requestLogout,
                                 onReturnToDashboard = ::openDashboard,
                                 onClearLocalConfiguration = {
+                                    // Durante una observacion no se borra la configuracion: solo se sale de ella.
+                                    if (observing) {
+                                        exitViewAs()
+                                        return@SettingsScreen
+                                    }
                                     // Captura la URL antes de borrarla para que logout avise al servidor.
                                     val serverUrl = clientConfiguration?.serverUrl
                                     ClientConfigurationStore.clear()
@@ -457,7 +512,8 @@ fun App(initialServerUrl: String = "") {
                 }
                 // Boton flotante del asistente sobre todas las pantallas de la sesion iniciada (se oculta si el servidor no lo
                 // tiene o no debe verse). Su estado vive aqui, por encima de la navegacion; con otra sesion o empresa se recrea.
-                if (currentSession != null && !currentSession.mustChangePassword && !currentSession.twoFactorSetupRequired) {
+                // Con «ver como» el servidor rechaza el asistente: el boton no se muestra.
+                if (currentSession != null && !currentSession.mustChangePassword && !currentSession.twoFactorSetupRequired && currentSession.viewAs == null) {
                     AssistantFloatingHost(
                         serverUrl = clientConfiguration?.serverUrl,
                         session = currentSession,
@@ -488,10 +544,13 @@ fun App(initialServerUrl: String = "") {
                     )
                 }
             }
+            }
         }
 
+        // Mientras se observa a otro usuario no se muestran los dialogos obligatorios de su cuenta (perfil, codigos de recuperacion,
+        // avisos de dos pasos): taparian la banda con «Salir» y su guardado se rechaza por solo lectura.
         // Usuarios creados antes de que nombre y correo fueran obligatorios los completan antes de seguir.
-        currentSession?.takeIf { !it.profileComplete }?.let { incomplete ->
+        currentSession?.takeIf { !it.profileComplete && it.viewAs == null }?.let { incomplete ->
             ProfileDialog(
                 serverUrl = clientConfiguration?.serverUrl,
                 session = incomplete,
@@ -503,7 +562,7 @@ fun App(initialServerUrl: String = "") {
         }
 
         // Aviso de que el segundo paso se hizo con un codigo de recuperacion (cuantos quedan).
-        currentSession?.takeIf { it.recoveryCodeUsed }?.let { used ->
+        currentSession?.takeIf { it.recoveryCodeUsed && it.viewAs == null }?.let { used ->
             val clear = { SessionStore.update { it.copy(recoveryCodeUsed = false, recoveryCodesLeft = null, lastRecoveryCodeUsed = false) } }
             if (used.lastRecoveryCodeUsed || used.recoveryCodesLeft == 0) {
                 LastRecoveryCodeDialog(serverUrl = clientConfiguration?.serverUrl, session = used, onDismiss = { clear() })
@@ -529,8 +588,24 @@ fun App(initialServerUrl: String = "") {
             )
         }
 
+        // Selector de «Ver como otro usuario».
+        if (viewAsDialog && currentSession != null && !observing) {
+            ViewAsDialog(serverUrl = clientConfiguration?.serverUrl, session = currentSession, onDismiss = { viewAsDialog = false })
+        }
+
+        // La observacion termino sola (caduco o el servidor la cerro): se volvio a la sesion de origen.
+        val viewAsEnded by SessionStore.viewAsEnded.collectAsState()
+        if (viewAsEnded && currentSession != null) {
+            AlertDialog(
+                onDismissRequest = { SessionStore.acknowledgeViewAsEnded() },
+                title = { Text(tr("La observación terminó")) },
+                text = { Text(tr("Has vuelto a tu sesion.")) },
+                confirmButton = { TextButton(onClick = { SessionStore.acknowledgeViewAsEnded() }) { Text(tr("Entendido")) } },
+            )
+        }
+
         // Recuperacion por correo: la verificacion en dos pasos quedo desactivada y/o se cancelo una recuperacion en curso.
-        currentSession?.takeIf { it.twoFactorDisabled || it.emailRecoveryCancelled }?.let { notice ->
+        currentSession?.takeIf { (it.twoFactorDisabled || it.emailRecoveryCancelled) && it.viewAs == null }?.let { notice ->
             TwoFactorNoticeDialog(
                 twoFactorDisabled = notice.twoFactorDisabled,
                 emailRecoveryCancelled = notice.emailRecoveryCancelled,

@@ -486,3 +486,11 @@ declares with `secret = true` is sealed by the hotspot with the data key of the 
 - **Older copies keep the plain key.** Backups, WAL and dead tuples from before 0.18.0 still hold it: rotate the key in UniFi if it ever lived
   in plain text. A controller whose extension is no longer linked is not sealed by `secrets-seal` (it only knows the linked ones' columns).
 - The jobs `secrets-seal`, `code-sessions` and `network-guard` wait until `routes()` has handed the hotspot its secret box (they start earlier).
+
+## 0.19.0 (needs Core 0.20.0): a summary for the main view
+
+`HotspotServerModule.summaries` (`HotspotSummaries`) offers one summary to the main view of the app (`GET /home/summaries`), not shown by default and
+needing `hotspot.reports.view`: **Personas que usaron el formulario gratuito**, the distinct emails that registered with the portal form (access mode
+`formulario`, the free WiFi) in the **last 30 days** (counted by registration date, today included). The click opens *Visitantes* with `days=30` and
+`access=formulario`, two new optional parameters of that screen that narrow the list to the same window and access mode (the list shows each
+registration, so a person who registered twice appears twice there). Without them the screen is as before. No table or route changes.

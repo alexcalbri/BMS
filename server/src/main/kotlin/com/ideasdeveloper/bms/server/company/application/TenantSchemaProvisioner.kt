@@ -115,6 +115,27 @@ internal class TenantSchemaProvisioner(
         applyTwoFactorMigration(connection)
         applyAssistantMigration(connection)
         applyTablePrefsMigration(connection)
+        applyViewAsMigration(connection)
+        applyAutosaveMigration(connection)
+    }
+
+    /**
+     * The keys of the idempotent creation of the automatic save of forms (tenant V026, UiAutosaveKeys, Core 0.22.0); also brought to existing
+     * companies at startup. The runtime role reads, adds, changes and purges its rows.
+     */
+    internal fun applyAutosaveMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V026__create_ui_autosave_keys.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
+        grantIfMissing(connection, config.runtimeUser, "ui_autosave_keys", listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
+    }
+
+    /**
+     * The mark of the read-only observation sessions of "ver como" (tenant V025, VER_COMO_DISENO.md): two columns of the sessions table the runtime
+     * role already has every right on; also brought to existing companies at startup.
+     */
+    internal fun applyViewAsMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V025__session_view_as.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
     }
 
     /**
@@ -127,8 +148,13 @@ internal class TenantSchemaProvisioner(
         grantIfMissing(connection, config.runtimeUser, "application_user_table_prefs", listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
         val people = "database/tenant/migrations/V024__create_server_person_preferences.sql"
         applyMigration(connection, "tenant", people, Files.readString(Path.of(config.migrationsRoot).resolve(people)))
-        listOf("server_person_table_prefs", "application_preferences").forEach { table ->
-            grantIfMissing(connection, config.runtimeUser, table, listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
+        grantIfMissing(connection, config.runtimeUser, "server_person_table_prefs", listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
+        // The generic preferences are only read, added and changed: the runtime role never deletes them (it loses a DELETE an earlier version gave).
+        grantIfMissing(connection, config.runtimeUser, "application_preferences", listOf("SELECT", "INSERT", "UPDATE"))
+        try {
+            revokeIfPresent(connection, config.runtimeUser, "application_preferences", listOf("DELETE"))
+        } catch (failure: Exception) {
+            log.error("No se pudo quitar al runtime {} el DELETE de application_preferences", config.runtimeUser, failure)
         }
     }
 
@@ -537,7 +563,7 @@ internal class TenantSchemaProvisioner(
      * The runtime role owns nothing and is a member of nothing (SELF_HOSTING.md, Roles de PostgreSQL): it reaches the
      * company's tables only through grants. Every table and view of schema public owned by the current role (the
      * server owner's) gets SELECT, INSERT, UPDATE, DELETE for it, schema_migrations SELECT, tenant_data_keys SELECT and
-     * INSERT, application_user_2fa_email_recovery SELECT, INSERT and UPDATE, assistant_messages SELECT and INSERT, and every sequence USAGE, SELECT; the activity log and its sequence keep the narrower grants of
+     * INSERT, application_user_2fa_email_recovery SELECT, INSERT and UPDATE, assistant_messages SELECT and INSERT, application_preferences SELECT, INSERT and UPDATE, and every sequence USAGE, SELECT; the activity log and its sequence keep the narrower grants of
      * [applyActivityLogMigration]. Only missing
      * privileges are granted, so running it after every migration costs one catalog query. Never throws.
      */
@@ -627,6 +653,7 @@ private val RuntimeDefaultGrantsSql = """
             WHEN o.relname = 'tenant_data_keys' THEN p.privilege IN ('SELECT', 'INSERT')
             WHEN o.relname = 'application_user_2fa_email_recovery' THEN p.privilege IN ('SELECT', 'INSERT', 'UPDATE')
             WHEN o.relname = 'assistant_messages' THEN p.privilege IN ('SELECT', 'INSERT')
+            WHEN o.relname = 'application_preferences' THEN p.privilege IN ('SELECT', 'INSERT', 'UPDATE')
             ELSE p.privilege IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
         END
     )

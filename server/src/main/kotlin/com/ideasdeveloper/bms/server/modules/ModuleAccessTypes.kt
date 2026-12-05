@@ -112,7 +112,8 @@ class ServerAuditAgent(val userId: UUID, val login: String, val name: String, va
 
 // Who may read a company's activity log (see ModuleAccessService.activityReader).
 sealed class ActivityReaderLookup {
-    class Granted(val companyCode: String, val userId: UUID, private val resolve: () -> ActivityActor) : ActivityReaderLookup() {
+    /** [seesViewAs]: the reader may also see the rows of "ver como" (the business owner of the company, the server owner). */
+    class Granted(val companyCode: String, val userId: UUID, val seesViewAs: Boolean = false, private val resolve: () -> ActivityActor) : ActivityReaderLookup() {
         val actor: ActivityActor by lazy(resolve)
     }
     data class Denied(val decision: ModuleAccessDecision) : ActivityReaderLookup()

@@ -36,6 +36,7 @@ RemoveIPC=true
 KeyringMode=private
 SystemCallArchitectures=native
 TasksMax=4096
+SuccessExitStatus=143
 UNIT
     if bms_ascii_match "$memory_max" '^([1-9][0-9]?%|[1-9][0-9]*[KMGT]?)$'; then
         printf 'MemoryMax=%s\n' "$memory_max"

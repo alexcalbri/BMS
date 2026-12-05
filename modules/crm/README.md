@@ -1108,6 +1108,43 @@ JSON contract or database table changes, and the extensions are not touched.
 - Characterization tests (`CrmContractSnapshotTest`) pin the JSON of the screens integrations, lead, rooms and properties, the
   names of the MCP tools and the result of `get_integrations`.
 
+## 0.44.1: review of the automatic save
+
+- **A lead still waiting to announce itself** (`crm_lead_deferred_events` row: not "done" yet and under 2 minutes) that gets a `customerId`, or an email or phone of an existing
+  customer, in an automatic-save edit moves to that customer (`CrmLeadRelink`); the customer born with the lead is deleted when nothing uses it (no other lead and no row with a
+  foreign key to `customers`; if that cannot be proven or the database refuses, it stays, an extra customer being harmless). A customer that was already there (created before the
+  lead, or with another lead) is only completed while the lead waits (missing email, generic email or phone), never overwritten. After "done" the edit is a normal one.
+- The retry of a creation with the same `_draftKey` applies nothing and answers like the first time (`values` with `genericEmail: ""`, `autosave`, `location`). The key is marked in the
+  transaction of the lead, and the edit locks the lead row (`FOR UPDATE`) before reading its values.
+- The deferred-notices job takes one lead at a time (`FOR UPDATE SKIP LOCKED`), announces and deletes in the same transaction; each notice has its own savepoint. Archived leads are consumed
+  without announcing.
+- A generic email is not a valid email to send to: "Tiene correo", "Enviar plantilla" and `CrmHost.isEmail` use `CrmContacts.sendable`. New `CrmHost.externalEmail` (empty for a generic
+  address); Cloudbeds uses it for the guest it sends and for the welcome email.
+- The history merge keeps lines with an ambiguous arrow ("a -> b -> c") as they are.
+
+## 0.44.0 (needs Core 0.22.0): automatic save (V027)
+
+The forms save by themselves when the app sends `X-Ui-Autosave: 1` (`AUTOGUARDADO_CONTRATO.md`); apps that do not keep the buttons (`minAppVersion` stays 0.16.0).
+
+- **New lead** (`new:create`, `mode=create`): created once the required fields are filled, idempotent by `_draftKey` (Core table `ui_autosave_keys`). The email is now **required**
+  in the manual form; "No tengo el correo: usar uno generico" (`genericEmail`) creates `<initials><n>@verifyemail.com` (`CrmGenericEmail`, counters in `crm_generic_email_counters`).
+  The new-lead notice, the webhook and the automations wait until the form is left (`lead:autosaveDone`) or 2 minutes (`crm_lead_deferred_events`, job `lead-deferred-events`).
+- **Lead** (`lead:save`, `mode=edit`): only the fields that changed are sent with `_base`; what somebody else changed meanwhile is not overwritten (`conflicts`). The activity of
+  the same user in 10 minutes is merged into one line (`CrmHistoryMerge`).
+- **Generic emails** (also the ones of leads from integrations without an email): never receive email (one block at the send points), are marked "correo por verificar"
+  (`email_status = 'unverified'` in Clientes when the column exists) and do not count to detect duplicate customers.
+- **Settings**: digest hour, interests switch and per-user interests, list columns, anti-spam, notices of each user and the edition (not the creation) of stages, interests,
+  fields and sections. Buttons that stay: create, delete, mail, templates, automations, exit, import and integrations.
+- During a "Ver como" observation no form declares autosave.
+- `CrmValidationException` carries the `field` of the error. Core `UiForm.autosave` is new.
+
+## 0.43.0 (needs Core 0.20.0): the CRM in the summaries of the main view
+
+`CrmServerModule.summaries` (`CrmSummaries`) offers two summaries to the main view of the app (`GET /home/summaries`), both shown by default and both
+needing `crm.view`: **Leads nuevos** (the leads in the first stage of the pipeline; the click opens `leads` with `fStage` = that stage) and
+**Seguimientos vencidos** (open leads whose follow-up date is before today; the click opens `followups`, whose "Vencidos" group comes first). They count
+only the leads inside the scope of the user (own leads, the team's or all, `CrmScope`), the same ones the lists they lead to show. Nothing else changes.
+
 ## 0.42.0 (needs Core 0.19.0): the CRM in the sidebar of the app
 
 - **Interests under Leads**: in the sidebar (only there, not in the menu of the screens) "Leads" carries `UiNavItem.children`: "Todos" and one entry per interest the user may use

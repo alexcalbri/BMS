@@ -8,9 +8,10 @@ import io.ktor.http.HttpStatusCode
 // se cierra localmente y la app regresa al login avisando al usuario.
 val SessionExpiry = createClientPlugin("SessionExpiry") {
     onResponse { response ->
-        val authenticated = response.call.request.headers[HttpHeaders.Authorization]?.startsWith("Bearer ") == true
-        if (authenticated && response.status == HttpStatusCode.Unauthorized) {
-            SessionStore.expire()
+        val authorization = response.call.request.headers[HttpHeaders.Authorization]
+        if (authorization?.startsWith("Bearer ") == true && response.status == HttpStatusCode.Unauthorized) {
+            // Solo cuenta si el token es el de la sesion activa: tras un cambio de empresa el anterior queda revocado.
+            SessionStore.expireToken(authorization.removePrefix("Bearer ").trim())
         }
     }
 }

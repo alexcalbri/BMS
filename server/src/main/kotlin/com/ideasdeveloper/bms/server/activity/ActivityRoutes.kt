@@ -60,7 +60,7 @@ fun Route.companyActivityRoutes(access: ModuleAccessService, moduleName: (String
 
     activityRateLimited {
         get("/companies/me/activity") {
-            call.read { _, filter, tenant -> ActivityLogReader.bounded(tenant) { ActivityLogReader.page(it, filter, moduleName) } }
+            call.read { reader, filter, tenant -> ActivityLogReader.bounded(tenant) { ActivityLogReader.page(it, filter, moduleName, withViewAs = reader.seesViewAs) } }
         }
 
         get("/companies/me/activity/export") {
@@ -85,7 +85,7 @@ fun Route.activityRateLimited(build: Route.() -> Unit) {
 const val ActivityRateLimit = "activity"
 
 private fun export(reader: ActivityReaderLookup.Granted, filter: ActivityFilter, tenant: java.sql.Connection, moduleName: (String) -> String): String {
-    val rows = ActivityLogReader.rows(tenant, filter, ActivityLogReader.MaxExportRows, 0, moduleName)
+    val rows = ActivityLogReader.rows(tenant, filter, ActivityLogReader.MaxExportRows, 0, moduleName, withViewAs = reader.seesViewAs)
     // A bulk read is the one read that is logged (ACTIVITY_LOG.md §4); without the row there is no export.
     ActivityLog.record(
         tenant, reader.actor,

@@ -48,6 +48,8 @@ data class CompanyPermissionResponse(
     val moduleId: String,
     val title: String,
     val description: String,
+    // "high" for a permission that gives a lot of reach (Core 0.21.0: empresa.users.view_as); the screens warn before it is granted.
+    val risk: String? = null,
 )
 
 @Serializable

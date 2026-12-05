@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
@@ -482,7 +483,7 @@ object CrmImport {
     fun classify(tenant: Connection, values: Values): Pair<Outcome, String> {
         if (values.name.isEmpty() && values.email.isEmpty() && values.phone.isEmpty()) return Outcome.Skipped to "Sin nombre, correo ni telefono."
         if (leadByKey(tenant, values.key) != null) return Outcome.Updated to ""
-        val byEmail = values.email.takeIf { it.isNotEmpty() }?.let { customerBy(tenant, "lower(primary_email) = lower(?)", it) }
+        val byEmail = CrmGenericEmail.real(values.email).takeIf { it.isNotEmpty() }?.let { customerBy(tenant, "lower(primary_email) = lower(?) AND ${CrmGenericEmail.notGenericSql("primary_email")}", it) }
         val byPhone = values.phone.takeIf { it.isNotEmpty() }?.let { customerByPhone(tenant, it) }
         // A phone and an email of different people are never merged: the row waits for review.
         if (byEmail != null && byPhone != null && byEmail != byPhone) return Outcome.Conflict to "El correo y el telefono pertenecen a clientes distintos."
@@ -500,22 +501,25 @@ object CrmImport {
         val beforeLead = existing?.let { CrmRepository.lead(tenant, it) }
         val before = beforeLead?.takeIf { context.outboundSinks.isNotEmpty() }
         val leadId = existing ?: run {
-            val customer = values.email.takeIf { it.isNotEmpty() }?.let { customerBy(tenant, "lower(primary_email) = lower(?)", it) }
+            val customer = CrmGenericEmail.real(values.email).takeIf { it.isNotEmpty() }?.let { customerBy(tenant, "lower(primary_email) = lower(?) AND ${CrmGenericEmail.notGenericSql("primary_email")}", it) }
                 ?: values.phone.takeIf { it.isNotEmpty() }?.let { customerByPhone(tenant, it) }
                 ?: UUID.randomUUID().also { id ->
+                    // A row without email gets a generic one (CrmGenericEmail), marked "por verificar" in Clientes.
+                    val email = CrmGenericEmail.ensure(tenant, values.name.ifEmpty { values.phone }, values.email)
                     tenant.prepareStatement(
                         "INSERT INTO customers (id, display_name, primary_email, primary_phone, status, customer_type) VALUES (?, ?, ?, ?, 'prospect', 'crm')"
                     ).use { insert ->
                         insert.setObject(1, id)
                         insert.setString(2, values.name.ifEmpty { values.email.ifEmpty { values.phone } }.take(200))
-                        insert.setString(3, values.email)
+                        insert.setString(3, email)
                         insert.setString(4, values.phone)
                         insert.executeUpdate()
                     }
+                    CrmGenericEmail.markUnverified(tenant, id)
                     val shown = values.name.ifEmpty { values.email.ifEmpty { values.phone } }.take(200)
                     CrmAuditRules.customer(
                         tenant, context.activity, id, shown, ActivityActions.Created, "Creo el cliente $shown desde una importacion.",
-                        ActivityChanges.created(CrmAuditRules.customerValues(shown, values.email, values.phone), CrmAudit.CustomerLabels),
+                        ActivityChanges.created(CrmAuditRules.customerValues(shown, email, values.phone), CrmAudit.CustomerLabels),
                     )
                 }
             if (values.phone.isNotEmpty()) CrmInbox.addIdentity(tenant, customer, "phone", values.phone)

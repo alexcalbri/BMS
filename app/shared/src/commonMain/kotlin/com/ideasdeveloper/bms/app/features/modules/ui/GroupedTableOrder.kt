@@ -48,7 +48,7 @@ import com.ideasdeveloper.bms.ui.UiGroupedTable
 import kotlinx.coroutines.launch
 
 // Un elemento de las listas ordenables: su clave (clave de columna o id de grupo) y el texto que se ve.
-private data class OrderItem(val key: String, val label: String)
+internal data class OrderItem(val key: String, val label: String)
 
 // Intercambia el elemento [index] con su vecino (-1 sube, +1 baja); fuera de los extremos no hace nada.
 internal fun <T> List<T>.moved(index: Int, delta: Int): List<T> = movedTo(index, index + delta)
@@ -128,7 +128,7 @@ private const val OrderRowDp = 44
  * (raton y tactil; el gesto va solo en el asa para no chocar con el scroll del dialogo). [onMove] recibe de donde a donde.
  */
 @Composable
-private fun OrderList(title: String, items: List<OrderItem>, enabled: Boolean, onMove: (from: Int, to: Int) -> Unit) {
+internal fun OrderList(title: String, items: List<OrderItem>, enabled: Boolean, onMove: (from: Int, to: Int) -> Unit) {
     if (items.isEmpty()) return
     val rowPx = with(LocalDensity.current) { OrderRowDp.dp.toPx() }
     var dragging by remember { mutableIntStateOf(-1) }

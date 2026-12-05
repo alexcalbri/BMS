@@ -135,11 +135,11 @@ internal class CompanyRegistryQueries(
 
     fun tenantRuntimeConnection(tenant: TenantDatabaseConfig): Connection {
         val source = PGSimpleDataSource().apply {
-            setURL(tenant.jdbcUrl)
+            setURL(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.urlForNow(tenant.jdbcUrl))
             setUser(tenant.user)
             setPassword(tenant.password)
         }
-        return source.connection
+        return source.connection.let(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly::forNow)
     }
 
     fun insertCompany(connection: Connection, companyId: UUID, request: CreateCompanyRequest, databaseName: String, ownerGroup: UUID = companyId) {

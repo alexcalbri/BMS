@@ -101,7 +101,7 @@ object EmpresaActivityTools {
         limit(call)
         val filter = filterOf(call)
         val page = ActivityLogReader.bounded(call.tenant, write = true) { tenant ->
-            ActivityLogReader.page(tenant, filter, call.access::activityModuleName).also {
+            ActivityLogReader.page(tenant, filter, call.access::activityModuleName, withViewAs = call.permissions.businessOwner).also {
                 logRead(call, tenant, "Consulto el registro de actividad" + described(filter) + ".")
             }
         }
@@ -113,7 +113,7 @@ object EmpresaActivityTools {
         val id = (call.arguments["id"] as? JsonPrimitive)?.contentOrNull?.trim()?.toLongOrNull()
             ?: throw McpToolException("El argumento 'id' debe ser un numero.")
         val row = ActivityLogReader.bounded(call.tenant, write = true) { tenant ->
-            val found = ActivityLogReader.entry(tenant, id, call.access::activityModuleName)
+            val found = ActivityLogReader.entry(tenant, id, call.access::activityModuleName, withViewAs = call.permissions.businessOwner)
                 ?: throw McpToolException("No existe la fila $id del registro de actividad.")
             logRead(call, tenant, "Consulto la fila $id del registro de actividad.")
             found

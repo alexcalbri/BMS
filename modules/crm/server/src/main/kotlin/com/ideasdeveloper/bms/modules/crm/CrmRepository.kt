@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -365,9 +366,12 @@ object CrmRepository {
         tenant: Connection, entered: CrmLeadInput, stage: CrmStage, actor: CrmActor, chosenCustomerId: UUID? = null, fields: List<CrmField> = emptyList(),
         scope: CrmScope? = null,
         origin: String = OutboundOrigin.User,
+        deferNotices: Boolean = false, // automatic save: the notices wait until the form is left or 2 minutes pass (CrmDeferredEvents)
+        onInserted: ((UUID) -> Unit)? = null, // inside the transaction of the insert (the key of the automatic save is marked there)
     ): UUID {
         val linked = mutableListOf<CrmAttachments.Change>()
-        return insertLead(tenant, entered, stage, actor, chosenCustomerId, fields, scope, linked).also { id ->
+        return insertLead(tenant, entered, stage, actor, chosenCustomerId, fields, scope, linked, deferNotices, onInserted).also { id ->
+            if (deferNotices) return@also
             // Once saved: the "lead creado" automations (best effort, never fails the creation).
             CrmAutomationEvents.leadCreated(tenant, id)
             // And the notices to the external services (best effort): the lead, then its files.
@@ -387,7 +391,8 @@ object CrmRepository {
                 query.executeQuery().use { rows -> if (rows.next()) rows.getObject(1, UUID::class.java) else null }
             }
         val digits = phoneDigits(phone)
-        return email.trim().takeIf { it.isNotEmpty() }?.let { first("lower(primary_email) = lower(?)", it) }
+        // A generic address (CrmGenericEmail) is a placeholder, not a person's: it never matches a customer.
+        return email.trim().takeIf { it.isNotEmpty() && !CrmGenericEmail.isGeneric(it) }?.let { first("lower(primary_email) = lower(?) AND ${CrmGenericEmail.notGenericSql("primary_email")}", it) }
             ?: digits.takeIf { it.isNotEmpty() }?.let { first("regexp_replace(primary_phone, '[^0-9]', '', 'g') = ?", it) }
     }
 
@@ -443,7 +448,9 @@ object CrmRepository {
         fields: List<CrmField> = emptyList(),
         ownersBefore: List<UUID>? = null,
         origin: String = OutboundOrigin.User,
-    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin)
+        // Automatic save: the "Modificado" row joins the user's previous one of the last 10 minutes (CrmHistoryMerge).
+        mergeHistory: Boolean = false,
+    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin, mergeHistory)
 
     /** Keys of the custom fields (and of the follow-up date) whose value this save changes: the ones a "field changed" automation watches. */
     fun changedFieldKeys(lead: CrmLead, input: CrmLeadInput, fields: List<CrmField>): List<String> {
@@ -694,6 +701,11 @@ object CrmRepository {
             insert.setString(8, actor.name)
             insert.executeUpdate()
         }
+        recordLeadAudit(tenant, leadId, kind, body, actor, audit)
+    }
+
+    /** The company activity log row that goes with a history entry ([audit]); the history row itself is [addActivity]'s. */
+    internal fun recordLeadAudit(tenant: Connection, leadId: UUID, kind: String, body: String, actor: CrmActor, audit: CrmLeadAudit) {
         when (audit) {
             CrmLeadAudit.None -> Unit
             CrmLeadAudit.Auto -> {

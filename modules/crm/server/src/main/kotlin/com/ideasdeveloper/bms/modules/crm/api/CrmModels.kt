@@ -14,7 +14,17 @@ import com.ideasdeveloper.bms.modules.crm.CrmAssignees
 import com.ideasdeveloper.bms.modules.crm.CrmExit
 import com.ideasdeveloper.bms.modules.crm.CrmMentions
 
-class CrmValidationException(message: String) : Exception(message)
+/**
+ * A value of a form that cannot be saved. [field] is the key of the form field the message is about (the automatic save shows it under that
+ * field); null when it is about the form as a whole.
+ */
+class CrmValidationException(message: String) : Exception(message) {
+    var field: String? = null
+
+    constructor(field: String, message: String) : this(message) {
+        this.field = field
+    }
+}
 
 enum class StageKind(val id: String, val label: String) {
     Open("open", msg("Abierta")),

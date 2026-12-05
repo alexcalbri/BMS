@@ -71,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -281,9 +282,13 @@ internal fun ModuleField(
     textState: TextFieldValue? = null,
     onTextState: ((TextFieldValue) -> Unit)? = null,
     fieldModifier: Modifier = Modifier,
+    // Guardado automatico: el campo de texto perdio el foco / mensaje de validacion del servidor para este campo.
+    onFocusLost: () -> Unit = {},
+    error: String? = null,
     onChange: (String) -> Unit,
 ) {
     val label = field.label + if (field.required && !field.readOnly) " *" else ""
+    val focusWatcher = rememberFocusLostWatcher(onFocusLost)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
         when {
             field.readOnly -> {
@@ -468,7 +473,8 @@ internal fun ModuleField(
                         visualTransformation = transformation,
                         keyboardOptions = keyboard,
                         colors = textColors,
-                        modifier = Modifier.weight(1f).then(fieldModifier),
+                        isError = error != null,
+                        modifier = Modifier.weight(1f).then(fieldModifier).then(focusWatcher),
                     )
                 } else {
                     OutlinedTextField(
@@ -482,7 +488,8 @@ internal fun ModuleField(
                         visualTransformation = transformation,
                         keyboardOptions = keyboard,
                         colors = textColors,
-                        modifier = Modifier.weight(1f),
+                        isError = error != null,
+                        modifier = Modifier.weight(1f).then(focusWatcher),
                     )
                 }
                 if (field.type == "color") {
@@ -495,6 +502,22 @@ internal fun ModuleField(
                 }
             }
         }
+        if (error != null) Text(error, color = colors.danger, fontSize = 12.sp)
         if (field.help.isNotBlank()) Text(field.help, color = colors.muted, fontSize = 12.sp)
+    }
+}
+
+// Modificador que avisa cuando el campo pierde el foco despues de haberlo tenido (no al dibujarse sin foco).
+@Composable
+private fun rememberFocusLostWatcher(onFocusLost: () -> Unit): Modifier {
+    var hadFocus by remember { mutableStateOf(false) }
+    val latest by rememberUpdatedState(onFocusLost)
+    return Modifier.onFocusChanged { focus ->
+        if (focus.isFocused) {
+            hadFocus = true
+        } else if (hadFocus) {
+            hadFocus = false
+            latest()
+        }
     }
 }

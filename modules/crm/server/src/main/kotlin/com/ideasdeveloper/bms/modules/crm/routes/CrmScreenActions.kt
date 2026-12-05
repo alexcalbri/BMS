@@ -26,7 +26,7 @@ import com.ideasdeveloper.bms.modules.crm.importing.CrmImportSources
 internal object CrmOwnOps {
     val lead = setOf(
         "save", "restore", "note", "unmention", "send", "approve", "discard", "button", "reviewed", "itemStatus", "itemRemove", "itemSold",
-        "itemManual", "delete",
+        "itemManual", "delete", "autosaveDone",
     )
     val integrations = setOf("staySave", "translationSave")
 }

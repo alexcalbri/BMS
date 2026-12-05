@@ -232,3 +232,11 @@ writes with `TareasImportApply.recordImport`). Stored text is Spanish; values ar
 `TareasServerModule.navigation` (`TareasNavigation`) gives the sidebar (`GET /modules/navigation`) the items of the module navigation
 (`TareasScreens.navigationItems`: Mis tareas, Tableros, Administrar for board administrators, Importar when an import source is active), with the
 same rules as the screens: all but Importar need `tareas.view`; Importar needs `tareas.import`. No screen, route or JSON changes.
+
+## The summaries of the main view (0.9.0, needs Core 0.20.0)
+
+`TareasServerModule.summaries` (`TareasSummaries`) offers two summaries to the main view (`GET /home/summaries`), both shown by default and both needing
+`tareas.view`: **Tareas que vencen esta semana** (open tasks of the user due from today to 7 days ahead, the "Proximos 7 dias" of the module, not a calendar
+week) and **Tareas vencidas** (open tasks past their due date). They count the tasks the user is responsible for that their scope lets them see (company
+boards and the boards they belong to; archived tasks and boards never) and lead to "Mis tareas". A session without a user row in the company (the server
+owner) has no tasks: 0. No screen, route or JSON of the module changes.

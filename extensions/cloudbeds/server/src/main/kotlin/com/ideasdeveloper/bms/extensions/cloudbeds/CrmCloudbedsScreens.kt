@@ -166,7 +166,7 @@ object CrmCloudbedsScreens {
             !settings.ready -> null
             rooms.isEmpty() && reservations.none { it.status in setOf("confirmed", "not_confirmed", "checked_in") } ->
                 UiText(tr("Busca las habitaciones libres para las fechas del cliente y asignale una o varias."), UiTextStyle.Caption)
-            lead.email.isBlank() && rooms.isNotEmpty() -> UiText(tr("Cloudbeds exige el correo del huesped: agregalo en los datos del lead."), tone = UiTone.Warning)
+            CrmHost.externalEmail(lead.email).isBlank() && rooms.isNotEmpty() -> UiText(tr("Cloudbeds exige el correo del huesped: agregalo en los datos del lead."), tone = UiTone.Warning)
             else -> null
         }
         return UiCard(

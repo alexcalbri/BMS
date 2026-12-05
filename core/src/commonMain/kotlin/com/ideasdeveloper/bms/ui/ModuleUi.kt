@@ -374,7 +374,22 @@ data class UiForm(
     // know collapsibleSections but not this start them closed.
     val openSections: List<String> = emptyList(),
     @EncodeDefault override val type: String = "form",
-) : UiNode
+    // Core 0.22.0: guarda mientras se edita (UiAutosave). Apps viejas lo ignoran y muestran submit.
+    val autosave: UiAutosave? = null,
+) : UiNode {
+    @Deprecated("Kept for packages compiled before autosave existed.", level = DeprecationLevel.HIDDEN)
+    constructor(
+        id: String, fields: List<UiField>, values: Map<String, String> = emptyMap(), submit: UiButton? = null, minFieldWidth: Int = 280,
+        collapsibleSections: Boolean = false, sectionNotes: Map<String, String> = emptyMap(), openSections: List<String> = emptyList(), type: String = "form",
+    ) : this(id, fields, values, submit, minFieldWidth, collapsibleSections, sectionNotes, openSections, type, null)
+
+    @Deprecated("Kept for packages compiled before autosave existed.", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        id: String = this.id, fields: List<UiField> = this.fields, values: Map<String, String> = this.values, submit: UiButton? = this.submit,
+        minFieldWidth: Int = this.minFieldWidth, collapsibleSections: Boolean = this.collapsibleSections, sectionNotes: Map<String, String> = this.sectionNotes,
+        openSections: List<String> = this.openSections, type: String = this.type,
+    ): UiForm = UiForm(id, fields, values, submit, minFieldWidth, collapsibleSections, sectionNotes, openSections, type, autosave)
+}
 
 /**
  * Image from an absolute http(s) URL or a module route ("/modules/..."). Module routes are

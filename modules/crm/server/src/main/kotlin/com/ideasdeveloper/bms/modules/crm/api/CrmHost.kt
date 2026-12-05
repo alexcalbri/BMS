@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm.api
 
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
 import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.modules.crm.setData
@@ -153,11 +154,11 @@ object CrmHost {
 
     /** El lead abierto más reciente del cliente con ese correo, o null. */
     fun openLeadIdByEmail(tenant: Connection, email: String): UUID? {
-        if (email.isBlank()) return null
+        if (email.isBlank() || CrmGenericEmail.isGeneric(email)) return null
         return tenant.prepareStatement(
             """
             SELECT l.id FROM crm_leads l JOIN customers c ON c.id = l.customer_id
-            WHERE lower(c.primary_email) = lower(?) AND l.closed_at IS NULL ORDER BY l.updated_at DESC LIMIT 1
+            WHERE lower(c.primary_email) = lower(?) AND lower(c.primary_email) NOT LIKE '%@${CrmGenericEmail.Domain}' AND l.closed_at IS NULL ORDER BY l.updated_at DESC LIMIT 1
             """.trimIndent()
         ).use { query ->
             query.setString(1, email)
@@ -187,7 +188,14 @@ object CrmHost {
 
     // ---- Contactos ----
 
-    fun isEmail(value: String): Boolean = CrmContacts.isEmail(value)
+    /** True si [value] es un correo valido al que se puede escribir: un correo generico del CRM (por verificar) no lo es. */
+    fun isEmail(value: String): Boolean = CrmContacts.sendable(value)
+
+    /**
+     * El correo de [value] para entregarlo a un sistema externo (una reserva, un servicio): vacio si es un correo generico del CRM, que nunca es el
+     * correo de una persona. Sin cambiar nada de lo que el CRM guarda.
+     */
+    fun externalEmail(value: String): String = CrmGenericEmail.real(value)
 
     fun splitName(name: String): Pair<String, String> = CrmContacts.splitName(name)
 
@@ -327,7 +335,7 @@ object CrmHost {
     // ---- Reservas ----
 
     fun saveReservation(tenant: Connection, leadId: UUID, result: CrmReservationResult, start: LocalDate, end: LocalDate, rooms: String, email: String) =
-        CrmReservations.save(tenant, leadId, result, start, end, rooms, email)
+        CrmReservations.save(tenant, leadId, result, start, end, rooms, CrmGenericEmail.real(email))
 
     fun reservationsForLead(tenant: Connection, leadId: UUID): List<CrmReservation> = CrmReservations.forLead(tenant, leadId)
 

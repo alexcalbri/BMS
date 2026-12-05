@@ -233,8 +233,10 @@ data class ActivityActor(
         const val Webhook = "webhook"
         // The in-app assistant acting for a user (GLOBAL_AGENT.md).
         const val Assistant = "assistant"
+        // A read-only observation ("ver como", VER_COMO_DISENO.md): the actor is the person who observes, never the observed user.
+        const val ViewAs = "view_as"
 
-        val all: Set<String> = setOf(App, Agent, Api, Automation, Import, Webhook, Assistant)
+        val all: Set<String> = setOf(App, Agent, Api, Automation, Import, Webhook, Assistant, ViewAs)
     }
 }
 
@@ -303,6 +305,10 @@ object ActivityActions {
     const val Installed = "installed"
     const val Uninstalled = "uninstalled"
     const val SwitchedCompany = "switched_company"
+    // "Ver como otro usuario": start, end and the writes that were refused (the entity is the observed user).
+    const val ViewAsStarted = "view_as_started"
+    const val ViewAsEnded = "view_as_ended"
+    const val ViewAsWriteRefused = "view_as_write_refused"
 
     /** Spanish label of an action for screens and CSV; unknown ids come back as they are. */
     fun label(action: String): String = labels[action] ?: action
@@ -315,6 +321,8 @@ object ActivityActions {
         SignInFailed to "Inicio de sesion fallido", SignedOut to "Cierre de sesion", PasswordChanged to "Cambio de contrasena",
         PermissionChanged to "Cambio de permisos", Enabled to "Activado", Disabled to "Desactivado", Installed to "Instalado",
         Uninstalled to "Desinstalado", SwitchedCompany to "Cambio de empresa",
+        ViewAsStarted to "Vista como otro usuario", ViewAsEnded to "Fin de la vista como otro usuario",
+        ViewAsWriteRefused to "Escritura rechazada al ver como otro usuario",
     )
 }
 
@@ -413,6 +421,7 @@ object ActivityNames {
         Regex("(?U)importacion\\s*\\("),
         Regex("(?U)automatizacion(\\s|$)"),
         Regex("(?U)tarea\\s+programada(\\s|$)"),
+        Regex("(?U)viendo\\s+como(\\s|$)"),
     )
     // Display names of the log's own generic actors: a person or an agent may not be called exactly that. The names of the
     // integrations are not here: each package declares its own and [ActivityReservedNames] keeps them.
@@ -491,7 +500,8 @@ data class ActivityDisplay(
             val ownName = ActivityNames.neutral(cleanName)
             val real = realName?.let(ActivityActor::clean)?.takeIf { it.isNotEmpty() }?.let(ActivityNames::neutralPerson)
             // A person (or the person who started an import or automation), with the agent and server markers.
-            fun person(who: String) = (if (viaAgent) "Agente de " else if (viaAssistant) "Asistente de " else "") + who + (if (fromServer) " (desde el servidor)" else "")
+            fun person(who: String) = (if (viaAgent) "Agente de " else if (viaAssistant) "Asistente de " else "") + who + (if (fromServer) " (desde el servidor)" else "") +
+                (if (origin == ActivityActor.Origins.ViewAs) " (viendo como otro usuario)" else "")
             val starter = if (real != null || viaAgent || viaAssistant) person(real ?: "Desconocido") else null
             val display = when (kind) {
                 ActivityActor.Kinds.Automation -> "Automatizacion $ownName" + (starter?.let { " ($it)" } ?: "")
@@ -591,6 +601,8 @@ object ActivityLog {
 
     /** Inserts one row; returns its id (0 while captured by a test). Throws on any failure. */
     fun record(connection: Connection, actor: ActivityActor, entry: ActivityEntry): Long {
+        // A read-only observation leaves nothing in the log from the code it runs (its own rows are written by the guard, outside it).
+        com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("escribir en el registro de actividad")
         require(modulePattern.matches(entry.moduleId)) { "Invalid activity module id: ${entry.moduleId}" }
         require(actionPattern.matches(entry.action)) { "Invalid activity action: ${entry.action}" }
         (sink.get() ?: globalSink)?.let { capture ->

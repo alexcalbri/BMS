@@ -106,7 +106,7 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
         // session, the server person) uses two-step verification, THIS session must have passed one.
         val passed = origin.passedSecondFactor(token)
         if (opener == null) {
-            if (target.twoFactorEnabled(targetOwner) && !passed) throw SwitchNeedsSecondFactorException()
+            if (secondFactorMissing(target.twoFactorEnabled(targetOwner), false, passed)) throw SwitchNeedsSecondFactorException()
             return target.respond(targetOwner, toCode)?.also { opened ->
                 if (passed) target.markSecondFactor(opened.accessToken)
                 // Who is really behind the new session: the first owner of the chain of switches (agents opened from it).
@@ -120,12 +120,33 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
             is Switcher.ServerAdmin -> opener.user
             else -> return null
         }
-        if ((target.twoFactorEnabled(targetOwner) || facade.serverScope.twoFactorEnabled(user)) && !passed) throw SwitchNeedsSecondFactorException()
+        if (secondFactorMissing(target.twoFactorEnabled(targetOwner), facade.serverScope.twoFactorEnabled(user), passed)) throw SwitchNeedsSecondFactorException()
         return target.respond(targetOwner, toCode, serverOwnerAccess = true)?.also { opened ->
             if (passed) target.markSecondFactor(opened.accessToken)
             trackCompanySession(target, opened, user, admin = opener is Switcher.ServerAdmin, toCode, targetOwner.postgresRole, fromCode)
             target.recordEntry(opened, user, opener is Switcher.ServerAdmin, "Entro a la empresa desde la empresa $fromCode con el selector del servidor.")
         }
+    }
+
+    /** The one rule of the second step when a session opens a company (TWO_FACTOR.md §2): the owner of the company or the server person uses it and the session has not passed one. */
+    private fun secondFactorMissing(targetOwnerUsesIt: Boolean, serverPersonUsesIt: Boolean, passed: Boolean) = (targetOwnerUsesIt || serverPersonUsesIt) && !passed
+
+    /**
+     * True when the session [token] of [fromCode] (null: the server) may not open [toCode] for lack of the second step: the same rule
+     * [switchCompany] and [switchTo] apply, asked without switching, for whoever opens another company some other way (the sidebar, the summaries).
+     * Also true when it cannot be told (no session, no active company or owner there): the caller then opens nothing.
+     */
+    internal fun secondFactorMissing(fromCode: String?, token: String, toCode: String): Boolean {
+        val who = switcher(fromCode, token) ?: return true
+        val acting = if (fromCode == null) facade.serverScope else activeDatabase(fromCode)?.let { facade.tenantScope(it) } ?: return true
+        val target = activeDatabase(toCode)?.let { facade.tenantScope(it) } ?: return true
+        val owner = target.businessOwner()?.takeIf { it.isActive } ?: return true
+        val serverPerson = when (who) {
+            is Switcher.ServerOwner -> who.user
+            is Switcher.ServerAdmin -> who.user
+            else -> null
+        }
+        return secondFactorMissing(target.twoFactorEnabled(owner), serverPerson?.let { facade.serverScope.twoFactorEnabled(it) } ?: false, acting.passedSecondFactor(token))
     }
 
     /**
@@ -188,6 +209,10 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
             private val twoFactorPending: Boolean = false,
         ) : Switcher {
             val mayEnter: Boolean get() = !admin.mustChangePassword && !twoFactorPending && ServerPermission.CompaniesEnter in admin.permissions
+
+            // "Ver como" a user of the company: its own server permission, within the scope of companies, with the same account rules.
+            fun mayViewAs(code: String): Boolean = !admin.mustChangePassword && !twoFactorPending && ServerPermission.CompaniesViewAs in admin.permissions &&
+                (admin.allCompanies || code in admin.companies)
 
             // The company and every company of its owner group must be in scope: inside, the business
             // owner reaches the whole group (owner switcher, agents with group scope).
@@ -258,14 +283,14 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
                 val passed = acting.passedSecondFactor(token)
                 val serverTwoFactor = facade.serverScope.twoFactorEnabled(user)
                 val response = if (toCode == null) {
-                    if (serverTwoFactor && !passed) throw SwitchNeedsSecondFactorException()
+                    if (secondFactorMissing(false, serverTwoFactor, passed)) throw SwitchNeedsSecondFactorException()
                     facade.serverScope.respond(user, null)?.also { opened -> if (passed) facade.serverScope.markSecondFactor(opened.accessToken) }
                 } else {
                     // An administrator enters only companies of their scope, with server.companies.enter.
                     if (admin != null && !admin.mayEnter(toCode)) return null
                     val target = activeDatabase(toCode)?.let { facade.tenantScope(it) } ?: return null
                     val owner = target.businessOwner()?.takeIf { it.isActive } ?: return null
-                    if ((serverTwoFactor || target.twoFactorEnabled(owner)) && !passed) throw SwitchNeedsSecondFactorException()
+                    if (secondFactorMissing(target.twoFactorEnabled(owner), serverTwoFactor, passed)) throw SwitchNeedsSecondFactorException()
                     target.respond(owner, toCode, serverOwnerAccess = true)?.also { opened ->
                         if (passed) target.markSecondFactor(opened.accessToken)
                         trackCompanySession(target, opened, user, admin = admin != null, toCode, owner.postgresRole, fromCode)
@@ -297,6 +322,8 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
             if (fromCode != null) scope.recordSignOut(fromCode, token)
         } finally {
             scope.revoke(token)
+            // The observations opened from this session end with it.
+            facade.viewAs.endChildrenOf(facade.tokens.hash(token))
         }
         // The switcher row (if any) is NOT deleted here: X-Company-Code is the caller's, and deleting
         // the row of a session of another company would turn it into an untracked business owner

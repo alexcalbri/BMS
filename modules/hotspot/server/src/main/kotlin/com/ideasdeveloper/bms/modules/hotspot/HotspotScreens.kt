@@ -164,10 +164,13 @@ object HotspotScreens {
     private fun visitors(tenant: Connection, params: Map<String, String>): List<UiNode> {
         val search = params["q"].orEmpty().take(100)
         val page = params["page"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-        val result = HotspotReports.visitors(tenant, search, VisitorsPageSize, (page - 1) * VisitorsPageSize)
+        // The filter a summary of the main view opens: the last `days` days and, with access=formulario, the registrations made with the portal form.
+        val days = params["days"]?.toIntOrNull()?.takeIf { it in 1..365 }
+        val accessMode = params["access"]?.takeIf { it == HotspotReports.FormAccessMode }
+        val result = HotspotReports.visitors(tenant, search, VisitorsPageSize, (page - 1) * VisitorsPageSize, days?.let { LocalDate.now().minusDays(it.toLong()) }, accessMode)
         val first = if (result.total == 0L) 0 else (page - 1) * VisitorsPageSize + 1
         val last = minOf(result.total, (page * VisitorsPageSize).toLong())
-        val searchParams = if (search.isBlank()) emptyMap() else mapOf("q" to search)
+        val searchParams = (if (search.isBlank()) emptyMap() else mapOf("q" to search)) + listOfNotNull(days?.let { "days" to it.toString() }, accessMode?.let { "access" to it })
         return listOf(
             UiCard(
                 listOf(
@@ -175,7 +178,7 @@ object HotspotScreens {
                         id = "search",
                         fields = listOf(UiField("q", tr("Buscar"), placeholder = tr("Nombre, correo o celular"))),
                         values = mapOf("q" to search),
-                        submit = UiButton(tr("Buscar"), UiNavigate("visitors", formId = "search")),
+                        submit = UiButton(tr("Buscar"), UiNavigate("visitors", searchParams - "q", formId = "search")),
                     ),
                 )
             ),

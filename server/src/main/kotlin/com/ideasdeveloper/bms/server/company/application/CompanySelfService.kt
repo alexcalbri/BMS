@@ -443,10 +443,11 @@ class CompanySelfService(
     // Abre una conexion runtime al tenant ya resuelto por el servidor.
     internal fun tenantConnection(tenant: com.ideasdeveloper.bms.server.auth.infrastructure.database.TenantDatabaseConfig) =
         PGSimpleDataSource().apply {
-            setURL(tenant.jdbcUrl)
+            // While a read-only observation is going on (the business owner observed from the server), the database refuses every write.
+            setURL(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.urlForNow(tenant.jdbcUrl))
             setUser(tenant.user)
             setPassword(tenant.password)
-        }.connection
+        }.connection.let(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly::forNow)
 
     // Fila central de empresa necesaria para operaciones de autoservicio.
     private data class CompanyRow(

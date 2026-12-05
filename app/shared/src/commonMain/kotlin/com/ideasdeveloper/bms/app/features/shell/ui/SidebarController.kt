@@ -6,12 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.theme.PersistentPreferences
+import com.ideasdeveloper.bms.app.features.company.data.OwnedCompany
 import com.ideasdeveloper.bms.app.features.shell.data.SidebarApi
 import com.ideasdeveloper.bms.app.features.shell.data.SidebarLoad
 import com.ideasdeveloper.bms.app.features.shell.data.SidebarQuery
 import com.ideasdeveloper.bms.ui.UiSidebar
 import com.ideasdeveloper.bms.ui.UiSidebarNode
-import com.ideasdeveloper.bms.ui.UiSidebarOption
 import com.ideasdeveloper.bms.ui.UiSidebarSelector
 
 internal enum class SidebarPhase {
@@ -29,19 +29,26 @@ internal enum class SidebarPhase {
 }
 
 // Datos de la sesion con los que se piden los menus.
-internal class SidebarConnection(val serverUrl: String, val accessToken: String, val companyCode: String?)
+internal data class SidebarConnection(val serverUrl: String, val accessToken: String, val companyCode: String?)
 
 /**
  * Estado de la barra lateral: el arbol que dio el servidor, que esta plegado (se recuerda por usuario y dispositivo, con el
  * id del nodo como clave), la opcion del selector y la funcion marcada. Vive por encima de la navegacion para no volver a pedir
  * el arbol en cada pantalla.
+ *
+ * La empresa real es la de la sesion; el selector solo la refleja (o «Todas», que no cambia la sesion). Elegir otra empresa es un
+ * cambio de sesion real ([runSwitch]): uno solo a la vez, se espera su respuesta y solo entonces se pide el arbol de la nueva.
+ * Las cargas de una empresa anterior se descartan con un contador de generacion ([LoadEpoch]).
  */
 @Stable
 internal class SidebarController(userId: String) {
     private val foldKey = "sidebar.fold.$userId"
     private val selectionKey = "sidebar.selection.$userId"
     private var foldStored: Boolean
-    private var connection: SidebarConnection? = null
+
+    // Datos de la sesion con los que se piden los menus y los resumenes de inicio; es estado para que el inicio recargue al cambiar de empresa.
+    var connection by mutableStateOf<SidebarConnection?>(null)
+        private set
 
     var phase by mutableStateOf(SidebarPhase.Loading)
         private set
@@ -61,28 +68,39 @@ internal class SidebarController(userId: String) {
     // Aviso de la ultima accion (entrando a otra empresa, o por que no se pudo).
     var notice by mutableStateOf<String?>(null)
     var activeId by mutableStateOf<String?>(null)
+
+    // Hay un cambio de empresa en curso: el selector y las funciones quedan deshabilitados.
     var switching by mutableStateOf(false)
+        private set
     var loadingCompanies by mutableStateOf<Set<String>>(emptySet())
         private set
     var companyErrors by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
-    // Lo que eligio el usuario en el selector; nulo = la empresa de la sesion.
+    // Vista elegida en el selector: nulo = la empresa de la sesion, All = «Todas». Nunca una empresa concreta (esa es la sesion).
     var chosen by mutableStateOf<SidebarQuery?>(null)
         private set
+
+    // Empresa de la sesion para la que es el arbol cargado (con «Todas» el arbol vale para cualquiera).
+    private var treeCompany: String? = null
+    private val machine = SwitchMachine()
+    private val epoch = LoadEpoch()
+
+    val viewingAll: Boolean get() = chosen == SidebarQuery.All
 
     init {
         val saved = decodeFold(PersistentPreferences.get(foldKey))
         foldStored = saved != null
         expanded = saved.orEmpty()
-        // La opcion del selector tambien se recuerda: "*" = Todas, otro valor = codigo de empresa, vacio = la de la sesion.
-        chosen = PersistentPreferences.get(selectionKey)?.takeIf { it.isNotBlank() }?.let { id ->
-            if (id == UiSidebarOption.AllId) SidebarQuery.All else SidebarQuery.Company(id)
-        }
+        // Solo «Todas» se recuerda entre sesiones (no cambia la sesion). Al arrancar nunca se cambia de empresa por si solo: el selector
+        // muestra la de la sesion aunque antes se hubiera elegido otra; un valor antiguo con una empresa se borra.
+        val stored = PersistentPreferences.get(selectionKey)
+        chosen = restoredView(stored)
+        if (!stored.isNullOrEmpty() && chosen == null) PersistentPreferences.set(selectionKey, "")
     }
 
-    fun connect(connection: SidebarConnection) {
-        this.connection = connection
+    fun connect(link: SidebarConnection) {
+        if (link != connection) connection = link
     }
 
     fun isExpanded(id: String): Boolean = id in expanded
@@ -93,30 +111,34 @@ internal class SidebarController(userId: String) {
         PersistentPreferences.set(foldKey, encodeFold(expanded))
     }
 
-    /** Pide el arbol de la opcion elegida (o de la empresa de la sesion). Con los nodos ya a la vista no los quita mientras llega. */
+    /** Pide el arbol de la vista elegida (o de la empresa de la sesion). Con los nodos ya a la vista no los quita mientras llega. */
     suspend fun load() {
         val link = connection ?: return
+        val ticket = epoch.bump()
         if (nodes.isEmpty()) phase = SidebarPhase.Loading
-        val query = chosen ?: SidebarQuery.Default
+        var query = chosen ?: SidebarQuery.Default
         var result = fetch(link, query)
+        if (!epoch.isCurrent(ticket)) return
         if (result is SidebarLoad.NotFound && query != SidebarQuery.Default) {
-            // La empresa elegida ya no esta disponible: se vuelve a la de la sesion.
+            // «Todas» ya no esta disponible: se vuelve a la empresa de la sesion.
             saveSelection(null)
-            result = fetch(link, SidebarQuery.Default)
+            query = SidebarQuery.Default
+            result = fetch(link, query)
+            if (!epoch.isCurrent(ticket)) return
         }
-        // La opcion guardada ya no se ofrece (perdio acceso a esa empresa o al selector): se vuelve a la de la sesion sin avisar.
+        // «Todas» recordada pero el servidor ya no da el selector (perdio acceso): se vuelve a la de la sesion sin avisar.
         val loaded = (result as? SidebarLoad.Loaded)?.sidebar
-        val saved = chosen
-        if (loaded != null && saved != null && query == saved) {
-            val options = loaded.selector?.options
-            val known = options != null && (saved is SidebarQuery.All || options.any { it.id == (saved as? SidebarQuery.Company)?.code })
-            if (!known) {
-                saveSelection(null)
-                result = fetch(link, SidebarQuery.Default)
-            }
+        if (loaded != null && query == SidebarQuery.All && loaded.selector?.options.isNullOrEmpty()) {
+            saveSelection(null)
+            query = SidebarQuery.Default
+            result = fetch(link, query)
+            if (!epoch.isCurrent(ticket)) return
         }
         when (result) {
-            is SidebarLoad.Loaded -> apply(result.sidebar)
+            is SidebarLoad.Loaded -> {
+                treeCompany = link.companyCode
+                apply(result.sidebar)
+            }
             SidebarLoad.NotFound -> phase = SidebarPhase.Unsupported
             is SidebarLoad.Failed -> if (phase != SidebarPhase.Ready) {
                 phase = SidebarPhase.Failed
@@ -125,23 +147,100 @@ internal class SidebarController(userId: String) {
         }
     }
 
-    // Guarda la opcion elegida (nula = la empresa de la sesion) por usuario y dispositivo.
-    private fun saveSelection(query: SidebarQuery?) {
-        chosen = query
-        PersistentPreferences.set(
-            selectionKey,
-            when (query) {
-                null, SidebarQuery.Default -> ""
-                SidebarQuery.All -> UiSidebarOption.AllId
-                is SidebarQuery.Company -> query.code
-            },
-        )
+    /**
+     * Pide el arbol solo si el que hay no vale para la sesion actual (primera vez o la sesion paso a otra empresa por otro camino).
+     * Mientras hay un cambio en curso no hace nada: [runSwitch] pide el arbol al terminar.
+     */
+    suspend fun loadForSession() {
+        if (switching) return
+        val link = connection ?: return
+        if (phase == SidebarPhase.Ready && (viewingAll || treeCompany == link.companyCode)) return
+        load()
     }
 
-    /** El usuario elige una opcion del selector: una empresa o «Todas». */
-    suspend fun choose(optionId: String) {
-        saveSelection(if (optionId == UiSidebarOption.AllId) SidebarQuery.All else SidebarQuery.Company(optionId))
-        load()
+    // Guarda la vista elegida (nula = la empresa de la sesion) por usuario y dispositivo.
+    private fun saveSelection(query: SidebarQuery?) {
+        chosen = query
+        PersistentPreferences.set(selectionKey, storedView(query))
+    }
+
+    /**
+     * Elige una opcion del selector. [perform] hace el cambio de sesion real (con su verificacion en dos pasos) y devuelve el
+     * mensaje de error o nulo. Devuelve verdadero si la vista cambio y hay que llevar el contenido a la vista principal; falso si no
+     * hubo nada que hacer, ya habia otro cambio en curso o el cambio fallo (el selector sigue en la empresa real de la sesion y
+     * [notice] dice por que).
+     */
+    suspend fun choose(
+        pick: SelectorPick,
+        targetName: String,
+        freshLink: () -> SidebarConnection?,
+        perform: suspend (OwnedCompany?) -> String?,
+    ): Boolean = when (pick) {
+        SelectorPick.Same -> false
+        SelectorPick.ShowAll, SelectorPick.ShowSession -> {
+            val ticket = machine.begin()
+            if (ticket == null) {
+                false
+            } else {
+                switching = true
+                try {
+                    notice = null
+                    saveSelection(if (pick == SelectorPick.ShowAll) SidebarQuery.All else null)
+                    // El arbol de la vista anterior no se queda a la vista mientras llega el nuevo.
+                    nodes = emptyList()
+                    phase = SidebarPhase.Loading
+                    load()
+                    true
+                } finally {
+                    machine.finish(ticket)
+                    switching = machine.busy
+                }
+            }
+        }
+        is SelectorPick.Switch -> {
+            val target = (pick.step as? SwitchStep.Company)?.let { OwnedCompany(it.code, targetName) }
+            runSwitch(target, targetName, showSession = true, freshLink, perform)
+        }
+    }
+
+    /**
+     * Cambio de sesion a [target] (nulo = el servidor): uno solo a la vez, se espera la respuesta y solo entonces se pide el arbol de
+     * la empresa nueva con el token nuevo ([freshLink]). Si falla, la sesion no cambio y el aviso dice por que. Con [showSession] la
+     * vista pasa a la empresa de la sesion; sin el, «Todas» se mantiene (abrir una funcion de otra empresa desde su arbol).
+     */
+    suspend fun runSwitch(
+        target: OwnedCompany?,
+        targetName: String,
+        showSession: Boolean,
+        freshLink: () -> SidebarConnection?,
+        perform: suspend (OwnedCompany?) -> String?,
+    ): Boolean {
+        val ticket = machine.begin() ?: return false
+        // Lo que estuviera cargandose de la empresa anterior ya no se aplica.
+        epoch.bump()
+        switching = true
+        notice = tr("Entrando a {0}...", targetName)
+        try {
+            val failure = perform(target)
+            if (failure != null) {
+                notice = failure
+                return false
+            }
+            notice = null
+            freshLink()?.let { connection = it }
+            if (showSession) saveSelection(null)
+            if (!viewingAll) {
+                // Nada de la empresa anterior queda a la vista bajo el nombre de la nueva.
+                nodes = emptyList()
+                phase = SidebarPhase.Loading
+                if (target != null) selected = target.code
+                load()
+            }
+            return true
+        } finally {
+            machine.finish(ticket)
+            switching = machine.busy
+        }
     }
 
     /** Pide los modulos de una empresa que llego con loaded = false, al desplegarla. */
@@ -149,9 +248,16 @@ internal class SidebarController(userId: String) {
         val link = connection ?: return
         val code = company.companyCode ?: return
         if (company.id in loadingCompanies) return
+        val ticket = epoch.value
         loadingCompanies = loadingCompanies + company.id
         companyErrors = companyErrors - company.id
-        when (val result = fetch(link, SidebarQuery.Company(code))) {
+        val result = fetch(link, SidebarQuery.Company(code))
+        // Respuesta de antes de un cambio de empresa o de otra carga del arbol: se descarta.
+        if (!epoch.isCurrent(ticket)) {
+            loadingCompanies = loadingCompanies - company.id
+            return
+        }
+        when (result) {
             is SidebarLoad.Loaded -> nodes = withCompanyModules(nodes, company.id, sanitizeSidebar(result.sidebar.nodes))
             // La empresa ya no esta disponible: se quita sin avisar.
             SidebarLoad.NotFound -> nodes = withoutSidebarNode(nodes, company.id)

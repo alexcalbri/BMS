@@ -29,6 +29,7 @@ import com.ideasdeveloper.bms.ui.UiOpenExtensions
 import com.ideasdeveloper.bms.ui.UiNavigation
 import com.ideasdeveloper.bms.ui.UiNode
 import com.ideasdeveloper.bms.ui.UiNotice
+import com.ideasdeveloper.bms.modules.crm.routes.CrmSettingsAutosave
 import com.ideasdeveloper.bms.ui.UiRequest
 import com.ideasdeveloper.bms.ui.UiRow
 import com.ideasdeveloper.bms.ui.UiScreen
@@ -324,7 +325,8 @@ object CrmScreens {
             selected = menuItemOf(selected),
         ),
         notice = notice,
-        body = (if (showTitle) listOf<UiNode>(UiText(title, UiTextStyle.Title)) else emptyList()) + body,
+        body = (if (showTitle) listOf<UiNode>(UiText(title, UiTextStyle.Title)) else emptyList()) +
+            (if (selected in setOf("settings", "spam", "team")) CrmSettingsAutosave.attach(body) else body),
     )
 
     // Menu items: the own sections, with the active extensions' sections (that the user may open) before "settings".

@@ -48,6 +48,8 @@ data class LoginSuccessResponse(
     val twoFactorDisabled: Boolean = false,
     // This sign-in cancelled a pending recovery by email (TWO_FACTOR.md §7.5).
     val emailRecoveryCancelled: Boolean = false,
+    // Core 0.21.0: set only on a read-only observation ("ver como otro usuario"); the app shows its permanent banner from it.
+    val viewAs: com.ideasdeveloper.bms.ViewAsInfo? = null,
 )
 
 // A company the session can move to.

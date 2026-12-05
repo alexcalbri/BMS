@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.platform.PlatformBackHandler
+import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
 import com.ideasdeveloper.bms.app.features.company.data.CompanySwitch
@@ -32,6 +33,10 @@ import com.ideasdeveloper.bms.app.features.company.data.OwnedCompany
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiSidebarNode
 import kotlinx.coroutines.launch
+
+// Conexion con el token vigente: justo tras un cambio de empresa la recomposicion aun no la ha actualizado y el token anterior ya esta revocado.
+private fun freshLink(serverUrl: String): SidebarConnection? =
+    SessionStore.session.value?.let { SidebarConnection(serverUrl, it.accessToken, it.companyCode) }
 
 // Desde este ancho la barra lateral va fija a la izquierda; por debajo es un cajon que abre el boton del menu.
 private val WideShellWidth = 840.dp
@@ -56,6 +61,7 @@ internal fun AppShellLayout(
     session: LoginResponse?,
     onOpenFunction: (moduleId: String, action: UiAction?) -> Unit,
     onCompanySwitched: () -> Unit,
+    onOpenHome: () -> Unit,
     onOpenAdmin: (moduleId: String) -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -64,55 +70,87 @@ internal fun AppShellLayout(
     val sessionCompany = session?.companyCode
     val token = session?.accessToken
     val currentSession by rememberUpdatedState(session)
+    val currentUrl by rememberUpdatedState(serverUrl)
     val currentOpen by rememberUpdatedState(onOpenFunction)
     val currentSwitched by rememberUpdatedState(onCompanySwitched)
+    val currentHome by rememberUpdatedState(onOpenHome)
     val currentAdmin by rememberUpdatedState(onOpenAdmin)
 
     // La conexion se actualiza en cada recomposicion: tras cambiar de empresa el token y la empresa son otros.
     SideEffect {
         if (serverUrl != null && token != null) controller.connect(SidebarConnection(serverUrl, token, sessionCompany))
     }
-    // Se pide al abrir la sesion y cuando la sesion pasa a otra empresa, salvo que el usuario haya elegido otra opcion en el
-    // selector (esa se conserva). Los nodos que ya estan a la vista se quedan mientras llega el nuevo arbol.
+    // Se pide al abrir la sesion y cuando la sesion pasa a otra empresa por un camino que no es el selector (con «Todas» el arbol
+    // sigue valiendo; mientras el selector hace un cambio, el propio cambio pide el arbol cuando termina).
     LaunchedEffect(serverUrl, session?.userId, sessionCompany) {
         if (serverUrl == null || token == null) return@LaunchedEffect
-        if (controller.phase == SidebarPhase.Ready && controller.chosen != null) return@LaunchedEffect
-        controller.load()
+        controller.loadForSession()
     }
     // La funcion marcada es la de la ultima pulsacion; al volver al inicio ya no hay ninguna.
     LaunchedEffect(atHome) { if (atHome) controller.activeId = null }
     LaunchedEffect(showSidebar) { if (!showSidebar) drawerOpen = false }
     val openDrawer = remember { { drawerOpen = true } }
 
-    fun openFunction(node: UiSidebarNode) {
+    // Abre un destino (funcion de la barra o tarjeta de resumen): si es de otra empresa cambia primero a ella.
+    fun openTarget(
+        moduleId: String,
+        action: UiAction?,
+        switchToCompany: String?,
+        companyCode: String?,
+        companyName: String?,
+        activeId: String?,
+    ) {
         val active = currentSession ?: return
-        val url = serverUrl ?: return
-        val moduleId = node.moduleId ?: return
+        val url = currentUrl ?: return
         drawerOpen = false
-        val step = switchStepFor(node, active.companyCode, active.workspaceCompanyCode)
+        val step = switchStepFor(switchToCompany, companyCode, active.companyCode, active.workspaceCompanyCode)
         if (step == SwitchStep.None) {
             controller.notice = null
-            controller.activeId = node.id
-            currentOpen(moduleId, node.action)
+            controller.activeId = activeId
+            currentOpen(moduleId, action)
             return
         }
-        // Otra empresa: primero se cambia (con la verificacion en dos pasos de siempre) y despues se abre la funcion.
+        // Otra empresa: primero se cambia (con la verificacion en dos pasos de siempre, de uno en uno) y despues se abre el destino.
         val target = when (step) {
-            is SwitchStep.Company -> OwnedCompany(step.code, companyLabel(controller.nodes, step.code) ?: step.code)
+            is SwitchStep.Company -> OwnedCompany(step.code, companyName ?: companyLabel(controller.nodes, step.code) ?: step.code)
             else -> null
         }
-        controller.switching = true
-        controller.notice = tr("Entrando a {0}...", target?.name ?: tr("el servidor"))
         scope.launch {
-            val failure = CompanySwitch.switchTo(url, active, target)
-            controller.switching = false
-            controller.notice = failure
-            if (failure == null) {
+            val switched = controller.runSwitch(target, target?.name ?: tr("el servidor"), showSession = false, freshLink = { freshLink(url) }) { next ->
+                CompanySwitch.switchTo(url, active, next)
+            }
+            if (switched) {
                 currentSwitched()
-                controller.activeId = node.id
-                currentOpen(moduleId, node.action)
+                controller.activeId = activeId
+                currentOpen(moduleId, action)
             }
         }
+    }
+
+    // Elige una opcion del selector: «Todas» solo cambia la vista; una empresa es un cambio de sesion real y, ya hecho, lleva el
+    // contenido a la vista principal (el modulo abierto de la empresa anterior se cierra).
+    fun chooseCompany(optionId: String) {
+        val active = SessionStore.session.value ?: return
+        val url = currentUrl ?: return
+        val label = controller.selector?.options?.firstOrNull { it.id == optionId }?.label ?: optionId
+        val pick = selectorPick(optionId, controller.viewingAll, active.companyCode, active.workspaceCompanyCode)
+        scope.launch {
+            val changed = controller.choose(pick, label, freshLink = { freshLink(url) }) { next -> CompanySwitch.switchTo(url, active, next) }
+            if (changed) {
+                if (pick is SelectorPick.Switch) currentSwitched()
+                controller.activeId = null
+                drawerOpen = false
+                currentHome()
+            }
+        }
+    }
+
+    fun openFunction(node: UiSidebarNode) {
+        val moduleId = node.moduleId ?: return
+        openTarget(moduleId, node.action, node.switchToCompany, node.companyCode, null, node.id)
+    }
+    val summaryOpener = remember(controller) {
+        SummaryOpener { moduleId, action, switchTo, company, name -> openTarget(moduleId, action, switchTo, company, name, null) }
     }
 
     // Mientras carga (o si el menu fallo) ya hay barra con su aviso; solo con un servidor anterior no hay nada.
@@ -131,7 +169,7 @@ internal fun AppShellLayout(
         val drawerWidth = minOf(SidebarWidth + 40.dp, maxWidth * 0.85f)
         Row(modifier = Modifier.fillMaxSize()) {
             if (fixed) {
-                AppSidebarPanel(controller, onFunction = { node -> openFunction(node) }, modifier = Modifier.width(SidebarWidth))
+                AppSidebarPanel(controller, onFunction = { node -> openFunction(node) }, onSelectCompany = { id -> chooseCompany(id) }, modifier = Modifier.width(SidebarWidth))
                 Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(colors.border))
             }
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -139,6 +177,7 @@ internal fun AppShellLayout(
                     LocalSidebarToggle provides (if (drawer) openDrawer else null),
                     LocalSidebarShowsNavigation provides shownNavigation,
                     LocalAdminMenu provides adminMenu,
+                    LocalSummaryOpener provides summaryOpener,
                 ) { content() }
             }
         }
@@ -155,7 +194,7 @@ internal fun AppShellLayout(
                 color = colors.surface,
                 shadowElevation = 8.dp,
             ) {
-                AppSidebarPanel(controller, onFunction = { node -> openFunction(node) }, modifier = Modifier.fillMaxSize())
+                AppSidebarPanel(controller, onFunction = { node -> openFunction(node) }, onSelectCompany = { id -> chooseCompany(id) }, modifier = Modifier.fillMaxSize())
             }
         }
     }

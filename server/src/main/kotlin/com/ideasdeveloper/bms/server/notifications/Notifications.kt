@@ -75,6 +75,7 @@ class NotificationService(
 ) {
     /** Crea la notificacion y devuelve su id. */
     fun notify(tenant: Connection, notification: NewNotification): UUID {
+        com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("crear notificaciones")
         val title = notification.title.trim().take(MaxTitleLength)
         require(title.isNotEmpty()) { "El titulo de la notificacion es obligatorio." }
         require(notification.moduleId.isNotBlank()) { "El modulo de origen es obligatorio." }

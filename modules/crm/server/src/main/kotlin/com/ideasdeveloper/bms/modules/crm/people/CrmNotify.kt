@@ -418,6 +418,15 @@ object CrmNotify {
         }
         var sent = 0
         pending.forEach { mail ->
+            // Never to a generic address (CrmGenericEmail): it is a placeholder, not a mailbox. It is given up for good, not retried.
+            if (CrmGenericEmail.isGeneric(mail.to)) {
+                tenant.prepareStatement("UPDATE crm_outbox SET attempts = ?, last_error = 'correo por verificar' WHERE id = ?").use { update ->
+                    update.setInt(1, MaxAttempts)
+                    update.setObject(2, mail.id)
+                    update.executeUpdate()
+                }
+                return@forEach
+            }
             val error = try {
                 MailSender.sendHtml(smtp, mail.to, mail.subject, mail.html, mail.text)
                 sent++

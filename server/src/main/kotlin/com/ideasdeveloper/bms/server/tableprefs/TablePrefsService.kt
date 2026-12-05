@@ -2,7 +2,7 @@ package com.ideasdeveloper.bms.server.tableprefs
 
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.UserSessionLookup
-import com.ideasdeveloper.bms.server.platform.ServerWorkspace
+import com.ideasdeveloper.bms.server.preferences.PrefsPersons
 import com.ideasdeveloper.bms.server.preferences.PrefsPrincipal
 import com.ideasdeveloper.bms.ui.UiJson
 import io.ktor.server.application.ApplicationCall
@@ -45,11 +45,12 @@ class TablePrefsService(private val access: ModuleAccessService, private val isM
     }
 
     private fun <T> run(call: ApplicationCall, tableId: String, block: (java.sql.Connection, PrefsPrincipal) -> T): TablePrefsResult<T> {
-        if (!TablePrefsRules.PrefsId.matches(tableId) || !isModule(tableId.substringBefore('.'))) return TablePrefsResult.NotFound
+        // The session first: without one the answer is the same 401 for every table, so it cannot be used to find out which modules exist.
         val granted = when (val lookup = access.userSession(call)) {
             is UserSessionLookup.Granted -> lookup
             is UserSessionLookup.Denied -> return TablePrefsResult.Denied(lookup)
         }
+        if (!TablePrefsRules.PrefsId.matches(tableId) || !isModule(tableId.substringBefore('.'))) return TablePrefsResult.NotFound
         return try {
             val tenant = access.tenantConnectionForCompany(granted.companyCode) ?: return TablePrefsResult.Unavailable
             tenant.use { connection ->
@@ -88,22 +89,8 @@ class TablePrefsService(private val access: ModuleAccessService, private val isM
         return tenant.use { connection -> principalOf(connection, granted)?.let { TablePrefsStore.many(connection, it, ids) }.orEmpty() }
     }
 
-    /**
-     * Who the session is for the preferences: a user with a row in this company's application_users, else (only in the server workspace) an
-     * active server owner by their central id, else nobody. The user row comes first, so an owner who enters a company as its business
-     * owner (switcher) is that user, as always.
-     */
-    private fun principalOf(tenant: java.sql.Connection, granted: UserSessionLookup.Granted): PrefsPrincipal? {
-        val isUser = tenant.prepareStatement("SELECT 1 FROM application_users WHERE id = ?").use { query ->
-            query.setObject(1, granted.userId)
-            query.executeQuery().use { it.next() }
-        }
-        return when {
-            isUser -> PrefsPrincipal.user(granted.userId)
-            granted.companyCode == ServerWorkspace.Code && access.isActiveServerOwner(granted.userId) -> PrefsPrincipal.server(granted.userId)
-            else -> null
-        }
-    }
+    private fun principalOf(tenant: java.sql.Connection, granted: UserSessionLookup.Granted): PrefsPrincipal? =
+        PrefsPersons.principalOf(access, tenant, granted.companyCode, granted.userId)
 
     // Nobody: a user principal with an id no row has. Reads find nothing and the guarded insert writes nothing.
     private val NoOne = PrefsPrincipal.user(java.util.UUID(0, 0))

@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.session.SessionExpiry
 import com.ideasdeveloper.bms.app.core.session.SessionStore
 import com.ideasdeveloper.bms.app.core.version.VersionApi
+import com.ideasdeveloper.bms.app.features.viewas.viewAsErrorMessage
 import com.ideasdeveloper.bms.app.core.version.installAppVersionHeader
 import com.ideasdeveloper.bms.app.core.version.isCoreAtLeast
 import io.ktor.client.HttpClient
@@ -659,7 +660,7 @@ class CompanyApi(serverUrl: String) {
             if (response.status.isSuccess()) return response.body()
             val error = runCatching { response.body<CompanyErrorResponse>() }.getOrNull()
             if (error?.code == "TWO_FACTOR_SETUP_REQUIRED") SessionStore.update { it.copy(twoFactorSetupRequired = true) }
-            throw CompanyException(error?.message ?: failure, status = response.status.value, code = error?.code)
+            throw CompanyException(viewAsErrorMessage(error?.code) ?: error?.message ?: failure, status = response.status.value, code = error?.code)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: CompanyException) {

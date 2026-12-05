@@ -60,5 +60,7 @@ object ServerPermission {
     // Asistente global (GLOBAL_AGENT.md): activarlo, su clave, modelo, limites y uso por empresa.
     const val AssistantManage = "server.assistant.manage"
     // Alto riesgo: desactiva la verificacion en dos pasos de usuarios de las empresas de su alcance. Titulo y riesgo vienen del catalogo del servidor.
+    // Alto riesgo: ver la app como un usuario de las empresas de su alcance (solo lectura; «ver como otro usuario»).
+    const val CompaniesViewAs = "server.companies.view_as"
     const val UsersTwoFactorReset = "server.users.two_factor_reset"
 }

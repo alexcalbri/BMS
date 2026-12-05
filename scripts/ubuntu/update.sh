@@ -2229,6 +2229,7 @@ require_release_files() {
         database/control/migrations/V017__create_two_factor.sql \
         database/control/migrations/V018__create_two_factor_email_recovery.sql \
         database/control/migrations/V019__session_second_factor_mark.sql \
+        database/control/migrations/V021__create_view_as_sessions.sql \
         database/tenant/migrations/V004__create_application_permissions.sql \
         database/tenant/migrations/V005__create_application_user_credentials.sql \
         database/tenant/migrations/V006__create_extensions.sql \
@@ -2250,6 +2251,8 @@ require_release_files() {
         database/tenant/migrations/V022__assistant_attention.sql \
         database/tenant/migrations/V023__create_user_table_prefs.sql \
         database/tenant/migrations/V024__create_server_person_preferences.sql \
+        database/tenant/migrations/V025__session_view_as.sql \
+        database/tenant/migrations/V026__create_ui_autosave_keys.sql \
         modules/clientes/migrations/V002__require_customer_contact_fields.sql \
         modules/clientes/migrations/V003__add_customer_type.sql \
         modules/clientes/migrations/V004__add_customer_code.sql; do
@@ -2378,6 +2381,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON server_modules TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON server_settings TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON public_domains TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON server_owner_company_sessions TO :"db_user";
+-- Read-only observation sessions ("ver como", control V021): created, ended and pruned by the runtime.
+GRANT SELECT, INSERT, UPDATE, DELETE ON view_as_sessions TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON company_links TO :"db_user";
 -- Server administrators (control V015): created by the owner from the app; no PostgreSQL role.
 GRANT INSERT (id, postgres_role, is_active, display_name, email) ON application_users TO :"db_user";
@@ -2461,8 +2466,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_settings, assistant_conversati
 REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON assistant_messages FROM :"db_user";
 GRANT SELECT, INSERT ON assistant_messages TO :"db_user";
 GRANT USAGE, SELECT ON SEQUENCE assistant_messages_id_seq TO :"db_user";
--- Table order per user (tenant V023) and preferences of server people and users (tenant V024): ordinary tables for the runtime user.
-GRANT SELECT, INSERT, UPDATE, DELETE ON application_user_table_prefs, server_person_table_prefs, application_preferences TO :"db_user";
+-- Table order per user (tenant V023) and preferences of server people (tenant V024): ordinary tables for the runtime user.
+GRANT SELECT, INSERT, UPDATE, DELETE ON application_user_table_prefs, server_person_table_prefs TO :"db_user";
+-- The generic preferences (tenant V024) are only read, added and changed: the runtime user never deletes them.
+REVOKE DELETE ON application_preferences FROM :"db_user";
+GRANT SELECT, INSERT, UPDATE ON application_preferences TO :"db_user";
+-- Keys of the idempotent creation of the automatic save of forms (tenant V026): ordinary table for the runtime user.
+GRANT SELECT, INSERT, UPDATE, DELETE ON ui_autosave_keys TO :"db_user";
 -- Activity log (tenant V011, ACTIVITY_LOG.md): append-only, the runtime user only reads and appends.
 GRANT SELECT, INSERT ON activity_log, activity_log_chain TO :"db_user";
 GRANT USAGE ON SEQUENCE activity_log_id_seq TO :"db_user";

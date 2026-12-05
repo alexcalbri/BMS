@@ -16,6 +16,8 @@ object ServerPermissionIds {
     const val CompaniesExtensions = "server.companies.extensions"
     const val CompaniesOwnerPassword = "server.companies.owner_password"
     const val CompaniesEnter = "server.companies.enter"
+    // See a company's app as one of its users, read only (VER_COMO_DISENO.md). High risk, scoped to the administrator's companies.
+    const val CompaniesViewAs = "server.companies.view_as"
     const val ModulesView = "server.modules.view"
     const val ModulesInstall = "server.modules.install"
     const val ModulesRemove = "server.modules.remove"
@@ -36,7 +38,7 @@ object ServerPermissionIds {
 
     val All: List<String> = listOf(
         CompaniesView, CompaniesCreate, CompaniesEdit, CompaniesStatus, CompaniesModules, CompaniesExtensions,
-        CompaniesOwnerPassword, CompaniesEnter, ModulesView, ModulesInstall, ModulesRemove, ModulesAuthorizeUnsigned,
+        CompaniesOwnerPassword, CompaniesEnter, CompaniesViewAs, ModulesView, ModulesInstall, ModulesRemove, ModulesAuthorizeUnsigned,
         ExtensionsInstall, ExtensionsAuthorizeUnsigned, CoreUpdate, LogsView, AuditView, Settings, Workspace, UsersTwoFactorReset,
         AssistantManage, AssistantUse,
     )

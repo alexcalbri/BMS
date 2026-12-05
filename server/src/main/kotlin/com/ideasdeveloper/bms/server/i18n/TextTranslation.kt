@@ -126,7 +126,9 @@ class TextTranslation(
         val found = HashMap<String, String>()
         sources.forEach { source -> cached[hashes.getValue(source)]?.let { found[source] = it } }
         val misses = sources.filter { it !in found }
-        if (misses.isNotEmpty()) found.putAll(fill(companyCode, tenant, target, misses, note))
+        // A read-only observation (VER_COMO_DISENO.md §3.3) never calls the provider nor stores a translation: the executor of the fill would
+        // not even carry the observation over, so the texts come back as they are, or as already translated and stored.
+        if (misses.isNotEmpty() && !com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) found.putAll(fill(companyCode, tenant, target, misses, note))
         return texts.map { text -> found[text.trim()] ?: text }
     }
 
@@ -150,6 +152,7 @@ class TextTranslation(
 
     /** Stores a manual translation of [source] into [language] (e.g. from the stage editor). */
     fun setManual(tenant: Connection, source: String, language: String, translated: String) {
+        com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("guardar una traduccion")
         val text = source.trim()
         require(text.isNotEmpty() && translated.isNotBlank()) { "Source and translation are required" }
         require(language in I18n.Languages) { "Unsupported language: $language" }
@@ -158,6 +161,7 @@ class TextTranslation(
 
     /** Removes the manual translation of [source] into [language]. */
     fun removeManual(tenant: Connection, source: String, language: String) {
+        com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("quitar una traduccion")
         store.deleteManual(tenant, language, source.trim())
     }
 
@@ -194,7 +198,7 @@ class TextTranslation(
 
     // Asks the providers for [misses] in the background and waits a little for the answer.
     private fun fill(companyCode: String, tenant: Connection, target: String, misses: List<String>, note: Boolean): Map<String, String> {
-        if (translators.isEmpty()) return emptyMap()
+        if (translators.isEmpty() || com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return emptyMap()
         val lastFailure = failures[companyCode]
         if (lastFailure != null && clock() - lastFailure < FailureCooldownMillis) return emptyMap()
         val lastNone = noProvider[companyCode]

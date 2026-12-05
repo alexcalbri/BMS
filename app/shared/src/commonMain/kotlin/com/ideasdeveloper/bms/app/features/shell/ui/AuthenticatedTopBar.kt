@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.features.notifications.ui.NotificationBell
+import com.ideasdeveloper.bms.app.features.viewas.ui.LocalViewAsMenu
+import com.ideasdeveloper.bms.app.features.viewas.viewAsVisibility
 
 @Composable
 // Renderiza la barra superior compartida por pantallas autenticadas.
@@ -76,6 +78,9 @@ fun AuthenticatedTopBar(
     val sidebarToggle = LocalSidebarToggle.current
     // Con barra lateral, las pantallas de administracion de empresa y servidor viven en este menu.
     val adminMenu = LocalAdminMenu.current
+    // «Ver como otro usuario»: la entrada solo con permiso y fuera de una observacion; durante ella se quitan las que el servidor rechaza.
+    val viewAsMenu = LocalViewAsMenu.current
+    val visibility = viewAsVisibility(observing = viewAsMenu?.observing == true, canStart = viewAsMenu?.canStart == true)
 
     Row(
         modifier = modifier
@@ -191,29 +196,44 @@ fun AuthenticatedTopBar(
                         },
                     )
                 }
-                adminMenu?.entries?.forEach { entry ->
+                if (visibility.adminEntries) {
+                    adminMenu?.entries?.forEach { entry ->
+                        DropdownMenuItem(
+                            text = { Text(entry.title) },
+                            onClick = {
+                                menuExpanded = false
+                                adminMenu.onOpen(entry.moduleId)
+                            },
+                        )
+                    }
+                }
+                if (visibility.startEntry) {
                     DropdownMenuItem(
-                        text = { Text(entry.title) },
+                        text = { Text(tr("Ver como otro usuario")) },
                         onClick = {
                             menuExpanded = false
-                            adminMenu.onOpen(entry.moduleId)
+                            viewAsMenu?.onStart?.invoke()
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(tr("Ajustes")) },
-                    onClick = {
-                        menuExpanded = false
-                        onSettings()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(tr("Cerrar sesion")) },
-                    onClick = {
-                        menuExpanded = false
-                        onLogout()
-                    },
-                )
+                if (visibility.settings) {
+                    DropdownMenuItem(
+                        text = { Text(tr("Ajustes")) },
+                        onClick = {
+                            menuExpanded = false
+                            onSettings()
+                        },
+                    )
+                }
+                if (visibility.logout) {
+                    DropdownMenuItem(
+                        text = { Text(tr("Cerrar sesion")) },
+                        onClick = {
+                            menuExpanded = false
+                            onLogout()
+                        },
+                    )
+                }
             }
         }
     }

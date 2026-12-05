@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.app.features.auth.data
 
+import com.ideasdeveloper.bms.ViewAsInfo
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -45,4 +46,6 @@ data class LoginResponse(
     val emailRecoveryCancelled: Boolean = false,
     // Entro con el ultimo codigo de recuperacion: debe configurar un autenticador nuevo (TWO_FACTOR.md 9).
     val lastRecoveryCodeUsed: Boolean = false,
+    // Core 0.21.0: solo en una observacion de solo lectura («ver como otro usuario»); de aqui sale el aviso permanente de la app.
+    val viewAs: ViewAsInfo? = null,
 )

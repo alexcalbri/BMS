@@ -2,7 +2,9 @@
   "Administracion de empresas, identidad y configuracion de cada empresa.": "Company administration, identity and settings of each company.",
   "Empresa": "Company",
   "Permite usar el asistente de IA de la app. El asistente solo puede hacer lo que el usuario tiene permitido y pide confirmacion antes de cambiar datos. Lo que consulte se envia a Anthropic.": "Lets the user use the app's AI assistant. The assistant can only do what the user is allowed to do and asks for confirmation before changing data. What it looks up is sent to Anthropic.",
+  "Permite ver la app exactamente como la ve otro usuario de la empresa que tenga los mismos permisos que tu o menos, nunca al dueno del negocio (business owner), solo para mirar: no se puede cambiar nada, ni descargar archivos. Queda registrado en el registro de actividad. Riesgo alto: da acceso a todo lo que ese usuario ve.": "Lets you view the app exactly as another user of the company with the same permissions as you or fewer sees it, never the business owner, only to look: nothing can be changed and no files can be downloaded. It is recorded in the activity log. High risk: it gives access to everything that user sees.",
   "Permite ver quien hizo cada cambio en la empresa (usuario, modulo, registro y fecha) y exportarlo.": "Lets the user see who made each change in the company (user, module, record and date) and export it.",
   "Usar el asistente de IA": "Use the AI assistant",
-  "Ver el registro de actividad": "View the activity log"
+  "Ver el registro de actividad": "View the activity log",
+  "Ver la app como otro usuario": "View the app as another user"
 }

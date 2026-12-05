@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm
 
+import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.modules.crm.providers.CrmEncuentra24Ads
 import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.modules.crm.providers.CrmLegacyIds
@@ -244,6 +245,8 @@ object CrmInbox {
     private fun createCustomer(tenant: Connection, name: String, email: String, phone: String, identity: String?, channel: String, actor: ActivityActor): UUID {
         val id = UUID.randomUUID()
         val display = name.trim().ifEmpty { phone.ifEmpty { email.ifEmpty { placeholderName(channel, identity.orEmpty()) } } }.take(200)
+        // A person from an integration who brought no email gets a generic one ("fp1@verifyemail.com"): never written to, marked "por verificar".
+        val email = CrmGenericEmail.ensure(tenant, name.trim().ifEmpty { placeholderName(channel, identity.orEmpty()) }, email)
         tenant.prepareStatement(
             "INSERT INTO customers (id, display_name, primary_email, primary_phone, status, customer_type) VALUES (?, ?, ?, ?, 'prospect', 'crm')"
         ).use { insert ->
@@ -253,6 +256,7 @@ object CrmInbox {
             insert.setString(4, phone)
             insert.executeUpdate()
         }
+        CrmGenericEmail.markUnverified(tenant, id)
         CrmAuditRules.customer(
             tenant, actor, id, display, ActivityActions.Created, "Creo el cliente $display desde ${label(channel)}.",
             ActivityChanges.created(CrmAuditRules.customerValues(display, email, phone), CrmAudit.CustomerLabels),
@@ -260,7 +264,10 @@ object CrmInbox {
         return id
     }
 
-    // Adds the email or phone a known customer did not have yet; existing values are never replaced.
+    // A generic address (CrmGenericEmail) counts as no email: a real one that arrives later replaces it.
+    private fun missingEmail(column: String) = "($column = '' OR lower($column) LIKE '%@${CrmGenericEmail.Domain}')"
+
+    // Adds the email or phone a known customer did not have yet; existing values are never replaced (a generic email is not a value).
     internal fun fillMissingContact(tenant: Connection, customer: UUID, email: String, phone: String, actor: ActivityActor) {
         val before = tenant.prepareStatement("SELECT display_name, primary_email, primary_phone FROM customers WHERE id = ?").use { query ->
             query.setObject(1, customer)
@@ -268,9 +275,9 @@ object CrmInbox {
         }
         tenant.prepareStatement(
             """
-            UPDATE customers SET primary_email = CASE WHEN primary_email = '' THEN ? ELSE primary_email END,
+            UPDATE customers SET primary_email = CASE WHEN ${missingEmail("primary_email")} THEN ? ELSE primary_email END,
                 primary_phone = CASE WHEN primary_phone = '' THEN ? ELSE primary_phone END
-            WHERE id = ? AND (primary_email = '' AND ? <> '' OR primary_phone = '' AND ? <> '')
+            WHERE id = ? AND (${missingEmail("primary_email")} AND ? <> '' OR primary_phone = '' AND ? <> '')
             """.trimIndent()
         ).use { update ->
             update.setString(1, email)
@@ -298,7 +305,7 @@ object CrmInbox {
         }
 
     private fun customerByEmail(tenant: Connection, email: String): UUID? =
-        tenant.prepareStatement("SELECT id FROM customers WHERE lower(primary_email) = lower(?) AND status <> 'archived' AND ${CustomerSql.Visible} ORDER BY created_at LIMIT 1").use { query ->
+        tenant.prepareStatement("SELECT id FROM customers WHERE lower(primary_email) = lower(?) AND ${CrmGenericEmail.notGenericSql("primary_email")} AND status <> 'archived' AND ${CustomerSql.Visible} ORDER BY created_at LIMIT 1").use { query ->
             query.setString(1, email)
             query.executeQuery().use { rows -> if (rows.next()) rows.getObject(1, UUID::class.java) else null }
         }
@@ -488,11 +495,13 @@ object CrmEmailChannel : CrmChannel {
 
     override fun unavailable(context: CrmChannelContext, lead: CrmLead): String? = when {
         lead.email.isBlank() -> tr("El lead no tiene correo.")
+        CrmGenericEmail.isGeneric(lead.email) -> tr("Correo por verificar: escribe el correo real.")
         CrmMail.smtp(context.tenant, context.serverMail) == null -> tr("Configura el correo de la empresa (SMTP).")
         else -> null
     }
 
     override fun send(context: CrmChannelContext, lead: CrmLead, email: CrmEmail): String? {
+        if (CrmGenericEmail.isGeneric(lead.email)) throw CrmChannelException(tr("Correo por verificar: escribe el correo real."))
         val smtp = CrmMail.smtp(context.tenant, context.serverMail) ?: throw CrmChannelException(tr("Configura el correo de la empresa (SMTP)."))
         if (email.subject.isBlank()) throw CrmChannelException(tr("Escribe el asunto del correo."))
         try {
