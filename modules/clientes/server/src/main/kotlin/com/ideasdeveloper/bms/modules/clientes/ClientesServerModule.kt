@@ -77,7 +77,7 @@ object ClientesServerModule : ServerModule {
         id = ClientesModule.id,
         displayName = ClientesModule.displayName,
         description = "Gestiona la identidad compartida de clientes.",
-        version = "0.16.0",
+        version = "0.16.1",
         minCoreVersion = "0.23.0",
         locked = true,
         permissions = listOf(

@@ -57,7 +57,7 @@ object MondayServerExtension : ServerExtension, CrmImportSource by MondayImport,
         module = "crm",
         displayName = "Importacion desde monday",
         description = "Importa tableros de monday como leads y envia a monday los leads nuevos, sus cambios, notas (con menciones) y archivos.",
-        version = "2.0.0",
+        version = "2.0.1",
         // El envio necesita el contrato de salida del CRM (OutboundSource, permiso crm.leads.export), desde la 0.29.0.
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(

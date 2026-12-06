@@ -134,3 +134,7 @@ and translated only where they are shown. Developments, lots, owners, customers,
 - `POST /files` consulta el espacio de la empresa (`ModuleFiles.checkRoom`, STORAGE_QUOTA.md) antes de leer el cuerpo y responde
   `413 STORAGE_QUOTA_EXCEEDED`, `507 STORAGE_DISK_FULL` o `429 STORAGE_BUSY` con `{code, message}`. Si el limite se alcanza
   mientras llega el archivo, la subida se corta, no queda archivo y la respuesta es la misma. El maximo por archivo no cambia.
+
+## 0.6.1: textos de las herramientas MCP más cortos
+
+Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.

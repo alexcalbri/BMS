@@ -27,12 +27,12 @@ object ClientesMcpTools {
         "id, display_name, primary_email, primary_phone, status, customer_type, customer_code, email_status, flexible_attributes::text AS flexible_attributes"
 
     private val customerArguments = mapOf(
-        "displayName" to McpSchema.string("Nombre del cliente."),
-        "primaryEmail" to McpSchema.string("Correo electronico.", format = "email"),
-        "primaryPhone" to McpSchema.string("Telefono con codigo de pais, por ejemplo +50760000000."),
+        "displayName" to McpSchema.string("Nombre."),
+        "primaryEmail" to McpSchema.string("Correo.", format = "email"),
+        "primaryPhone" to McpSchema.string("Telefono con codigo de pais, ej. +50760000000."),
         "dynamicFields" to buildJsonObject {
             put("type", "object")
-            put("description", "Campos personalizados de la empresa por su clave (ver list_customer_fields).")
+            put("description", "Campos personalizados por clave (list_customer_fields); los enviados se combinan con los actuales.")
         },
     )
 
@@ -42,61 +42,56 @@ object ClientesMcpTools {
 
     private const val Instructions =
         "Clientes es la base de contactos de la empresa; otros modulos (CRM, hotspot) usan estos mismos clientes. " +
-            "Busca antes de crear para no duplicar: no se permiten dos clientes con el mismo correo. Cada cliente tiene un codigo " +
-            "(customerCode) que tambien sirve para identificarlo. Los campos personalizados de la empresa se envian en dynamicFields " +
-            "por su clave; consultalos con list_customer_fields. Archivar no borra al cliente: deja de aparecer en la lista y en las busquedas. " +
-            "emailStatus de cada cliente: vacio (sin estado), unverified (dio su correo en un formulario y aun no escribio el codigo que se le envio) o verified; search_customers lo filtra con emailState. Cambiar el correo borra ese estado. " +
-            "get_customer_history reune lo que paso con el cliente en todos los modulos (cambios, leads, reservas, WiFi...). " +
-            "Las empresas del mismo dueno se pueden vincular: al vincularlas se comparten TODOS sus clientes y los que tienen el mismo correo " +
-            "Y el mismo nombre se fusionan solos (queda el mas antiguo). Con el mismo correo pero otro nombre NO se fusionan: quedan en " +
-            "'por revisar' (reasonCode name_differs) hasta que el business owner decida fusionar (merge_manually) o dejarlos separados " +
-            "(separate_merge). Vincular, desvincular y decidir fusiones solo lo puede el business owner: confirma siempre con el usuario " +
-            "antes, porque cambia lo que ve cada empresa. " +
-            "Un cliente archivado se puede restaurar con restore_customer; borrar un campo personalizado lo oculta pero conserva los valores."
+            "Busca antes de crear: no hay dos clientes con el mismo correo. Cada cliente tiene un codigo " +
+            "(customerCode) que tambien lo identifica. Los campos personalizados se envian en dynamicFields por su clave (list_customer_fields). " +
+            "Archivar no borra al cliente: deja de aparecer en listas y busquedas; restore_customer lo restaura. Borrar un campo personalizado lo oculta pero conserva los valores. " +
+            "emailStatus: vacio, unverified (aun no confirmo el codigo enviado) o verified; search_customers lo filtra con emailState; cambiar el correo lo borra. " +
+            "get_customer_history reune lo que paso con el cliente en los modulos (cambios, leads, reservas, WiFi). " +
+            "Las empresas del mismo dueno se pueden vincular: se comparten TODOS sus clientes y los de mismo correo " +
+            "Y mismo nombre se fusionan solos (queda el mas antiguo). Con el mismo correo y otro nombre NO se fusionan: quedan " +
+            "'por revisar' (reasonCode name_differs) hasta decidir fusionar (merge_manually) o separar (separate_merge). " +
+            "Antes de archivar, borrar un campo, enlazar o desenlazar cuentas (unlink_user_account), vincular, desvincular o fusionar empresas, fusionar o separar clientes (merge_manually, separate_merge), confirma con el usuario y no lo encadenes sin que la pida."
 
     val tools = listOf(
         McpTool(
             name = "search_customers",
             title = "Buscar clientes",
-            description = "Busca clientes por el inicio del nombre, del correo o del telefono, o por el codigo de cliente completo. " +
-                "Sin texto devuelve los mas recientes. Con texto los devuelve por nombre; si hay mas, la respuesta trae nextCursor: " +
-                "envialo en 'after' para pedir la pagina siguiente.",
+            description = "Busca por el inicio del nombre, correo o telefono, o por el codigo completo. Sin texto, los mas recientes. " +
+                "Con texto, por nombre; si hay mas, trae nextCursor: envialo en after.",
             permission = "clientes.view",
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "query" to McpSchema.string("Inicio del nombre, correo o telefono, o codigo de cliente completo (opcional)."),
-                    "limit" to McpSchema.integer("Cantidad maxima de resultados.", 1, 100),
-                    "after" to McpSchema.string("Cursor nextCursor de la respuesta anterior, para la pagina siguiente (opcional)."),
-                    "emailState" to McpSchema.string("Solo clientes con ese estado del correo: verified (confirmo el codigo que se le envio), unverified (aun no lo confirma) o unknown (sin estado). Opcional."),
+                    "query" to McpSchema.string("Inicio del nombre, correo o telefono, o codigo completo."),
+                    "limit" to McpSchema.integer("Maximo de resultados.", 1, 100),
+                    "after" to McpSchema.string("nextCursor de la respuesta anterior."),
+                    "emailState" to McpSchema.string("Estado del correo: verified, unverified o unknown (sin estado)."),
                 ),
             ),
         ) { call -> search(call) },
         McpTool(
             name = "get_customer",
             title = "Ver cliente",
-            description = "Devuelve la ficha completa de un cliente por su id o por su codigo de cliente, con sus roles (Cliente, y Usuario si tiene una cuenta enlazada; el nombre de la cuenta solo lo ve quien puede enlazar cuentas).",
+            description = "Ficha completa de un cliente por id o customerCode, con sus roles (Cliente, y Usuario si tiene cuenta enlazada).",
             permission = "clientes.view",
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "id" to McpSchema.uuid("Id del cliente."),
-                    "customerCode" to McpSchema.string("Codigo de cliente, si no se tiene el id."),
+                    "customerCode" to McpSchema.string("Si no se tiene el id."),
                 ),
             ),
         ) { call -> customer(call) },
         McpTool(
             name = "get_customer_history",
             title = "Historial del cliente",
-            description = "Historial del cliente, del mas reciente al mas antiguo: quien lo creo, edito o archivo y que cambio, y lo que " +
-                "registran los otros modulos instalados que el usuario puede ver (leads y reservas del CRM, conexiones WiFi del hotspot...). " +
-                "Incluye clientes archivados.",
+            description = "Historial del cliente, el mas reciente primero: quien lo creo, edito o archivo y que cambio, y lo que registran los otros modulos (leads y reservas del CRM, WiFi del hotspot...). Incluye archivados.",
             permission = "clientes.view",
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "id" to McpSchema.uuid("Id del cliente."),
-                    "limit" to McpSchema.integer("Cantidad maxima de eventos.", 1, 200),
+                    "limit" to McpSchema.integer("Maximo de eventos.", 1, 200),
                 ),
                 required = listOf("id"),
             ),
@@ -104,45 +99,44 @@ object ClientesMcpTools {
         McpTool(
             name = "list_customer_fields",
             title = "Campos personalizados de clientes",
-            description = "Lista los campos personalizados que la empresa definio para sus clientes, con su clave, tipo y si son obligatorios.",
+            description = "Lista los campos personalizados de clientes: clave, tipo y si son obligatorios.",
             permission = "clientes.view",
             readOnly = true,
         ) { call -> Json.encodeToJsonElement(CustomerFieldsResponse(ClientesServerModule.loadFields(call.tenant))) },
         McpTool(
             name = "create_customer",
             title = "Crear cliente",
-            description = "Crea un cliente. El nombre es obligatorio; no se permite un correo que ya use otro cliente. Antes de crear, busca si ya existe.",
+            description = "Crea un cliente; no admite un correo que ya use otro.",
             permission = "clientes.create",
             inputSchema = McpSchema.obj(customerArguments, required = listOf("displayName")),
         ) { call -> create(call) },
         McpTool(
             name = "update_customer",
             title = "Editar cliente",
-            description = "Modifica un cliente existente. Solo cambia los datos enviados; los campos personalizados enviados se combinan con los actuales.",
+            description = "Modifica un cliente; solo lo enviado.",
             permission = "clientes.edit",
             inputSchema = McpSchema.obj(customerArguments + ("id" to McpSchema.uuid("Id del cliente.")), required = listOf("id")),
         ) { call -> update(call) },
         McpTool(
             name = "archive_customer",
             title = "Archivar cliente",
-            description = "Archiva un cliente: deja de aparecer en la lista y en las busquedas, pero conserva sus datos e historial. " +
-                "Confirma con el usuario antes.",
+            description = "Archiva un cliente; conserva sus datos e historial.",
             permission = "clientes.delete",
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del cliente.")), required = listOf("id")),
         ) { call -> archive(call) },
         McpTool(
             name = "create_customer_field",
             title = "Crear campo personalizado de clientes",
-            description = "Agrega un campo personalizado a la ficha de todos los clientes de la empresa. Revisa antes list_customer_fields para no duplicarlo.",
+            description = "Agrega un campo personalizado a la ficha de todos los clientes. Revisa antes list_customer_fields.",
             permission = "clientes.fields.manage",
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "fieldKey" to McpSchema.string("Clave unica en minusculas, por ejemplo fecha_nacimiento ([a-z][a-z0-9_]*, hasta 63)."),
-                    "label" to McpSchema.string("Nombre visible del campo."),
-                    "fieldType" to McpSchema.string("Tipo de dato.", ClientesModule.fieldTypes.sorted()),
-                    "required" to McpSchema.boolean("Si es obligatorio al crear o editar clientes."),
-                    "displayOrder" to McpSchema.integer("Orden en la ficha; menor aparece antes.", 0, 10_000),
-                    "sectionId" to McpSchema.uuid("Seccion donde va el campo (ver list_customer_fields, sections). Sin ella va a Datos del cliente."),
+                    "fieldKey" to McpSchema.string("Unica, [a-z][a-z0-9_]*, hasta 63; ej. fecha_nacimiento."),
+                    "label" to McpSchema.string("Nombre visible."),
+                    "fieldType" to McpSchema.string("Tipo.", ClientesModule.fieldTypes.sorted()),
+                    "required" to McpSchema.boolean("Obligatorio al crear o editar clientes."),
+                    "displayOrder" to McpSchema.integer("Orden; menor va antes.", 0, 10_000),
+                    "sectionId" to McpSchema.uuid("Seccion (sections de list_customer_fields); sin ella, Datos del cliente."),
                 ),
                 required = listOf("fieldKey", "label", "fieldType"),
             ),
@@ -150,31 +144,28 @@ object ClientesMcpTools {
         McpTool(
             name = "restore_customer",
             title = "Restaurar cliente",
-            description = "Restaura un cliente archivado en la empresa donde se creo; vuelve a la lista y a las empresas vinculadas. " +
-                "No se puede si otro cliente activo ya usa su correo.",
+            description = "Restaura un cliente archivado en la empresa donde se creo; vuelve a las empresas vinculadas. No se puede si otro cliente activo usa su correo.",
             permission = "clientes.delete",
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del cliente archivado.")), required = listOf("id")),
         ) { call -> restore(call) },
         McpTool(
             name = "delete_customer_field",
             title = "Borrar campo personalizado de clientes",
-            description = "Borra un campo personalizado: deja de aparecer en la ficha y en los formularios, pero los valores ya guardados " +
-                "en los clientes se conservan. Confirma con el usuario antes.",
+            description = "Borra un campo personalizado: sale de la ficha y los formularios; los valores guardados se conservan.",
             permission = "clientes.fields.manage",
             preview = { call -> fieldPreview(call) },
-            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del campo (ver list_customer_fields).")), required = listOf("id")),
+            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del campo.")), required = listOf("id")),
         ) { call -> deleteField(call) },
         McpTool(
             name = "link_user_account",
             title = "Enlazar cuenta de usuario a un cliente",
-            description = "Enlaza la cuenta de usuario de esta empresa (por userId o por el correo de la cuenta) con la ficha de cliente que tiene " +
-                "el MISMO correo; si no hay ficha con ese correo, la crea con el nombre y correo de la cuenta. Nunca enlaza a una ficha con otro " +
-                "correo. El enlace no da permisos a la cuenta. El correo de la cuenta no se verifica: confirma con el usuario que la cuenta es de esa persona antes de enlazar.",
+            description = "Enlaza una cuenta de usuario (userId o su correo) con la ficha de cliente de MISMO correo; sin ficha, la crea con el nombre y correo de la cuenta. " +
+                "Nunca enlaza a una ficha con otro correo. No da permisos a la cuenta. El correo de la cuenta no se verifica: confirma con el usuario que es de esa persona.",
             permission = ClientesAccounts.LinkPermission,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "userId" to McpSchema.uuid("Id de la cuenta de usuario."),
-                    "email" to McpSchema.string("Correo de la cuenta, si no se tiene el id.", format = "email"),
+                    "email" to McpSchema.string("Correo de la cuenta, si no hay userId.", format = "email"),
                 ),
             ),
             handler = { call -> linkUserAccount(call) },
@@ -182,8 +173,7 @@ object ClientesMcpTools {
         McpTool(
             name = "unlink_user_account",
             title = "Desenlazar cuenta de usuario de un cliente",
-            description = "Quita el enlace entre una cuenta de usuario y su ficha de cliente (por el id de la cuenta o el id del cliente). " +
-                "No borra la ficha ni la cuenta. Confirma con el usuario antes.",
+            description = "Quita el enlace entre una cuenta y su ficha de cliente (por userId o customerId); no borra ninguna.",
             permission = ClientesAccounts.LinkPermission,
             inputSchema = McpSchema.obj(
                 mapOf(
@@ -196,8 +186,7 @@ object ClientesMcpTools {
         McpTool(
             name = "get_company_links",
             title = "Empresas vinculadas",
-            description = "Muestra las empresas vinculadas con la actual para compartir clientes, las que se pueden vincular, el avance " +
-                "de la copia y cuantas fusiones estan por revisar. Solo el business owner.",
+            description = "Muestra las empresas vinculadas para compartir clientes, las vinculables, el avance de la copia y cuantas fusiones estan por revisar.",
             permission = "clientes.share",
             readOnly = true,
             handler = ownerOnly { call -> companyLinks(call) },
@@ -205,43 +194,38 @@ object ClientesMcpTools {
         McpTool(
             name = "link_company",
             title = "Vincular empresa",
-            description = "Vincula otra empresa del mismo dueno con la actual: se comparten TODOS los clientes de ambas y los que tengan el " +
-                "mismo correo y el mismo nombre se fusionan solos (queda el mas antiguo); el mismo correo con otro nombre queda por revisar. " +
-                "La copia se hace en segundo plano. Solo el business owner; confirma con el usuario antes.",
+            description = "Vincula otra empresa del mismo dueno: se comparten TODOS los clientes de ambas. La copia se hace en segundo plano.",
             permission = "clientes.share",
-            inputSchema = McpSchema.obj(mapOf("companyCode" to McpSchema.string("Codigo de la empresa a vincular (ver get_company_links).")), required = listOf("companyCode")),
+            inputSchema = McpSchema.obj(mapOf("companyCode" to McpSchema.string("Codigo de la empresa (get_company_links).")), required = listOf("companyCode")),
             handler = ownerOnly { call -> link(call) },
         ),
         McpTool(
             name = "unlink_company",
             title = "Desvincular empresa",
-            description = "Desvincula una empresa del grupo: deja de ver los clientes de las demas y las demas los suyos. No borra ningun cliente. " +
-                "Solo el business owner; confirma con el usuario antes.",
+            description = "Desvincula una empresa del grupo: deja de ver los clientes de las demas y las demas los suyos. No borra clientes.",
             permission = "clientes.share",
-            inputSchema = McpSchema.obj(mapOf("companyCode" to McpSchema.string("Codigo de la empresa a desvincular.")), required = listOf("companyCode")),
+            inputSchema = McpSchema.obj(mapOf("companyCode" to McpSchema.string("Codigo de la empresa.")), required = listOf("companyCode")),
             handler = ownerOnly { call -> unlink(call) },
         ),
         McpTool(
             name = "list_merge_reviews",
             title = "Fusiones por revisar",
-            description = "Lista las fusiones de clientes duplicados (mismo correo) que quedaron por revisar o ya se hicieron, con el motivo " +
-                "(reason) y su codigo (reasonCode: name_differs = mismo correo y nombre distinto, accounts, code, incomplete, copy, edit). " +
-                "Las de name_differs esperan tu decision: merge_manually o separate_merge. Solo el business owner.",
+            description = "Lista las fusiones de clientes duplicados (mismo correo) por revisar o ya hechas, con reason y reasonCode (name_differs = mismo correo y nombre distinto, accounts, code, incomplete, copy, edit). " +
+                "Las name_differs esperan decision: merge_manually o separate_merge.",
             permission = "clientes.share",
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("limit" to McpSchema.integer("Cantidad maxima.", 1, 200))),
+            inputSchema = McpSchema.obj(mapOf("limit" to McpSchema.integer("Maximo.", 1, 200))),
             handler = ownerOnly { call -> mergeReviews(call) },
         ),
         McpTool(
             name = "separate_merge",
             title = "Separar clientes fusionados",
-            description = "Deshace una fusion: el cliente fusionado vuelve a estar activo y sus registros se le devuelven; nunca se vuelven a " +
-                "fusionar solos. Los campos que se completaron en el cliente que quedo no se deshacen. Solo el business owner; confirma antes.",
+            description = "Deshace una fusion: el cliente fusionado vuelve a estar activo con sus registros y no se vuelven a fusionar solos. Los campos completados en el que quedo no se deshacen.",
             permission = "clientes.share",
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "companyCode" to McpSchema.string("Codigo de la empresa donde esta la fusion (ver list_merge_reviews)."),
-                    "mergeId" to McpSchema.uuid("Id de la fusion (ver list_merge_reviews)."),
+                    "companyCode" to McpSchema.string("Empresa de la fusion (list_merge_reviews)."),
+                    "mergeId" to McpSchema.uuid("Id de la fusion (list_merge_reviews)."),
                 ),
                 required = listOf("companyCode", "mergeId"),
             ),
@@ -250,14 +234,12 @@ object ClientesMcpTools {
         McpTool(
             name = "merge_manually",
             title = "Fusionar clientes por decision del dueno",
-            description = "Fusiona dos clientes que quedaron por revisar con el mismo correo y nombre distinto: el cliente mas antiguo se queda, " +
-                "el otro se archiva y se mueven sus referencias e historial al que queda. No se completan campos. Se puede deshacer con " +
-                "separate_merge. Solo el business owner; confirma con el usuario antes, mostrandole los dos nombres.",
+            description = "Fusiona dos clientes por revisar (mismo correo, nombre distinto): el mas antiguo se queda, el otro se archiva y sus referencias e historial pasan al que queda. No completa campos. Se deshace con separate_merge. Muestra al usuario los dos nombres.",
             permission = "clientes.share",
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "companyCode" to McpSchema.string("Codigo de la empresa donde esta la decision (ver list_merge_reviews)."),
-                    "mergeId" to McpSchema.uuid("Id de la decision por revisar (ver list_merge_reviews)."),
+                    "companyCode" to McpSchema.string("Empresa de la decision (list_merge_reviews)."),
+                    "mergeId" to McpSchema.uuid("Id de la decision (list_merge_reviews)."),
                 ),
                 required = listOf("companyCode", "mergeId"),
             ),

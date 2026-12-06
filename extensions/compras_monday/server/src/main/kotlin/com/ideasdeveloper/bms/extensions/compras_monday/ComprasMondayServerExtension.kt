@@ -32,7 +32,7 @@ object ComprasMondayServerExtension : ServerExtension, ComprasImportSource by Co
         module = "compras",
         displayName = "Importacion desde monday",
         description = "Importa tableros de monday como solicitudes de compra: eliges los grupos de cada tablero, mapeas sus columnas y traen cotizaciones y archivos.",
-        version = "1.4.0",
+        version = "1.4.1",
         minModuleVersion = "0.6.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

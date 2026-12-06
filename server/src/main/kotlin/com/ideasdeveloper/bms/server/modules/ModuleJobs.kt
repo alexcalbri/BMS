@@ -19,8 +19,9 @@ import java.util.concurrent.TimeUnit
  * it for every active company that has the module enabled, about every [interval] (checked once a
  * minute, so intervals below one minute behave as one minute), or once per local calendar day at
  * [dailyAt] when configured. Jobs run one after another on a single background thread (those marked
- * [ModuleJob.longRunning] on a second one, never twice at once per company): keep each run
- * short and bounded (process a batch, continue next time).
+ * [ModuleJob.longRunning] on a second one, never twice at once per company; those with a [lane] on
+ * a thread of their lane, so a frequent long job does not queue the imports of every module behind
+ * it): keep each run short and bounded (process a batch, continue next time).
  */
 class ModuleJob(
     // Unique within the module, e.g. "welcome-emails".
@@ -36,6 +37,58 @@ class ModuleJob(
     val run: (ModuleJobContext) -> Unit,
 ) {
     constructor(id: String, interval: Duration, run: (ModuleJobContext) -> Unit) : this(id, interval, null, null, false, run)
+
+    /**
+     * A long job with its own [lane]: it runs on a thread of that lane (shared by the jobs of the same lane, of every module and company)
+     * instead of the thread of the long jobs. For frequent work that must not delay the imports (e.g. translating free text every minute).
+     * At most [ModuleJobLanes.MaxLanes] lanes exist; a lane beyond them uses the thread of the long jobs.
+     */
+    constructor(id: String, interval: Duration, lane: String, run: (ModuleJobContext) -> Unit) : this(id, interval, null, null, true, run) {
+        require(ModuleJobLanes.validLane(lane)) { "A module job lane is 1 to 40 characters a-z, 0-9 or '-'." }
+        this.lane = lane
+    }
+
+    /** The lane of a long job (see the constructor with a lane); null for the shared thread of the long jobs. */
+    var lane: String? = null
+        private set
+}
+
+/**
+ * The threads of the long jobs: the shared one and one per lane ([ModuleJob.lane]), created on first use. [executorFor] is null before
+ * [start] and after [stop].
+ */
+internal class ModuleJobLanes {
+    @Volatile private var shared: ExecutorService? = null
+    private val lanes = ConcurrentHashMap<String, ExecutorService>()
+
+    fun start() {
+        if (shared == null) shared = Executors.newSingleThreadExecutor { task -> Thread(task, "module-jobs-long").apply { isDaemon = true } }
+    }
+
+    fun executorFor(job: ModuleJob): ExecutorService? {
+        val base = shared ?: return null
+        val lane = job.lane ?: return base
+        lanes[lane]?.let { return it }
+        synchronized(lanes) {
+            if (shared == null) return null
+            if (!lanes.containsKey(lane) && lanes.size >= MaxLanes) return base
+            return lanes.getOrPut(lane) { Executors.newSingleThreadExecutor { task -> Thread(task, "module-jobs-lane-$lane").apply { isDaemon = true } } }
+        }
+    }
+
+    /** Every executor, cleared: the caller shuts them down. */
+    fun drain(): List<ExecutorService> = synchronized(lanes) {
+        val all = listOfNotNull(shared) + lanes.values
+        shared = null
+        lanes.clear()
+        all
+    }
+
+    companion object {
+        const val MaxLanes = 4
+        private val name = Regex("[a-z0-9-]{1,40}")
+        fun validLane(lane: String) = name.matches(lane)
+    }
 }
 
 data class ModuleJobSchedule(val interval: Duration? = null, val dailyAt: LocalTime? = null) {
@@ -126,12 +179,12 @@ class ModuleJobScheduler(
     private val clock = ModuleJobClock()
     private val longRuns = ModuleJobRunGuard()
     @Volatile private var executor: ScheduledExecutorService? = null
-    // Long jobs (imports, syncs) run here, so they never delay the short jobs of the tick thread.
-    @Volatile private var longExecutor: ExecutorService? = null
+    // Long jobs (imports, syncs) run here, so they never delay the short jobs of the tick thread; those with a lane on its own thread.
+    private val longExecutors = ModuleJobLanes()
 
     fun start() {
         if (executor != null) return
-        longExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "module-jobs-long").apply { isDaemon = true } }
+        longExecutors.start()
         executor = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "module-jobs").apply { isDaemon = true } }.also {
             // The first tick waits a little so startup work (migrations) goes first.
             it.scheduleWithFixedDelay(::runDueJobsSafely, 30, maxOf(1L, tick.seconds), TimeUnit.SECONDS)
@@ -140,12 +193,11 @@ class ModuleJobScheduler(
 
     fun stop() {
         val tickExecutor = executor
-        val longJobs = longExecutor
         executor = null
-        longExecutor = null
+        val all = listOfNotNull(tickExecutor) + longExecutors.drain()
         // Let a running job finish for a moment before interrupting it.
-        listOfNotNull(tickExecutor, longJobs).forEach { it.shutdown() }
-        listOfNotNull(tickExecutor, longJobs).forEach { target ->
+        all.forEach { it.shutdown() }
+        all.forEach { target ->
             try {
                 if (!target.awaitTermination(2, TimeUnit.SECONDS)) target.shutdownNow()
             } catch (interrupted: InterruptedException) {
@@ -248,7 +300,7 @@ class ModuleJobScheduler(
     private fun startLong(moduleId: String, job: ModuleJob, companyCode: String) {
         val key = runKey(moduleId, job, companyCode)
         if (!longRuns.tryStart(key)) return
-        val target = longExecutor
+        val target = longExecutors.executorFor(job)
         if (target == null) {
             longRuns.finish(key)
             return

@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.server.modules
 
+import com.ideasdeveloper.bms.server.i18n.I18n
+import com.ideasdeveloper.bms.server.i18n.trIn
 import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -48,6 +50,34 @@ class McpTool(
     val handler: (McpToolCall) -> JsonElement,
 ) {
     /**
+     * Las etiquetas de los campos propios de la herramienta para la tarjeta de confirmación del asistente (Core 0.24.0); ver
+     * [McpFieldLabels]. No viajan al modelo ni a los agentes MCP. Se fijan con [withFieldLabels].
+     */
+    var fieldLabels: McpFieldLabels = McpFieldLabels.None
+        private set
+
+    /**
+     * Pone las etiquetas de campos de esta herramienta (nombre de la propiedad -> texto en español, idioma base) y la devuelve.
+     * Se traducen con el catálogo del paquete que declaró la herramienta (el de su handler): escribe cada texto con `msg(...)` y añádelo a su en.json.
+     */
+    fun withFieldLabels(labels: Map<String, String>): McpTool = withFieldLabels(McpFieldLabels(I18n.namespaceOf(handler.javaClass), labels))
+
+    /** Copia las etiquetas ya hechas (para quien envuelve una herramienta de otro paquete y debe conservarlas). */
+    fun withFieldLabels(labels: McpFieldLabels): McpTool = apply { fieldLabels = labels }
+
+    /**
+     * Argumentos de primer nivel que el handler acepta a propósito sin anunciarlos en [inputSchema] (un alias heredado que ya no se
+     * ofrece pero que un agente antiguo aún puede enviar; Core 0.24.0). No viajan al modelo ni a los agentes MCP. El asistente rechaza
+     * antes de la tarjeta de confirmación cualquier otra clave fuera del esquema; estas se admiten y su fila lleva su nombre.
+     * Se fijan con [withAcceptedArguments].
+     */
+    var acceptedArguments: Set<String> = emptySet()
+        private set
+
+    /** Añade alias heredados que el handler acepta sin anunciarlos (ver [acceptedArguments]) y devuelve la herramienta. */
+    fun withAcceptedArguments(vararg names: String): McpTool = apply { acceptedArguments = acceptedArguments + names }
+
+    /**
      * The constructor of Core < 0.14.0, kept so packages compiled before [outbound] and [preview] existed still link
      * (CRM_EXTENSION_API.md C0.1). Hidden from source: new code uses the primary constructor.
      */
@@ -62,6 +92,32 @@ class McpTool(
         destructive: Boolean = false,
         handler: (McpToolCall) -> JsonElement,
     ) : this(name, title, description, permission, inputSchema, readOnly, destructive, false, null, handler)
+}
+
+/**
+ * Las etiquetas de los campos de una herramienta, escritas por el paquete dueño: el nombre de una propiedad de primer nivel de su
+ * esquema -> su texto en español. Sirven solo para la fila de la tarjeta de confirmación del asistente (la etiqueta del esquema
+ * `title` manda; después estas; después las genéricas del Core). El Core no nombra campos que pertenecen a un módulo o a una
+ * extensión: los pone aquí el paquete. [namespace] es el catálogo con que se traduce cada texto.
+ */
+class McpFieldLabels(val namespace: String, labels: Map<String, String>) {
+    private val byKey: Map<String, String> = labels.mapKeys { (key, _) -> normalize(key) }
+
+    /** El texto base (en español) de [key], o null si el paquete no lo etiqueta. */
+    fun base(key: String): String? = byKey[normalize(key)]
+
+    /** La etiqueta de [key] en el idioma de la petición actual, o null si el paquete no lo etiqueta. */
+    fun label(key: String): String? = base(key)?.let { trIn(namespace, it) }
+
+    companion object {
+        // Antes de [None]: el companion se inicializa en orden.
+        private val separators = Regex("[_\\-.\\s]+")
+
+        val None = McpFieldLabels(I18n.CoreNamespace, emptyMap())
+
+        /** Clave común de `due_date`, `dueDate` y `due-date`. */
+        fun normalize(key: String): String = key.replace(separators, "").lowercase()
+    }
 }
 
 /** One line of a tool's [McpTool.preview]: a label for people and the resolved value, both shown in full. */

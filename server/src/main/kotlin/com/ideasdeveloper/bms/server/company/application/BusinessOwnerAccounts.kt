@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.install.ServerModuleInstaller
 import com.ideasdeveloper.bms.server.admins.AuditActor
 import com.ideasdeveloper.bms.server.auth.application.EmailChangeRule
+import com.ideasdeveloper.bms.server.auth.application.OwnerAccountMatch
 import com.ideasdeveloper.bms.server.modules.PackageInstallQueue
 import com.ideasdeveloper.bms.server.storage.CompanyFiles
 import com.ideasdeveloper.bms.server.security.ScramSha256
@@ -62,6 +63,8 @@ internal class BusinessOwnerAccounts(
     private val findCompanyAnyState: (Connection, String) -> CompanyRow?,
     private val tenantRuntimeConnection: (TenantDatabaseConfig) -> Connection,
     private val actorName: (AuditActor) -> String?,
+    // A connection with short time limits, for the work on every company after a password change (syncOwnerPasswordInGroup).
+    private val quickTenantConnection: (TenantDatabaseConfig) -> Connection = tenantRuntimeConnection,
 ) {
     private val log = LoggerFactory.getLogger(CompanyProvisioningService::class.java)
 
@@ -132,6 +135,9 @@ internal class BusinessOwnerAccounts(
                 query.executeQuery().use { rows -> if (rows.next()) rows.getObject(1, UUID::class.java) to rows.getString(2) else null }
             }
         } ?: throw CompanyProvisioningException(tr("La empresa no tiene business owner."))
+        // The stored application password the owner had here before the change (usually none): the companies of the
+        // group with the same one were the same account and get the change too (syncOwnerPasswordInGroup).
+        val previousFingerprint = tenantRuntimeConnection(tenantConfig).use { tenant -> OwnerAccountMatch.fingerprint(tenant, ownerId) }
 
         // Audit row first, in an open central transaction committed after the change: a failed insert stops it.
         central.inCentralTransaction { connection ->
@@ -166,6 +172,100 @@ internal class BusinessOwnerAccounts(
                 }
             } }
         }
+        try {
+            syncOwnerPasswordInGroup(normalizedCompanyCode, ownerRole, previousFingerprint, actor)
+        } finally {
+            loginDatabases.ownerAccountsChanged()
+        }
+    }
+
+    /**
+     * After the password of the business owner [ownerRole] of [companyCode] changed (reset from the server or
+     * recovered by email; SECURITY_FIXES.md F3): every other company whose business owner is the same user, in the
+     * owner group or not (like [updateBusinessOwner]: duplicated companies share the role, and a company taken out of
+     * the group still accepts the role's new password). Their role is the same PostgreSQL role, whose password already
+     * changed with ALTER ROLE, so in all of them the owner's sessions are revoked. Where the owner's stored application
+     * password was the same as the one of [companyCode] before the change ([previous]; usually none in both), it is
+     * removed like here, so both stay the same account and the owner may still switch between them; where it differed
+     * it is left as it was. Inactive companies and companies suspended in the group are updated too: when they come
+     * back, no old password and no old session works. Each company is reached with short time limits (connection,
+     * statement, lock), so one that is down or blocked does not hang the request. One company that fails does not undo
+     * the change made here or in the others: the failure is logged (never the password) and audited, and the change
+     * can be repeated.
+     */
+    private fun syncOwnerPasswordInGroup(companyCode: String, ownerRole: String, previous: ByteArray?, actor: AuditActor?) {
+        val members: List<String> = try {
+            central.connection.use { connection ->
+                connection.prepareStatement("SELECT code FROM companies WHERE code <> ? ORDER BY code").use { query ->
+                    query.setString(1, companyCode)
+                    query.executeQuery().use { rows -> buildList<String> { while (rows.next()) add(rows.getString(1)) } }
+                }
+            }
+        } catch (failure: Exception) {
+            log.error("No se pudieron leer las empresas para aplicar la contrasena nueva del business owner de {}", companyCode, failure)
+            return
+        }
+        val auditActor = actor ?: AuditActor.businessOwner(ownerRole)
+        members.forEach { code ->
+            try {
+                val company = central.connection.use { connection -> findCompanyAnyState(connection, code) } ?: return@forEach
+                val tenant = loginDatabases.tenantConfig(company.databaseName) ?: tenantSchema.tenantConfig(company.databaseName)
+                val applied = quickTenantConnection(tenant).use { connection -> com.ideasdeveloper.bms.server.activity.ActivityLog.atomically(connection) {
+                    connection.createStatement().use { limits ->
+                        limits.execute("SET LOCAL statement_timeout = '$SyncStatementTimeout'")
+                        limits.execute("SET LOCAL lock_timeout = '$SyncLockTimeout'")
+                    }
+                    val owner = connection.prepareStatement(
+                        "SELECT users.id FROM business_owner owner JOIN application_users users ON users.id = owner.user_id WHERE users.postgres_role = ? LIMIT 1"
+                    ).use { query ->
+                        query.setString(1, ownerRole)
+                        query.executeQuery().use { rows -> if (rows.next()) rows.getObject(1, UUID::class.java) else null }
+                    } ?: return@atomically null
+                    val same = OwnerAccountMatch.sameFingerprint(OwnerAccountMatch.fingerprint(connection, owner), previous)
+                    if (same) {
+                        connection.prepareStatement("DELETE FROM application_user_credentials WHERE user_id = ?").use { delete ->
+                            delete.setObject(1, owner)
+                            delete.executeUpdate()
+                        }
+                    }
+                    connection.prepareStatement(
+                        "UPDATE application_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL"
+                    ).use { revoke ->
+                        revoke.setObject(1, owner)
+                        revoke.executeUpdate()
+                    }
+                    val who = if (actor != null) com.ideasdeveloper.bms.server.activity.ActivityActor.fromAudit(actor, actorName(actor))
+                        else com.ideasdeveloper.bms.server.activity.CoreActivity.tenantPerson(connection, owner)
+                            ?: com.ideasdeveloper.bms.server.activity.ActivityActor.businessOwner(owner, ownerRole)
+                    com.ideasdeveloper.bms.server.activity.CoreActivity.record(
+                        connection, who, "user", owner.toString(), ownerRole, com.ideasdeveloper.bms.server.activity.ActivityActions.PasswordChanged,
+                        if (same) "La contrasena del business owner $ownerRole cambio en la empresa $companyCode del mismo dueno; se aplico aqui y se cerraron sus sesiones."
+                        else "La contrasena del business owner $ownerRole cambio en la empresa $companyCode del mismo dueno; se cerraron sus sesiones aqui (la contrasena de aplicacion que tenia en esta empresa era otra y no se toco).",
+                        listOf(com.ideasdeveloper.bms.server.activity.ActivityChange.secret("password", "Contrasena")),
+                    )
+                    same
+                } } ?: return@forEach
+                central.connection.use { connection ->
+                    insertAudit(connection, auditActor, "company.owner_password_synced", code, null,
+                        auditDetails("businessOwnerUsername" to ownerRole, "from" to companyCode, "passwordApplied" to applied, "sessionsRevoked" to true))
+                }
+            } catch (failure: java.sql.SQLException) {
+                // A company whose database has no schema yet has no owner to update.
+                if (failure.sqlState == "42P01") return@forEach
+                syncFailed(companyCode, code, ownerRole, auditActor, failure)
+            } catch (failure: Exception) {
+                syncFailed(companyCode, code, ownerRole, auditActor, failure)
+            }
+        }
+    }
+
+    private fun syncFailed(companyCode: String, code: String, ownerRole: String, auditActor: AuditActor, failure: Exception) {
+        log.error("La contrasena nueva del business owner de {} no se pudo aplicar a la empresa {} del mismo dueno", companyCode, code, failure)
+        runCatching {
+            central.connection.use { connection ->
+                insertAudit(connection, auditActor, "company.owner_password_sync_failed", code, null, auditDetails("businessOwnerUsername" to ownerRole, "from" to companyCode))
+            }
+        }.onFailure { log.error("Tampoco se pudo auditar el fallo al aplicar la contrasena del business owner a la empresa {}", code, it) }
     }
 
     /** A central user (server owner or administrator, also a removed one) already uses [username] as login. */
@@ -386,6 +486,8 @@ internal class BusinessOwnerAccounts(
                     }
                 }
                 throw failure
+            } finally {
+                loginDatabases.ownerAccountsChanged()
             }
         }
         return BusinessOwnerResponse(username, displayName, email)
@@ -468,3 +570,7 @@ internal class BusinessOwnerAccounts(
         details: String,
     ) = ProvisioningAudit.insert(connection, actor, action, companyCode, moduleId, details)
 }
+
+/** Time limits of the work on each other company after a business owner's password changed (syncOwnerPasswordInGroup). */
+internal const val SyncStatementTimeout = "15s"
+internal const val SyncLockTimeout = "5s"

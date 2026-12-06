@@ -240,3 +240,7 @@ same rules as the screens: all but Importar need `tareas.view`; Importar needs `
 week) and **Tareas vencidas** (open tasks past their due date). They count the tasks the user is responsible for that their scope lets them see (company
 boards and the boards they belong to; archived tasks and boards never) and lead to "Mis tareas". A session without a user row in the company (the server
 owner) has no tasks: 0. No screen, route or JSON of the module changes.
+
+## 0.9.1: shorter MCP tool texts
+
+The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.

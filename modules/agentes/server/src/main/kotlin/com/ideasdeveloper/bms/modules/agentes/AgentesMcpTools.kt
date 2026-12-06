@@ -25,15 +25,15 @@ object AgentesMcpTools {
 
     private const val Instructions =
         "Agentes IA administra las conexiones de agentes como tu: cada una pertenece a un usuario y nunca tiene mas permisos que el. " +
-            "Puedes ver las conexiones, su actividad y revocarlas; las conexiones nuevas solo se crean en la app, porque su token es una credencial. " +
-            "Tambien puedes leer las notificaciones del usuario (list_notifications) y marcarlas como leidas (mark_notifications_read)." +
+            "Puedes ver las conexiones, su actividad y revocarlas (confirma antes; revocar tu propia conexion te quita el acceso); las nuevas solo se crean en la app, porque su token es una credencial. " +
+            "Tambien lees las notificaciones del usuario (list_notifications; solo las propias) y las marcas como leidas (mark_notifications_read; no borra nada)." +
             " list_group_companies dice en que empresas puede actuar el agente del dueno de una empresa: la suya y las demas de su grupo."
 
     private val tools = listOf(
         McpTool(
             name = "list_agents",
             title = "Agentes conectados",
-            description = "Lista las conexiones de agentes del usuario; con all=true (permiso de administrar agentes) las de toda la empresa.",
+            description = "Lista las conexiones de agentes del usuario; con all=true, las de toda la empresa.",
             permission = AgentesScreens.Connect,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("all" to McpSchema.boolean("Todas las de la empresa."))),
@@ -41,19 +41,18 @@ object AgentesMcpTools {
         McpTool(
             name = "get_agent_activity",
             title = "Actividad de un agente",
-            description = "Ultimas llamadas de una conexion (herramienta, resultado y hora). Propias, o de cualquiera con el permiso de administrar agentes.",
+            description = "Ultimas llamadas de una conexion (herramienta, resultado y hora).",
             permission = AgentesScreens.Connect,
             readOnly = true,
             inputSchema = McpSchema.obj(
-                mapOf("id" to McpSchema.uuid("Id de la conexion (list_agents)."), "limit" to McpSchema.integer("Cantidad maxima.", 1, 200)),
+                mapOf("id" to McpSchema.uuid("Id de la conexion."), "limit" to McpSchema.integer("Maximo.", 1, 200)),
                 required = listOf("id"),
             ),
         ) { call -> activity(call) },
         McpTool(
             name = "revoke_agent",
             title = "Revocar agente",
-            description = "Revoca una conexion: el agente deja de poder usar BMS de inmediato. Propias, o de cualquiera con el permiso de administrar " +
-                "agentes. Confirma con el usuario antes; si es tu propia conexion, perderas el acceso.",
+            description = "Revoca una conexion: el agente deja de poder usar BMS de inmediato.",
             permission = AgentesScreens.Connect,
             destructive = true,
             preview = { call ->
@@ -65,31 +64,30 @@ object AgentesMcpTools {
                     McpPreviewRow("Efecto", "El agente deja de poder usar BMS de inmediato; no se puede deshacer."),
                 )
             },
-            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la conexion (list_agents).")), required = listOf("id")),
+            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la conexion.")), required = listOf("id")),
         ) { call -> revoke(call) },
         McpTool(
             name = "list_notifications",
             title = "Notificaciones",
-            description = "Lista las notificaciones del centro de notificaciones del usuario (las que ve en la campana de la app), las mas nuevas primero. " +
-                "Solo las del propio usuario; con unread=true solo las no leidas.",
+            description = "Lista las notificaciones del usuario (la campana de la app), las mas nuevas primero; con unread=true solo las no leidas.",
             permission = AgentesScreens.Connect,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "unread" to McpSchema.boolean("Solo las no leidas."),
-                    "limit" to McpSchema.integer("Cantidad maxima (30 por defecto).", 1, 100),
-                    "offset" to McpSchema.integer("Cuantas saltar, para la pagina siguiente.", 0, 100_000),
+                    "limit" to McpSchema.integer("Por defecto 30.", 1, 100),
+                    "offset" to McpSchema.integer("A saltar.", 0, 100_000),
                 ),
             ),
         ) { call -> notifications(call) },
         McpTool(
             name = "mark_notifications_read",
             title = "Marcar notificaciones como leidas",
-            description = "Marca como leida una notificacion del usuario (id) o todas (all=true). Solo cambia el estado de lectura; no borra nada.",
+            description = "Marca como leida una notificacion (id) o todas (all=true).",
             permission = AgentesScreens.Connect,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "id" to McpSchema.uuid("Id de la notificacion (list_notifications)."),
+                    "id" to McpSchema.uuid("Id de la notificacion."),
                     "all" to McpSchema.boolean("Marcar todas las del usuario."),
                 ),
             ),
@@ -97,11 +95,10 @@ object AgentesMcpTools {
         McpTool(
             name = "list_group_activity",
             title = "Actividad de agentes de otras empresas",
-            description = "Ultimas llamadas que hicieron en esta empresa los agentes de otras empresas del mismo grupo de dueno " +
-                "(empresa de origen, agente, usuario, herramienta, resultado y hora). Necesita el permiso de administrar agentes.",
+            description = "Ultimas llamadas que hicieron en esta empresa los agentes de otras empresas del mismo grupo (origen, agente, usuario, herramienta, resultado y hora).",
             permission = AgentesScreens.Manage,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("limit" to McpSchema.integer("Cantidad maxima (50 por defecto).", 1, 200))),
+            inputSchema = McpSchema.obj(mapOf("limit" to McpSchema.integer("Por defecto 50.", 1, 200))),
         ) { call ->
             buildJsonObject {
                 put("activity", JsonArray(AgentTokens.groupActivity(call.tenant, call.int("limit", 50, 1..200)).map { entry ->

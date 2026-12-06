@@ -26,9 +26,6 @@ import java.util.UUID
  * tenian dentro del CRM (CRM_EXTENSION_API.md 2.4). La API key solo se escribe en la app: las herramientas usan la guardada, en el servidor.
  */
 object CloudbedsMcpTools {
-    private const val Confirm = " Confirma con el usuario antes."
-    private const val NoCredentials = " Las credenciales (API keys, tokens, secretos) se configuran solo en la app."
-
     private val leadId = "lead" to McpSchema.uuid("Id del lead.")
 
     private val stayArguments: Map<String, JsonObject>
@@ -43,8 +40,7 @@ object CloudbedsMcpTools {
         McpTool(
             name = "update_cloudbeds",
             title = "Cambiar integracion Cloudbeds",
-            description = "Activa o desactiva Cloudbeds y cambia la propiedad, el metodo de pago de las reservas, el correo de bienvenida y si se archivan " +
-                "los leads al salir del hotel. Solo cambia lo enviado.$NoCredentials$Confirm",
+            description = "Activa o desactiva Cloudbeds y cambia propiedad, metodo de pago de las reservas, correo de bienvenida y archivado de leads al salir del hotel. Solo cambia lo enviado.",
             permission = CrmPermissionIds.Settings,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
@@ -52,21 +48,21 @@ object CloudbedsMcpTools {
             inputSchema = McpSchema.obj(
                 mapOf(
                     "enabled" to McpSchema.boolean("Activar Cloudbeds."),
-                    "propertyId" to McpSchema.string("ID numerico de la propiedad; vacio usa la de la API key."),
-                    "paymentMethod" to McpSchema.string("Metodo de pago de las reservas.", CrmCloudbedsStore.paymentLabels.keys.toList()),
-                    "welcomeEnabled" to McpSchema.boolean("Enviar correo de bienvenida antes del check-in."),
-                    "welcomeTemplate" to McpSchema.string("Nombre de la plantilla de mensaje del correo de bienvenida."),
+                    "propertyId" to McpSchema.string("Id numerico; vacio usa el de la API key."),
+                    "paymentMethod" to McpSchema.string("Pago de las reservas.", CrmCloudbedsStore.paymentLabels.keys.toList()),
+                    "welcomeEnabled" to McpSchema.boolean("Correo de bienvenida antes del check-in."),
+                    "welcomeTemplate" to McpSchema.string("Plantilla de mensaje de la bienvenida."),
                     "welcomeDaysBefore" to McpSchema.integer("Dias antes del check-in.", 0, 60),
                     "welcomeHour" to McpSchema.integer("Hora de envio (0 a 23).", 0, 23),
-                    "archiveOnCheckout" to McpSchema.boolean("Archivar el lead cuando el huesped sale del hotel."),
-                    "defaultCountry" to McpSchema.string("Pais por defecto del huesped, codigo de 2 letras (US, NI); vacio lo quita. Lo usan las reservas automaticas."),
+                    "archiveOnCheckout" to McpSchema.boolean("Archivar el lead al salir el huesped."),
+                    "defaultCountry" to McpSchema.string("Pais por defecto del huesped, 2 letras (US, NI); vacio lo quita. Lo usan las reservas automaticas."),
                 ),
             ),
         ) { call -> gated(call) { updateCloudbeds(call) } },
         McpTool(
             name = "cloudbeds_test",
             title = "Probar conexion con Cloudbeds",
-            description = "Comprueba la conexion con Cloudbeds con la API key guardada.",
+            description = "Prueba la conexion con la API key guardada.",
             permission = CrmPermissionIds.Settings,
             preview = { call -> cloudbedsTestPreview(call) },
             // Sends something out of the company (the assistant's confirmation card says so).
@@ -75,7 +71,7 @@ object CloudbedsMcpTools {
         McpTool(
             name = "search_rooms",
             title = "Buscar habitaciones libres",
-            description = "Busca en Cloudbeds las habitaciones libres para unas fechas y huespedes, con el mejor total de su tipo. Sin fechas usa las del lead.",
+            description = "Busca habitaciones libres para unas fechas y huespedes, con el mejor total de su tipo. Sin fechas usa las del lead.",
             permission = CrmPermissionIds.Manage,
             readOnly = true,
             inputSchema = McpSchema.obj(stayArguments + leadId, required = listOf("lead")),
@@ -83,15 +79,14 @@ object CloudbedsMcpTools {
         McpTool(
             name = "assign_room",
             title = "Asignar habitacion a un lead",
-            description = "Asigna a un lead visible una habitacion libre (roomId de search_rooms) para la estadia. Las habitaciones de una reserva comparten fechas.",
+            description = "Asigna a un lead una habitacion libre (roomId de search_rooms). Las de una reserva comparten fechas.",
             permission = CrmPermissionIds.Manage,
-            inputSchema = McpSchema.obj(stayArguments + leadId + ("roomId" to McpSchema.string("Id de la habitacion (search_rooms).")), required = listOf("lead", "roomId")),
+            inputSchema = McpSchema.obj(stayArguments + leadId + ("roomId" to McpSchema.string("roomId de search_rooms.")), required = listOf("lead", "roomId")),
         ) { call -> gated(call) { assignRoom(call) } },
         McpTool(
             name = "create_reservation",
             title = "Crear reserva en Cloudbeds",
-            description = "Crea en Cloudbeds la reserva de las habitaciones elegidas del lead, con los datos de contacto del lead, y gana el lead. " +
-                "Es una reserva real en el hotel: muestra el resumen al usuario y espera su confirmacion.",
+            description = "Crea en Cloudbeds la reserva de las habitaciones elegidas del lead, con sus datos de contacto, y gana el lead. Es una reserva real en el hotel.",
             permission = CrmPermissionIds.Manage,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
@@ -101,12 +96,12 @@ object CloudbedsMcpTools {
                     leadId,
                     "rooms" to buildJsonObject {
                         put("type", "array")
-                        put("description", "Huespedes de cada habitacion elegida.")
+                        put("description", "Huespedes por habitacion elegida.")
                         put(
                             "items",
                             McpSchema.obj(
                                 mapOf(
-                                    "item" to McpSchema.uuid("Id de la habitacion elegida (get_lead_items)."),
+                                    "item" to McpSchema.uuid("Id del elemento (get_lead_items)."),
                                     "adults" to McpSchema.integer("Adultos.", 1, 50),
                                     "children" to McpSchema.integer("Ninos.", 0, 50),
                                 ),
@@ -114,9 +109,9 @@ object CloudbedsMcpTools {
                             ),
                         )
                     },
-                    "country" to McpSchema.string("Pais del huesped, codigo de 2 letras; vacio usa el pais por defecto de Cloudbeds. Cloudbeds lo exige."),
-                    "zip" to McpSchema.string("Codigo postal (opcional)."),
-                    "payment" to McpSchema.string("Metodo de pago; por defecto el de la integracion.", CrmCloudbedsStore.paymentLabels.keys.toList()),
+                    "country" to McpSchema.string("Pais del huesped, 2 letras; vacio usa el por defecto. Cloudbeds lo exige."),
+                    "zip" to McpSchema.string("Codigo postal."),
+                    "payment" to McpSchema.string("Por defecto el de la integracion.", CrmCloudbedsStore.paymentLabels.keys.toList()),
                 ),
                 required = listOf("lead", "rooms"),
             ),

@@ -121,6 +121,7 @@ object CrmServerModule : ServerModule {
         "modules/crm/migrations/V027__autosave.sql",
         "modules/crm/migrations/V028__field_translations.sql",
         "modules/crm/migrations/V029__fields_require_section.sql",
+        "modules/crm/migrations/V030__text_intake.sql",
     )
 
     override val runtimeTables = listOf(
@@ -151,6 +152,7 @@ object CrmServerModule : ServerModule {
         "crm_template_translations",
         "crm_automations",
         "crm_automation_runs",
+        "crm_text_queue",
     )
 
     /**
@@ -250,6 +252,11 @@ object CrmServerModule : ServerModule {
                 org.slf4j.LoggerFactory.getLogger("CrmExtensions").warn("CRM: sin BMS_MASTER_KEY los secretos de las integraciones siguen sin cifrar.")
             }
         },
+        // Free text of the leads saved in Spanish (TRADUCCION_DATOS_DISENO.md): the queue of V030 and the backfill of the old leads, up to 40
+        // a minute and 20 s a run. Its own lane: a run every minute per company must not queue the imports behind it.
+        ModuleJob("text-intake", Duration.ofMinutes(1), lane = "text-intake") { context ->
+            com.ideasdeveloper.bms.modules.crm.texts.CrmTextIntake.run(context.tenant, context.access.textTranslation.intake)
+        },
         // Stored files of removed attachments, deleted leads and forms never saved.
         ModuleJob("attachments-cleanup", Duration.ofMinutes(15)) { context ->
             CrmAttachments.cleanup(context.tenant, context.access.files(context.companyCode, CrmModule.id))
@@ -291,8 +298,8 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.45.0",
-        minCoreVersion = "0.23.0",
+        version = "0.46.0",
+        minCoreVersion = "0.25.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,
         permissions = listOf(

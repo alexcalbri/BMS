@@ -38,7 +38,7 @@ object EmpleadosMondayServerExtension : ServerExtension, EmpleadosImportSource {
         module = "empleados",
         displayName = "Importacion de empleados desde monday",
         description = "Importa tableros de monday (por ejemplo un horario del equipo) como empleados, sedes y horarios habituales del modulo Empleados: lee el tablero con el token de la empresa y mapea sus columnas.",
-        version = "1.3.0",
+        version = "1.3.1",
         minModuleVersion = "0.5.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

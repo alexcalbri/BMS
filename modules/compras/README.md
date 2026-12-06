@@ -157,3 +157,7 @@ and results) are not translated. Values the app sends back (`op`, ids, filters, 
 
 The body of the screens' POST is read with the Core's bounded reader (`server.http`): same 256 KB cap and same `413 too_large` answer; a body that
 declares more than the cap is refused before it is read. `minCoreVersion` is now 0.15.0.
+
+## 0.6.2: textos de las herramientas MCP más cortos
+
+Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.

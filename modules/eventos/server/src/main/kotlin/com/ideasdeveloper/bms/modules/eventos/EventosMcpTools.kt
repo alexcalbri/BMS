@@ -28,9 +28,9 @@ object EventosMcpTools {
             "Estados (códigos): borrador, publicado, lleno, realizado, cancelado; en un evento privado publicado significa Confirmado y borrador Tentativo. " +
             "Las plazas ocupadas son la suma de las plazas de las inscripciones en estado inscrito; las disponibles son el cupo menos las ocupadas " +
             "(sin cupo no hay límite). register_customer inscribe a un cliente de Clientes (customer_id; búscalo con las herramientas de Clientes): " +
-            "si las plazas caben queda inscrito y si no queda en espera, y la respuesta lo dice. La lista de espera no avanza sola: " +
-            "quien gestiona el evento decide a quién pasar a inscrito desde la app. Al inscribir se propone el precio de miembro si el cliente " +
-            "tiene una membresía vigente y el evento tiene precio de miembro; price_kind (miembro, general, cortesia) y amount lo cambian. " +
+            "si las plazas caben queda inscrito y si no en espera, y la respuesta lo dice; un cliente no se inscribe dos veces en el mismo evento; avisa al responsable del evento. " +
+            "La lista de espera no avanza sola: se decide desde la app (cancelar una inscripción con el evento lleno lo devuelve a publicado y, si hay espera, avisa al responsable). " +
+            "Al inscribir se propone el precio de miembro si el cliente tiene membresía vigente y el evento tiene precio de miembro; price_kind (miembro, general, cortesia) y amount lo cambian (sin amount, precio por plazas; una cortesía es 0). " +
             "Solo ves y cambias lo que los permisos del usuario permiten. No hay herramientas para crear o editar eventos: eso se hace en la app. " +
             "Antes de inscribir a varias personas muestra al usuario el resumen y espera su confirmación."
 
@@ -42,24 +42,24 @@ object EventosMcpTools {
         McpTool(
             name = "list_events",
             title = "Buscar eventos",
-            description = "Lista eventos con su estado, fecha, espacio y cupo (ocupadas, disponibles, en espera). Sin from ni to devuelve los próximos desde hoy. " +
+            description = "Lista eventos con estado, fecha, espacio y cupo (ocupadas, disponibles, en espera); sin from ni to, los próximos desde hoy. " +
                 "Filtra por tipo, serie o texto en título, serie, espacio y anfitrión. Máximo $MaxEvents.",
             permission = EventosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "from" to McpSchema.date("Eventos que empiezan desde este día."),
-                    "to" to McpSchema.date("Eventos que empiezan hasta este día (incluido)."),
+                    "from" to McpSchema.date("Empiezan desde este día."),
+                    "to" to McpSchema.date("Empiezan hasta este día (incluido)."),
                     "kind" to McpSchema.string("Solo este tipo.", EventKind.entries.map { it.code }),
                     "q" to McpSchema.string("Texto a buscar."),
-                    "series" to McpSchema.string("Solo eventos de esta serie (por ejemplo Escape Sessions)."),
+                    "series" to McpSchema.string("Solo esta serie, ej. Escape Sessions."),
                 ),
             ),
         ) { call -> guarded { listEvents(call) } },
         McpTool(
             name = "get_event",
             title = "Ver evento",
-            description = "Devuelve un evento con su descripción, cupo, ocupadas, en espera y asistieron; si es privado, el contratante, el monto acordado, lo pagado en abonos y el saldo.",
+            description = "Devuelve un evento con descripción, cupo, ocupadas, en espera y asistieron; si es privado, contratante, monto acordado, abonos pagados y saldo.",
             permission = EventosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("event_id" to McpSchema.uuid("Id del evento.")), required = listOf("event_id")),
@@ -67,7 +67,7 @@ object EventosMcpTools {
         McpTool(
             name = "get_capacity",
             title = "Cupo de un evento",
-            description = "Devuelve el cupo, las plazas ocupadas y disponibles, las personas en espera y si el evento está lleno.",
+            description = "Devuelve cupo, plazas ocupadas y disponibles, personas en espera y si está lleno.",
             permission = EventosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("event_id" to McpSchema.uuid("Id del evento.")), required = listOf("event_id")),
@@ -75,8 +75,7 @@ object EventosMcpTools {
         McpTool(
             name = "list_registrations",
             title = "Inscripciones de un evento",
-            description = "Lista las inscripciones de un evento público: nombre del cliente, plazas, estado, si pagó y si asistió. No incluye correo ni teléfono. " +
-                "Por defecto inscritos y en espera; con status=cancelado, las canceladas.",
+            description = "Lista las inscripciones de un evento público: cliente, plazas, estado, pago y asistencia (sin correo ni teléfono). Por defecto inscritos y en espera; status=cancelado, las canceladas.",
             permission = EventosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
@@ -90,19 +89,17 @@ object EventosMcpTools {
         McpTool(
             name = "register_customer",
             title = "Inscribir a un cliente",
-            description = "Inscribe a un cliente existente en un evento público publicado. Si las plazas caben queda inscrito; si no, en lista de espera (la respuesta lo indica). " +
-                "Sin price_kind se propone el precio de miembro cuando corresponde; sin amount el monto es precio por plazas. Un cliente no puede inscribirse dos veces en el mismo evento. " +
-                "Avisa al responsable del evento.",
+            description = "Inscribe a un cliente existente en un evento público publicado; en lista de espera si no caben las plazas.",
             permission = EventosModule.Register,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "event_id" to McpSchema.uuid("Id del evento."),
-                    "customer_id" to McpSchema.uuid("Id del cliente (de Clientes)."),
+                    "customer_id" to McpSchema.uuid("Id del cliente."),
                     "seats" to McpSchema.integer("Plazas; por defecto 1.", 1, EventosRules.MaxSeats),
                     "price_kind" to McpSchema.string("Tipo de precio.", priceKinds),
-                    "amount" to McpSchema.number("Monto total de la inscripción (por defecto precio por plazas; una cortesía es 0)."),
-                    "paid" to McpSchema.boolean("Ya pagó (por defecto no)."),
-                    "note" to McpSchema.string("Nota de la inscripción (hasta ${EventosRules.MaxRegistrationNote} caracteres)."),
+                    "amount" to McpSchema.number("Monto total; por defecto precio por plazas."),
+                    "paid" to McpSchema.boolean("Ya pagó; por defecto no."),
+                    "note" to McpSchema.string("Hasta ${EventosRules.MaxRegistrationNote} caracteres."),
                 ),
                 required = listOf("event_id", "customer_id"),
             ),
@@ -110,19 +107,19 @@ object EventosMcpTools {
         McpTool(
             name = "cancel_registration",
             title = "Cancelar inscripción",
-            description = "Cancela una inscripción (inscrito o en espera). Si el evento estaba lleno vuelve a publicado y, si hay personas en espera, avisa al responsable; nadie pasa a inscrito solo.",
+            description = "Cancela una inscripción (inscrito o en espera); nadie pasa a inscrito solo.",
             permission = EventosModule.Register,
             inputSchema = McpSchema.obj(mapOf("registration_id" to McpSchema.uuid("Id de la inscripción.")), required = listOf("registration_id")),
         ) { call -> guarded { cancelRegistration(call) } },
         McpTool(
             name = "record_attendance",
             title = "Registrar asistencia",
-            description = "Marca (attended=true, por defecto) o desmarca la asistencia de una persona inscrita. Solo desde el día del evento y si el evento no está cancelado.",
+            description = "Marca (attended=true, por defecto) o desmarca la asistencia de una persona inscrita; solo desde el día del evento y si no está cancelado.",
             permission = EventosModule.Register,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "registration_id" to McpSchema.uuid("Id de la inscripción."),
-                    "attended" to McpSchema.boolean("true para marcar la asistencia, false para quitarla; por defecto true."),
+                    "attended" to McpSchema.boolean("true marca, false quita; por defecto true."),
                 ),
                 required = listOf("registration_id"),
             ),
@@ -135,7 +132,7 @@ object EventosMcpTools {
             inputSchema = McpSchema.obj(
                 mapOf(
                     "registration_id" to McpSchema.uuid("Id de la inscripción."),
-                    "paid" to McpSchema.boolean("true si pagó, false si no."),
+                    "paid" to McpSchema.boolean("true si pagó."),
                 ),
                 required = listOf("registration_id", "paid"),
             ),

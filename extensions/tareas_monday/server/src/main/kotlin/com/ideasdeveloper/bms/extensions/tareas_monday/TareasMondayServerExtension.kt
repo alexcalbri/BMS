@@ -38,7 +38,7 @@ object TareasMondayServerExtension : ServerExtension, TareasImportSource {
         module = "tareas",
         displayName = "Importacion de tareas desde monday",
         description = "Importa tableros de monday como tableros de Tareas: lee el tablero con el token de la empresa, mapea sus columnas y trae grupos, tareas, subelementos, comentarios y archivos.",
-        version = "1.3.0",
+        version = "1.3.1",
         minModuleVersion = "0.7.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

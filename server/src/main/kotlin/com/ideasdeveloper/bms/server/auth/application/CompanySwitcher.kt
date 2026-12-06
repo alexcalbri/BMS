@@ -58,10 +58,13 @@ import com.ideasdeveloper.bms.server.auth.infrastructure.database.SwitcherRowMar
 internal class CompanySwitcher(private val facade: LoginDatabases) {
     /**
      * Signs the business owner of [fromCode] (session [token]) into [toCode] as the business owner
-     * of [toCode], without a password, when both companies are active and share the owner group
-     * (control V008) and neither is suspended in the group (group_suspended). Only the server owner puts companies in a group (duplicating with the same
-     * owner or linking them), so the group says both owners are the same person even when each
-     * company has its own user. Null when any of that does not hold.
+     * of [toCode], without a password, when both companies are active, share the owner group
+     * (control V008), neither is suspended in the group (group_suspended) and both business owners are
+     * the same account: the same user and the same password ([OwnerAccountMatch]; the email is not
+     * compared). The group alone is not enough: a company linked to the group with another user or
+     * another password is entered only by signing in to it. The second step applies as always
+     * (TWO_FACTOR.md §2). A session the server switcher opened (owner or administrator) keeps its own
+     * rule: the opener is re-checked, not the owners' accounts. Null when any of that does not hold.
      */
     internal fun switchCompany(fromCode: String, token: String, toCode: String): LoginSuccessResponse? {
         if (fromCode == toCode) return null
@@ -107,6 +110,8 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
         // session, the server person) uses two-step verification, THIS session must have passed one.
         val passed = origin.passedSecondFactor(token)
         if (opener == null) {
+            // The business owner's own switch: only into a company whose owner is the same account (user and password).
+            if (!OwnerAccountMatch.sameAccount(origin.dataSource, originOwner, target.dataSource, targetOwner)) return null
             if (secondFactorMissing(target.twoFactorEnabled(targetOwner), false, passed)) throw SwitchNeedsSecondFactorException()
             return target.respond(targetOwner, toCode)?.also { opened ->
                 if (passed) target.markSecondFactor(opened.accessToken)
@@ -219,7 +224,8 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
             // owner reaches the whole group (owner switcher, agents with group scope).
             fun mayEnter(code: String): Boolean = mayEnter && (admin.allCompanies || (ownerGroup(code) + code).all { it in admin.companies })
         }
-        class BusinessOwner : Switcher
+        // The business owner of the company, signed in to it (or switched into it).
+        class BusinessOwner(val user: ApplicationUser) : Switcher
     }
 
     // An active administrator behind [user], read now.
@@ -234,8 +240,8 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
             return if (admin.mustChangePassword) null else Switcher.ServerAdmin(user, admin, facade::ownerGroupOf, facade.adminTwoFactorPending(admin.userId))
         }
         val scope = activeDatabase(fromCode)?.let { facade.tenantScope(it) } ?: return null
-        scope.sessionOwner(token) ?: return null
-        val opener = facade.openerOf(facade.tokens.hash(token), fromCode) ?: return Switcher.BusinessOwner()
+        val owner = scope.sessionOwner(token) ?: return null
+        val opener = facade.openerOf(facade.tokens.hash(token), fromCode) ?: return Switcher.BusinessOwner(owner)
         return when (val who = serverSwitcher(opener)) {
             is Switcher.ServerAdmin -> if (who.mayEnter(fromCode)) who else null.also { scope.revoke(token) }
             null -> null.also { scope.revoke(token) }
@@ -253,14 +259,15 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
     /**
      * Where the session can move from [fromCode] (null: the server). A server owner may go to the
      * server ([SwitchTargetsResponse.serverName] set) and to any active company; a business owner
-     * to the companies of its owner group. Null when the session cannot switch.
+     * to the companies of its owner group whose owner is the same account (see [switchCompany]).
+     * Null when the session cannot switch.
      */
     fun switchTargets(fromCode: String?, token: String): SwitchTargetsResponse? = when (val who = switcher(fromCode, token)) {
         null -> null
         is Switcher.ServerOwner -> SwitchTargetsResponse(facade.serverName(), fromCode, companies(null))
         // Only the companies of their scope, and none without server.companies.enter; back to the server always.
         is Switcher.ServerAdmin -> SwitchTargetsResponse(facade.serverName(), fromCode, companies(null).filter { who.mayEnter(it.code) })
-        is Switcher.BusinessOwner -> SwitchTargetsResponse(null, fromCode, companies(fromCode))
+        is Switcher.BusinessOwner -> SwitchTargetsResponse(null, fromCode, companies(fromCode, who.user))
     }
 
     /**
@@ -332,16 +339,46 @@ internal class CompanySwitcher(private val facade: LoginDatabases) {
         return true
     }
 
-    // Active companies (no server workspace): all of them, or those of the owner group of [groupOf].
-    internal fun companies(groupOf: String?): List<SwitchTarget> = facade.central.connection.use { connection ->
-        // Dentro de un grupo, nada si el origen está suspendido ni se ofrecen destinos suspendidos (igual que OwnerGroupScope.companies).
-        val filter = if (groupOf == null) "" else
-            "AND NOT group_suspended AND owner_group = (SELECT owner_group FROM companies WHERE code = ? AND NOT group_suspended)"
-        connection.prepareStatement("SELECT code, name FROM companies WHERE is_active AND NOT is_server_workspace $filter ORDER BY name, code").use { query ->
-            groupOf?.let { query.setString(1, it) }
-            query.executeQuery().use { rows -> buildList { while (rows.next()) add(SwitchTarget(rows.getString(1), rows.getString(2))) } }
+    /** What the business owner is offered (see [companies]); forgotten when a business owner's password or account changes. */
+    internal val ownerTargets = OwnerSwitchTargets(::quickTenantConnection)
+
+    /**
+     * Active companies (no server workspace): all of them ([groupOf] null), or those of the owner group of [groupOf] that
+     * its business owner [owner] may enter by switching: their own company and those whose active owner is the same
+     * account (user and password; [OwnerSwitchTargets], kept 30 s). A group of one company reads no database; a company
+     * that cannot be read is left out.
+     */
+    internal fun companies(groupOf: String?, owner: ApplicationUser? = null): List<SwitchTarget> {
+        val rows = facade.central.connection.use { connection ->
+            // Dentro de un grupo, nada si el origen está suspendido ni se ofrecen destinos suspendidos (igual que OwnerGroupScope.companies).
+            val filter = if (groupOf == null) "" else
+                "AND NOT group_suspended AND owner_group = (SELECT owner_group FROM companies WHERE code = ? AND NOT group_suspended)"
+            connection.prepareStatement("SELECT code, name, database_name FROM companies WHERE is_active AND NOT is_server_workspace $filter ORDER BY name, code").use { query ->
+                groupOf?.let { query.setString(1, it) }
+                query.executeQuery().use { rows -> buildList { while (rows.next()) add(Triple(rows.getString(1), rows.getString(2), rows.getString(3))) } }
+            }
         }
+        if (groupOf == null) return rows.map { SwitchTarget(it.first, it.second) }
+        val own = rows.firstOrNull { it.first == groupOf } ?: return emptyList()
+        val others = rows.filter { it.first != groupOf }
+        if (others.isEmpty()) return listOf(SwitchTarget(own.first, own.second))
+        val ownerRole = owner?.postgresRole ?: return emptyList()
+        val allowed = ownerTargets.allowed(groupOf, ownerRole, others.map { it.first to facade.tenantConfig(it.third) }) {
+            facade.tenantScope(own.third)?.dataSource?.connection?.use { OwnerAccountMatch.ownerAccount(it) }
+        }
+        return rows.filter { it.first == groupOf || it.first in allowed }.map { SwitchTarget(it.first, it.second) }
     }
+
+    // A connection of its own to one company for the list of companies offered: short limits, never the company's pool.
+    private fun quickTenantConnection(config: com.ideasdeveloper.bms.server.auth.infrastructure.database.TenantDatabaseConfig): java.sql.Connection =
+        org.postgresql.ds.PGSimpleDataSource().apply {
+            setURL(config.jdbcUrl)
+            user = config.user
+            password = config.password
+            connectTimeout = 2
+            loginTimeout = 3
+            socketTimeout = 5
+        }.connection
 
     internal fun activeDatabase(code: String): String? = facade.central.connection.use { connection ->
         connection.prepareStatement("SELECT database_name FROM companies WHERE code = ? AND is_active AND NOT is_server_workspace").use { query ->

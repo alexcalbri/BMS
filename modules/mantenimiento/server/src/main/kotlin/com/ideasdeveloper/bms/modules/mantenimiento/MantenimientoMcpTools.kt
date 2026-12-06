@@ -28,13 +28,13 @@ import com.ideasdeveloper.bms.modules.mantenimiento.api.OrderStatus
  */
 object MantenimientoMcpTools {
     const val Instructions =
-        "Mantenimiento organiza las órdenes de trabajo de la empresa por propiedad y activo. Cada orden tiene un folio (OT-0007), un tipo " +
+        "Mantenimiento organiza las órdenes de trabajo por propiedad y activo. Cada orden tiene un folio (OT-0007), un tipo " +
             "(preventive la genera un plan, corrective una avería, project un proyecto con aprobación), una prioridad (urgent, high, medium, low) y un estado fijo: " +
             "requested Pendiente de aprobación, quoting En cotización, open Abierta, in_progress En curso, on_hold En espera, done Completada, rejected Rechazada, cancelled Cancelada. " +
-            "Los proyectos nacen requested y solo quien gestiona los aprueba (open) o rechaza (rejected, con reason); el resto nace open. " +
-            "Solo ves las órdenes que tu usuario puede ver (quien no ejecuta ni gestiona ve las que reportó o tiene asignadas) y solo cambias lo que sus permisos permiten. " +
+            "Los proyectos nacen requested y se aprueban (open) o rechazan (rejected, con reason); el resto nace open. " +
+            "Solo ves las órdenes que tu usuario puede ver y solo cambias lo que sus permisos permiten. " +
             "Para reportar una avería: list_assets para elegir el activo y create_order con kind=corrective; con external_ref estable no se duplica (created=false). " +
-            "Responsable y fecha límite al crear, y los datos de la orden al editar, son de quien gestiona; quien trabaja la orden cambia su estado, costo real y resolución. " +
+            "Las transiciones siguen el flujo de estados. Crear una orden avisa a quienes gestionan o al responsable; completarla avisa al solicitante. " +
             "list_people muestra a quienes pueden ser responsables. upcoming resume vencidas y próximas. " +
             "Antes de crear varias órdenes muestra al usuario el resumen y espera su confirmación. Los archivos adjuntos se gestionan solo desde la app."
     private const val MaxListedByAgent = 100
@@ -47,54 +47,54 @@ object MantenimientoMcpTools {
 
     /** Argumentos de datos de la orden compartidos por create_order y update_order. */
     private val orderFields = mapOf(
-        "title" to McpSchema.string("Título de la orden (hasta ${OrderInput.MaxTitle} caracteres)."),
-        "description" to McpSchema.string("Descripción (hasta ${OrderInput.MaxDescription} caracteres)."),
-        "property" to McpSchema.string("Propiedad, por nombre o id (ver list_assets). Si indicas asset_id, la propiedad es la del activo."),
-        "asset_id" to McpSchema.uuid("Id del activo (ver list_assets)."),
-        "priority" to McpSchema.string("Prioridad; por defecto medium.", priorityCodes),
-        "department" to McpSchema.string("Departamento que solicita (hasta ${OrderInput.MaxDepartment} caracteres)."),
+        "title" to McpSchema.string("Hasta ${OrderInput.MaxTitle} caracteres."),
+        "description" to McpSchema.string("Hasta ${OrderInput.MaxDescription} caracteres."),
+        "property" to McpSchema.string("Nombre o id (list_assets). Con asset_id, la del activo."),
+        "asset_id" to McpSchema.uuid("Id del activo (list_assets)."),
+        "priority" to McpSchema.string("Por defecto medium.", priorityCodes),
+        "department" to McpSchema.string("Departamento que solicita, hasta ${OrderInput.MaxDepartment} caracteres."),
     )
 
-    /** Datos que solo cambia quien gestiona: fecha, responsable y cotización. */
+    /** Datos de fecha, responsable y cotización. */
     private val managerFields = mapOf(
-        "due_date" to McpSchema.date("Fecha límite. Solo quien gestiona."),
-        "assignee" to McpSchema.string("Responsable, por nombre o correo tal como lo devuelve list_people. Solo quien gestiona."),
-        "quote_amount" to McpSchema.number("Monto cotizado (proyectos). Solo quien gestiona."),
-        "quote_currency" to McpSchema.string("Moneda de la cotización, 3 letras mayúsculas; por defecto USD."),
-        "quoted_by" to McpSchema.string("Quién cotizó (hasta ${OrderInput.MaxPerson} caracteres)."),
+        "due_date" to McpSchema.date("Fecha límite."),
+        "assignee" to McpSchema.string("Nombre o correo de list_people."),
+        "quote_amount" to McpSchema.number("Monto cotizado (proyectos)."),
+        "quote_currency" to McpSchema.string("3 letras mayúsculas; por defecto USD."),
+        "quoted_by" to McpSchema.string("Quién cotizó, hasta ${OrderInput.MaxPerson} caracteres."),
     )
 
     private val idOrNumber = mapOf(
         "id" to McpSchema.uuid("Id de la orden."),
-        "number" to McpSchema.string("Folio de la orden, por ejemplo OT-0007 o 7. Alternativa a id."),
+        "number" to McpSchema.string("Folio, ej. OT-0007 o 7. Alternativa a id."),
     )
 
     val tools: List<McpTool> = listOf(
         McpTool(
             name = "list_orders",
             title = "Buscar órdenes",
-            description = "Lista las órdenes que el usuario puede ver, por fecha límite y prioridad. Por defecto solo las abiertas (ni completadas, ni rechazadas, ni canceladas). " +
-                "Filtra por estado, tipo, propiedad, activo, responsable (\"me\" para las del usuario), fecha límite o texto en título, descripción y folio.",
+            description = "Lista las órdenes por fecha límite y prioridad; por defecto solo las abiertas. " +
+                "Filtra por estado, tipo, propiedad, activo, responsable (\"me\" para el usuario), fecha límite o texto en título, descripción y folio.",
             permission = MantenimientoModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "status" to McpSchema.string("Solo órdenes en este estado (incluye cerradas si se pide).", statusCodes),
-                    "kind" to McpSchema.string("Solo este tipo de orden.", kindCodes),
-                    "property" to McpSchema.string("Propiedad, por nombre o id."),
-                    "asset_id" to McpSchema.uuid("Solo órdenes de este activo."),
-                    "assignee" to McpSchema.string("Responsable: \"me\" para el usuario, o un id, nombre o correo."),
-                    "due_before" to McpSchema.date("Solo órdenes con fecha límite igual o anterior."),
-                    "q" to McpSchema.string("Texto a buscar en título, descripción o folio."),
-                    "include_closed" to McpSchema.boolean("Incluir completadas, rechazadas y canceladas (por defecto no)."),
-                    "limit" to McpSchema.integer("Cantidad máxima; por defecto 50.", 1, MaxListedByAgent),
+                    "status" to McpSchema.string("Solo este estado.", statusCodes),
+                    "kind" to McpSchema.string("Solo este tipo.", kindCodes),
+                    "property" to McpSchema.string("Nombre o id."),
+                    "asset_id" to McpSchema.uuid("Solo este activo."),
+                    "assignee" to McpSchema.string("\"me\" para el usuario, o id, nombre o correo."),
+                    "due_before" to McpSchema.date("Fecha límite igual o anterior."),
+                    "q" to McpSchema.string("Texto en título, descripción o folio."),
+                    "include_closed" to McpSchema.boolean("Incluir completadas, rechazadas y canceladas."),
+                    "limit" to McpSchema.integer("Por defecto 50.", 1, MaxListedByAgent),
                 ),
             ),
         ) { call -> guarded { listOrders(call) } },
         McpTool(
             name = "get_order",
             title = "Ver orden",
-            description = "Devuelve una orden visible con su detalle, lista de comprobación, notas recientes, nombres de adjuntos y lo que el usuario puede hacer con ella (can). Indica id o number.",
+            description = "Devuelve una orden con detalle, lista de comprobación, notas recientes, nombres de adjuntos y lo que el usuario puede hacer con ella (can). Indica id o number.",
             permission = MantenimientoModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(idOrNumber),
@@ -102,20 +102,20 @@ object MantenimientoMcpTools {
         McpTool(
             name = "list_plans",
             title = "Planes preventivos",
-            description = "Lista los planes preventivos con su frecuencia, modo (fixed calendario fijo, floating desde el último cierre), próxima fecha y responsable por defecto.",
+            description = "Lista los planes preventivos: frecuencia, modo (fixed calendario fijo, floating desde el último cierre), próxima fecha y responsable por defecto.",
             permission = MantenimientoModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "active" to McpSchema.boolean("true solo los activos, false solo los desactivados; sin enviar, todos."),
-                    "property" to McpSchema.string("Propiedad, por nombre o id."),
+                    "active" to McpSchema.boolean("true solo activos, false solo desactivados; sin enviar, todos."),
+                    "property" to McpSchema.string("Nombre o id."),
                 ),
             ),
         ) { call -> guarded { listPlans(call) } },
         McpTool(
             name = "get_plan",
             title = "Ver plan",
-            description = "Devuelve un plan preventivo con su lista de comprobación y las últimas órdenes que generó (las que el usuario puede ver).",
+            description = "Devuelve un plan con su lista de comprobación y las últimas órdenes que generó.",
             permission = MantenimientoModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del plan.")), required = listOf("id")),
@@ -123,27 +123,27 @@ object MantenimientoMcpTools {
         McpTool(
             name = "list_assets",
             title = "Activos",
-            description = "Lista los activos (equipos, instalaciones) con su propiedad, categoría y ubicación. Úsalo para elegir asset_id al reportar una avería.",
+            description = "Lista los activos (equipos, instalaciones) con propiedad, categoría y ubicación. Úsalo para elegir asset_id.",
             permission = MantenimientoModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "property" to McpSchema.string("Solo activos de esta propiedad, por nombre o id."),
-                    "q" to McpSchema.string("Texto a buscar en nombre, categoría o ubicación."),
+                    "property" to McpSchema.string("Solo esta propiedad, nombre o id."),
+                    "q" to McpSchema.string("Texto en nombre, categoría o ubicación."),
                 ),
             ),
         ) { call -> guarded { listAssets(call) } },
         McpTool(
             name = "list_people",
             title = "Personas asignables",
-            description = "Lista los usuarios que pueden ser responsables de órdenes (nombre y, para quien gestiona, correo). Usa esos nombres o correos en assignee.",
+            description = "Lista los usuarios que pueden ser responsables (nombre y, si puede verlo, correo). Úsalos en assignee.",
             permission = MantenimientoModule.View,
             readOnly = true,
         ) { call -> guarded { listPeople(call) } },
         McpTool(
             name = "upcoming",
             title = "Vencidas y próximas",
-            description = "Resume lo que el usuario debe atender: contadores, órdenes vencidas, órdenes con fecha límite en los próximos días y planes que generarán orden pronto.",
+            description = "Resume lo que hay que atender: contadores, órdenes vencidas, con fecha límite próxima y planes que generarán orden pronto.",
             permission = MantenimientoModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("days" to McpSchema.integer("Días hacia adelante; por defecto 30.", 1, 90))),
@@ -151,14 +151,13 @@ object MantenimientoMcpTools {
         McpTool(
             name = "create_order",
             title = "Crear orden",
-            description = "Reporta una avería (kind=corrective, por defecto) o solicita un proyecto (kind=project, queda Pendiente de aprobación). Cualquier usuario con acceso puede; " +
-                "responsable, fecha límite y cotización solo quien gestiona. Con external_ref la operación es idempotente: si ya existe una orden creada por agentes con esa referencia no se duplica y se devuelve created=false. " +
-                "Avisa a quienes gestionan (proyecto o avería sin responsable) o al responsable asignado.",
+            description = "Reporta una avería (kind=corrective, por defecto) o solicita un proyecto (kind=project, queda Pendiente de aprobación). " +
+                "Con external_ref no se duplica: si ya existe una orden de agentes con esa referencia devuelve created=false.",
             permission = MantenimientoModule.View,
             inputSchema = McpSchema.obj(
                 orderFields + managerFields + mapOf(
                     "kind" to McpSchema.string("corrective (avería, por defecto) o project.", creatableKinds),
-                    "external_ref" to McpSchema.string("Referencia estable (hasta $MaxExternalRef caracteres) para no duplicar al repetir la carga."),
+                    "external_ref" to McpSchema.string("Referencia estable, hasta $MaxExternalRef caracteres."),
                 ),
                 required = listOf("title"),
             ),
@@ -166,28 +165,26 @@ object MantenimientoMcpTools {
         McpTool(
             name = "update_order",
             title = "Editar orden",
-            description = "Cambia solo lo que envías (due_date, assignee, asset_id o property vacíos lo quitan). Datos de la orden, responsable, fecha y cotización: solo quien gestiona. " +
-                "cost_amount, cost_currency, resolution y status de trabajo (open, in_progress, on_hold, done): quien puede trabajar la orden (la asignada a él, sin responsable si ejecuta, o cualquiera si gestiona). " +
-                "Aprobar o rechazar proyectos y cancelar: solo quien gestiona; rechazar exige reason. Las transiciones siguen el flujo de estados; una no permitida devuelve un error.",
+            description = "Cambia solo lo enviado; vacío quita due_date, assignee, asset_id y property. status sigue el flujo; rejected exige reason.",
             permission = MantenimientoModule.View,
             inputSchema = McpSchema.obj(
                 idOrNumber + orderFields + managerFields + mapOf(
                     "status" to McpSchema.string("Nuevo estado.", statusCodes),
-                    "reason" to McpSchema.string("Motivo (obligatorio al rechazar, hasta ${OrderTransitions.MaxReason} caracteres)."),
+                    "reason" to McpSchema.string("Obligatorio al rechazar, hasta ${OrderTransitions.MaxReason} caracteres."),
                     "cost_amount" to McpSchema.number("Costo real."),
-                    "cost_currency" to McpSchema.string("Moneda del costo real, 3 letras mayúsculas; por defecto USD."),
-                    "resolution" to McpSchema.string("Qué se hizo para resolverla (hasta ${OrderInput.MaxResolution} caracteres)."),
+                    "cost_currency" to McpSchema.string("3 letras mayúsculas; por defecto USD."),
+                    "resolution" to McpSchema.string("Qué se hizo, hasta ${OrderInput.MaxResolution} caracteres."),
                 ),
             ),
         ) { call -> guarded { updateOrder(call) } },
         McpTool(
             name = "close_order",
             title = "Completar orden",
-            description = "Completa una orden que el usuario puede trabajar (open, in_progress u on_hold), guardando antes la resolución y el costo real si se envían. Avisa al solicitante.",
+            description = "Completa una orden abierta, en curso o en espera; guarda antes resolution y cost_amount si se envían.",
             permission = MantenimientoModule.View,
             inputSchema = McpSchema.obj(
                 idOrNumber + mapOf(
-                    "resolution" to McpSchema.string("Qué se hizo (hasta ${OrderInput.MaxResolution} caracteres)."),
+                    "resolution" to McpSchema.string("Qué se hizo, hasta ${OrderInput.MaxResolution} caracteres."),
                     "cost_amount" to McpSchema.number("Costo real en la moneda de la orden."),
                 ),
             ),
@@ -195,10 +192,10 @@ object MantenimientoMcpTools {
         McpTool(
             name = "add_note",
             title = "Anotar en una orden",
-            description = "Agrega una nota a una orden que el usuario puede trabajar o que él mismo reportó.",
+            description = "Agrega una nota a una orden.",
             permission = MantenimientoModule.View,
             inputSchema = McpSchema.obj(
-                idOrNumber + mapOf("body" to McpSchema.string("Texto de la nota (hasta ${MantenimientoRepository.MaxNoteLength} caracteres).")),
+                idOrNumber + mapOf("body" to McpSchema.string("Hasta ${MantenimientoRepository.MaxNoteLength} caracteres.")),
                 required = listOf("body"),
             ),
         ) { call -> guarded { addNote(call) } },

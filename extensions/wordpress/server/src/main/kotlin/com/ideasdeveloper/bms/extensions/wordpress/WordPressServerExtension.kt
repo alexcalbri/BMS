@@ -81,7 +81,7 @@ object CrmWordPressExtension :
         module = "crm",
         displayName = "WordPress (Real Estate 7)",
         description = "Conecta el sitio WordPress (Real Estate 7) con el plugin BMS Connector: formularios y consultas crean leads, y las propiedades se buscan y se vinculan a ellos.",
-        version = "2.0.0",
+        version = "2.0.1",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

@@ -38,7 +38,7 @@ object PropietariosMondayServerExtension : ServerExtension, PropietariosImportSo
         module = "propietarios",
         displayName = "Importacion de propietarios desde monday",
         description = "Importa un tablero de monday (lotes y sus propietarios) al modulo Propietarios: lee el tablero con el token de la empresa, mapea sus columnas y trae desarrollos, lotes, titulares y archivos.",
-        version = "1.4.0",
+        version = "1.4.1",
         minModuleVersion = "0.6.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

@@ -46,7 +46,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         module = "crm",
         displayName = "Inmobiliaria (corretaje)",
         description = "Convierte el CRM en una herramienta de corretaje: inventario de propiedades con enlaces por portal e historial de precios, captaciones, transacciones con partes y comisiones, y herramientas para agentes de IA.",
-        version = "2.0.0",
+        version = "2.0.1",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

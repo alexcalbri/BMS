@@ -68,7 +68,7 @@ object CrmMetaExtension : ServerExtension, CrmScreenProvider, CrmIntegrationProv
         module = "crm",
         displayName = "Meta (WhatsApp, Messenger e Instagram)",
         description = "Recibe y responde mensajes de WhatsApp, Messenger e Instagram en el CRM, con la app de Meta de la empresa o la del servidor.",
-        version = "2.0.0",
+        version = "2.0.1",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

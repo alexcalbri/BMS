@@ -22,20 +22,18 @@ import kotlinx.serialization.json.put
  * app and never reaches the agent: the tools use the one saved there.
  */
 internal object UnifiMcpTools {
-    private const val ConfirmFirst = " Confirma con el usuario antes."
-
     fun tools(host: HotspotControllerHost): List<McpTool> = listOf(
         McpTool(
             name = "unifi_list_consoles",
             title = "Consolas UniFi",
-            description = "Lista las consolas UniFi de la cuenta con la API key guardada en la app, para elegir la del hotspot.",
+            description = "Lista las consolas UniFi de la cuenta, para elegir la del hotspot.",
             permission = HotspotPermissionIds.SettingsManage,
             readOnly = true,
         ) { call -> consoles(host, call) },
         McpTool(
             name = "unifi_choose_console",
             title = "Elegir consola UniFi",
-            description = "Guarda la consola UniFi del hotspot y lista sus sitios; si tiene uno solo lo elige.$ConfirmFirst",
+            description = "Guarda la consola UniFi del hotspot y lista sus sitios; con uno solo, lo elige.",
             permission = HotspotPermissionIds.SettingsManage,
             // The console is where the portal authorizes every visitor, with the saved API key.
             outbound = true,
@@ -45,7 +43,7 @@ internal object UnifiMcpTools {
         McpTool(
             name = "unifi_choose_site",
             title = "Elegir sitio UniFi",
-            description = "Guarda el sitio de la consola UniFi donde se autoriza a los visitantes.$ConfirmFirst",
+            description = "Guarda el sitio UniFi donde se autoriza a los visitantes.",
             permission = HotspotPermissionIds.SettingsManage,
             outbound = true,
             preview = { call -> sitePreview(host, call) },

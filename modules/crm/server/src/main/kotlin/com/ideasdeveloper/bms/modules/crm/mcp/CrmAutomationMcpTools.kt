@@ -49,28 +49,26 @@ import com.ideasdeveloper.bms.modules.crm.screens.CrmButtons
  * rights as editing that lead. They handle no credentials: reservation actions use the integration the company already connected.
  */
 object CrmAutomationMcpTools {
-    private const val Confirm = " Cambia el CRM de toda la empresa: confirma con el usuario antes."
-
     private val triggerTypes = CrmTriggerType.entries.map { it.id }
 
     private val definitionArguments get() = mapOf(
-        "name" to McpSchema.string("Nombre unico, hasta 120 caracteres."),
-        "enabled" to McpSchema.boolean("true activa la regla; una regla apagada no se ejecuta. Por defecto se crea apagada."),
-        "trigger" to McpSchema.string("Disparador: ${CrmTriggerType.entries.joinToString("; ") { "${it.id} (${it.label})" }}.", triggerTypes),
+        "name" to McpSchema.string("Unico, hasta 120 caracteres."),
+        "enabled" to McpSchema.boolean("true la activa; apagada no se ejecuta. Se crea apagada."),
+        "trigger" to McpSchema.string("${CrmTriggerType.entries.joinToString("; ") { "${it.id} (${it.label})" }}.", triggerTypes),
         "triggerConfig" to buildJsonObject {
             put("type", "object")
             put(
                 "description",
-                "Datos del disparador. stage_changed: {\"stage\": \"nombre o id de la etapa\"}. field_changed: {\"field\": \"nombre o clave del campo\"}. " +
-                    "date: {\"field\": \"campo de fecha o 'Fecha de seguimiento'\", \"offsetDays\": -60 a 60 (negativo = antes), \"hour\": 0 a 23 en la zona horaria de la empresa}. " +
-                    "Los demas disparadores no llevan datos.",
+                "stage_changed: {\"stage\": nombre o id}. field_changed: {\"field\": nombre o clave}. " +
+                    "date: {\"field\": campo de fecha o 'Fecha de seguimiento', \"offsetDays\": -60 a 60 (negativo = antes), \"hour\": 0 a 23 en la zona de la empresa}. " +
+                    "Los demas no llevan datos.",
             )
         },
         "conditions" to buildJsonObject {
             put("type", "array")
             put(
                 "description",
-                "Condiciones (todas deben cumplirse; reemplaza la lista). Cada una: {\"kind\": \"stage_in\", \"stages\": [nombres]}, " +
+                "Todas deben cumplirse; reemplaza la lista. Cada una: {\"kind\": \"stage_in\", \"stages\": [nombres]}, " +
                     "{\"kind\": \"interest_in\", \"interests\": [nombres], \"noInterest\": true|false}, " +
                     "{\"kind\": \"field_equals\" | \"field_not_equals\", \"field\": campo, \"value\": texto}, " +
                     "{\"kind\": \"field_empty\" | \"field_filled\", \"field\": campo}, {\"kind\": \"has_email\"}, {\"kind\": \"has_phone\"}.",
@@ -81,20 +79,20 @@ object CrmAutomationMcpTools {
             put("type", "array")
             put(
                 "description",
-                "Acciones en orden (reemplaza la lista; hasta ${CrmAutomationRules.MaxActions}; se detiene en la primera que falla). Cada una: " +
-                    "{\"kind\": \"send_template\", \"template\": nombre} (al correo del lead, traducida si la plantilla lo pide), " +
+                "En orden; reemplaza la lista; hasta ${CrmAutomationRules.MaxActions}; para en la primera que falla. Cada una: " +
+                    "{\"kind\": \"send_template\", \"template\": nombre} (al correo del lead), " +
                     "{\"kind\": \"set_stage\", \"stage\": nombre}, {\"kind\": \"set_field\", \"field\": campo, \"value\": texto (vacio borra)}, " +
                     "{\"kind\": \"notify\", \"who\": \"assigned\" | \"users\" | \"see_all\", \"users\": [nombres], \"title\": texto, \"text\": texto}, " +
-                    "{\"kind\": \"${CrmLegacyIds.ReservationCreateAction}\"} (crea la reserva con las habitaciones elegidas; necesita fechas, habitacion y correo) y " +
+                    "{\"kind\": \"${CrmLegacyIds.ReservationCreateAction}\"} (crea la reserva; necesita fechas, habitacion y correo) y " +
                     "{\"kind\": \"${CrmLegacyIds.ReservationCheckInAction}\"} (necesita una reserva). ${CrmReservationNames.name() ?: "Las acciones de reservas"} solo con la integracion activa.",
             )
             put("items", buildJsonObject { put("type", "object") })
         },
-        "warnBeforeMinutes" to McpSchema.integer("Solo disparador date: con esta anticipacion (minutos, 0 a ${CrmAutomationRules.MaxWarnMinutes}) se revisa si al lead le falta algo para la ejecucion y se avisa. 0 no avisa.", 0, CrmAutomationRules.MaxWarnMinutes),
+        "warnBeforeMinutes" to McpSchema.integer("Solo trigger date: minutos de anticipacion (0 a ${CrmAutomationRules.MaxWarnMinutes}) para avisar si al lead le falta algo; 0 no avisa.", 0, CrmAutomationRules.MaxWarnMinutes),
         "notifyUsers" to buildJsonObject {
             put("type", "array")
-            put("description", "Usuarios (nombres) que reciben el aviso de datos que faltan; vacio: los asignados del lead. Reemplaza la lista.")
-            put("items", McpSchema.string("Nombre del usuario."))
+            put("description", "Quienes reciben el aviso de datos que faltan; vacio: los asignados del lead. Reemplaza la lista.")
+            put("items", buildJsonObject { put("type", "string") })
         },
     )
 
@@ -102,35 +100,35 @@ object CrmAutomationMcpTools {
         McpTool(
             name = "list_automations",
             title = "Automatizaciones del CRM",
-            description = "Lista las automatizaciones de la empresa (disparador, condiciones, acciones, avisos y ultimas ejecuciones) y lo que se puede usar para crearlas: " +
-                "disparadores, condiciones, acciones, plantillas, etapas, campos de fecha y si ${CrmReservationNames.systemSource()} esta activo. Las automatizaciones manuales se ejecutan con run_automation o con un boton del lead.",
+            description = "Lista las automatizaciones con sus ultimas ejecuciones y lo usable para crearlas: " +
+                "disparadores, condiciones, acciones, plantillas, etapas, campos de fecha y si ${CrmReservationNames.systemSource()} esta activo.",
             permission = CrmScreens.Settings,
             readOnly = true,
         ) { call -> list(call) },
         McpTool(
             name = "get_automation",
             title = "Detalle de una automatizacion",
-            description = "Devuelve una automatizacion con sus ultimas 20 ejecuciones (lead, resultado y detalle).",
+            description = "Devuelve una automatizacion con sus ultimas 20 ejecuciones.",
             permission = CrmScreens.Settings,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la automatizacion (list_automations).")), required = listOf("id")),
+            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la automatizacion.")), required = listOf("id")),
         ) { call -> get(call) },
         McpTool(
             name = "save_automation",
             title = "Crear o editar automatizacion",
-            description = "Crea una automatizacion (sin id; name, trigger y actions obligatorios) o edita una (con id; solo cambia lo enviado). " +
-                "Una de fecha corre una sola vez por lead y por valor de la fecha, a la hora elegida; las de evento corren al guardar el lead o al llegar el mensaje. " +
-                "Los ids y nombres de etapas, plantillas, campos y usuarios salen de list_automations.$Confirm",
+            description = "Crea una automatizacion (sin id; name, trigger y actions obligatorios) o edita una (con id; cambia solo lo enviado). " +
+                "La de fecha corre una vez por lead y valor de fecha, a la hora elegida; las de evento, al guardar el lead o llegar el mensaje. " +
+                "Etapas, plantillas, campos y usuarios: nombres de list_automations.",
             permission = CrmScreens.Settings,
             // An automation sends mail to leads on its own, for as long as it is on: the card says what, to whom and how many.
             outbound = true,
             preview = { call -> savePreview(call) },
-            inputSchema = McpSchema.obj(definitionArguments + ("id" to McpSchema.uuid("Id de la automatizacion a editar."))),
+            inputSchema = McpSchema.obj(definitionArguments + ("id" to McpSchema.uuid("Automatizacion a editar."))),
         ) { call -> save(call) },
         McpTool(
             name = "delete_automation",
             title = "Eliminar automatizacion",
-            description = "Elimina una automatizacion y su registro de ejecuciones. Los botones que la usaban dejan de encontrarla.$Confirm",
+            description = "Elimina una automatizacion y su registro de ejecuciones; los botones que la usaban dejan de encontrarla.",
             permission = CrmScreens.Settings,
             preview = { call -> automationPreview(call) },
             destructive = true,
@@ -139,35 +137,34 @@ object CrmAutomationMcpTools {
         McpTool(
             name = "list_automation_runs",
             title = "Ejecuciones de automatizaciones",
-            description = "Ultimas ejecuciones y avisos de las automatizaciones, de la mas reciente a la mas antigua: lead, estado (done, failed, missing_data, warned, skipped) y detalle.",
+            description = "Ultimas ejecuciones y avisos, la mas reciente primero: lead, estado (done, failed, missing_data, warned, skipped) y detalle.",
             permission = CrmScreens.Settings,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "automation" to McpSchema.uuid("Solo las de esta automatizacion."),
-                    "limit" to McpSchema.integer("Cuantas devolver (1 a 100, por defecto 30).", 1, 100),
+                    "automation" to McpSchema.uuid("Solo esta automatizacion."),
+                    "limit" to McpSchema.integer("Por defecto 30.", 1, 100),
                 ),
             ),
         ) { call -> runs(call) },
         McpTool(
             name = "run_automation",
             title = "Ejecutar automatizacion manual en un lead",
-            description = "Ejecuta una automatizacion con disparador manual (y activa) en un lead que el usuario puede editar, como lo haria un boton: " +
-                "comprueba las condiciones y los datos que necesitan las acciones, y devuelve el resultado o lo que falta. Puede enviar correos o crear reservas: muestra lo que hara y confirma con el usuario antes.",
+            description = "Ejecuta una automatizacion manual (y activa) en un lead, como un boton: comprueba condiciones y datos de las acciones y devuelve el resultado o lo que falta. Puede enviar correos o crear reservas.",
             permission = CrmScreens.Manage,
             // Sends something out of the company (the assistant's confirmation card says so).
             outbound = true,
             preview = { call -> runPreview(call) },
             inputSchema = McpSchema.obj(
-                mapOf("id" to McpSchema.uuid("Id de la automatizacion manual."), "lead" to McpSchema.uuid("Id del lead.")),
+                mapOf("id" to McpSchema.uuid("Id de la automatizacion."), "lead" to McpSchema.uuid("Id del lead.")),
                 required = listOf("id", "lead"),
             ),
         ) { call -> runManual(call) },
         McpTool(
             name = "press_lead_button",
             title = "Pulsar un boton del lead",
-            description = "Pulsa un campo de tipo boton de la ficha del lead (envia su plantilla o ejecuta sus automatizaciones manuales en orden). " +
-                "Los botones salen de list_pipeline (customFields de tipo Boton). Puede enviar correos o crear reservas: confirma con el usuario antes.",
+            description = "Pulsa un campo Boton de la ficha (envia su plantilla o ejecuta sus automatizaciones manuales en orden). " +
+                "Los botones salen de customFields de list_pipeline. Puede enviar correos o crear reservas.",
             permission = CrmScreens.Manage,
             // Sends something out of the company (the assistant's confirmation card says so).
             outbound = true,

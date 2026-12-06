@@ -21,7 +21,7 @@ import java.util.UUID
  * herramientas usan el guardado, en el servidor, y nunca lo reciben ni lo devuelven. Los permisos son los del usuario en vivo.
  */
 object InmobiliariaMondayMcpTools {
-    private val jobArgument = "job" to McpSchema.uuid("Id de la importacion (inmobiliaria_monday_start_import).")
+    private val jobArgument = "job" to McpSchema.uuid("Id de la importacion.")
 
     private fun mappingSchema(description: String) = kotlinx.serialization.json.buildJsonObject {
         put("type", "object")
@@ -33,23 +33,22 @@ object InmobiliariaMondayMcpTools {
         McpTool(
             name = "inmobiliaria_monday_list_boards",
             title = "Tableros de monday",
-            description = "Lista los tableros de monday.com de la cuenta (id, nombre, espacio y elementos) con el token guardado en la app. Sirve para elegir el tablero de listados o de deals a importar.",
+            description = "Lista los tableros de monday.com (id, nombre, espacio y elementos) para elegir el de listados o deals a importar.",
             permission = CrmPermissionIds.Settings,
             readOnly = true,
         ) { call -> boards(call) },
         McpTool(
             name = "inmobiliaria_monday_start_import",
             title = "Leer un tablero de monday",
-            description = "Pone en cola la lectura de un tablero de monday para importarlo a Inmobiliaria (propiedades o transacciones). Se lee en segundo plano " +
-                "(puede tardar minutos); consulta el avance con inmobiliaria_monday_status. No aplica nada: despues se revisa el mapeo y se aplica con inmobiliaria_monday_apply. " +
-                "Confirma con el usuario antes.",
+            description = "Pone en cola la lectura de un tablero de monday para importarlo a Inmobiliaria (propiedades o transacciones), en segundo plano (puede tardar minutos); avance en inmobiliaria_monday_status. " +
+                "No aplica nada: revisa el mapeo y aplica con inmobiliaria_monday_apply.",
             permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "board" to McpSchema.string("Id del tablero de monday (inmobiliaria_monday_list_boards)."),
-                    "kind" to McpSchema.string("Que contiene el tablero: property (listados) o deal (transacciones).", enum = listOf(MondayMapping.KindProperty, MondayMapping.KindDeal)),
-                    "new_listings" to McpSchema.boolean("Solo para property: es un tablero de nuevos listados; las propiedades entran como Captacion."),
-                    "mapping" to mappingSchema("Opcional: titulo de la columna de monday -> clave del campo. Sin el, se sugiere por el titulo de cada columna."),
+                    "board" to McpSchema.string("Id del tablero (inmobiliaria_monday_list_boards)."),
+                    "kind" to McpSchema.string("property (listados) o deal (transacciones).", enum = listOf(MondayMapping.KindProperty, MondayMapping.KindDeal)),
+                    "new_listings" to McpSchema.boolean("Solo property: tablero de nuevos listados; entran como Captacion."),
+                    "mapping" to mappingSchema("Titulo de columna -> clave del campo. Sin el, se sugiere por titulo."),
                 ),
                 required = listOf("board", "kind"),
             ),
@@ -57,8 +56,7 @@ object InmobiliariaMondayMcpTools {
         McpTool(
             name = "inmobiliaria_monday_status",
             title = "Estado de la importacion de monday",
-            description = "Devuelve una importacion: estado (reading, ready, applying, done, failed), conteos, columnas con su mapeo, campos obligatorios sin mapear, " +
-                "una vista previa de las primeras filas mapeadas y los problemas. Sin job, la mas reciente.",
+            description = "Devuelve una importacion: estado (reading, ready, applying, done, failed), conteos, columnas y mapeo, obligatorios sin mapear, vista previa de las primeras filas y problemas. Sin job, la mas reciente.",
             permission = CrmPermissionIds.Settings,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf(jobArgument)),
@@ -66,11 +64,11 @@ object InmobiliariaMondayMcpTools {
         McpTool(
             name = "inmobiliaria_monday_apply",
             title = "Aplicar la importacion de monday",
-            description = "Aplica a Inmobiliaria una importacion ya leida (estado ready), de a 100 filas en segundo plano; consulta el avance con inmobiliaria_monday_status. " +
-                "Reimportar actualiza lo ya importado, no lo duplica. Confirma con el usuario antes. Con mapping reemplaza el mapeo antes de aplicar.",
+            description = "Aplica una importacion ya leida (ready), 100 filas por vez en segundo plano; avance en inmobiliaria_monday_status. " +
+                "Reimportar actualiza, no duplica. Con mapping reemplaza el mapeo antes.",
             permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
-                mapOf(jobArgument, "mapping" to mappingSchema("Opcional: titulo de la columna -> clave del campo; reemplaza el mapeo actual (las columnas no enviadas no se importan).")),
+                mapOf(jobArgument, "mapping" to mappingSchema("Titulo de columna -> clave del campo; reemplaza el mapeo (las no enviadas no se importan).")),
                 required = listOf("job"),
             ),
         ) { call -> apply(call) },

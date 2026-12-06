@@ -4,7 +4,7 @@
   "displayName": "Encuentra24",
   "description": "Importa como leads los mensajes, chats y llamadas de los anuncios de Encuentra24 y deja el anuncio en los intereses del lead.",
   "activityActorNames": ["Encuentra24"],
-  "version": "2.0.0",
+  "version": "2.0.1",
   "minModuleVersion": "0.40.0",
   "minCoreVersion": "0.17.0",
   "source": { "type": "github", "url": "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/encuentra24" },

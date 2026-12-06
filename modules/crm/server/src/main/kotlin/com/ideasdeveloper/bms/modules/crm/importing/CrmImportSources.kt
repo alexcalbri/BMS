@@ -52,7 +52,7 @@ object CrmImportSources {
         }
 
     /** La herramienta responde "La extension X no esta activa" si la extension de su fuente no esta activa en la empresa. */
-    // Every property of the tool travels with it (outbound and preview too: the confirmation card of the assistant depends on them).
+    // Every property of the tool travels with it (outbound, preview, the field labels and the accepted legacy arguments too: the confirmation card of the assistant depends on them).
     fun guarded(extensionId: String?, tool: McpTool): McpTool = if (extensionId == null) tool else McpTool(
         name = tool.name, title = tool.title, description = tool.description, permission = tool.permission, inputSchema = tool.inputSchema,
         readOnly = tool.readOnly, destructive = tool.destructive, outbound = tool.outbound,
@@ -65,7 +65,7 @@ object CrmImportSources {
     ) { call ->
         CrmExtensions.inactive(call.tenant, extensionId)?.let { throw McpToolException(it) }
         tool.handler(call)
-    }
+    }.withFieldLabels(tool.fieldLabels).withAcceptedArguments(*tool.acceptedArguments.toTypedArray())
 
     fun readQueued(tenant: Connection) = all.forEach { it.readQueued(tenant) }
 

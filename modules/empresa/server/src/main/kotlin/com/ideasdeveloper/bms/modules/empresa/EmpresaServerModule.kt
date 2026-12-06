@@ -21,7 +21,7 @@ object EmpresaServerModule : ServerModule {
         id = EmpresaModule.id,
         displayName = EmpresaModule.displayName,
         description = "Administracion de empresas, identidad y configuracion de cada empresa.",
-        version = "0.5.1",
+        version = "0.5.2",
         minCoreVersion = "0.21.0",
         locked = true,
         permissions = listOf(

@@ -494,3 +494,7 @@ needing `hotspot.reports.view`: **Personas que usaron el formulario gratuito**, 
 `formulario`, the free WiFi) in the **last 30 days** (counted by registration date, today included). The click opens *Visitantes* with `days=30` and
 `access=formulario`, two new optional parameters of that screen that narrow the list to the same window and access mode (the list shows each
 registration, so a person who registered twice appears twice there). Without them the screen is as before. No table or route changes.
+
+## 0.19.1: shorter MCP tool texts
+
+The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.

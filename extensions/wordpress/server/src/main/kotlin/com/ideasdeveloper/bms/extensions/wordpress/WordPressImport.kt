@@ -86,7 +86,7 @@ object WordPressImport : CrmImportSource {
             McpTool(
                 name = "import_leadspro",
                 title = "Importar desde CT Leads Pro",
-                description = "Lee los leads del plugin CT Leads Pro del sitio WordPress conectado y crea una importacion en mapeo.",
+                description = "Lee los leads del plugin CT Leads Pro del sitio conectado y crea una importacion en mapeo.",
                 permission = CrmPermissionIds.Settings,
             ) { call ->
                 val (job, rows) = CrmHost.checked { readJob(call.tenant, LocalDate.now(), CrmHost.actorFor(call).userId, call.activityActor) }

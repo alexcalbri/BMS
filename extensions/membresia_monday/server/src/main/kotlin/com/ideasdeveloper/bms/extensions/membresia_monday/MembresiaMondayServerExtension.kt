@@ -37,7 +37,7 @@ object MembresiaMondayServerExtension : ServerExtension, MembresiaImportSource {
         module = "membresia",
         displayName = "Importacion de membresias desde monday",
         description = "Importa un tablero de monday como membresias: lee el tablero con el token de la empresa, mapea sus columnas y trae planes, clientes, membresias y visitas.",
-        version = "1.3.0",
+        version = "1.3.1",
         minModuleVersion = "0.6.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

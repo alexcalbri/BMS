@@ -17,14 +17,25 @@ import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+/** Translation of one free text to the base language and the language the provider detected in it (ISO code, null if unknown). */
+data class BaseTranslation(val text: String, val detected: String?)
+
+/**
+ * Thrown by [TextTranslator.translateToBase] when the provider could not handle THESE texts (too long for its answer, an answer that is not
+ * the format asked, a request it refused as invalid): [TextIntake] marks them failed and goes on with the rest, and the provider is not
+ * taken as down. Any other exception is a provider error (network, server, key, quota). The message never carries client text.
+ */
+class TextRejectedException(message: String) : Exception(message)
+
 /**
  * A machine translation provider registered by a module (I18N.md §8), e.g. the CRM with its
  * CrmTranslate settings. Core calls it only for cache misses, in batches, off the request thread.
+ * Free texts of records go through [translateToBase] (see [TextIntake]); [translate] is for names and notes shown to a viewer.
  */
 fun interface TextTranslator {
     /**
      * Translates [texts] (short texts written by the staff in an editor: the caller must never pass what an import, an extension or an agent
-     * created, nor the values of customers) from [source] to [target]
+     * created; the free texts of records go through [translateToBase], which receives them masked) from [source] to [target]
      * for the company of [tenant] (an open connection to its database, to read the provider settings).
      * Returns the translations in the same order and size, or null when this company has no provider
      * or key configured (texts are then shown in the original). Throwing means a provider error: Core
@@ -38,6 +49,14 @@ fun interface TextTranslator {
      * Names (stages, boards...) do not depend on it.
      */
     fun notesAllowed(tenant: Connection): Boolean = false
+
+    /**
+     * Free text of records, already masked by [TextMask] (names, addresses, emails, phones, numbers, dates and links never arrive), to the base
+     * language [target] ("es"); the provider detects the source. Returns null when this company has no provider configured; throws on a provider
+     * error (or while it is paused after a failure: that is not "no provider"), or [TextRejectedException] when the provider could not handle
+     * these texts (too long, an invalid answer). Same size and order as [texts], which are always texts of ONE record.
+     */
+    fun translateToBase(tenant: Connection, texts: List<String>, target: String): List<BaseTranslation>? = null
 }
 
 /** Rows of `text_translations` (tenant V010) by hash of the trimmed source text. */
@@ -73,6 +92,7 @@ interface TextTranslationStore {
  * - One cache query per call; only misses go to the provider, in one batch, in the background. The call
  *   waits at most [waitMillis] for them; what is not ready shows in the original and appears on the next load.
  * - Manual translations ([setManual]) win and are never overwritten by the provider.
+ * - The free text of records is not translated here to the viewer: it is saved in the base language by [intake].
  */
 class TextTranslation(
     // Opens the company's database for the background fill (the request's own connection is not shared).
@@ -99,6 +119,9 @@ class TextTranslation(
     // Companies with a save translation ([translateNow]) running: at most one each, so one company cannot fill the shared pool.
     private val saving = ConcurrentHashMap.newKeySet<String>()
     private val logged = ConcurrentHashMap.newKeySet<String>()
+
+    /** Free texts of records into the base language, with mask, language guess, cache and daily cap per company (see [TextIntake]). */
+    val intake: TextIntake by lazy { TextIntake(providers = { translators.map { it.second } }) }
 
     /** Registers (or replaces, by [id]) a provider. Providers are asked in registration order. */
     fun registerTextTranslator(id: String, translator: TextTranslator) {

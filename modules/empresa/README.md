@@ -56,3 +56,7 @@ Bilingual Spanish/English since 0.2.0 (needs Core 0.10.0). Its only texts are th
 Declares `empresa.assistant.use` ("Usar el asistente de IA"): which users of the company see and use the Core's in-app
 assistant (GLOBAL_AGENT.md). The business owner always has it; it is granted in the normal permissions screen. The
 assistant itself (settings, conversations, tools) belongs to Core.
+
+## 0.5.2: shorter MCP tool texts
+
+The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.

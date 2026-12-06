@@ -24,21 +24,20 @@ object TareasMondayMcpTools {
         McpTool(
             name = "monday_list_boards",
             title = "Tableros de monday",
-            description = "Lista los tableros de monday.com de la cuenta (id, nombre, espacio y numero de elementos), con el token guardado en la app.",
+            description = "Lista los tableros de monday.com (id, nombre, espacio y numero de elementos).",
             permission = TareasImportPermission,
             readOnly = true,
         ) { call -> guarded(call) { listBoards(call) } },
         McpTool(
             name = "monday_read_board",
             title = "Leer un tablero de monday",
-            description = "Lee en segundo plano un tablero de monday (puede tardar minutos) con el mapeo de columnas sugerido automaticamente y deja la importacion " +
-                "en revision; no crea nada todavia. Por omision el tablero se importa a un tablero nuevo de Tareas; con target_board_id se agrega a uno existente que el usuario ve. " +
-                "Consulta el resumen con monday_import_status y, si el usuario lo confirma, usa monday_apply.",
+            description = "Lee en segundo plano un tablero (puede tardar minutos) con el mapeo de columnas sugerido y deja la importacion en revision; no crea nada. " +
+                "Importa a un tablero nuevo de Tareas; con target_board_id, a uno existente. Resumen en monday_import_status; si el usuario confirma, monday_apply.",
             permission = TareasImportPermission,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "board_id" to McpSchema.string("Id numerico del tablero de monday (de monday_list_boards)."),
-                    "target_board_id" to McpSchema.uuid("Id de un tablero de Tareas existente donde agregar las tareas; opcional (sin el, se crea un tablero nuevo)."),
+                    "board_id" to McpSchema.string("Id numerico (monday_list_boards)."),
+                    "target_board_id" to McpSchema.uuid("Tablero de Tareas existente donde agregar las tareas; sin el, se crea uno nuevo."),
                 ),
                 required = listOf("board_id"),
             ),
@@ -46,19 +45,18 @@ object TareasMondayMcpTools {
         McpTool(
             name = "monday_import_status",
             title = "Estado de la importacion de monday",
-            description = "Estado de una importacion (la ultima si no se indica job_id): avance, conteos y, en revision, el resumen con grupos, personas sin usuario y problemas.",
+            description = "Estado de una importacion (la ultima sin job_id): avance, conteos y, en revision, resumen con grupos, personas sin usuario y problemas.",
             permission = TareasImportPermission,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion; opcional."))),
+            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion."))),
         ) { call -> guarded(call) { status(call) } },
         McpTool(
             name = "monday_apply",
             title = "Aplicar la importacion de monday",
-            description = "Aplica una importacion que esta en revision: crea o actualiza el tablero, los grupos, las tareas, sus pasos, comentarios y archivos " +
-                "(unas 100 tareas por minuto, en segundo plano). Usala solo despues de mostrar el resumen al usuario y que lo confirme.",
+            description = "Aplica una importacion en revision: crea o actualiza tablero, grupos, tareas, pasos, comentarios y archivos (unas 100 tareas por minuto, en segundo plano). Antes muestra el resumen y espera la confirmacion del usuario.",
             permission = TareasImportPermission,
             inputSchema = McpSchema.obj(
-                mapOf("job_id" to McpSchema.uuid("Id de la importacion en revision (de monday_read_board).")),
+                mapOf("job_id" to McpSchema.uuid("Id de la importacion en revision.")),
                 required = listOf("job_id"),
             ),
         ) { call -> guarded(call) { apply(call) } },

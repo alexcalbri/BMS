@@ -9,6 +9,7 @@ import com.ideasdeveloper.bms.server.platform.mcp.ServerMcpTools
 import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
+import com.ideasdeveloper.bms.server.modules.McpFieldLabels
 import com.ideasdeveloper.bms.server.modules.McpToolCall
 import com.ideasdeveloper.bms.server.modules.McpToolException
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -40,6 +42,10 @@ class AssistantTool(
     val destructive: Boolean,
     // Sends something out of the company (McpTool.outbound).
     val outbound: Boolean = false,
+    // Las etiquetas de campos que aporta el paquete dueño; solo para la tarjeta, nunca van al modelo.
+    val fieldLabels: McpFieldLabels = McpFieldLabels.None,
+    // Alias heredados que el handler acepta sin anunciarlos (McpTool.acceptedArguments); nunca van al modelo.
+    val acceptedArguments: Set<String> = emptySet(),
 ) {
     val label: String get() = "$moduleName: $title"
 }
@@ -105,6 +111,8 @@ object AssistantTools {
         readOnly = registered.tool.readOnly,
         destructive = registered.tool.destructive,
         outbound = registered.tool.outbound,
+        fieldLabels = registered.tool.fieldLabels,
+        acceptedArguments = registered.tool.acceptedArguments,
     )
 
     /** The argument only the MCP bridge of the agents implements: the assistant always acts in the company of its session. */
@@ -144,25 +152,62 @@ object AssistantTools {
     }
 
     /**
-     * What the confirmation card shows: one row per argument, every argument and its whole value (never cut), labelled
-     * with the schema's description of that argument (as the module wrote it). Characters that can hide or reorder
-     * text (bidi controls, zero-width and other format or control characters) are shown as [U+XXXX] and the row is
-     * flagged.
+     * The top-level keys of [arguments] that [tool] does not take, checked before its confirmation card: keys outside
+     * `inputSchema.properties` that are not one of its accepted legacy aliases ([AssistantTool.acceptedArguments]). A model
+     * told to by injected text could otherwise send `a_mount` next to `amount` and show the user two rows that look the
+     * same. [ActingCompany] is left to its own refusal. A schema without `properties`, or open on purpose
+     * (`additionalProperties` true or a schema), cannot tell: nothing is rejected there and the card alone makes rows
+     * apart ([summary]).
+     */
+    fun unexpectedArguments(tool: AssistantTool, arguments: JsonObject): List<String> {
+        val properties = tool.inputSchema["properties"] as? JsonObject ?: return emptyList()
+        val additional = tool.inputSchema["additionalProperties"]
+        if (additional is JsonObject || (additional as? JsonPrimitive)?.booleanOrNull == true) return emptyList()
+        return arguments.keys.filter { key -> key !in properties && key !in tool.acceptedArguments && !key.trim().equals(ActingCompany, ignoreCase = true) }
+    }
+
+    /** The tool error for the model when [keys] are not arguments of the tool (nothing ran, no card was shown). */
+    fun unexpectedArgumentsRefusal(keys: List<String>): String =
+        tr("Argumentos no admitidos: {0}. Usa solo los argumentos del esquema de la herramienta.", keys.joinToString(", ") { visible(it.take(64)).first })
+
+    /**
+     * What the confirmation card shows: one row per argument, every argument and its whole value (never cut). A key of
+     * the schema is labelled with its `title` if it has one, else the label its package gives it
+     * ([McpTool.withFieldLabels]), else the generic one of the Core ([AssistantFieldLabels]), in the user's language, else
+     * its name made readable; any other key (an accepted legacy alias, or a schema that does not list its keys) only with
+     * its name made readable, never with a label looked up by a look-alike name. Two rows that would still share a label
+     * add each its raw key in parentheses. Characters that can hide or reorder text (bidi controls, zero-width and other
+     * format or control characters) are shown as [U+XXXX] and the row is flagged.
      */
     fun summary(tool: AssistantTool?, arguments: JsonObject): JsonArray {
         val properties = tool?.inputSchema?.get("properties") as? JsonObject
+        val labels = arguments.keys.map { key ->
+            val property = properties?.get(key) as? JsonObject
+            if (property == null) humanize(key) else {
+                val title = (property["title"] as? JsonPrimitive)?.contentOrNull
+                title?.takeIf { it.isNotBlank() } ?: tool.fieldLabels.label(key) ?: AssistantFieldLabels.label(key) ?: humanize(key)
+            }
+        }
+        val shared = labels.groupingBy { visible(it).first.trim().lowercase() }.eachCount()
         return JsonArray(
-            arguments.entries.map { (key, value) ->
-                val description = ((properties?.get(key) as? JsonObject)?.get("description") as? JsonPrimitive)?.contentOrNull
+            arguments.entries.mapIndexed { index, (key, value) ->
                 val shown = when (value) {
                     is JsonNull -> "-"
                     is JsonPrimitive -> value.content
                     else -> value.toString()
                 }
-                row(description?.takeIf { it.isNotBlank() } ?: key, shown)
+                val label = labels[index]
+                row(if ((shared[visible(label).first.trim().lowercase()] ?: 0) > 1) "$label ($key)" else label, shown)
             },
         )
     }
+
+    private val camelCase = Regex("([a-z0-9])([A-Z])")
+    private val separators = Regex("[_\\-.\\s]+")
+
+    /** A readable label from a property name: `due_date` and `dueDate` become "due date". Always names the field. */
+    fun humanize(key: String): String =
+        key.replace(camelCase, "$1 $2").replace(separators, " ").trim().lowercase().ifEmpty { key }
 
     /** A card row with [visible] applied to both texts. */
     fun row(label: String, value: String): JsonObject {

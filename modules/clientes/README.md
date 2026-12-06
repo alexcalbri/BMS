@@ -237,3 +237,7 @@ Confirmation card of the Core's in-app assistant (GLOBAL_AGENT.md): delete_custo
   `GET /field-sections`, `POST /field-sections` (`{"name", "nameTranslations"}`), `PUT /field-sections/{id}`, `POST /field-sections/{id}/move` (`{"direction": "up"|"down"}`),
   `DELETE /field-sections/{id}`. Old apps (0.19.3) send no section and no translations and ignore the new JSON keys: their field goes to Datos del cliente.
 - Agents: `clientes_create_customer_field` takes an optional `sectionId` and `clientes_list_customer_fields` returns each field's `section`, `sectionId` and `options`.
+
+## 0.16.1: shorter MCP tool texts
+
+The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.

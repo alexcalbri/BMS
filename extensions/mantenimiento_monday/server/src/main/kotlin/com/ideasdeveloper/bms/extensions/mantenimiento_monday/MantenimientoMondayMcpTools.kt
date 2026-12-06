@@ -24,24 +24,23 @@ object MantenimientoMondayMcpTools {
         McpTool(
             name = "monday_list_boards",
             title = "Tableros de monday",
-            description = "Lista los tableros de monday.com de la cuenta (id, nombre, espacio y numero de elementos), con el token guardado en la app.",
+            description = "Lista los tableros de monday.com (id, nombre, espacio y numero de elementos).",
             permission = MantenimientoImportPermission,
             readOnly = true,
         ) { call -> guarded(call) { listBoards(call) } },
         McpTool(
             name = "monday_read_board",
             title = "Leer un tablero de monday",
-            description = "Lee en segundo plano un tablero de monday (puede tardar minutos) con el mapeo de columnas sugerido automaticamente y deja la importacion " +
-                "en revision; no crea nada todavia. target = 'plans' (cada elemento es un plan preventivo; la frecuencia sale del grupo) u 'orders' " +
-                "(cada elemento es una orden; default_kind = 'corrective' o 'project'). Requiere gestionar mantenimiento. " +
-                "Consulta el resumen con monday_import_status y, si el usuario lo confirma, usa monday_apply.",
+            description = "Lee en segundo plano un tablero (puede tardar minutos) con el mapeo de columnas sugerido y deja la importacion en revision; no crea nada. " +
+                "target 'plans' (cada elemento es un plan preventivo; la frecuencia sale del grupo) u 'orders' (cada elemento es una orden). " +
+                "Resumen en monday_import_status; si el usuario confirma, monday_apply.",
             permission = MantenimientoImportPermission,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "board_id" to McpSchema.string("Id numerico del tablero de monday (de monday_list_boards)."),
-                    "target" to McpSchema.string("A que se importa: planes preventivos u ordenes.", enum = listOf(MondayDestination.Plans, MondayDestination.Orders)),
+                    "board_id" to McpSchema.string("Id numerico (monday_list_boards)."),
+                    "target" to McpSchema.string("Destino: planes preventivos u ordenes.", enum = listOf(MondayDestination.Plans, MondayDestination.Orders)),
                     "default_kind" to McpSchema.string(
-                        "Tipo de las ordenes (solo con target 'orders'); por omision 'corrective'.",
+                        "Solo con target orders; por omision corrective.",
                         enum = listOf(MondayDestination.KindCorrective, MondayDestination.KindProject),
                     ),
                 ),
@@ -51,19 +50,18 @@ object MantenimientoMondayMcpTools {
         McpTool(
             name = "monday_import_status",
             title = "Estado de la importacion de monday",
-            description = "Estado de una importacion (la ultima si no se indica job_id): avance, conteos y, en revision, el resumen con propiedades, personas sin usuario y problemas.",
+            description = "Estado de una importacion (la ultima sin job_id): avance, conteos y, en revision, resumen con propiedades, personas sin usuario y problemas.",
             permission = MantenimientoImportPermission,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion; opcional."))),
+            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion."))),
         ) { call -> guarded(call) { status(call) } },
         McpTool(
             name = "monday_apply",
             title = "Aplicar la importacion de monday",
-            description = "Aplica una importacion que esta en revision: crea o actualiza los planes u ordenes con su lista de comprobacion, notas y archivos " +
-                "(unas 100 filas por minuto, en segundo plano). Usala solo despues de mostrar el resumen al usuario y que lo confirme.",
+            description = "Aplica una importacion en revision: crea o actualiza planes u ordenes con su lista de comprobacion, notas y archivos (unas 100 filas por minuto, en segundo plano). Antes muestra el resumen y espera la confirmacion del usuario.",
             permission = MantenimientoImportPermission,
             inputSchema = McpSchema.obj(
-                mapOf("job_id" to McpSchema.uuid("Id de la importacion en revision (de monday_read_board).")),
+                mapOf("job_id" to McpSchema.uuid("Id de la importacion en revision.")),
                 required = listOf("job_id"),
             ),
         ) { call -> guarded(call) { apply(call) } },

@@ -19,16 +19,14 @@ import kotlinx.serialization.json.putJsonArray
  * Las credenciales (App Secret, tokens) solo se escriben en la app: las herramientas usan las guardadas, en el servidor.
  */
 object MetaMcpTools {
-    private const val Confirm = " Confirma con el usuario antes."
-    private const val NoCredentials = " Las credenciales (API keys, tokens, secretos) se configuran solo en la app."
     private const val ServerAppNotice = "La empresa usa la app de Meta del servidor: se conecta desde Configuracion > Integraciones con Conectar con Meta."
 
     val tools = listOf(
         McpTool(
             name = "update_meta",
             title = "Cambiar integracion Meta",
-            description = "Activa o desactiva Meta y cambia la pagina, si Messenger e Instagram comparten el token de Meta Business, la cuenta de WhatsApp Business, el numero y si se guardan los mensajes enviados desde la app de WhatsApp. " +
-                "Solo cambia lo enviado. Al guardar con Meta activo conecta la pagina e Instagram y suscribe la cuenta de WhatsApp.$NoCredentials$Confirm",
+            description = "Activa o desactiva Meta y cambia pagina, token compartido de Messenger e Instagram, cuenta y numero de WhatsApp y registro de mensajes enviados desde la app de WhatsApp. " +
+                "Solo cambia lo enviado. Al guardar con Meta activo conecta la pagina e Instagram y suscribe WhatsApp.",
             permission = CrmPermissionIds.Settings,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
@@ -36,19 +34,18 @@ object MetaMcpTools {
             inputSchema = McpSchema.obj(
                 mapOf(
                     "enabled" to McpSchema.boolean("Activar Meta."),
-                    "sharedPageAccess" to McpSchema.boolean("Messenger e Instagram usan el token de la pagina obtenido del token de Meta Business; false: cada uno usa su propio token, que se escribe en la app."),
-                    "pageId" to McpSchema.string("ID numerico de la pagina de Facebook; vacio la quita."),
-                    "wabaId" to McpSchema.string("WhatsApp Business Account ID numerico; vacio lo quita."),
-                    "phoneNumberId" to McpSchema.string("Phone Number ID numerico de WhatsApp; vacio lo quita."),
-                    "recordEchoes" to McpSchema.boolean("Guardar en el CRM los mensajes enviados desde la app de WhatsApp Business."),
+                    "sharedPageAccess" to McpSchema.boolean("true: Messenger e Instagram usan el token de la pagina sacado del de Meta Business; false: cada uno su token, escrito en la app."),
+                    "pageId" to McpSchema.string("Id numerico de la pagina de Facebook; vacio la quita."),
+                    "wabaId" to McpSchema.string("Id numerico de la cuenta de WhatsApp Business; vacio lo quita."),
+                    "phoneNumberId" to McpSchema.string("Id numerico del numero de WhatsApp; vacio lo quita."),
+                    "recordEchoes" to McpSchema.boolean("Guardar los mensajes enviados desde la app de WhatsApp Business."),
                 ),
             ),
         ) { call -> gated(call) { updateMeta(call) } },
         McpTool(
             name = "meta_connect_page",
             title = "Conectar pagina de Meta",
-            description = "Conecta la pagina de Facebook configurada y su cuenta de Instagram con el token guardado y suscribe Instagram a los mensajes " +
-                "(con tokens propios, lee la cuenta de Instagram de la pagina del token de Instagram), para recibir y enviar mensajes.",
+            description = "Conecta la pagina de Facebook y su Instagram con el token guardado y suscribe Instagram a los mensajes, para recibir y enviar (con tokens propios, lee el Instagram de la pagina del token de Instagram).",
             permission = CrmPermissionIds.Settings,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
@@ -57,8 +54,7 @@ object MetaMcpTools {
         McpTool(
             name = "meta_fill_names",
             title = "Completar nombres desde Meta",
-            description = "Pide a Meta el nombre de los contactos de Messenger e Instagram que llegaron sin nombre (hasta 100 por canal) y lo guarda. " +
-                "Nunca cambia un nombre existente.",
+            description = "Pide a Meta el nombre de los contactos de Messenger e Instagram sin nombre (hasta 100 por canal) y lo guarda; nunca cambia uno existente.",
             permission = CrmPermissionIds.Settings,
             preview = { call -> metaNamesPreview(call) },
             // Sends something out of the company (the assistant's confirmation card says so).
@@ -67,7 +63,7 @@ object MetaMcpTools {
         McpTool(
             name = "meta_connect_whatsapp",
             title = "Conectar WhatsApp",
-            description = "Suscribe la app a la cuenta de WhatsApp Business y lista sus numeros. Con un solo numero y ninguno elegido, lo elige.",
+            description = "Suscribe la app a la cuenta de WhatsApp Business y lista sus numeros; con uno solo y ninguno elegido, lo elige.",
             permission = CrmPermissionIds.Settings,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,

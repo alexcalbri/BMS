@@ -59,15 +59,14 @@ import com.ideasdeveloper.bms.modules.crm.importing.CrmImportSources
  * same rules to create, edit, move and assign leads.
  */
 object CrmMcpTools {
-    // Assigned users (several, all equal). `owner` keeps working as "replace the assigned users by this one".
+    // Assigned users (several, all equal). `owner` (heredado, un solo usuario) ya no se anuncia pero ownersRequest lo sigue aceptando.
     internal val ownerArguments = mapOf(
-        "owner" to McpSchema.string("Un solo usuario asignado (compatibilidad): reemplaza a los asignados por este; vacio deja el lead sin asignar. Solo si el usuario puede asignar leads."),
         "owners" to buildJsonObject {
             put("type", "array")
-            put("description", "Usuarios asignados al lead, por nombre (ver list_pipeline); todos son iguales. Segun ownersMode se anaden, se quitan o reemplazan a los actuales. Solo si el usuario puede asignar leads.")
-            put("items", McpSchema.string("Nombre del usuario."))
+            put("description", "Nombres de los usuarios asignados; todos iguales.")
+            put("items", buildJsonObject { put("type", "string") })
         },
-        "ownersMode" to McpSchema.string("Que hacer con owners/owner: replace (por defecto, deja solo esos), add (los anade a los actuales) o remove (los quita).", listOf("replace", "add", "remove")),
+        "ownersMode" to McpSchema.string("Sobre los actuales: replace (por defecto), add o remove.", listOf("replace", "add", "remove")),
     )
 
     /** What the agent asked to do with the assigned users: how and with whom. */
@@ -81,6 +80,9 @@ object CrmMcpTools {
         ownersRequest(call.arguments, context.canAssign, context.users, legacy, blankNeedsPermission)
 
     /** [ownersChange] over the raw arguments, with no database: the rules of owner / owners / ownersMode. */
+    /** The single assigned user of older agents: no longer advertised in the schemas, still accepted (the assistant shows it by its name). */
+    const val LegacyOwnerArgument = "owner"
+
     fun ownersRequest(arguments: JsonObject, canAssign: Boolean, users: List<CrmUser>, legacy: List<CrmUser> = emptyList(), blankNeedsPermission: Boolean = true): OwnersChange? {
         if ("owner" !in arguments && "owners" !in arguments) return null
         val modeText = (arguments["ownersMode"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim().lowercase()
@@ -97,7 +99,7 @@ object CrmMcpTools {
             else -> emptyList()
         }
         // `owner` takes several names too ("Ana, Beto"); "Sin asignar" is the explicit way to say nobody.
-        val ownerText = (arguments["owner"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull.orEmpty()
+        val ownerText = (arguments[LegacyOwnerArgument] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull.orEmpty()
         val people = (sent + CrmAssignees.parseList(ownerText)).filter { it != CrmForms.Unassigned }.distinctBy { it.lowercase() }
         if (!canAssign) {
             // Creating a lead with a blank owner asks for nothing: it just starts assigned to the user like the form does.
@@ -120,25 +122,21 @@ object CrmMcpTools {
 
     internal val leadArguments = mapOf(
         "name" to McpSchema.string("Nombre de la persona."),
-        "email" to McpSchema.string("Correo electronico.", format = "email"),
+        "email" to McpSchema.string("Correo.", format = "email"),
         "phone" to McpSchema.string("Telefono con codigo de pais."),
-        "stage" to McpSchema.string("Nombre de la etapa del embudo (ver list_pipeline)."),
-        "interest" to McpSchema.string("Nombre del interes, cuando la empresa usa intereses (ver list_pipeline)."),
-        "source" to McpSchema.string("Origen del lead, por ejemplo Web, WhatsApp o Referido."),
-        "language" to McpSchema.string("Idioma de la persona."),
+        "stage" to McpSchema.string("Etapa del embudo."),
+        "interest" to McpSchema.string("Interes, si la empresa los usa."),
+        "source" to McpSchema.string("Origen, por ejemplo Web, WhatsApp o Referido."),
+        "language" to McpSchema.string("Idioma."),
         "message" to McpSchema.string("Mensaje o consulta original."),
-        "details" to McpSchema.string("Notas fijas o detalles del lead."),
-        "targetStart" to McpSchema.date("Alias de la fecha de ingreso (check-in): escribe en el campo de fecha elegido como ingreso en Configuracion > Integraciones > Fechas de estadia (ver stayDates en list_pipeline). Si la empresa no eligio ninguno, da error. Tambien se puede enviar en customFields."),
-        "targetEnd" to McpSchema.date("Alias de la fecha de salida (check-out): escribe en el campo de fecha elegido como salida en Fechas de estadia. Debe ser igual o posterior al ingreso. Tambien se puede enviar en customFields."),
-        "estimatedValue" to McpSchema.number("Valor estimado del negocio."),
+        "details" to McpSchema.string("Notas fijas del lead."),
+        "targetStart" to McpSchema.date("Ingreso (check-in)."),
+        "targetEnd" to McpSchema.date("Salida (check-out); igual o posterior al ingreso."),
+        "estimatedValue" to McpSchema.number("Valor estimado."),
         "followUpOn" to McpSchema.date("Proximo seguimiento."),
         "customFields" to buildJsonObject {
             put("type", "object")
-            put(
-                "description",
-                "Campos personalizados de la empresa (ver list_pipeline), por nombre o clave: texto, numero, fecha AAAA-MM-DD, " +
-                    "true/false o, en listas de varias opciones, un arreglo de opciones. Los archivos se adjuntan solo desde la app.",
-            )
+            put("description", "Por nombre o clave: texto, numero, fecha AAAA-MM-DD, true/false o arreglo de opciones. Archivos solo desde la app.")
         },
     ) + ownerArguments
 
@@ -147,49 +145,52 @@ object CrmMcpTools {
         get() = ModuleMcp(instructions(), tools + CrmSettingsMcpTools.tools + CrmAutomationMcpTools.tools + CrmIntegrationMcpTools.withProviders() + CrmImportMcpTools.tools + CrmImportSources.mcpTools + CrmScreenProviders.otherMcpTools)
 
     private fun instructions(): String =
-        "El CRM sigue a los interesados (leads) por un embudo de etapas; cerrar en una etapa ganada o perdida termina el seguimiento. " +
-            "Cada lead es un cliente de Clientes. Con intereses activados, cada usuario ve solo los leads de sus intereses o los que tiene " +
-            "asignados (un lead puede tener varios usuarios asignados, todos iguales y sin responsable principal; cada uno lo ve aunque no sea de sus intereses): " +
-            "veras exactamente lo que ve tu usuario. Si en una nota mencionan a tu usuario (add_lead_note con mentions o @Nombre), tambien ves ese lead mientras " +
-            "este abierto, pero solo para leerlo (search_leads, get_lead, get_lead_messages) y responder con notas (add_lead_note): no puedes moverlo, editarlo, " +
-            "asignarlo, archivarlo ni usar acciones en lote en el. Las etapas, intereses y usuarios se nombran como los devuelve list_pipeline. " +
-            "Los nuevos leads pueden traer un usuario sugerido que, al aprobarlo, se anade a los asignados. Antes de enviar un mensaje a un lead, crear " +
-            "una reserva o cambiar configuracion o integraciones, muestra lo que vas a hacer y espera la confirmacion del usuario. " +
+        "El CRM sigue leads por un embudo de etapas; cerrar en etapa ganada o perdida termina el seguimiento. " +
+            "Cada lead es un cliente de Clientes (el contacto se guarda alli). Con intereses activados, cada usuario ve solo los leads de sus intereses o los que tiene " +
+            "asignados (varios asignados, todos iguales, sin responsable principal): veras exactamente lo que ve tu usuario. " +
+            "Si mencionan a tu usuario en una nota, ves ese lead mientras este abierto, solo para leerlo y responder con notas (add_lead_note). " +
+            "Etapas, intereses y usuarios se nombran como en list_pipeline. " +
+            "Asignados: owners (nombres) con ownersMode replace, add o remove; cada usuario anadido recibe el aviso Te asignaron un lead. Un usuario sugerido, al aprobarlo, se anade a los asignados. " +
+            "Menciones: mentions (nombres o correos) o @Nombre en el texto de la nota; cada mencionado recibe el aviso Te mencionaron en un lead (no quien se menciona a si mismo). " +
+            "targetStart y targetEnd escriben en los campos de fecha elegidos como ingreso y salida (stayDates de list_pipeline; error si no hay); tambien valen en customFields. " +
+            "Antes de enviar un mensaje a un lead, crear una reserva, cambiar configuracion o integraciones (afecta a toda la empresa), " +
+            "delete_lead, bulk_update_leads, start_import, automatizaciones, inmobiliaria_update_property, inmobiliaria_create_deal, inmobiliaria_advance_deal o " +
+            "close_property_sale (cerrar venta), muestra lo que vas a hacer y espera la confirmacion del usuario; no los encadenes sin que la pida. " +
             "Las credenciales de las integraciones y del correo (API keys, tokens, secretos, contrasenas) se configuran solo en la app; " +
             "nunca las pidas ni las recibas. Las integraciones con otros servicios y las fuentes externas de importacion son extensiones que cada empresa instala " +
             "y activa en Empresa > Extensiones: si una herramienta responde que la extension no esta activa, dile al usuario que la instale o la active alli. Las automatizaciones (list_automations) envian plantillas, cambian etapas o campos, avisan a usuarios y usan ${CrmReservationNames.systemSource()} " +
             "cuando se dispara su evento o su fecha; los campos de tipo Boton de la ficha (press_lead_button) y las automatizaciones manuales (run_automation) " +
-            "se ejecutan solo a pedido del usuario: muestra lo que haran y espera su confirmacion."
+            "se ejecutan solo a pedido del usuario y con su confirmacion."
 
     val tools: List<McpTool> get() = listOf(
         McpTool(
             name = "list_pipeline",
             title = "Etapas, intereses y usuarios asignables",
-            description = "Devuelve las etapas del embudo (en orden), los intereses que el usuario puede usar y los usuarios a quienes se puede asignar un lead (owners). Usalo antes de crear o mover leads.",
+            description = "Devuelve etapas (en orden), intereses, usuarios asignables (owners), customFields y stayDates. Usalo antes de crear o mover leads.",
             permission = CrmScreens.View,
             readOnly = true,
         ) { call -> pipeline(call) },
         McpTool(
             name = "search_leads",
             title = "Buscar leads",
-            description = "Busca leads visibles para el usuario por nombre, correo, telefono, origen o mensaje, con filtros por etapa y asignado. Cada lead trae la lista de asignados (owners). Los mas recientes primero. Incluye los leads donde mencionaron al usuario (solo lectura y notas).",
+            description = "Busca leads por nombre, correo, telefono, origen o mensaje, con filtros por etapa y asignado. Los mas recientes primero. Incluye los de menciones (readOnly).",
             permission = CrmScreens.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "query" to McpSchema.string("Texto a buscar (opcional)."),
-                    "stage" to McpSchema.string("Solo leads de esta etapa."),
-                    "mine" to McpSchema.boolean("Solo leads donde el usuario es uno de los asignados."),
-                    "openOnly" to McpSchema.boolean("Solo leads abiertos (no ganados ni perdidos)."),
-                    "limit" to McpSchema.integer("Cantidad maxima de resultados.", 1, 100),
-                    "offset" to McpSchema.integer("Resultados a saltar, para paginar.", 0),
+                    "query" to McpSchema.string("Texto a buscar."),
+                    "stage" to McpSchema.string("Solo esta etapa."),
+                    "mine" to McpSchema.boolean("Solo donde el usuario esta asignado."),
+                    "openOnly" to McpSchema.boolean("Sin ganados ni perdidos."),
+                    "limit" to McpSchema.integer("Maximo de resultados.", 1, 100),
+                    "offset" to McpSchema.integer("Resultados a saltar.", 0),
                 ),
             ),
         ) { call -> search(call) },
         McpTool(
             name = "get_lead",
             title = "Ver lead",
-            description = "Devuelve un lead con sus datos, la lista de usuarios asignados (owners), los usuarios mencionados con acceso activo (mentioned) y su actividad reciente (notas, cambios de etapa, mensajes). Si el usuario lo ve solo porque lo mencionaron, viene readOnly=true: solo puede leerlo y agregar notas.",
+            description = "Devuelve un lead con sus datos, owners, mentioned y actividad reciente (notas, etapas, mensajes). readOnly=true si lo ve solo por una mencion.",
             permission = CrmScreens.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del lead.")), required = listOf("id")),
@@ -197,52 +198,52 @@ object CrmMcpTools {
         McpTool(
             name = "list_follow_ups",
             title = "Seguimientos pendientes",
-            description = "Leads abiertos con seguimiento hasta una fecha (incluye los vencidos), el mas proximo primero.",
+            description = "Leads abiertos con seguimiento hasta una fecha (incluye vencidos), el mas proximo primero.",
             permission = CrmScreens.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "until" to McpSchema.date("Fecha limite; por defecto dentro de 7 dias."),
-                    "mine" to McpSchema.boolean("Solo leads donde el usuario es uno de los asignados."),
+                    "mine" to McpSchema.boolean("Solo donde el usuario esta asignado."),
                 ),
             ),
         ) { call -> followUps(call) },
         McpTool(
             name = "pipeline_summary",
             title = "Resumen del embudo",
-            description = "Totales de leads visibles: abiertos, creados y ganados en el periodo, seguimientos vencidos y cantidad por etapa.",
+            description = "Totales de leads visibles: abiertos, creados y ganados en el periodo, seguimientos vencidos y leads por etapa.",
             permission = CrmScreens.View,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("days" to McpSchema.integer("Dias hacia atras del periodo; por defecto 30.", 1, 365))),
+            inputSchema = McpSchema.obj(mapOf("days" to McpSchema.integer("Dias del periodo; por defecto 30.", 1, 365))),
         ) { call -> summary(call) },
         McpTool(
             name = "create_lead",
             title = "Crear lead",
-            description = "Crea un lead. Si ya existe un cliente con el mismo correo (o telefono) se usa ese cliente; si no, se crea un prospecto en Clientes. Busca antes para no duplicar. Para asignar a varias personas envia owners (lista de nombres); owner (uno solo) sigue funcionando.",
+            description = "Crea un lead. Usa el cliente con el mismo correo o telefono; si no hay, crea un prospecto en Clientes. Busca antes para no duplicar.",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(leadArguments, required = listOf("name")),
-        ) { call -> create(call) },
+        ) { call -> create(call) }.withAcceptedArguments(LegacyOwnerArgument),
         McpTool(
             name = "update_lead",
             title = "Editar lead",
-            description = "Modifica un lead visible. Solo cambia los datos enviados; enviar un texto vacio borra ese dato. Los cambios de contacto se guardan en el cliente. Asignados: owners con ownersMode add (anade), remove (quita) o replace (reemplaza); owner (uno solo) reemplaza a los asignados por ese. Cada usuario anadido recibe el aviso Te asignaron un lead.",
+            description = "Cambia solo lo enviado; texto vacio borra el dato.",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(leadArguments + ("id" to McpSchema.uuid("Id del lead.")), required = listOf("id")),
-        ) { call -> update(call) },
+        ) { call -> update(call) }.withAcceptedArguments(LegacyOwnerArgument),
         McpTool(
             name = "move_lead",
             title = "Mover lead de etapa",
-            description = "Pasa un lead visible a otra etapa del embudo. Pasarlo a una etapa ganada o perdida lo cierra.",
+            description = "Pasa un lead a otra etapa; una ganada o perdida lo cierra.",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(
-                mapOf("id" to McpSchema.uuid("Id del lead."), "stage" to McpSchema.string("Nombre de la etapa destino.")),
+                mapOf("id" to McpSchema.uuid("Id del lead."), "stage" to McpSchema.string("Etapa destino.")),
                 required = listOf("id", "stage"),
             ),
         ) { call -> move(call) },
         McpTool(
             name = "restore_lead",
             title = "Restaurar lead archivado",
-            description = "Saca un lead archivado del archivo: vuelve a la etapa que tenia al archivarse. Si ya estaba abierto no hace nada. " +
+            description = "Saca un lead del archivo y lo vuelve a la etapa que tenia; si ya estaba abierto no hace nada. " +
                 "${CrmReservationNames.name() ?: "Las reservas"} y las importaciones no restauran leads por su cuenta.",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del lead.")), required = listOf("id")),
@@ -250,10 +251,7 @@ object CrmMcpTools {
         McpTool(
             name = "add_lead_note",
             title = "Agregar nota a un lead",
-            description = "Agrega una nota a la actividad de un lead visible. Puede mencionar a usuarios del CRM, aunque el lead no sea suyo: con mentions (nombres o correos, ver list_pipeline) " +
-                "y tambien se reconoce @Nombre o @correo dentro del texto (por ejemplo \"@Ana revisa esto\"). Cada mencionado puede leer el lead y responder con notas mientras este abierto " +
-                "y recibe el aviso Te mencionaron en un lead (no se avisa a quien se menciona a si mismo). Devuelve a quien se menciono (mentioned) y lo que no se reconocio (notRecognized). " +
-                "Tambien lo puede usar un usuario al que mencionaron en ese lead, aunque no tenga el permiso de gestionar leads.",
+            description = "Agrega una nota a un lead. mentions o @Nombre en el texto avisa a esos usuarios. Devuelve mentioned y notRecognized.",
             // View: a mentioned user without crm.leads.manage can answer; for leads inside the scope note() still asks for crm.leads.manage.
             permission = CrmScreens.View,
             inputSchema = McpSchema.obj(
@@ -262,8 +260,8 @@ object CrmMcpTools {
                     "note" to McpSchema.string("Texto de la nota."),
                     "mentions" to buildJsonObject {
                         put("type", "array")
-                        put("description", "Usuarios a mencionar, por nombre o correo; se anaden a los @ del texto. Solo usuarios con acceso al CRM.")
-                        put("items", McpSchema.string("Nombre o correo del usuario."))
+                        put("description", "Usuarios a mencionar, ademas de los @ del texto.")
+                        put("items", buildJsonObject { put("type", "string") })
                     },
                 ),
                 required = listOf("id", "note"),
@@ -272,26 +270,26 @@ object CrmMcpTools {
         McpTool(
             name = "get_lead_messages",
             title = "Mensajes de un lead",
-            description = "Devuelve los mensajes enviados y recibidos con un lead visible (correo, WhatsApp, Messenger, Instagram), del mas reciente al mas antiguo.",
+            description = "Mensajes enviados y recibidos con un lead (correo, WhatsApp, Messenger, Instagram), del mas reciente al mas antiguo.",
             permission = CrmScreens.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
-                mapOf("id" to McpSchema.uuid("Id del lead."), "limit" to McpSchema.integer("Cantidad maxima de mensajes.", 1, 100)),
+                mapOf("id" to McpSchema.uuid("Id del lead."), "limit" to McpSchema.integer("Maximo de mensajes.", 1, 100)),
                 required = listOf("id"),
             ),
         ) { call -> messages(call) },
         McpTool(
             name = "list_message_templates",
             title = "Plantillas y canales de mensajes",
-            description = "Lista las plantillas de mensajes de la empresa y los canales por los que se puede escribir a los leads.",
+            description = "Lista las plantillas de mensajes y los canales para escribir a leads.",
             permission = CrmScreens.View,
             readOnly = true,
         ) { call -> templates(call) },
         McpTool(
             name = "send_message",
             title = "Enviar mensaje a un lead",
-            description = "Envia un mensaje a un lead visible por un canal (correo, WhatsApp...), con texto propio o una plantilla; los marcadores de la plantilla " +
-                "se llenan con los datos del lead. Le llega de inmediato a la persona: muestra el mensaje al usuario y espera su confirmacion antes de enviarlo.",
+            description = "Envia un mensaje a un lead por un canal, con texto propio o plantilla (sus marcadores se llenan con datos del lead). " +
+                "Le llega de inmediato: muestra el mensaje y espera confirmacion.",
             permission = CrmScreens.Manage,
             preview = { call -> sendPreview(call) },
             // Sends something out of the company (the assistant's confirmation card says so).
@@ -299,10 +297,10 @@ object CrmMcpTools {
             inputSchema = McpSchema.obj(
                 mapOf(
                     "id" to McpSchema.uuid("Id del lead."),
-                    "channel" to McpSchema.string("Canal: id o nombre de list_message_templates, por ejemplo email o WhatsApp."),
-                    "text" to McpSchema.string("Texto del mensaje; si se omite se usa la plantilla."),
-                    "subject" to McpSchema.string("Asunto (correo); si se omite se usa el de la plantilla."),
-                    "template" to McpSchema.string("Nombre de la plantilla (list_message_templates)."),
+                    "channel" to McpSchema.string("Id o nombre de list_message_templates, por ejemplo email o WhatsApp."),
+                    "text" to McpSchema.string("Texto del mensaje; si se omite, la plantilla."),
+                    "subject" to McpSchema.string("Asunto (correo); si se omite, el de la plantilla."),
+                    "template" to McpSchema.string("Nombre de la plantilla."),
                 ),
                 required = listOf("id", "channel"),
             ),
@@ -310,22 +308,22 @@ object CrmMcpTools {
         McpTool(
             name = "mark_lead_reviewed",
             title = "Marcar lead como revisado",
-            description = "Quita el aviso de revision de un lead visible (por ejemplo un lead que volvio a escribir o un posible duplicado).",
+            description = "Quita el aviso de revision de un lead (volvio a escribir o posible duplicado).",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del lead.")), required = listOf("id")),
         ) { call -> reviewed(call) },
         McpTool(
             name = "list_pending_assignments",
             title = "Asignaciones pendientes",
-            description = "Lista los leads con un usuario sugerido para asignar que falta aprobar o descartar.",
+            description = "Leads con un usuario sugerido por aprobar o descartar.",
             permission = CrmScreens.Assign,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("limit" to McpSchema.integer("Cantidad maxima de leads.", 1, 100))),
+            inputSchema = McpSchema.obj(mapOf("limit" to McpSchema.integer("Maximo de leads.", 1, 100))),
         ) { call -> pendingAssignments(call) },
         McpTool(
             name = "resolve_assignment",
             title = "Aprobar o descartar asignacion",
-            description = "Aprueba (el sugerido se anade a los asignados del lead) o descarta la sugerencia de asignado de un lead visible.",
+            description = "Aprueba (el sugerido se anade a los asignados) o descarta la sugerencia de asignado de un lead.",
             permission = CrmScreens.Assign,
             inputSchema = McpSchema.obj(
                 mapOf("id" to McpSchema.uuid("Id del lead."), "approve" to McpSchema.boolean("true aprueba, false descarta.")),
@@ -335,7 +333,7 @@ object CrmMcpTools {
         McpTool(
             name = "delete_lead",
             title = "Eliminar lead",
-            description = "Elimina un lead visible con su actividad; el cliente queda en Clientes. No se puede deshacer: confirma con el usuario antes.",
+            description = "Elimina un lead con su actividad; el cliente queda en Clientes. No se puede deshacer: confirma con el usuario antes.",
             permission = CrmScreens.Delete,
             preview = { call -> leadPreview(call) },
             destructive = true,

@@ -13,6 +13,9 @@ import com.ideasdeveloper.bms.modules.crm.CrmScreens.Settings
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.UiRoute
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.leadValues
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.restoreRequest
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextHelp
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextQueue
+import com.ideasdeveloper.bms.server.i18n.TextOriginal
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
@@ -78,6 +81,8 @@ internal object CrmLeadDetailScreens {
         creating: Boolean = false,
         // The lead's email is a generic one ("correo por verificar"): no email is sent to it.
         genericEmail: Boolean = false,
+        // Estado y original del texto libre ya traducido al espanol, por campo ("message", "details"); vacio en un alta.
+        texts: Map<String, TextOriginal> = emptyMap(),
     ): List<UiField> {
         val suggest = UiSuggest(CustomerSuggestRoute).takeIf { suggestCustomers }
         val customer = systemTitle(context, CrmFieldSections.Customer)
@@ -131,9 +136,14 @@ internal object CrmLeadDetailScreens {
                 add(UiField("source", tr("Origen"), readOnly = readOnly, placeholder = tr("Sitio web, WhatsApp, referido..."), section = followup))
                 add(UiField("estimatedValue", tr("Valor estimado"), type = "number", readOnly = readOnly, section = followup))
             },
-            CrmFieldSections.Message to listOf(
-                UiField("message", tr("Mensaje del lead"), type = "textarea", readOnly = readOnly, section = message),
-                UiField("details", tr("Detalles"), type = "textarea", readOnly = readOnly, help = tr("Cotizacion, personas y lo propio de esta oportunidad. Gustos y preferencias que valen siempre van en Notas del cliente."), section = message),
+            CrmFieldSections.Message to listOfNotNull(
+                UiField("message", tr("Mensaje del lead"), type = "textarea", readOnly = readOnly, help = CrmTextHelp.help(texts["message"]), section = message),
+                CrmTextHelp.originalField(CrmTextHelp.MessageOriginal, tr("Mensaje original"), texts["message"], message),
+                UiField(
+                    "details", tr("Detalles"), type = "textarea", readOnly = readOnly, section = message,
+                    help = CrmTextHelp.help(texts["details"], tr("Cotizacion, personas y lo propio de esta oportunidad. Gustos y preferencias que valen siempre van en Notas del cliente.")),
+                ),
+                CrmTextHelp.originalField(CrmTextHelp.DetailsOriginal, tr("Detalles originales"), texts["details"], message),
             ),
             CrmFieldSections.Documents to listOf(
                 UiField(
@@ -156,6 +166,11 @@ internal object CrmLeadDetailScreens {
             }
         }
     }
+    // Valores de los campos de solo lectura con el original (solo los que se muestran).
+    private fun originalValues(texts: Map<String, TextOriginal>): Map<String, String> = listOfNotNull(
+        CrmTextHelp.originalValue(texts["message"])?.let { CrmTextHelp.MessageOriginal to it },
+        CrmTextHelp.originalValue(texts["details"])?.let { CrmTextHelp.DetailsOriginal to it },
+    ).toMap()
     // Title of a built-in section as the viewer reads it (the catalog, unless the company translated it).
     private fun systemTitle(context: Context, key: String): String =
         context.fieldTexts.section(CrmFieldSections.sorted(context.sections).first { it.systemKey == key })
@@ -238,13 +253,14 @@ internal object CrmLeadDetailScreens {
             ),
         )
         val legacyOwners = CrmRepository.legacyUsers(context.tenant, context.users, lead.ownerUserIds)
+        val texts = CrmTextQueue.originals(context.tenant, lead.id)
         val form = UiCard(
             listOf(
                 UiForm(
                     "lead",
-                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll, genericEmail = CrmGenericEmail.isGeneric(lead.email)),
+                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll, genericEmail = CrmGenericEmail.isGeneric(lead.email), texts = texts),
                     // The customer code (WiFi portal credential) is only for who sees every lead.
-                    leadValues(context, lead, legacyOwners).let { if (context.scope.seesAll) it else it - "customerCode" } + submitted.orEmpty() +
+                    (leadValues(context, lead, legacyOwners) + originalValues(texts)).let { if (context.scope.seesAll) it else it - "customerCode" } + submitted.orEmpty() +
                         (if (context.scope.seesAll) mapOf("customerCode" to lead.customerCode) else emptyMap()),
                     // owners0: the assigned users the form was drawn with; saving applies only the difference to them.
                     submit = if (canEdit) UiButton(tr("Guardar cambios"), UiRequest(UiRoute + "/lead", params = id + ("op" to "save") + (OwnersBeforeKey to lead.ownerUserIds.joinToString(",")), formId = "lead")) else null,

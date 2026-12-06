@@ -214,3 +214,7 @@ ids, filters and the option values such as "Todos" or "Activos") never change wi
 ## 0.4.0 (needs Core 0.14.0)
 
 Confirmation card of the Core's in-app assistant (GLOBAL_AGENT.md): delete_shift has a `preview` (employee, date and hours of the shift).
+
+## 0.5.1: textos de las herramientas MCP más cortos
+
+Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.

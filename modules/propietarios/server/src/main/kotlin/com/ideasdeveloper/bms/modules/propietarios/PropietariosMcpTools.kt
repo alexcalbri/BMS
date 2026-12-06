@@ -33,11 +33,11 @@ object PropietariosMcpTools {
             "titular de qué lote, con un porcentaje opcional y las fechas de inicio y fin; los datos de contacto viven en Clientes. " +
             "Un titular está vigente mientras su titularidad no tenga fecha de fin (o esta sea futura). " +
             "Para registrar una venta o traspaso: 1) search_lots o get_lot para ubicar el lote y ver sus titulares actuales; 2) obtén el customer_id de cada " +
-            "nuevo titular con las herramientas de Clientes (el cliente debe existir ya; no se crean aquí); 3) register_ownership_change con la fecha del " +
-            "cambio y la lista completa de nuevos titulares: cierra las titularidades vigentes en esa fecha, abre las nuevas, pasa el lote a vendido si " +
-            "estaba disponible o reservado y deja el historial. Con una lista vacía solo da de baja a los titulares actuales. Muestra al usuario el " +
+            "nuevo titular con las herramientas de Clientes (el cliente debe existir ya y ser visible; no se crean aquí); 3) register_ownership_change con la fecha del " +
+            "cambio y la lista completa de nuevos titulares, sin repetidos: cierra las titularidades vigentes en esa fecha, abre las nuevas, pasa el lote a vendido si " +
+            "estaba disponible o reservado y deja el historial (y el del cliente). Con una lista vacía solo da de baja a los titulares actuales. Muestra al usuario el " +
             "resumen del cambio y espera su confirmación antes de registrarlo. Los porcentajes son opcionales y entre todos los titulares no pueden pasar de 100. " +
-            "add_lot crea un lote en un desarrollo existente (usa list_developments para elegirlo). Solo ves y cambias lo que los permisos de tu usuario permiten. " +
+            "add_lot crea un lote en un desarrollo existente (list_developments) sin titulares; el número de lote no se repite dentro del desarrollo. Solo ves y cambias lo que los permisos de tu usuario permiten. " +
             "Los archivos adjuntos (escrituras, planos) se gestionan solo desde la app."
 
     private val statusCodes = LotStatus.entries.map { it.code }
@@ -49,8 +49,8 @@ object PropietariosMcpTools {
             "items",
             McpSchema.obj(
                 mapOf(
-                    "customer_id" to McpSchema.uuid("Id del cliente (de Clientes) que pasa a ser titular."),
-                    "share_percent" to McpSchema.number("Porcentaje de propiedad, mayor que 0 y hasta 100 (opcional)."),
+                    "customer_id" to McpSchema.uuid("Nuevo titular."),
+                    "share_percent" to McpSchema.number("Mayor que 0 y hasta 100."),
                 ),
                 required = listOf("customer_id"),
             ),
@@ -61,30 +61,29 @@ object PropietariosMcpTools {
         McpTool(
             name = "list_developments",
             title = "Desarrollos",
-            description = "Lista los desarrollos con su ubicación, cuántos lotes tienen, su área total en m² y cuántos titulares vigentes. Úsalo para obtener el development_id.",
+            description = "Lista los desarrollos: ubicación, lotes, área total en m² y titulares vigentes. Úsalo para obtener development_id.",
             permission = PropietariosModule.View,
             readOnly = true,
         ) { call -> guarded { listDevelopments(call) } },
         McpTool(
             name = "search_lots",
             title = "Buscar lotes",
-            description = "Busca lotes por número de lote, número de registro o nombre de la propiedad (texto parcial, sin distinguir mayúsculas), con filtros opcionales por desarrollo y estado. " +
-                "Los que coinciden exactamente con el número van primero.",
+            description = "Busca lotes por número de lote, de registro o nombre de la propiedad (parcial, sin distinguir mayúsculas), con filtros por desarrollo y estado. Los que coinciden exactamente con el número van primero.",
             permission = PropietariosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "q" to McpSchema.string("Texto a buscar en el número de lote, el número de registro y el nombre de la propiedad."),
-                    "development_id" to McpSchema.uuid("Solo lotes de este desarrollo."),
-                    "status" to McpSchema.string("Solo lotes en este estado.", statusCodes),
-                    "limit" to McpSchema.integer("Cantidad máxima de lotes; por defecto 20.", 1, 50),
+                    "q" to McpSchema.string("Número de lote, de registro o nombre de la propiedad."),
+                    "development_id" to McpSchema.uuid("Solo este desarrollo."),
+                    "status" to McpSchema.string("Solo este estado.", statusCodes),
+                    "limit" to McpSchema.integer("Por defecto 20.", 1, 50),
                 ),
             ),
         ) { call -> guarded { searchLots(call) } },
         McpTool(
             name = "get_lot",
             title = "Ver lote",
-            description = "Devuelve un lote con sus datos, sus titulares vigentes (con porcentaje y fechas), los anteriores, el historial reciente de cambios y los nombres de sus adjuntos.",
+            description = "Devuelve un lote con datos, titulares vigentes (porcentaje y fechas), anteriores, historial reciente y nombres de adjuntos.",
             permission = PropietariosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("lot_id" to McpSchema.uuid("Id del lote.")), required = listOf("lot_id")),
@@ -92,32 +91,30 @@ object PropietariosMcpTools {
         McpTool(
             name = "search_owners",
             title = "Buscar propietarios",
-            description = "Busca propietarios (clientes con lotes vigentes) por nombre o correo y devuelve cuántos lotes tienen y su área total en m².",
+            description = "Busca propietarios (clientes con lotes vigentes) por nombre o correo; devuelve lotes y área total en m².",
             permission = PropietariosModule.View,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("q" to McpSchema.string("Texto a buscar en el nombre o el correo (al menos 2 caracteres).")), required = listOf("q")),
+            inputSchema = McpSchema.obj(mapOf("q" to McpSchema.string("Nombre o correo, mínimo 2 caracteres.")), required = listOf("q")),
         ) { call -> guarded { searchOwners(call) } },
         McpTool(
             name = "get_owner",
             title = "Ver propietario",
-            description = "Devuelve un propietario con sus lotes vigentes y los que tuvo antes (desarrollo, número de lote, registro, área, porcentaje y fechas).",
+            description = "Devuelve un propietario con sus lotes vigentes y anteriores (desarrollo, número, registro, área, porcentaje y fechas).",
             permission = PropietariosModule.View,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("customer_id" to McpSchema.uuid("Id del cliente propietario.")), required = listOf("customer_id")),
+            inputSchema = McpSchema.obj(mapOf("customer_id" to McpSchema.uuid("Id del cliente.")), required = listOf("customer_id")),
         ) { call -> guarded { getOwner(call) } },
         McpTool(
             name = "register_ownership_change",
             title = "Registrar cambio de titularidad",
-            description = "Registra un cambio de titularidad de un lote en la fecha dada: cierra las titularidades vigentes, abre las de los nuevos titulares, pasa el lote a vendido si estaba " +
-                "disponible o reservado y deja el historial (y el del cliente). Los clientes deben existir y ser visibles; sin repetidos; los porcentajes suman 100 como máximo. " +
-                "Con owners vacío solo da de baja a los titulares vigentes. Confirma con el usuario antes de usarla.",
+            description = "Registra un cambio de titularidad de un lote en la fecha dada (ver la guía del módulo). Con owners vacío solo da de baja a los titulares vigentes.",
             permission = PropietariosModule.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "lot_id" to McpSchema.uuid("Id del lote."),
-                    "date" to McpSchema.date("Fecha del cambio (fin de los anteriores e inicio de los nuevos)."),
+                    "date" to McpSchema.date("Fin de los anteriores e inicio de los nuevos."),
                     "owners" to ownersSchema(),
-                    "notes" to McpSchema.string("Notas del cambio (por ejemplo el número de escritura)."),
+                    "notes" to McpSchema.string("Notas, ej. número de escritura."),
                 ),
                 required = listOf("lot_id", "date", "owners"),
             ),
@@ -125,20 +122,20 @@ object PropietariosMcpTools {
         McpTool(
             name = "add_lot",
             title = "Crear lote",
-            description = "Crea un lote en un desarrollo existente. El número de lote no puede repetirse dentro del desarrollo. No asigna titulares: usa register_ownership_change para eso.",
+            description = "Crea un lote en un desarrollo existente. No asigna titulares: usa register_ownership_change.",
             permission = PropietariosModule.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "development_id" to McpSchema.uuid("Id del desarrollo (ver list_developments)."),
-                    "lot_number" to McpSchema.string("Número de lote (hasta ${PropietariosRules.MaxLotNumber} caracteres)."),
-                    "register_number" to McpSchema.string("Número de registro (hasta ${PropietariosRules.MaxRegister} caracteres)."),
+                    "development_id" to McpSchema.uuid("Id del desarrollo (list_developments)."),
+                    "lot_number" to McpSchema.string("Hasta ${PropietariosRules.MaxLotNumber} caracteres."),
+                    "register_number" to McpSchema.string("Hasta ${PropietariosRules.MaxRegister} caracteres."),
                     "property_name" to McpSchema.string("Nombre de la propiedad."),
                     "property_type" to McpSchema.string("Tipo de propiedad."),
-                    "status" to McpSchema.string("Estado; por defecto disponible.", statusCodes),
-                    "area_m2" to McpSchema.number("Área en metros cuadrados."),
+                    "status" to McpSchema.string("Por defecto disponible.", statusCodes),
+                    "area_m2" to McpSchema.number("Área en m²."),
                     "latitude" to McpSchema.number("Latitud (junto con longitude)."),
                     "longitude" to McpSchema.number("Longitud (junto con latitude)."),
-                    "map_url" to McpSchema.string("Enlace al mapa; debe empezar por https://."),
+                    "map_url" to McpSchema.string("Enlace al mapa; empieza por https://."),
                     "notes" to McpSchema.string("Notas del lote."),
                 ),
                 required = listOf("development_id", "lot_number"),

@@ -41,24 +41,23 @@ object EmpresaActivityTools {
             "(por ejemplo \"Agente de\") que la persona escribio en su propio nombre: no significa nada."
 
     private val filters = mapOf(
-        "user" to McpSchema.string("Id de usuario, o texto que coincide con su nombre o usuario."),
-        "module" to McpSchema.string("Id del modulo (core para la administracion de la empresa)."),
-        "entity_type" to McpSchema.string("Tipo de registro (p. ej. user, customer, lead)."),
+        "user" to McpSchema.string("Id, nombre o usuario."),
+        "module" to McpSchema.string("Id del modulo (core: administracion de la empresa)."),
+        "entity_type" to McpSchema.string("Tipo de registro, ej. user, customer, lead."),
         "entity_id" to McpSchema.string("Id del registro."),
         "action" to McpSchema.string("Accion: created, updated, deleted, settings_changed, signed_in, sign_in_failed, permission_changed..."),
-        "text" to McpSchema.string("Texto que aparece en el resumen, el registro o quien lo hizo."),
+        "text" to McpSchema.string("Texto del resumen, del registro o de quien lo hizo."),
         "from" to McpSchema.date("Desde este dia (incluido)."),
         "to" to McpSchema.date("Hasta este dia (incluido)."),
         "page" to McpSchema.integer("Pagina, desde 0.", 0, 1_000),
-        "page_size" to McpSchema.integer("Filas por pagina (50 por defecto).", 1, ActivityLogReader.MaxPageSize),
+        "page_size" to McpSchema.integer("Por defecto 50.", 1, ActivityLogReader.MaxPageSize),
     )
 
     private val tools = listOf(
         McpTool(
             name = "list_activity",
             title = "Registro de actividad",
-            description = "Lista el registro de actividad de la empresa, lo mas reciente primero: quien (actor_display), modulo, registro, accion, " +
-                "resumen y cambios campo a campo. Filtra por usuario, modulo, tipo e id de registro, accion, texto y fechas.",
+            description = "Lista el registro de actividad, lo mas reciente primero: quien (actor_display), modulo, registro, accion, resumen y cambios campo a campo. Filtra por usuario, modulo, tipo e id de registro, accion, texto y fechas.",
             permission = ActivityPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(filters),

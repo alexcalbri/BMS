@@ -2,7 +2,9 @@ package com.ideasdeveloper.bms.modules.crm
 
 import com.ideasdeveloper.bms.modules.crm.fields.answersTo
 
+import com.ideasdeveloper.bms.server.i18n.BaseTranslation
 import com.ideasdeveloper.bms.server.i18n.TextTranslator
+import com.ideasdeveloper.bms.modules.crm.texts.CrmBaseTranslators
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import kotlinx.serialization.json.Json
@@ -39,17 +41,26 @@ interface CrmHttp {
     fun post(url: String, headers: Map<String, String>, body: String): CrmHttpReply
 }
 
-/** java.net.http client: connect 10 s, request 25 s, no redirects. */
-object CrmJavaHttp : CrmHttp {
-    private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build()
+/** java.net.http client with [connect] and [request] time limits, no redirects. */
+class CrmTimedHttp(connect: Duration, private val request: Duration) : CrmHttp {
+    private val client = HttpClient.newBuilder().connectTimeout(connect).followRedirects(HttpClient.Redirect.NEVER).build()
 
     override fun post(url: String, headers: Map<String, String>, body: String): CrmHttpReply {
-        val request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(25)).POST(HttpRequest.BodyPublishers.ofString(body))
-        headers.forEach { (name, value) -> request.header(name, value) }
-        val response = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+        val builder = HttpRequest.newBuilder(URI.create(url)).timeout(request).POST(HttpRequest.BodyPublishers.ofString(body))
+        headers.forEach { (name, value) -> builder.header(name, value) }
+        val response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
         return CrmHttpReply(response.statusCode(), response.body())
     }
 }
+
+/** java.net.http client: connect 10 s, request 25 s, no redirects. */
+object CrmJavaHttp : CrmHttp by CrmTimedHttp(Duration.ofSeconds(10), Duration.ofSeconds(25))
+
+/**
+ * The client of the free-text translation (job text-intake): connect 5 s, request 15 s, so one call never takes much more than the time
+ * left of a run (CrmTextIntake.Budget, checked before each call).
+ */
+object CrmIntakeHttp : CrmHttp by CrmTimedHttp(Duration.ofSeconds(5), Duration.ofSeconds(15))
 
 class CrmTranslateException(message: String) : Exception(message)
 
@@ -68,6 +79,8 @@ data class CrmTranslationSettings(
     val languageMap: Map<String, String> = emptyMap(),
     // "Traducir notas del personal" (I18N.md §8): off by default; notes may mention customers.
     val translateNotes: Boolean = false,
+    // The company these settings belong to (its database): the pause after a failure is per company, never shared by two that use the same key.
+    val scope: String = "",
 ) {
     val ready get() = provider.isNotEmpty() && apiKey.isNotBlank()
     val effectiveModel get() = model.ifBlank { CrmTranslate.DefaultModel }
@@ -123,12 +136,17 @@ object CrmTranslate {
         query.executeQuery().use { rows ->
             if (rows.next()) {
                 val map = runCatching { json.parseToJsonElement(rows.getString(5)).jsonObject.mapValues { it.value.jsonPrimitive.content } }.getOrDefault(emptyMap())
-                CrmTranslationSettings(rows.getString(1), CrmSecrets.open(tenant, rows.getString(2)).orEmpty(), rows.getString(3), rows.getString(4), map, rows.getBoolean(6))
+                CrmTranslationSettings(
+                    rows.getString(1), CrmSecrets.open(tenant, rows.getString(2)).orEmpty(), rows.getString(3), rows.getString(4), map, rows.getBoolean(6),
+                    scope = scopeOf(tenant),
+                )
             } else {
-                CrmTranslationSettings()
+                CrmTranslationSettings(scope = scopeOf(tenant))
             }
         }
     }
+
+    private fun scopeOf(tenant: Connection): String = runCatching { tenant.catalog }.getOrNull().orEmpty()
 
     private val TranslationLabels = linkedMapOf(
         "provider" to "Traductor", "apiKey" to "Clave API del traductor", "model" to "Modelo", "languageField" to "Campo del idioma del huesped",
@@ -161,6 +179,8 @@ object CrmTranslate {
             update.setBoolean(6, settings.translateNotes)
             update.executeUpdate()
         }
+        // With a translator, the leads left without one are queued again, once and in batches, by the job text-intake (never here).
+        if (settings.ready) com.ideasdeveloper.bms.modules.crm.texts.CrmTextQueue.requestRequeue(tenant)
         CrmAudit.settingsChanged(
             tenant, actor, "Traduccion", "Cambio los ajustes de traduccion del CRM.", translationValues(before), translationValues(settings), TranslationLabels,
             secrets = setOf("apiKey"),
@@ -205,7 +225,7 @@ object CrmTranslate {
         if (provider.isNotEmpty() && key.isBlank()) throw CrmValidationException(tr("Escribe la clave de API del traductor."))
         val field = languageFields(fields).firstOrNull { it.label == values["languageField"] || it.answersTo(values["languageField"].orEmpty()) }?.key.orEmpty()
         val notes = values["translateNotes"]?.let { it == "true" } ?: current.translateNotes
-        return CrmTranslationSettings(provider, key, model, field, parseLanguageMap(values["languageMap"].orEmpty()), notes)
+        return CrmTranslationSettings(provider, key, model, field, parseLanguageMap(values["languageMap"].orEmpty()), notes, current.scope)
     }
 
     // ---- Negative cache: after a failure the translator is not called again for [Cooldown] ----
@@ -213,8 +233,10 @@ object CrmTranslate {
     val Cooldown: Duration = Duration.ofMinutes(10)
     private val failures = java.util.concurrent.ConcurrentHashMap<String, Instant>()
 
-    // One entry per provider and key (a company); the key itself is never stored.
-    private fun cooldownKey(settings: CrmTranslationSettings) = "${settings.provider}:${settings.apiKey.hashCode()}"
+    // One entry per company, provider and key: a SHA-256 of them, never the key itself, and never shared by two companies with the same key.
+    private fun cooldownKey(settings: CrmTranslationSettings): String =
+        MessageDigest.getInstance("SHA-256").digest("${settings.scope}\u0000${settings.provider}\u0000${settings.apiKey}".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     fun markFailed(settings: CrmTranslationSettings, now: Instant = Instant.now()) {
         failures[cooldownKey(settings)] = now
@@ -228,11 +250,21 @@ object CrmTranslate {
         failures[cooldownKey(settings)]?.let { now.isBefore(it.plus(Cooldown)) } ?: false
 
     /**
-     * The provider of Core's dynamic translation (I18N.md §8) with this company's settings: stage names and staff notes, one text
-     * at a time, never lead data. Null without provider or key (Core shows the originals); a provider error is marked here (the
-     * same cooldown as the templates) and thrown, so Core logs it and rests.
+     * The provider of Core's dynamic translation (I18N.md §8) with this company's settings. [TextTranslator.translate] translates stage
+     * names and staff notes (when the company allows them) for a viewer, one text at a time; [TextTranslator.translateToBase] translates
+     * the free text of the records into Spanish (TextIntake), which arrives already masked: names, emails, phones, numbers, dates and
+     * links never get here. Null without provider or key (Core shows or stores the originals); a provider error is marked here (the
+     * same cooldown as the templates) and thrown, so Core logs it and rests. During the cooldown [TextTranslator.translateToBase] throws
+     * (it does not answer null: the texts would be taken as "no translator"). Only a failure of the provider itself pauses it (network,
+     * HTTP 401/403/429/5xx): texts it cannot handle (too long, an invalid answer) throw TextRejectedException and pause nothing, so a long
+     * lead never stops the translation of the templates and names. [baseHttp] (shorter time limits) carries the free text.
      */
-    fun textTranslator(http: CrmHttp = CrmJavaHttp, settingsOf: (Connection) -> CrmTranslationSettings = ::load): TextTranslator = object : TextTranslator {
+    fun textTranslator(
+        http: CrmHttp = CrmJavaHttp,
+        baseHttp: CrmHttp = if (http === CrmJavaHttp) CrmIntakeHttp else http,
+        // Last, so the trailing-lambda calls keep binding to it.
+        settingsOf: (Connection) -> CrmTranslationSettings = ::load,
+    ): TextTranslator = object : TextTranslator {
         // A company without the CRM has no crm_settings: no settings, so no translator (never an error that reaches the caller).
         private fun settings(tenant: Connection): CrmTranslationSettings? = try {
             settingsOf(tenant)
@@ -250,6 +282,18 @@ object CrmTranslate {
                     if (Thread.currentThread().isInterrupted) throw CrmTranslateException("traduccion cancelada")
                     translator.translate(".", text, false, source, target).second.trim().ifEmpty { text }
                 }.also { markWorking(settings) }
+            } catch (failure: CrmTranslateException) {
+                markFailed(settings)
+                throw failure
+            }
+        }
+
+        override fun translateToBase(tenant: Connection, texts: List<String>, target: String): List<BaseTranslation>? {
+            val settings = settings(tenant) ?: return null
+            if (translator(settings, http) == null) return null
+            if (coolingDown(settings)) throw CrmTranslateException("traductor en pausa")
+            return try {
+                CrmBaseTranslators.translate(settings, baseHttp, texts, target).also { markWorking(settings) }
             } catch (failure: CrmTranslateException) {
                 markFailed(settings)
                 throw failure
@@ -318,7 +362,7 @@ object CrmTranslate {
 
     // ---- Providers ----
 
-    private fun httpError(provider: String, reply: CrmHttpReply): CrmTranslateException {
+    internal fun httpError(provider: String, reply: CrmHttpReply): CrmTranslateException {
         val detail = runCatching { json.parseToJsonElement(reply.body).jsonObject["error"] }.getOrNull().let { error ->
             when (error) {
                 is JsonObject -> error["message"]?.jsonPrimitive?.contentOrNull
@@ -329,7 +373,7 @@ object CrmTranslate {
         return CrmTranslateException("$provider respondio HTTP ${reply.status}${detail?.let { ": $it" }.orEmpty()}")
     }
 
-    private fun decodeEntities(text: String) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+    internal fun decodeEntities(text: String) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
 
     class GoogleTranslator(private val http: CrmHttp, private val apiKey: String) : CrmTranslator {
         override fun translate(subject: String, body: String, isHtml: Boolean, source: String, target: String): Pair<String, String> {

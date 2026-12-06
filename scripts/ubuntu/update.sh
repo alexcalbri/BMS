@@ -2253,6 +2253,7 @@ require_release_files() {
         database/tenant/migrations/V024__create_server_person_preferences.sql \
         database/tenant/migrations/V025__session_view_as.sql \
         database/tenant/migrations/V026__create_ui_autosave_keys.sql \
+        database/tenant/migrations/V027__create_text_intake_usage.sql \
         modules/clientes/migrations/V002__require_customer_contact_fields.sql \
         modules/clientes/migrations/V003__add_customer_type.sql \
         modules/clientes/migrations/V004__add_customer_code.sql; do
@@ -2473,6 +2474,8 @@ REVOKE DELETE ON application_preferences FROM :"db_user";
 GRANT SELECT, INSERT, UPDATE ON application_preferences TO :"db_user";
 -- Keys of the idempotent creation of the automatic save of forms (tenant V026): ordinary table for the runtime user.
 GRANT SELECT, INSERT, UPDATE, DELETE ON ui_autosave_keys TO :"db_user";
+-- Daily use of the free-text translator (tenant V027): read, added and changed by the runtime user.
+GRANT SELECT, INSERT, UPDATE ON text_intake_usage TO :"db_user";
 -- Activity log (tenant V011, ACTIVITY_LOG.md): append-only, the runtime user only reads and appends.
 GRANT SELECT, INSERT ON activity_log, activity_log_chain TO :"db_user";
 GRANT USAGE ON SEQUENCE activity_log_id_seq TO :"db_user";

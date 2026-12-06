@@ -326,8 +326,25 @@ private val server: Boolean,
         }
     }
 
-    // Misma comprobacion que el login (rol de PostgreSQL para duenos, contrasena de aplicacion para el resto), sin abrir sesion.
-    fun verifyCredentials(credentials: LoginCredentials): Boolean = authenticate(credentials) != null
+    /**
+     * Misma comprobacion que el login (rol de PostgreSQL para duenos, contrasena de aplicacion para el resto), sin abrir
+     * sesion: la reautenticacion de cambios sensibles, que ya tiene una sesion valida y su propio limitador. No consulta
+     * ni alimenta el bloqueo por cuenta (F5): un adivinador no puede impedir que el titular confirme un cambio. Tiene su
+     * propio bloqueo por cuenta (reauthenticationLock, clave reauth/<cuenta>), que solo alimentan las sesiones de esa
+     * cuenta: mientras dura, la respuesta es la de una contrasena incorrecta, con el mismo trabajo.
+     */
+    fun verifyCredentials(credentials: LoginCredentials): Boolean {
+        if (!server) return authenticateInCompany(credentials, reauthentication = true) != null
+        val key = reauthKey(databases.serverLoginGlobalKey(credentials.username))
+        if (databases.reauthenticationLock.isLocked(key, ReauthAddressGroup)) {
+            databases.spendPostgresCheck(credentials.password)
+            ServerAdminPasswords.spendDummyCheck(credentials.password)
+            return false
+        }
+        val verified = authenticateOnServer(credentials) != null
+        if (!verified) databases.reauthenticationLock.recordFailure(key, ReauthAddressGroup)
+        return verified
+    }
 
     private fun authenticate(credentials: LoginCredentials): ApplicationUser? =
         if (server) authenticateOnServer(credentials) else authenticateInCompany(credentials)
@@ -336,28 +353,55 @@ private val server: Boolean,
      * Company sign-in with the per-login throttle of the server sign-in (B1): after
      * [ServerLoginMaxFailures] failures of an existing login from one client (an IPv6 /64 is one
      * client) in [ServerLoginWindow] the login is refused without checking the password (same work,
-     * same answer); a success resets it. A second counter per login across addresses only delays
-     * (serverLoginDelayMillis). Only existing logins are counted (bounded memory).
+     * same answer); a success resets it. The account itself (company + login) is locked after
+     * [AccountLockMaxFailures] failures from at least three addresses (F5, [AccountLockout]), the same way: same
+     * work, same answer, never from an address that already signed in to it. The business owner of this database
+     * signs in with their PostgreSQL role, one password for all their companies: their per-address throttle and
+     * account lock are kept per role ([ownerRoleKey]), so N companies do not give N times the guesses; the answer
+     * is the same as for any other user. A third counter per login across addresses only delays
+     * (serverLoginDelayMillis, per company and typed login); it counts every failure, of an existing login or not,
+     * refused or checked, so the delay never tells whether a login exists (F4). The per-address and per-account
+     * counters count only existing logins (bounded memory). A [reauthentication] uses its own lock instead of the account lock.
      */
-    private fun authenticateInCompany(credentials: LoginCredentials): ApplicationUser? {
+    private fun authenticateInCompany(credentials: LoginCredentials, reauthentication: Boolean = false): ApplicationUser? {
         val company = credentials.companyCode.orEmpty()
         val existing = credentials.username.takeIf { it.isNotBlank() }?.let { users.findByPostgresRole(it) }
-        val throttleKey = existing?.let { databases.companyLoginKey(company, it.postgresRole, credentials.clientAddress) }
-        if (throttleKey != null && databases.companyLoginAttempts.isBlocked(throttleKey)) {
+        val delayKey = databases.companyLoginGlobalKey(company, existing?.postgresRole ?: credentials.username)
+        val delayCounter = if (existing != null) databases.companyLoginGlobalAttempts else databases.unknownLoginAttempts
+        val address = ClientAddresses.group(credentials.clientAddress)
+        val ownerRole = existing?.takeIf { isOwner(it) }?.postgresRole
+        val accountKey = if (ownerRole != null) ownerRoleKey(ownerRole) else delayKey
+        val throttleKey = existing?.let {
+            if (ownerRole != null) ownerRoleKey(ownerRole) + "/" + address else databases.companyLoginKey(company, it.postgresRole, credentials.clientAddress)
+        }
+        // A re-authentication has its own lock per account (reauth/<account>) instead of the sign-in's (verifyCredentials).
+        val reauthAccount = reauthKey(accountKey)
+        val locked = throttleKey != null &&
+            (if (reauthentication) databases.reauthenticationLock.isLocked(reauthAccount, ReauthAddressGroup) else databases.companyAccountLock.isLocked(accountKey, address))
+        if (throttleKey != null && (databases.companyLoginAttempts.isBlocked(throttleKey) || locked)) {
             databases.spendSignInWork(credentials.password)
+            delayCounter.recordFailure(delayKey)
             return null
         }
         val result = authentication.authenticate(credentials)
-        if (throttleKey != null) {
-            if (result != null) {
-                databases.companyLoginAttempts.reset(throttleKey)
-            } else {
+        if (result != null) {
+            if (throttleKey != null) databases.companyLoginAttempts.reset(throttleKey)
+            if (!reauthentication) databases.companyAccountLock.succeeded(accountKey, address)
+        } else {
+            if (throttleKey != null) {
                 databases.companyLoginAttempts.recordFailure(throttleKey)
-                databases.companyLoginGlobalAttempts.recordFailure(databases.companyLoginGlobalKey(company, existing.postgresRole))
+                if (reauthentication) databases.reauthenticationLock.recordFailure(reauthAccount, ReauthAddressGroup)
+                else databases.companyAccountLock.recordFailure(accountKey, address)
             }
+            delayCounter.recordFailure(delayKey)
         }
         return result
     }
+
+    // The counters of a business owner's role: the same in every company it owns.
+    private fun ownerRoleKey(role: String) = "owner-role/" + role
+    // The re-authentication lock of an account (verifyCredentials): apart from its sign-in lock.
+    private fun reauthKey(account: String) = "reauth/" + account
 
     /**
      * Server sign-in: a server owner with their PostgreSQL role (as before), an active server
@@ -378,6 +422,8 @@ private val server: Boolean,
         if (throttleKey != null && databases.serverLoginAttempts.isBlocked(throttleKey)) {
             databases.spendPostgresCheck(credentials.password)
             ServerAdminPasswords.spendDummyCheck(credentials.password)
+            // Still counted for the delay, like a login that does not exist (F4).
+            databases.serverLoginGlobalAttempts.recordFailure(databases.serverLoginGlobalKey(user.postgresRole))
             return null
         }
         // Every path also does one PostgreSQL authentication (B2): otherwise the owner's login, the only
@@ -406,6 +452,9 @@ private val server: Boolean,
                     databases.logger.warn("Many failed server sign-ins for the owner login '{}'; attempts are now delayed", user.postgresRole)
                 }
             }
+        } else if (result == null) {
+            // A login that does not exist (or cannot sign in here) is delayed like a real one under attack (F4).
+            databases.unknownLoginAttempts.recordFailure(databases.serverLoginGlobalKey(name))
         }
         return result
     }

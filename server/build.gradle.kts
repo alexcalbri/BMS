@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ideasdeveloper.bms"
-version = "0.23.0"
+version = "0.25.0"
 application {
     mainClass = "com.ideasdeveloper.bms.server.app.ApplicationKt"
 }

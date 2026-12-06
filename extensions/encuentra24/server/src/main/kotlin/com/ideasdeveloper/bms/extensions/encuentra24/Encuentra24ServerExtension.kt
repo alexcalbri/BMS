@@ -53,7 +53,7 @@ object Encuentra24ServerExtension : ServerExtension, CrmScreenProvider, CrmInteg
         module = "crm",
         displayName = "Encuentra24",
         description = "Importa como leads los mensajes, chats y llamadas de los anuncios de Encuentra24 y deja el anuncio en los intereses del lead.",
-        version = "2.0.0",
+        version = "2.0.1",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

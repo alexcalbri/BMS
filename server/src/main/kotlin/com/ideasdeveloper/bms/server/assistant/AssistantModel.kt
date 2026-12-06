@@ -148,19 +148,21 @@ object AnthropicRequests {
             )
             .addBeta(AnthropicBeta.THINKING_BINDING_CONTROLS_2026_08_01)
             .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(request.effort)).build())
-            // Explicit breakpoint at the end of the stable prefix (tools render first, then system), plus automatic
-            // caching of the growing conversation.
+            // Explicit breakpoints: the last tool (the tools render first, so they are reused even if the system changes)
+            // and the system (end of the stable prefix), plus automatic caching of the growing conversation: 3 of 4.
             .systemOfBetaTextBlockParams(
                 listOf(BetaTextBlockParam.builder().text(request.system).cacheControl(BetaCacheControlEphemeral.builder().build()).build()),
             )
             .cacheControl(BetaCacheControlEphemeral.builder().build())
         if (request.tools.isNotEmpty()) {
-            request.tools.sortedBy { it.name }.forEach { tool ->
+            val sorted = request.tools.sortedBy { it.name }
+            sorted.forEachIndexed { index, tool ->
                 builder.addTool(
                     BetaTool.builder()
                         .name(tool.name)
                         .description(tool.description)
                         .inputSchema(mapper.readValue(tool.inputSchema.toString(), BetaTool.InputSchema::class.java))
+                        .apply { if (index == sorted.lastIndex) cacheControl(BetaCacheControlEphemeral.builder().build()) }
                         .build(),
                 )
             }

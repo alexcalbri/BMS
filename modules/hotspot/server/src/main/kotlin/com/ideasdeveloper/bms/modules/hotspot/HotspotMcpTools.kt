@@ -36,23 +36,23 @@ object HotspotMcpTools {
 
     // Settings an agent may change, by the key HotspotSettingsRepository.merge reads.
     private val settingArguments: Map<String, JsonObject> = mapOf(
-        "domain" to McpSchema.string("Dominio del portal, por ejemplo wifi.miempresa.com; vacio lo quita. Al cambiarlo el servidor configura Nginx y HTTPS."),
-        "networkName" to McpSchema.string("Nombre de la red WiFi que muestra el portal."),
-        "portalTitle" to McpSchema.string("Titulo del portal."),
-        "portalSubtitle" to McpSchema.string("Subtitulo del portal; vacio lo quita."),
-        "logoUrl" to McpSchema.string("URL del logo (https://); vacio lo quita. Los colores del portal se configuran en la app (Hotspot > Diseño)."),
-        "consentText" to McpSchema.string("Texto de consentimiento que acepta el visitante."),
+        "domain" to McpSchema.string("Dominio, ej. wifi.miempresa.com; vacio lo quita. Al cambiarlo se configura Nginx y HTTPS."),
+        "networkName" to McpSchema.string("Nombre de la red que muestra el portal."),
+        "portalTitle" to McpSchema.string("Titulo."),
+        "portalSubtitle" to McpSchema.string("Subtitulo; vacio lo quita."),
+        "logoUrl" to McpSchema.string("URL https:// del logo; vacio lo quita. Los colores se configuran en la app (Hotspot > Diseño)."),
+        "consentText" to McpSchema.string("Texto de consentimiento del visitante."),
         "termsUrl" to McpSchema.string("URL de terminos; vacio la quita."),
         "privacyUrl" to McpSchema.string("URL de privacidad; vacio la quita."),
         "footerText" to McpSchema.string("Pie de pagina; vacio lo quita."),
         "successUrl" to McpSchema.string("URLs que se abren al conectarse, separadas por comas; vacio las quita."),
-        "accessMinutes" to McpSchema.integer("Tiempo de acceso general en minutos.", 1, 10080),
-        "reconnectMinutes" to McpSchema.integer("Minutos que un correo espera para volver a conectarse.", 0, 525600),
-        "codeTtlMinutes" to McpSchema.integer("Vigencia del codigo enviado por correo, en minutos.", 1, 1440),
-        "newCustomersPerHour" to McpSchema.integer("Maximo de clientes NUEVOS que el formulario puede crear por hora en la empresa (freno contra abusos).", 10, 100000),
-        "dataLimitMb" to McpSchema.integer("Limite de datos por sesion en MB; 0 sin limite.", 0, 1048576),
-        "rxKbps" to McpSchema.integer("Velocidad de descarga en kbps; 0 sin limite.", 0, 10000000),
-        "txKbps" to McpSchema.integer("Velocidad de subida en kbps; 0 sin limite.", 0, 10000000),
+        "accessMinutes" to McpSchema.integer("Acceso general, en minutos.", 1, 10080),
+        "reconnectMinutes" to McpSchema.integer("Minutos que un correo espera para reconectarse.", 0, 525600),
+        "codeTtlMinutes" to McpSchema.integer("Vigencia del codigo por correo, en minutos.", 1, 1440),
+        "newCustomersPerHour" to McpSchema.integer("Maximo de clientes NUEVOS que el formulario crea por hora (freno contra abusos).", 10, 100000),
+        "dataLimitMb" to McpSchema.integer("Datos por sesion en MB; 0 sin limite.", 0, 1048576),
+        "rxKbps" to McpSchema.integer("Descarga en kbps; 0 sin limite.", 0, 10000000),
+        "txKbps" to McpSchema.integer("Subida en kbps; 0 sin limite.", 0, 10000000),
         "emailSubject" to McpSchema.string("Asunto del correo con el codigo."),
     )
 
@@ -67,16 +67,16 @@ object HotspotMcpTools {
     private const val Instructions =
         "Hotspot es el portal cautivo del WiFi de la empresa. Cada red (SSID) tiene un tipo de acceso: formulario (el visitante se registra " +
             "con su correo y recibe un codigo), codigo de cliente (el codigo de Clientes) o codigo de usuario (el codigo WiFi de cada usuario). " +
-            "Las redes no configuradas usan el formulario y los tiempos generales. Los cambios de configuracion, redes e integraciones afectan " +
-            "de inmediato a quienes se conectan: confirma con el usuario antes. Las credenciales del controlador de red se " +
-            "configuran solo en la app; nunca las pidas ni las recibas."
+            "Las redes no configuradas usan el formulario y los tiempos generales. Los cambios de configuracion, redes, integraciones y accesos afectan " +
+            "de inmediato a quienes se conectan: confirma con el usuario antes. Las credenciales del controlador de red y el SMTP se " +
+            "configuran solo en la app; nunca las pidas ni las recibas. Las claves no se muestran, solo si estan configuradas. " +
+            "Las herramientas de accesos a otras empresas son de los duenos del servidor, en la empresa del servidor."
 
     val tools = listOf(
         McpTool(
             name = "summary",
             title = "Resumen del hotspot",
-            description = "Registros, visitantes unicos, conexiones autorizadas y fallidas en un rango de fechas, con las conexiones de cada dia " +
-                "y el total de correos obtenidos. Maximo 366 dias.",
+            description = "Registros, visitantes unicos, conexiones autorizadas y fallidas en un rango de fechas, con conexiones por dia y total de correos obtenidos. Maximo 366 dias.",
             permission = HotspotScreens.ReportsView,
             readOnly = true,
             inputSchema = McpSchema.obj(range),
@@ -84,30 +84,28 @@ object HotspotMcpTools {
         McpTool(
             name = "search_visitors",
             title = "Buscar visitantes del WiFi",
-            description = "Busca registros del portal WiFi por nombre, correo o celular, del mas reciente al mas antiguo. Sin texto devuelve los ultimos.",
+            description = "Busca registros del portal por nombre, correo o celular, el mas reciente primero; sin texto, los ultimos.",
             permission = HotspotScreens.ReportsView,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "query" to McpSchema.string("Texto a buscar (opcional)."),
-                    "limit" to McpSchema.integer("Cantidad maxima de resultados.", 1, 100),
-                    "offset" to McpSchema.integer("Resultados a saltar, para paginar.", 0),
+                    "query" to McpSchema.string("Texto a buscar."),
+                    "limit" to McpSchema.integer("Maximo de resultados.", 1, 100),
+                    "offset" to McpSchema.integer("Resultados a saltar.", 0),
                 ),
             ),
         ) { call -> visitors(call) },
         McpTool(
             name = "get_settings",
             title = "Configuracion del hotspot",
-            description = "Devuelve la configuracion del portal: dominio y su estado, apariencia, textos legales, tiempos, limites, correo e integraciones. " +
-                "Las claves no se muestran; solo si estan configuradas.",
+            description = "Devuelve la configuracion del portal: dominio y su estado, apariencia, textos legales, tiempos, limites, correo e integraciones.",
             permission = HotspotScreens.SettingsView,
             readOnly = true,
         ) { call -> settings(call) },
         McpTool(
             name = "update_settings",
             title = "Cambiar configuracion del hotspot",
-            description = "Cambia la configuracion del portal. Solo cambia los campos enviados. Afecta de inmediato a los visitantes del WiFi: " +
-                "confirma los cambios con el usuario antes. Las credenciales y la conexion del controlador de red se configuran en la app. El envio de correo usa el SMTP de la empresa y no se cambia desde aqui.",
+            description = "Cambia la configuracion del portal; solo lo enviado. El correo usa el SMTP de la empresa y no se cambia aqui.",
             permission = HotspotScreens.SettingsManage,
             // Changes what visitors receive: the redirect after connecting, the text of the code mail, the portal's address.
             outbound = true,
@@ -117,35 +115,32 @@ object HotspotMcpTools {
         McpTool(
             name = "list_networks",
             title = "Redes WiFi del hotspot",
-            description = "Lista las redes (SSID) configuradas con su id, tipo de acceso (formulario, codigo de cliente o de usuario), quien entra " +
-                "y los tiempos de acceso y reconexion, y las fuentes de acceso que se pueden elegir. Las redes no listadas usan el formulario.",
+            description = "Lista las redes (SSID) configuradas: id, tipo de acceso, quien entra, tiempos de acceso y reconexion, y las fuentes de acceso elegibles (accessSources).",
             permission = HotspotScreens.SettingsView,
             readOnly = true,
         ) { call -> networks(call) },
         McpTool(
             name = "save_network",
             title = "Crear o editar red WiFi",
-            description = "Crea una red (sin id) o edita una existente (con su id; solo cambia lo enviado). accessMode codigo_cliente necesita " +
-                "whoGetsIn con ids de list_networks; codigo_usuario necesita la integracion Usuarios. Confirma con el usuario antes.",
+            description = "Crea una red (sin id) o edita una (con id; cambia solo lo enviado). codigo_cliente necesita whoGetsIn; codigo_usuario necesita la integracion Usuarios.",
             permission = HotspotScreens.SettingsManage,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "id" to McpSchema.uuid("Id de la red a editar; sin id se crea una nueva."),
-                    "ssid" to McpSchema.string("Nombre exacto de la red WiFi (SSID), hasta 32 bytes."),
+                    "id" to McpSchema.uuid("Red a editar; sin id se crea."),
+                    "ssid" to McpSchema.string("SSID exacto, hasta 32 bytes."),
                     "accessMode" to McpSchema.string(
                         "formulario: registro con correo; codigo_cliente: codigo de Clientes; codigo_usuario: codigo de cada usuario.",
                         listOf(HotspotNetworks.Form, HotspotNetworks.CustomerCode, HotspotNetworks.UserCode),
                     ),
                     "whoGetsIn" to buildJsonObject {
                         put("type", "array")
-                        put("description", "Solo codigo_cliente: ids de las fuentes de acceso (accessSources de list_networks).")
+                        put("description", "Solo codigo_cliente: ids de accessSources de list_networks.")
                         put("items", buildJsonObject { put("type", "string") })
                     },
-                    "accessMinutes" to McpSchema.integer("Tiempo de acceso de esta red; 0 usa el general.", 0, 10080),
-                    "reconnectMinutes" to McpSchema.integer("Tiempo para reconectar de esta red; -1 usa el general.", -1, 525600),
+                    "accessMinutes" to McpSchema.integer("Acceso de esta red; 0 usa el general.", 0, 10080),
+                    "reconnectMinutes" to McpSchema.integer("Reconexion de esta red; -1 usa el general.", -1, 525600),
                     "shared" to McpSchema.boolean(
-                        "La red existe tambien en el gateway de una empresa vinculada: el acceso vigente en una sigue en la otra por el tiempo restante. " +
-                            "Debe marcarse en ambas empresas.",
+                        "La red existe tambien en el gateway de una empresa vinculada: el acceso vigente en una sigue en la otra por el tiempo restante. Marcar en ambas.",
                     ),
                 ),
             ),
@@ -153,17 +148,16 @@ object HotspotMcpTools {
         McpTool(
             name = "delete_network",
             title = "Eliminar red WiFi",
-            description = "Elimina la configuracion de una red; sus visitantes vuelven al formulario de registro y a los tiempos generales. Confirma con el usuario antes.",
+            description = "Elimina la configuracion de una red; sus visitantes vuelven al formulario y a los tiempos generales.",
             permission = HotspotScreens.SettingsManage,
             preview = { call -> networkPreview(call) },
             destructive = true,
-            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la red (list_networks).")), required = listOf("id")),
+            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la red.")), required = listOf("id")),
         ) { call -> deleteNetwork(call) },
         McpTool(
             name = "set_integration",
             title = "Activar o desactivar integracion",
-            description = "Activa o desactiva una integracion del hotspot (ids en get_settings). Activar un controlador de red desactiva el otro. " +
-                "Solo el dueno de la empresa o del servidor. Confirma con el usuario antes.",
+            description = "Activa o desactiva una integracion (ids en get_settings). Activar un controlador de red desactiva el otro.",
             permission = HotspotScreens.SettingsManage,
             // Turning on a network controller makes the portal send every visitor's authorization to it.
             outbound = true,
@@ -171,7 +165,7 @@ object HotspotMcpTools {
             inputSchema = McpSchema.obj(
                 mapOf(
                     "id" to McpSchema.string("Id de la integracion."),
-                    "enabled" to McpSchema.boolean("true para activarla, false para desactivarla."),
+                    "enabled" to McpSchema.boolean("true activa, false desactiva."),
                 ),
                 required = listOf("id", "enabled"),
             ),
@@ -179,7 +173,7 @@ object HotspotMcpTools {
         McpTool(
             name = "my_wifi_code",
             title = "Mi codigo WiFi",
-            description = "Devuelve el codigo de acceso WiFi del usuario conectado, para redes con acceso por codigo de usuario.",
+            description = "Devuelve el codigo WiFi del usuario conectado, para redes de codigo de usuario.",
             permission = HotspotScreens.View,
             // Creates the user's code the first time, exactly like opening "Accesos WiFi": it writes, so a read-only agent cannot call it.
             readOnly = false,
@@ -187,7 +181,7 @@ object HotspotMcpTools {
         McpTool(
             name = "export_report",
             title = "Exportar registros del hotspot",
-            description = "Devuelve en CSV (separado por punto y coma) los registros del portal de un rango de fechas, como la descarga de Reportes. Maximo 366 dias.",
+            description = "Devuelve en CSV (punto y coma) los registros del portal de un rango de fechas, como Reportes. Maximo 366 dias.",
             permission = HotspotScreens.ReportsExport,
             readOnly = true,
             inputSchema = McpSchema.obj(range),
@@ -195,28 +189,27 @@ object HotspotMcpTools {
         McpTool(
             name = "list_user_codes",
             title = "Codigos WiFi de los usuarios",
-            description = "Lista el codigo WiFi de cada usuario de la empresa (y de los duenos del servidor en la empresa del servidor). Solo el dueno de la empresa o del servidor.",
+            description = "Lista el codigo WiFi de cada usuario de la empresa (y de los duenos del servidor en la empresa del servidor).",
             permission = HotspotScreens.View,
             readOnly = true,
         ) { call -> userCodes(call) },
         McpTool(
             name = "list_access_grants",
             title = "Accesos a redes de otras empresas",
-            description = "Solo duenos del servidor, en la empresa del servidor: usuarios que pueden entrar con su codigo a redes \"codigo de usuario\" de otras " +
-                "empresas, y las redes que se pueden dar.",
+            description = "Usuarios que pueden entrar con su codigo a redes \"codigo de usuario\" de otras empresas, y las redes que se pueden dar.",
             permission = HotspotScreens.View,
             readOnly = true,
         ) { call -> grants(call) },
         McpTool(
             name = "add_access_grant",
             title = "Dar acceso a red de otra empresa",
-            description = "Solo duenos del servidor, en la empresa del servidor: permite a un usuario conectarse con su codigo a una red de otra empresa.$ConfirmFirst",
+            description = "Permite a un usuario conectarse con su codigo a una red de otra empresa.",
             permission = HotspotScreens.View,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "company" to McpSchema.string("Codigo de la empresa (list_access_grants)."),
-                    "ssid" to McpSchema.string("Red (SSID) con acceso por codigo de usuario."),
-                    "user" to McpSchema.string("Usuario de la empresa del servidor: su usuario de login o su nombre completo."),
+                    "ssid" to McpSchema.string("SSID con acceso por codigo de usuario."),
+                    "user" to McpSchema.string("Usuario de login o nombre completo."),
                 ),
                 required = listOf("company", "ssid", "user"),
             ),
@@ -224,20 +217,18 @@ object HotspotMcpTools {
         McpTool(
             name = "remove_access_grant",
             title = "Quitar acceso a red de otra empresa",
-            description = "Solo duenos del servidor, en la empresa del servidor: quita un acceso (id de list_access_grants).$ConfirmFirst",
+            description = "Quita un acceso (id de list_access_grants).",
             permission = HotspotScreens.View,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del acceso.")), required = listOf("id")),
         ) { call -> removeGrant(call) },
         McpTool(
             name = "list_controller_ssids",
             title = "Redes del controlador",
-            description = "Lista las redes WiFi (SSID) configuradas en el controlador de red, para crear redes con save_network.",
+            description = "Lista las redes (SSID) del controlador de red, para save_network.",
             permission = HotspotScreens.SettingsView,
             readOnly = true,
         ) { call -> controllerSsids(call) },
     )
-
-    private const val ConfirmFirst = " Confirma con el usuario antes."
 
     private fun summary(call: McpToolCall): JsonElement {
         val to = call.date("to") ?: LocalDate.now()

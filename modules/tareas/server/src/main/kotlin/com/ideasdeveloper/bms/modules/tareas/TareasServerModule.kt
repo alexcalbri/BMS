@@ -134,7 +134,7 @@ object TareasServerModule : ServerModule {
         id = TareasModule.id,
         displayName = TareasModule.displayName,
         description = "Tableros de tareas con grupos, varios responsables, revisor, lista de comprobacion, comentarios, adjuntos, avisos de vencimiento y vistas de lista, kanban, agenda y carga de trabajo.",
-        version = "0.9.0",
+        version = "0.9.1",
         minCoreVersion = "0.20.0",
         minAppVersion = "0.7.0",
         permissions = listOf(

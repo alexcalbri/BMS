@@ -48,67 +48,65 @@ object CrmSettingsMcpTools {
     }
 
     private val stageArguments = mapOf(
-        "name" to McpSchema.string("Nombre de la etapa, hasta 60 caracteres."),
-        "kind" to McpSchema.string("Tipo: open (abierta), won (ganada) o lost (perdida).", StageKind.entries.map { it.id }),
-        "tone" to McpSchema.string("Color.", StageTone.entries.map { it.label }),
-        "color" to McpSchema.string("Color de la etapa en la tabla de Leads (los 12 nombres de la paleta de la app); Automatico usa el del tono.", CrmStageColors.options),
-        "position" to McpSchema.integer("Orden en el embudo; menor aparece antes.", 0, 999),
+        "name" to McpSchema.string("Nombre, hasta 60 caracteres."),
+        "kind" to McpSchema.string("open (abierta), won (ganada) o lost (perdida).", StageKind.entries.map { it.id }),
+        "tone" to McpSchema.string("Tono.", StageTone.entries.map { it.label }),
+        "color" to McpSchema.string("Color en la tabla de Leads; Automatico usa el del tono.", CrmStageColors.options),
+        "position" to McpSchema.integer("Orden; menor va antes.", 0, 999),
     )
 
     private val mailArguments = mapOf(
-        "imapEnabled" to McpSchema.boolean("Leer las respuestas del buzon por IMAP (necesita la contrasena IMAP guardada en la app)."),
-        "imapHost" to McpSchema.string("Servidor IMAP."),
-        "imapPort" to McpSchema.integer("Puerto IMAP.", 1, 65535),
-        "imapUsername" to McpSchema.string("Usuario IMAP."),
-        "imapFolder" to McpSchema.string("Carpeta a leer, por defecto INBOX."),
-        "imapSsl" to McpSchema.boolean("Conectar a IMAP con SSL."),
+        "imapEnabled" to McpSchema.boolean("Leer respuestas del buzon (necesita la contrasena IMAP guardada en la app)."),
+        "imapHost" to McpSchema.string("Servidor."),
+        "imapPort" to McpSchema.integer("Puerto.", 1, 65535),
+        "imapUsername" to McpSchema.string("Usuario."),
+        "imapFolder" to McpSchema.string("Carpeta; por defecto INBOX."),
+        "imapSsl" to McpSchema.boolean("Usar SSL."),
     )
 
     private val spamArguments = mapOf(
-        "words" to list("Palabras o frases que bloquean un mensaje, hasta 40 caracteres cada una. Reemplaza la lista."),
+        "words" to list("Palabras o frases que bloquean, hasta 40 caracteres cada una. Reemplaza la lista."),
         "maxLinks" to McpSchema.integer("Maximo de enlaces por mensaje.", 0, 50),
-        "blockCyrillic" to McpSchema.boolean("Bloquear mensajes con letras cirilicas."),
-        "blockedDomains" to list("Dominios de correo bloqueados, como ejemplo.com. Reemplaza la lista."),
+        "blockCyrillic" to McpSchema.boolean("Bloquear letras cirilicas."),
+        "blockedDomains" to list("Dominios bloqueados, como ejemplo.com. Reemplaza la lista."),
         "channels" to buildJsonObject {
             put("type", "array")
-            put("description", "Canales donde se aplican las reglas. Reemplaza la lista.")
-            put("items", McpSchema.string("Canal.", CrmSpam.channelLabels.keys.toList()))
+            put("description", "Canales donde aplican. Reemplaza la lista.")
+            put("items", buildJsonObject { put("type", "string"); put("enum", JsonArray(CrmSpam.channelLabels.keys.map(::JsonPrimitive))) })
         },
-        "skipKnownLeads" to McpSchema.boolean("No revisar a quien ya es un lead."),
+        "skipKnownLeads" to McpSchema.boolean("No revisar a quienes ya son leads."),
     )
-
-    private const val Confirm = " Cambia el CRM de toda la empresa: confirma con el usuario antes."
 
     val tools: List<McpTool> get() = listOf(
         McpTool(
             name = "get_settings",
             title = "Configuracion del CRM",
-            description = "Devuelve la configuracion del CRM: intereses y quien ve cada uno, etapas, plantillas de etapas, correo (sin contrasenas), " +
-                "variables de las plantillas de mensajes, reglas anti-spam, avisos del equipo, hora del resumen diario y la automatizacion de salida (archivar al hacer check-out).",
+            description = "Devuelve la configuracion: intereses y quien ve cada uno, etapas, plantillas de etapas, correo (sin contrasenas), " +
+                "variables de plantillas de mensajes, reglas anti-spam, avisos del equipo, hora del resumen y exitAutomation.",
             permission = CrmScreens.Settings,
             readOnly = true,
         ) { call -> settings(call) },
         McpTool(
             name = "set_interests_enabled",
             title = "Activar o desactivar intereses",
-            description = "Con intereses, cada usuario ve solo los leads de sus intereses; sin intereses, todos los usuarios del CRM ven todos los leads.$Confirm",
+            description = "Con intereses cada usuario ve solo los leads de los suyos; sin ellos, todos ven todos.",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(mapOf("enabled" to McpSchema.boolean("true activa los intereses.")), required = listOf("enabled")),
         ) { call -> setInterestsEnabled(call) },
         McpTool(
             name = "save_interest",
             title = "Crear o renombrar interes",
-            description = "Crea un interes (sin id) o renombra uno existente (con id de get_settings).",
+            description = "Crea un interes (sin id) o renombra uno (id de get_settings).",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(
-                mapOf("id" to McpSchema.uuid("Id del interes a renombrar."), "name" to McpSchema.string("Nombre, hasta 60 caracteres.")),
+                mapOf("id" to McpSchema.uuid("Interes a renombrar."), "name" to McpSchema.string("Nombre, hasta 60 caracteres.")),
                 required = listOf("name"),
             ),
         ) { call -> saveInterest(call) },
         McpTool(
             name = "delete_interest",
             title = "Eliminar interes",
-            description = "Elimina un interes; sus leads pasan a Recepcion (sin interes).$Confirm",
+            description = "Elimina un interes; sus leads pasan a Recepcion.",
             permission = CrmScreens.Settings,
             preview = { call -> interestPreview(call) },
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del interes.")), required = listOf("id")),
@@ -116,12 +114,12 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "set_user_interests",
             title = "Intereses de un usuario",
-            description = "Define que intereses ve un usuario del CRM (reemplaza los actuales).",
+            description = "Define los intereses de un usuario del CRM (reemplaza los actuales).",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "user" to McpSchema.string("Nombre o id del usuario (get_settings)."),
-                    "interests" to list("Nombres o ids de los intereses; lista vacia le quita todos."),
+                    "user" to McpSchema.string("Nombre o id (get_settings)."),
+                    "interests" to list("Nombres o ids; lista vacia quita todos."),
                 ),
                 required = listOf("user", "interests"),
             ),
@@ -129,14 +127,14 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "save_stage",
             title = "Crear o editar etapa",
-            description = "Crea una etapa del embudo (sin id; name obligatorio) o edita una existente (con id; solo cambia lo enviado).",
+            description = "Crea una etapa (sin id; name obligatorio) o edita una (con id; cambia solo lo enviado).",
             permission = CrmScreens.Settings,
-            inputSchema = McpSchema.obj(stageArguments + ("id" to McpSchema.uuid("Id de la etapa a editar."))),
+            inputSchema = McpSchema.obj(stageArguments + ("id" to McpSchema.uuid("Etapa a editar."))),
         ) { call -> saveStage(call) },
         McpTool(
             name = "delete_stage",
             title = "Eliminar etapa",
-            description = "Elimina una etapa sin leads (mueve antes sus leads a otra). El embudo necesita al menos una etapa.$Confirm",
+            description = "Elimina una etapa sin leads (mueve antes los leads). Debe quedar al menos una.",
             permission = CrmScreens.Settings,
             preview = { call -> stagePreview(call) },
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la etapa.")), required = listOf("id")),
@@ -144,7 +142,7 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "apply_pipeline_template",
             title = "Aplicar plantilla de etapas",
-            description = "Reemplaza todas las etapas por las de una plantilla (ids en get_settings). Solo mientras la empresa no tiene leads.$Confirm",
+            description = "Reemplaza todas las etapas por las de una plantilla (get_settings). Solo si no hay leads.",
             permission = CrmScreens.Settings,
             destructive = true,
             preview = { call -> pipelinePreview(call) },
@@ -153,7 +151,7 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "update_mail_settings",
             title = "Cambiar lectura de correo del CRM",
-            description = "Cambia como lee (IMAP) los correos el CRM. Solo cambia lo enviado. La contrasena IMAP se escribe en la app. El envio (SMTP) es el de la empresa y no se cambia desde aqui.$Confirm",
+            description = "Cambia la lectura de correo (IMAP) del CRM; solo lo enviado. La contrasena IMAP se escribe en la app. El envio (SMTP) no se cambia aqui.",
             permission = CrmScreens.Settings,
             // The server connects to the mailbox host with the saved password: another host is where that password goes.
             outbound = true,
@@ -163,24 +161,24 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "save_message_template",
             title = "Crear o editar plantilla de mensaje",
-            description = "Crea una plantilla de mensaje (sin id) o edita una (con id; solo cambia lo enviado). Admite las variables {nombre} de get_settings.",
+            description = "Crea una plantilla (sin id) o edita una (con id; cambia solo lo enviado). Admite variables {nombre} de get_settings.",
             permission = CrmScreens.Settings,
             // The text of a template is what automations, buttons and the welcome mail send to leads.
             outbound = true,
             preview = { call -> saveTemplatePreview(call) },
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "id" to McpSchema.uuid("Id de la plantilla a editar (get_settings)."),
+                    "id" to McpSchema.uuid("Plantilla a editar."),
                     "name" to McpSchema.string("Nombre, hasta 80 caracteres."),
                     "subject" to McpSchema.string("Asunto, hasta 300 caracteres."),
-                    "body" to McpSchema.string("Contenido (texto o HTML), hasta 50000 caracteres."),
+                    "body" to McpSchema.string("Texto o HTML, hasta 50000 caracteres."),
                 ),
             ),
         ) { call -> saveMessageTemplate(call) },
         McpTool(
             name = "delete_message_template",
             title = "Eliminar plantilla de mensaje",
-            description = "Elimina una plantilla de mensaje.$Confirm",
+            description = "Elimina una plantilla de mensaje.",
             permission = CrmScreens.Settings,
             preview = { call -> templatePreview(call) },
             destructive = true,
@@ -189,28 +187,28 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "update_spam_rules",
             title = "Cambiar reglas anti-spam",
-            description = "Cambia las reglas que bloquean leads y mensajes entrantes. Solo cambia lo enviado; las listas enviadas reemplazan las actuales.$Confirm",
+            description = "Cambia las reglas que bloquean leads y mensajes entrantes; solo lo enviado.",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(spamArguments),
         ) { call -> updateSpam(call) },
         McpTool(
             name = "update_user_notifications",
             title = "Avisos de un usuario",
-            description = "Cambia los avisos por correo de un usuario del CRM. Solo cambia lo enviado.",
+            description = "Cambia los avisos por correo de un usuario; solo lo enviado. notifyMentioned, notifyNewMessage y notifyFollowUp vienen activados por defecto.",
             permission = CrmScreens.Settings,
             // The address that receives lead data (new leads, messages, digests) by mail.
             outbound = true,
             preview = { call -> notificationsPreview(call) },
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "user" to McpSchema.string("Nombre o id del usuario (get_settings)."),
-                    "email" to McpSchema.string("Correo para los avisos; vacio usa ninguno.", format = "email"),
-                    "notifyNewLeads" to McpSchema.boolean("Aviso de cada lead nuevo (solo llega a quien ve todos los leads)."),
-                    "notifyAssigned" to McpSchema.boolean("Aviso cuando le asignan un lead."),
+                    "user" to McpSchema.string("Nombre o id (get_settings)."),
+                    "email" to McpSchema.string("Correo de los avisos; vacio no usa ninguno.", format = "email"),
+                    "notifyNewLeads" to McpSchema.boolean("Cada lead nuevo (solo a quien ve todos)."),
+                    "notifyAssigned" to McpSchema.boolean("Cuando le asignan un lead."),
                     "dailyDigest" to McpSchema.boolean("Resumen diario de sus leads."),
-                    "notifyMentioned" to McpSchema.boolean("Aviso por correo (al correo del perfil del usuario) cuando lo mencionan en una nota; activado por defecto."),
-                    "notifyNewMessage" to McpSchema.boolean("Correo con cada mensaje nuevo de sus leads asignados; activado por defecto."),
-                    "notifyFollowUp" to McpSchema.boolean("Correo cuando vence un seguimiento de sus leads asignados; activado por defecto."),
+                    "notifyMentioned" to McpSchema.boolean("Al mencionarlo en una nota (correo del perfil)."),
+                    "notifyNewMessage" to McpSchema.boolean("Cada mensaje nuevo de sus leads asignados."),
+                    "notifyFollowUp" to McpSchema.boolean("Al vencer un seguimiento de sus leads asignados."),
                 ),
                 required = listOf("user"),
             ),
@@ -218,24 +216,24 @@ object CrmSettingsMcpTools {
         McpTool(
             name = "set_digest_hour",
             title = "Hora del resumen diario",
-            description = "Hora (0 a 23, hora del servidor) a la que se envia el resumen diario.",
+            description = "Hora (0 a 23, del servidor) del resumen diario.",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(mapOf("hour" to McpSchema.integer("Hora del dia.", 0, 23)), required = listOf("hour")),
         ) { call -> setDigestHour(call) },
         McpTool(
             name = "set_exit_automation",
             title = "Automatizacion de salida",
-            description = "Activa o desactiva el archivado automatico de leads al hacer check-out y cambia su hora, zona horaria y etapas de origen " +
-                "(solo cambia lo enviado). Sin ${CrmReservationNames.name() ?: "un sistema de reservas"} archiva los leads de esas etapas cuya fecha de fin llego, pasada la hora; con ${CrmReservationNames.name() ?: "un sistema de reservas"} " +
-                "los archiva cuando ${CrmReservationNames.name() ?: "ese sistema"} marca el check-out. El estado actual esta en get_settings (exitAutomation).",
+            description = "Activa o desactiva el archivado automatico de leads al hacer check-out y cambia hora, zona horaria y etapas de origen (solo lo enviado). " +
+                "Sin ${CrmReservationNames.name() ?: "un sistema de reservas"} archiva los leads de esas etapas cuya fecha de fin llego, pasada la hora; con el, " +
+                "cuando ${CrmReservationNames.name() ?: "ese sistema"} marca el check-out. Estado en get_settings (exitAutomation).",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "enabled" to McpSchema.boolean("Activar la automatizacion."),
-                    "hour" to McpSchema.integer("Hora del dia (0 a 23) en la zona horaria elegida; por defecto 14.", 0, 23),
-                    "timeZone" to McpSchema.string("Zona horaria IANA, por ejemplo America/Panama; vacio usa la del servidor."),
-                    "stages" to list("Nombres o ids de las etapas de origen (reemplaza las actuales)."),
-                    "confirmArchiveOverdue" to McpSchema.boolean("Confirma archivar de una vez los leads que ya pasaron su salida al activar; sin esto la activacion se rechaza y dice cuantos son."),
+                    "hour" to McpSchema.integer("Hora (0 a 23) en esa zona; por defecto 14.", 0, 23),
+                    "timeZone" to McpSchema.string("Zona IANA, ej. America/Panama; vacio usa la del servidor."),
+                    "stages" to list("Nombres o ids de las etapas de origen (reemplaza)."),
+                    "confirmArchiveOverdue" to McpSchema.boolean("Archiva de una vez los leads que ya pasaron su salida; sin esto, activar se rechaza y dice cuantos son."),
                 ),
             ),
         ) { call -> setExitAutomation(call) },

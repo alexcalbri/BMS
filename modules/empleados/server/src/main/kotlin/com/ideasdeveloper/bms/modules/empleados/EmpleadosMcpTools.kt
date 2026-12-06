@@ -30,12 +30,11 @@ object EmpleadosMcpTools {
         "Empleados guarda las fichas del personal, su horario habitual y sus turnos. Cada empleado tiene sede, departamento y puesto. " +
             "El horario de un dia se calcula asi: una ausencia aprobada que cubre la fecha manda sobre todo; si hay un turno concreto ese dia, reemplaza al horario habitual " +
             "(un turno de tipo libre es un dia libre); si no, rige el horario habitual de ese dia de la semana. Las horas son HH:mm; una franja que termina antes de empezar pasa de la medianoche. " +
-            "Solo ves lo que tu usuario puede ver: con solo el permiso de ver empleados recibes nombre, puesto, departamento y sede de los empleados activos y tu propio horario; " +
-            "telefono, correo y disponibilidad llegan solo a quien gestiona turnos, y notas, fecha de ingreso y bajas a quien administra fichas. " +
-            "Flujo para cambiar turnos: 1) list_employees y list_sites para obtener ids y nombres de sede; 2) get_schedule para ver el horario vigente; " +
-            "3) create_shift, move_shift, set_day_off o delete_shift; el empleado con cuenta recibe un aviso. Antes de cambiar muchos turnos muestra el resumen al usuario y espera su confirmacion. " +
-            "Ausencias: el empleado las pide con request_absence (quedan pendientes) y quien gestiona turnos las decide con decide_absence (approve true o false); aprobarla anula el horario de esos dias. " +
-            "who_is_on_shift dice quien trabaja en una fecha, sede y hora. Las fichas se crean y editan solo desde la app."
+            "Solo ves lo que tu usuario puede ver: telefono, correo, disponibilidad, notas, fecha de ingreso y bajas llegan solo si tiene permiso. " +
+            "Flujo para cambiar turnos: 1) list_employees y list_sites para ids y sedes; 2) get_schedule para ver el horario vigente; " +
+            "3) create_shift, move_shift, set_day_off o delete_shift; avisan al empleado con cuenta (Tu turno cambio) si la fecha es hoy o futura. Antes de cambiar muchos turnos muestra el resumen y espera la confirmacion del usuario. " +
+            "Ausencias: request_absence las deja pendientes y avisa a quien gestiona turnos; decide_absence las aprueba o rechaza y avisa al empleado; aprobarla anula el horario de esos dias. " +
+            "Las fichas se crean y editan solo desde la app."
 
     private val absenceKindCodes = AbsenceKind.entries.map { it.code }
     private val absenceStatusCodes = AbsenceStatus.entries.map { it.code }
@@ -45,24 +44,23 @@ object EmpleadosMcpTools {
         McpTool(
             name = "list_employees",
             title = "Buscar empleados",
-            description = "Lista los empleados que el usuario puede ver, por nombre: id, nombre, puesto, departamento, sede y estado. Quien gestiona turnos recibe ademas telefono, correo y disponibilidad; " +
-                "quien administra fichas, tambien notas, fecha de ingreso y bajas. Filtra por texto (nombre, puesto y, si el usuario puede ver contacto, correo o telefono), sede o departamento.",
+            description = "Lista los empleados por nombre: id, nombre, puesto, departamento, sede y estado (y los datos de contacto o ficha que el usuario pueda ver). Filtra por texto (nombre, puesto y, con permiso, correo o telefono), sede o departamento.",
             permission = EmpleadosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "q" to McpSchema.string("Texto a buscar."),
-                    "site" to McpSchema.string("Solo empleados de esta sede (nombre, ver list_sites)."),
-                    "department" to McpSchema.string("Solo empleados de este departamento (nombre, ver list_sites)."),
-                    "include_inactive" to McpSchema.boolean("Incluir empleados dados de baja (solo quien gestiona turnos; por defecto no)."),
-                    "limit" to McpSchema.integer("Cantidad maxima; por defecto 50.", 1, 200),
+                    "site" to McpSchema.string("Nombre de sede (list_sites)."),
+                    "department" to McpSchema.string("Nombre de departamento (list_sites)."),
+                    "include_inactive" to McpSchema.boolean("Incluir dados de baja."),
+                    "limit" to McpSchema.integer("Por defecto 50.", 1, 200),
                 ),
             ),
         ) { call -> guarded { listEmployees(call) } },
         McpTool(
             name = "get_employee",
             title = "Ver empleado",
-            description = "Devuelve la ficha de un empleado visible con los campos que el usuario puede ver (los demas no se envian).",
+            description = "Devuelve la ficha de un empleado con los campos que el usuario puede ver.",
             permission = EmpleadosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del empleado.")), required = listOf("id")),
@@ -70,36 +68,35 @@ object EmpleadosMcpTools {
         McpTool(
             name = "list_sites",
             title = "Sedes y departamentos",
-            description = "Lista las sedes (lugares de trabajo) y los departamentos disponibles, con su id y nombre. Usa estos nombres en los filtros y en los turnos.",
+            description = "Lista las sedes (lugares de trabajo) y los departamentos, con id y nombre; usa los nombres en filtros y turnos.",
             permission = EmpleadosModule.View,
             readOnly = true,
         ) { call -> guarded { listSites(call) } },
         McpTool(
             name = "who_is_on_shift",
             title = "Quien esta de turno",
-            description = "Dice quien trabaja en una fecha (hoy por defecto), opcionalmente en una sede y a una hora (HH:mm; incluye turnos nocturnos). Solo empleados activos y sin ausencia aprobada. Necesita gestionar turnos.",
+            description = "Dice quien trabaja en una fecha (hoy por defecto), opcionalmente en una sede y a una hora (HH:mm; incluye turnos nocturnos). Solo empleados activos y sin ausencia aprobada.",
             permission = EmpleadosModule.Shifts,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "date" to McpSchema.date("Fecha; por defecto hoy."),
-                    "site" to McpSchema.string("Solo esta sede (nombre, ver list_sites)."),
-                    "time" to McpSchema.string("Hora HH:mm: solo quien trabaja a esa hora."),
+                    "site" to McpSchema.string("Nombre de sede (list_sites)."),
+                    "time" to McpSchema.string("HH:mm: solo quien trabaja a esa hora."),
                 ),
             ),
         ) { call -> guarded { whoIsOnShift(call) } },
         McpTool(
             name = "get_schedule",
             title = "Horario de un empleado",
-            description = "Devuelve el horario dia por dia entre dos fechas (hasta 31 dias): franjas con sede, si viene del horario habitual o de un turno concreto, dias libres y ausencias aprobadas. " +
-                "Sin employee_id es el horario del propio usuario; el de otra persona solo lo ve quien gestiona turnos.",
+            description = "Devuelve el horario dia por dia entre dos fechas (hasta 31 dias): franjas con sede, si viene del horario habitual o de un turno concreto, dias libres y ausencias aprobadas. Sin employee_id, el del propio usuario.",
             permission = EmpleadosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "employee_id" to McpSchema.uuid("Id del empleado; si falta, el propio."),
+                    "employee_id" to McpSchema.uuid("Si falta, el propio."),
                     "from" to McpSchema.date("Primer dia."),
-                    "to" to McpSchema.date("Ultimo dia (como mucho 31 dias desde from)."),
+                    "to" to McpSchema.date("Ultimo dia, hasta 31 dias desde from."),
                 ),
                 required = listOf("from", "to"),
             ),
@@ -107,31 +104,30 @@ object EmpleadosMcpTools {
         McpTool(
             name = "list_absences",
             title = "Ausencias",
-            description = "Lista ausencias. El usuario recibe las suyas; quien gestiona turnos recibe las de todos. Filtra por estado y por fechas (las que tocan ese rango).",
+            description = "Lista ausencias. Filtra por estado y por fechas (las que tocan ese rango).",
             permission = EmpleadosModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "status" to McpSchema.string("Solo este estado.", absenceStatusCodes),
-                    "from" to McpSchema.date("Solo ausencias que terminan despues de esta fecha."),
-                    "to" to McpSchema.date("Solo ausencias que empiezan antes de esta fecha."),
+                    "from" to McpSchema.date("Terminan despues de esta fecha."),
+                    "to" to McpSchema.date("Empiezan antes de esta fecha."),
                 ),
             ),
         ) { call -> guarded { listAbsences(call) } },
         McpTool(
             name = "create_shift",
             title = "Crear turno",
-            description = "Crea un turno concreto de un empleado activo en una fecha; reemplaza al horario habitual de ese dia. Maximo 4 turnos por dia, sin solaparse. " +
-                "Si el empleado tiene cuenta y la fecha es hoy o futura, recibe el aviso Tu turno cambio.",
+            description = "Crea un turno de un empleado activo en una fecha; reemplaza al horario habitual de ese dia. Maximo 4 turnos por dia, sin solaparse.",
             permission = EmpleadosModule.Shifts,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "employee_id" to McpSchema.uuid("Id del empleado (ver list_employees)."),
+                    "employee_id" to McpSchema.uuid("Id del empleado."),
                     "date" to McpSchema.date("Fecha del turno."),
                     "start" to McpSchema.string("Hora de inicio HH:mm."),
-                    "end" to McpSchema.string("Hora de fin HH:mm; menor que el inicio pasa de la medianoche."),
-                    "site" to McpSchema.string("Sede (nombre, ver list_sites); si falta, la de la ficha."),
-                    "note" to McpSchema.string("Nota (hasta ${ShiftInput.MaxNote} caracteres)."),
+                    "end" to McpSchema.string("HH:mm; menor que el inicio pasa de la medianoche."),
+                    "site" to McpSchema.string("Sede; si falta, la de la ficha."),
+                    "note" to McpSchema.string("Hasta ${ShiftInput.MaxNote} caracteres."),
                 ),
                 required = listOf("employee_id", "date", "start", "end"),
             ),
@@ -139,15 +135,15 @@ object EmpleadosMcpTools {
         McpTool(
             name = "move_shift",
             title = "Mover turno",
-            description = "Cambia la fecha, las horas, la sede o la nota de un turno concreto: solo cambia lo que envias (site vacio quita la sede). El empleado recibe el aviso si afecta a hoy o al futuro.",
+            description = "Cambia fecha, horas, sede o nota de un turno; solo lo enviado (site vacio quita la sede).",
             permission = EmpleadosModule.Shifts,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "shift_id" to McpSchema.uuid("Id del turno (ver get_schedule)."),
+                    "shift_id" to McpSchema.uuid("Id del turno (get_schedule)."),
                     "date" to McpSchema.date("Nueva fecha."),
-                    "start" to McpSchema.string("Nueva hora de inicio HH:mm."),
-                    "end" to McpSchema.string("Nueva hora de fin HH:mm."),
-                    "site" to McpSchema.string("Nueva sede (nombre); vacio la quita."),
+                    "start" to McpSchema.string("Nuevo inicio HH:mm."),
+                    "end" to McpSchema.string("Nuevo fin HH:mm."),
+                    "site" to McpSchema.string("Nueva sede; vacio la quita."),
                     "note" to McpSchema.string("Nueva nota; vacio la borra."),
                 ),
                 required = listOf("shift_id"),
@@ -156,7 +152,7 @@ object EmpleadosMcpTools {
         McpTool(
             name = "delete_shift",
             title = "Borrar turno",
-            description = "Borra un turno concreto (o un dia libre): ese dia vuelve a regir el horario habitual. El empleado recibe el aviso si afecta a hoy o al futuro.",
+            description = "Borra un turno (o un dia libre): ese dia vuelve al horario habitual.",
             permission = EmpleadosModule.Shifts,
             preview = { call -> shiftPreview(call) },
             destructive = true,
@@ -165,7 +161,7 @@ object EmpleadosMcpTools {
         McpTool(
             name = "set_day_off",
             title = "Dia libre",
-            description = "Marca un dia libre de un empleado activo: borra sus otros turnos de esa fecha y el horario habitual deja de aplicarse ese dia.",
+            description = "Marca un dia libre de un empleado activo: borra sus otros turnos de esa fecha y anula el horario habitual.",
             permission = EmpleadosModule.Shifts,
             inputSchema = McpSchema.obj(
                 mapOf("employee_id" to McpSchema.uuid("Id del empleado."), "date" to McpSchema.date("Fecha libre.")),
@@ -175,14 +171,14 @@ object EmpleadosMcpTools {
         McpTool(
             name = "request_absence",
             title = "Pedir ausencia",
-            description = "Pide una ausencia para el propio usuario (necesita una ficha enlazada). Queda pendiente y se avisa a quien gestiona turnos.",
+            description = "Pide una ausencia para el propio usuario (necesita ficha enlazada); queda pendiente.",
             permission = EmpleadosModule.View,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "kind" to McpSchema.string("Tipo de ausencia.", absenceKindCodes),
+                    "kind" to McpSchema.string("Tipo.", absenceKindCodes),
                     "from" to McpSchema.date("Primer dia."),
-                    "to" to McpSchema.date("Ultimo dia (el mismo para un solo dia)."),
-                    "reason" to McpSchema.string("Motivo (hasta ${AbsenceInput.MaxReason} caracteres)."),
+                    "to" to McpSchema.date("Ultimo dia (el mismo si es uno)."),
+                    "reason" to McpSchema.string("Hasta ${AbsenceInput.MaxReason} caracteres."),
                 ),
                 required = listOf("kind", "from", "to"),
             ),
@@ -190,11 +186,11 @@ object EmpleadosMcpTools {
         McpTool(
             name = "decide_absence",
             title = "Decidir ausencia",
-            description = "Aprueba (approve true) o rechaza (approve false) una solicitud pendiente, con una nota opcional. Se avisa al empleado. Una ausencia aprobada anula su horario esos dias.",
+            description = "Aprueba (approve true) o rechaza (approve false) una solicitud pendiente, con nota.",
             permission = EmpleadosModule.Shifts,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "id" to McpSchema.uuid("Id de la ausencia (ver list_absences)."),
+                    "id" to McpSchema.uuid("Id de la ausencia (list_absences)."),
                     "approve" to McpSchema.boolean("true aprueba, false rechaza."),
                     "note" to McpSchema.string("Nota para el empleado."),
                 ),

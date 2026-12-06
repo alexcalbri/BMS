@@ -24,9 +24,9 @@ object MembresiaMcpTools {
     const val Instructions =
         "Membresias lleva los miembros de un espacio de coworking o club: planes, membresias (activa, por vencer, vencida, cancelada, programada), " +
             "visitas e invitados. Los miembros son clientes de Clientes: usa search_members para encontrarlos y sus ids en las demas herramientas. " +
-            "record_visit avisa sin registrar cuando la membresia esta vencida, aun no empieza o ya uso todas sus visitas; solo registra en ese caso " +
+            "record_visit avisa sin registrar si la membresia esta vencida, aun no empieza o ya uso todas sus visitas; solo registra en ese caso " +
             "con override=true y despues de confirmarlo con el usuario. Una membresia cancelada nunca registra visitas. Con guest_name usa un pase de invitado " +
-            "(sin override). Renovar crea una membresia nueva enlazada; no cobra nada: el monto es solo un registro. " +
+            "(sin override). Crear y renovar no cobran nada: el monto es solo un registro; renovar crea una membresia nueva enlazada. " +
             "Los datos sensibles del miembro (documento, fecha de nacimiento, contacto de emergencia) viven en Clientes y no se exponen aqui."
 
     /** Herramientas propias del modulo; las de importacion las aportan las extensiones (ver [tools]). */
@@ -34,51 +34,50 @@ object MembresiaMcpTools {
         McpTool(
             name = "search_members",
             title = "Buscar miembros",
-            description = "Busca clientes que ya tienen membresia por nombre, correo o telefono y devuelve su membresia actual y su estado.",
+            description = "Busca clientes con membresia por nombre, correo o telefono; devuelve su membresia actual y estado.",
             permission = MembresiaModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
-                mapOf("query" to McpSchema.string("Texto a buscar en nombre, correo o telefono.")),
+                mapOf("query" to McpSchema.string("Nombre, correo o telefono.")),
                 required = listOf("query"),
             ),
         ) { call -> guarded(call, MembresiaModule.View) { searchMembers(call) } },
         McpTool(
             name = "get_member_status",
             title = "Estado de un miembro",
-            description = "Estado de un miembro: membresia actual, fechas, dias restantes, visitas y pases de invitado restantes, y sus membresias anteriores.",
+            description = "Membresia actual de un miembro, fechas, dias restantes, visitas y pases de invitado restantes, y membresias anteriores.",
             permission = MembresiaModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
-                mapOf("customer_id" to McpSchema.uuid("Id del cliente (de search_members).")),
+                mapOf("customer_id" to McpSchema.uuid("Id del cliente (search_members).")),
                 required = listOf("customer_id"),
             ),
         ) { call -> guarded(call, MembresiaModule.View) { memberStatus(call) } },
         McpTool(
             name = "list_plans",
             title = "Planes de membresia",
-            description = "Lista los planes activos con precio, duracion en dias, visitas incluidas (vacio = ilimitadas), pases de invitado y WiFi.",
+            description = "Lista los planes activos: precio, dias, visitas incluidas (vacio = ilimitadas), pases de invitado y WiFi.",
             permission = MembresiaModule.View,
             readOnly = true,
         ) { call -> guarded(call, MembresiaModule.View) { listPlans(call) } },
         McpTool(
             name = "list_expiring",
             title = "Membresias por vencer",
-            description = "Membresias vigentes que vencen en los proximos dias (por defecto los dias de aviso del modulo), de la mas cercana a la mas lejana.",
+            description = "Membresias vigentes que vencen en los proximos dias (por defecto los de aviso del modulo), la mas cercana primero.",
             permission = MembresiaModule.View,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("days" to McpSchema.integer("Dias hacia adelante (1 a 60); opcional.", 1, MembresiaRules.MaxExpiringDays))),
+            inputSchema = McpSchema.obj(mapOf("days" to McpSchema.integer("Dias hacia adelante (1 a 60).", 1, MembresiaRules.MaxExpiringDays))),
         ) { call -> guarded(call, MembresiaModule.View) { listExpiring(call) } },
         McpTool(
             name = "record_visit",
             title = "Registrar visita",
-            description = "Registra la visita de hoy de un miembro. Si la membresia esta vencida, no ha empezado o ya uso sus visitas, NO registra y avisa; " +
-                "repite con override=true solo si el usuario lo confirma. Con guest_name descuenta un pase de invitado.",
+            description = "Registra la visita de hoy de un miembro; si esta vencida, no ha empezado o ya uso sus visitas, NO registra y avisa (override=true solo con confirmacion del usuario). Con guest_name descuenta un pase de invitado.",
             permission = MembresiaModule.Visits,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "customer_id" to McpSchema.uuid("Id del cliente miembro."),
-                    "guest_name" to McpSchema.string("Nombre del invitado, para registrar un pase de invitado en vez de la visita del miembro."),
-                    "override" to McpSchema.boolean("Registrar igual pese al aviso (vencida o sin visitas). Solo tras confirmarlo con el usuario."),
+                    "customer_id" to McpSchema.uuid("Id del cliente."),
+                    "guest_name" to McpSchema.string("Registra un pase de invitado en vez de la visita del miembro."),
+                    "override" to McpSchema.boolean("Registrar pese al aviso (vencida o sin visitas)."),
                 ),
                 required = listOf("customer_id"),
             ),
@@ -86,15 +85,15 @@ object MembresiaMcpTools {
         McpTool(
             name = "create_membership",
             title = "Crear membresia",
-            description = "Crea una membresia para un cliente existente con un plan activo. Sin starts_on empieza hoy; sin amount usa el precio del plan. No cobra.",
+            description = "Crea una membresia para un cliente con un plan activo. Sin starts_on empieza hoy; sin amount, el precio del plan.",
             permission = MembresiaModule.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "customer_id" to McpSchema.uuid("Id del cliente (de search_members o de Clientes)."),
-                    "plan_id" to McpSchema.uuid("Id del plan (de list_plans)."),
-                    "starts_on" to McpSchema.date("Inicio; opcional, por defecto hoy."),
-                    "amount" to McpSchema.number("Monto registrado; opcional, por defecto el precio del plan."),
-                    "source" to McpSchema.string("Fuente (por ejemplo Referido); debe ser una de las configuradas."),
+                    "customer_id" to McpSchema.uuid("Id del cliente."),
+                    "plan_id" to McpSchema.uuid("Id del plan (list_plans)."),
+                    "starts_on" to McpSchema.date("Por defecto hoy."),
+                    "amount" to McpSchema.number("Monto registrado; por defecto el precio del plan."),
+                    "source" to McpSchema.string("Una de las fuentes configuradas, ej. Referido."),
                     "unit" to McpSchema.string("Unidad u oficina asignada."),
                     "notes" to McpSchema.string("Notas internas."),
                 ),
@@ -104,14 +103,14 @@ object MembresiaMcpTools {
         McpTool(
             name = "renew_membership",
             title = "Renovar membresia",
-            description = "Renueva una membresia: crea una nueva enlazada que empieza al dia siguiente del fin (o hoy si ya vencio). Opcionalmente cambia de plan, inicio o monto. No cobra.",
+            description = "Renueva una membresia con una nueva enlazada que empieza al dia siguiente del fin (o hoy si ya vencio); puede cambiar plan, inicio o monto.",
             permission = MembresiaModule.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "membership_id" to McpSchema.uuid("Id de la membresia a renovar."),
-                    "plan_id" to McpSchema.uuid("Plan nuevo; opcional, por defecto el mismo."),
-                    "starts_on" to McpSchema.date("Inicio; opcional."),
-                    "amount" to McpSchema.number("Monto registrado; opcional, por defecto el precio del plan."),
+                    "membership_id" to McpSchema.uuid("Membresia a renovar."),
+                    "plan_id" to McpSchema.uuid("Por defecto el mismo plan."),
+                    "starts_on" to McpSchema.date("Inicio."),
+                    "amount" to McpSchema.number("Monto registrado; por defecto el precio del plan."),
                 ),
                 required = listOf("membership_id"),
             ),
@@ -122,7 +121,7 @@ object MembresiaMcpTools {
             description = "Ingresos registrados por mes de inicio y por plan en los ultimos meses (sin contar las canceladas).",
             permission = MembresiaModule.Manage,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("months" to McpSchema.integer("Cantidad de meses (1 a 24); por defecto 12.", 1, 24))),
+            inputSchema = McpSchema.obj(mapOf("months" to McpSchema.integer("Meses (1 a 24); por defecto 12.", 1, 24))),
         ) { call -> guarded(call, MembresiaModule.Manage) { revenueSummary(call) } },
     )
 

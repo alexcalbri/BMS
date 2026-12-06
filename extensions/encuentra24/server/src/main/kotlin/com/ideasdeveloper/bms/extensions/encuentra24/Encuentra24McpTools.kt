@@ -17,31 +17,28 @@ import kotlinx.serialization.json.put
  * La API key solo se escribe en la app: las herramientas usan la guardada, en el servidor, y nunca la reciben ni la devuelven.
  */
 object Encuentra24McpTools {
-    private const val Confirm = " Confirma con el usuario antes."
-    private const val NoCredentials = " Las credenciales (API keys, tokens, secretos) se configuran solo en la app."
-
     val tools = listOf(
         McpTool(
             name = "update_encuentra24",
             title = "Cambiar integracion Encuentra24",
-            description = "Activa o desactiva la importacion de contactos de Encuentra24 y cambia el slug de la empresa. Solo cambia lo enviado.$NoCredentials$Confirm",
+            description = "Activa o desactiva la importacion de contactos de Encuentra24 y cambia el slug. Solo cambia lo enviado.",
             permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "enabled" to McpSchema.boolean("Activar Encuentra24."),
-                    "slug" to McpSchema.string("Slug de la empresa (como en su URL de Encuentra24)."),
+                    "slug" to McpSchema.string("Slug de la empresa en su URL de Encuentra24."),
                 ),
             ),
         ) { call -> gated(call) { updateEncuentra24(call) } },
         McpTool(
             name = "encuentra24_sync",
             title = "Importar contactos de Encuentra24",
-            description = "Importa ahora los contactos de los anuncios de Encuentra24 como leads, desde una fecha o desde la ultima importacion.",
+            description = "Importa ahora los contactos de los anuncios como leads, desde una fecha o desde la ultima importacion.",
             permission = CrmPermissionIds.Settings,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
             preview = { call -> encuentra24SyncPreview(call) },
-            inputSchema = McpSchema.obj(mapOf("fromDate" to McpSchema.date("Importar desde este dia (opcional)."))),
+            inputSchema = McpSchema.obj(mapOf("fromDate" to McpSchema.date("Desde este dia."))),
         ) { call -> gated(call) { encuentra24Sync(call) } },
     )
 

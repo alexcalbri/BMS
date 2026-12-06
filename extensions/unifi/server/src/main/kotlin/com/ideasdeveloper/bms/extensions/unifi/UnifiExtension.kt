@@ -35,7 +35,7 @@ object UnifiExtension : ServerExtension, NetworkControllerProvider {
         module = "hotspot",
         displayName = "UniFi",
         description = "Controlador de red UniFi: autoriza y desconecta a los visitantes del portal en una consola UniFi a traves de UniFi Site Manager (api.ui.com) y lista sus redes WiFi.",
-        version = "2.1.0",
+        version = "2.1.1",
         minModuleVersion = "0.18.0", // the hotspot that seals the secret fields (0.18.0) on top of its hotspot.api (BOUNDARY_CLEANUP.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

@@ -4,9 +4,9 @@
   "displayName": "WordPress (Real Estate 7)",
   "description": "Conecta el sitio WordPress (Real Estate 7) con el plugin BMS Connector: formularios y consultas crean leads, y las propiedades se buscan y se vinculan a ellos.",
   "activityActorNames": ["Sitio web"],
-  "version": "2.0.0",
+  "version": "2.0.1",
   "minModuleVersion": "0.40.0",
-  "minCoreVersion": "0.17.0",
+  "minCoreVersion": "0.24.0",
   "source": { "type": "github", "url": "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/wordpress" },
   "permissions": [
     "secrets.write",

@@ -175,8 +175,8 @@ class CompanyScope(
         val from = caller.companyCode ?: return null
         val userId = caller.userId ?: return null
         val origin = access.tenantConnectionForCompany(from) ?: return null
-        // groupOwnerAccess closes the origin's connection before it asks for the target's (and this closes it on every other way out).
-        return origin.use { access.groupOwnerAccess(it, from, userId, code) }?.let { (connection, granted) -> CompanyAccess(granted, connection, reopen) }
+        // closeOrigin: the origin's connection is closed before the target's is asked for (and this closes it on every other way out).
+        return origin.use { access.groupOwnerAccess(it, from, userId, code, closeOrigin = true) }?.let { (connection, granted) -> CompanyAccess(granted, connection, reopen) }
     }
 
     private companion object {

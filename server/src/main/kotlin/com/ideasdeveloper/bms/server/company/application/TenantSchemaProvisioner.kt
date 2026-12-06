@@ -117,6 +117,17 @@ internal class TenantSchemaProvisioner(
         applyTablePrefsMigration(connection)
         applyViewAsMigration(connection)
         applyAutosaveMigration(connection)
+        applyTextIntakeMigration(connection)
+    }
+
+    /**
+     * The daily use of the free-text translator per company (tenant V027, TextIntake, Core 0.25.0); also brought to existing companies at startup.
+     * The runtime role reads, adds and changes its rows.
+     */
+    internal fun applyTextIntakeMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V027__create_text_intake_usage.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
+        grantIfMissing(connection, config.runtimeUser, "text_intake_usage", listOf("SELECT", "INSERT", "UPDATE"))
     }
 
     /**

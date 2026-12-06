@@ -269,3 +269,7 @@ trusts `X-Forwarded-Proto` from `::1` too; the MCP origin check (CSRF) no longer
 The module declares the tool the in-app assistant must never offer (`list_group_companies`, `ServerModule.mcpAgentOnlyTools`), so the Core no longer
 names this module. Warnings about agents that could not be disconnected say "revócalos a mano desde la app" instead of naming this module's screen
 (Core and app texts). No tool, permission, route or table changes. Needs Core 0.17.0 (`mcpAgentOnlyTools`), so `minCoreVersion` is now 0.17.0.
+
+## 0.9.1: shorter MCP tool texts
+
+The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.

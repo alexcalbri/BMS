@@ -40,7 +40,7 @@ object EventosMondayServerExtension : ServerExtension, EventosImportSource {
         module = "eventos",
         displayName = "Importacion de eventos desde monday",
         description = "Importa un tablero de monday (por ejemplo Vista Mar Eventos) como eventos privados: lee el tablero con el token de la empresa, mapea sus columnas y crea el evento y su cliente por cada elemento.",
-        version = "1.3.0",
+        version = "1.3.1",
         minModuleVersion = "0.5.0", // the module version of the coordinated release (Core 0.17.0)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

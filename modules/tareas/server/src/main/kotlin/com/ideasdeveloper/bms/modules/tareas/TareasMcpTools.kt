@@ -33,80 +33,76 @@ object TareasMcpTools {
             "varios responsables y un revisor opcional. Estados (códigos): pending Pendiente, in_progress En curso, review En revisión, done Hecha, " +
             "cancelled Cancelada. Prioridades: urgent, high, medium (por defecto), low. Los grupos de un tablero son listas libres que la empresa " +
             "nombra como quiere: semanas (\"Esta semana\", \"Próxima semana\") o departamentos; se indican por su nombre. " +
-            "Solo ves los tableros y tareas que tu usuario puede ver (un tablero privado solo lo ven sus miembros y los administradores; " +
-            "el responsable o el revisor de una tarea siempre ve esa tarea) y solo cambias lo que sus permisos permiten. " +
+            "Solo ves y cambias lo que tu usuario puede. " +
             "Para volcar un acta o una lista de puntos: 1) list_boards para elegir el tablero y sus grupos; 2) list_people para conocer a los " +
             "responsables (se nombran como los devuelve list_people o por su correo); 3) create_task una vez por punto, con un external_ref " +
             "estable por punto (por ejemplo \"acta-2026-11-18-punto-3\"): si repites la carga, la tarea existente no se duplica (created=false). " +
             "Antes de crear muchas tareas muestra al usuario el resumen y espera su confirmación. " +
-            "Revisión: si una tarea tiene revisor, pedir complete_task (o status=done) por alguien que no es el revisor la deja En revisión y avisa al revisor; " +
-            "solo el revisor (o quien edita la tarea) la aprueba (done) o la devuelve (in_progress). " +
-            "update_task solo cambia lo que envías; con due_date vacío se quita la fecha. Quien es responsable o revisor puede cambiar el estado, " +
-            "marcar la lista de comprobación y comentar su tarea aunque no pueda editarla. Los archivos adjuntos se gestionan solo desde la app."
+            "Revisión: con revisor, complete_task o status=done pedido por quien no es el revisor deja la tarea En revisión y avisa al revisor; " +
+            "el revisor la aprueba (done) o la devuelve (in_progress). " +
+            "Cada responsable nuevo recibe el aviso Te asignaron una tarea; comentar avisa a responsables y revisor. " +
+            "Los archivos adjuntos se gestionan solo desde la app."
 
     private val priorityCodes = TaskPriority.entries.map { it.code }
     private val statusCodes = TaskStatus.entries.map { it.code }
 
-    private fun stringArray(description: String, itemDescription: String): JsonObject = buildJsonObject {
+    private fun stringArray(description: String): JsonObject = buildJsonObject {
         put("type", "array")
         put("description", description)
-        put("items", McpSchema.string(itemDescription))
+        put("items", buildJsonObject { put("type", "string") })
     }
 
-    private val assigneesSchema = stringArray(
-        "Responsables, por nombre o correo tal como los devuelve list_people. En update_task reemplaza a los actuales; si no lo envías se conservan.",
-        "Nombre o correo del usuario.",
-    )
+    private val assigneesSchema = stringArray("Nombres o correos de list_people. En update_task reemplaza a los actuales.")
 
     private val taskFields = mapOf(
-        "title" to McpSchema.string("Título de la tarea (hasta ${TaskInput.MaxTitle} caracteres)."),
-        "detail" to McpSchema.string("Descripción o notas de la tarea (hasta ${TaskInput.MaxDetail} caracteres)."),
-        "group" to McpSchema.string("Nombre del grupo del tablero (ver list_boards), por ejemplo una semana o un departamento."),
-        "priority" to McpSchema.string("Prioridad; por defecto medium.", priorityCodes),
+        "title" to McpSchema.string("Hasta ${TaskInput.MaxTitle} caracteres."),
+        "detail" to McpSchema.string("Descripción o notas, hasta ${TaskInput.MaxDetail} caracteres."),
+        "group" to McpSchema.string("Nombre del grupo del tablero (list_boards)."),
+        "priority" to McpSchema.string("Por defecto medium.", priorityCodes),
         "due_date" to McpSchema.date("Fecha límite."),
         "assignees" to assigneesSchema,
-        "reviewer" to McpSchema.string("Revisor, por nombre o correo (ver list_people). En update_task, vacío lo quita."),
-        "customer_id" to McpSchema.uuid("Id de un cliente de Clientes ligado a la tarea. En update_task, vacío lo quita."),
+        "reviewer" to McpSchema.string("Nombre o correo de list_people. En update_task, vacío lo quita."),
+        "customer_id" to McpSchema.uuid("Cliente de Clientes ligado. En update_task, vacío lo quita."),
     )
 
     val tools: List<McpTool> = listOf(
         McpTool(
             name = "list_boards",
             title = "Tableros y grupos",
-            description = "Lista los tableros que el usuario puede ver, con sus grupos (nombres), su visibilidad y cuántas tareas abiertas y vencidas tienen. Úsalo antes de crear tareas.",
+            description = "Lista los tableros con sus grupos, visibilidad y tareas abiertas y vencidas. Úsalo antes de crear tareas.",
             permission = TareasModule.View,
             readOnly = true,
         ) { call -> guarded { listBoards(call) } },
         McpTool(
             name = "list_people",
             title = "Personas asignables",
-            description = "Lista los usuarios que pueden ser responsables o revisores (nombre y correo). Usa estos nombres o correos en assignees y reviewer.",
+            description = "Lista los usuarios que pueden ser responsables o revisores (nombre y correo), para assignees y reviewer.",
             permission = TareasModule.View,
             readOnly = true,
         ) { call -> guarded { listPeople(call) } },
         McpTool(
             name = "list_tasks",
             title = "Buscar tareas",
-            description = "Lista las tareas que el usuario puede ver, ordenadas por fecha límite y prioridad. Por defecto solo las abiertas (ni hechas ni canceladas). " +
-                "Filtra por tablero, responsable (\"me\" para las del usuario), estado, vencimiento o texto en título y detalle.",
+            description = "Lista las tareas por fecha límite y prioridad; por defecto solo las abiertas. " +
+                "Filtra por tablero, responsable (\"me\" para el usuario), estado, vencimiento o texto en título y detalle.",
             permission = TareasModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "board_id" to McpSchema.uuid("Solo tareas de este tablero."),
-                    "assignee" to McpSchema.string("Solo tareas de este responsable: \"me\" para el usuario, o un id, nombre o correo."),
-                    "status" to McpSchema.string("Solo tareas en este estado (incluye hechas y canceladas si se pide).", statusCodes),
-                    "due" to McpSchema.string("Vencimiento: overdue vencidas, today hoy, week próximos 7 días, none sin fecha.", DueFilter.entries.map { it.code }),
-                    "query" to McpSchema.string("Texto a buscar en título y detalle."),
-                    "include_done" to McpSchema.boolean("Incluir tareas hechas y canceladas (por defecto no)."),
-                    "limit" to McpSchema.integer("Cantidad máxima de tareas; por defecto 50.", 1, 200),
+                    "board_id" to McpSchema.uuid("Solo este tablero."),
+                    "assignee" to McpSchema.string("\"me\" para el usuario, o id, nombre o correo."),
+                    "status" to McpSchema.string("Solo este estado.", statusCodes),
+                    "due" to McpSchema.string("overdue vencidas, today hoy, week próximos 7 días, none sin fecha.", DueFilter.entries.map { it.code }),
+                    "query" to McpSchema.string("Texto en título y detalle."),
+                    "include_done" to McpSchema.boolean("Incluir hechas y canceladas."),
+                    "limit" to McpSchema.integer("Por defecto 50.", 1, 200),
                 ),
             ),
         ) { call -> guarded { listTasks(call) } },
         McpTool(
             name = "get_task",
             title = "Ver tarea",
-            description = "Devuelve una tarea visible con su detalle, lista de comprobación (con ids de cada elemento), comentarios y actividad recientes, nombres de los adjuntos y lo que el usuario puede hacer con ella.",
+            description = "Devuelve una tarea con detalle, lista de comprobación (con ids), comentarios y actividad recientes, nombres de adjuntos y lo que el usuario puede hacer con ella.",
             permission = TareasModule.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la tarea.")), required = listOf("id")),
@@ -114,14 +110,14 @@ object TareasMcpTools {
         McpTool(
             name = "create_task",
             title = "Crear tarea",
-            description = "Crea una tarea en un tablero visible. Con external_ref la operación es idempotente: si ya existe una tarea creada por agentes con esa referencia no se duplica y se devuelve created=false. " +
-                "Cada responsable nuevo recibe el aviso Te asignaron una tarea. Si el grupo no existe, quien administra tableros lo crea; los demás reciben un error.",
+            description = "Crea una tarea en un tablero. Con external_ref no se duplica: si ya existe una tarea de agentes con esa referencia devuelve created=false. " +
+                "Si el grupo no existe, lo crea o da error si el usuario no puede.",
             permission = TareasModule.Manage,
             inputSchema = McpSchema.obj(
                 taskFields + mapOf(
-                    "board_id" to McpSchema.uuid("Id del tablero (ver list_boards)."),
-                    "checklist" to stringArray("Elementos de la lista de comprobación, en orden.", "Texto del elemento."),
-                    "external_ref" to McpSchema.string("Referencia estable de este punto (hasta ${ExternalTaskRequest.MaxExternalRef} caracteres) para no duplicarlo al repetir la carga."),
+                    "board_id" to McpSchema.uuid("Id del tablero (list_boards)."),
+                    "checklist" to stringArray("Elementos de la lista de comprobación, en orden."),
+                    "external_ref" to McpSchema.string("Referencia estable del punto, hasta ${ExternalTaskRequest.MaxExternalRef} caracteres."),
                 ),
                 required = listOf("board_id", "title"),
             ),
@@ -129,15 +125,13 @@ object TareasMcpTools {
         McpTool(
             name = "update_task",
             title = "Editar tarea",
-            description = "Modifica una tarea visible: solo cambia lo que envías (due_date vacío quita la fecha; reviewer o customer_id vacíos los quitan; assignees reemplaza a los responsables). " +
-                "Cambiar el estado (status) lo puede hacer también un responsable o el revisor de la tarea; cualquier otro cambio exige el permiso de gestionar tareas. " +
-                "El estado sigue las reglas de revisión: con revisor, pedir done por quien no es el revisor deja la tarea En revisión.",
+            description = "Cambia solo lo enviado; vacío quita due_date, reviewer y customer_id; assignees reemplaza a los responsables. status sigue las reglas de revisión.",
             // View: a responsible or the reviewer can change the state; the other fields still ask for tareas.manage inside.
             permission = TareasModule.View,
             inputSchema = McpSchema.obj(
                 taskFields + mapOf(
                     "id" to McpSchema.uuid("Id de la tarea."),
-                    "board_id" to McpSchema.uuid("Mover la tarea a otro tablero visible (el grupo se quita si no envías group)."),
+                    "board_id" to McpSchema.uuid("Mueve la tarea a otro tablero; sin group, se quita el grupo."),
                     "status" to McpSchema.string("Nuevo estado.", statusCodes),
                 ),
                 required = listOf("id"),
@@ -146,19 +140,19 @@ object TareasMcpTools {
         McpTool(
             name = "complete_task",
             title = "Completar tarea",
-            description = "Marca una tarea como hecha. Si la tarea tiene revisor y el usuario no es el revisor ni puede editarla, pasa a En revisión y se avisa al revisor.",
+            description = "Marca una tarea como hecha; con revisor y sin ser el revisor ni poder editarla, pasa a En revisión.",
             permission = TareasModule.View,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id de la tarea.")), required = listOf("id")),
         ) { call -> guarded { completeTask(call) } },
         McpTool(
             name = "add_comment",
             title = "Comentar tarea",
-            description = "Agrega un comentario a una tarea que el usuario puede trabajar (editarla, o ser su responsable o revisor). Avisa a los responsables y al revisor.",
+            description = "Agrega un comentario a una tarea.",
             permission = TareasModule.View,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "id" to McpSchema.uuid("Id de la tarea."),
-                    "body" to McpSchema.string("Texto del comentario (hasta ${TareasRepository.MaxCommentLength} caracteres)."),
+                    "body" to McpSchema.string("Hasta ${TareasRepository.MaxCommentLength} caracteres."),
                 ),
                 required = listOf("id", "body"),
             ),
@@ -166,15 +160,14 @@ object TareasMcpTools {
         McpTool(
             name = "set_checklist_item",
             title = "Marcar la lista de comprobación",
-            description = "Marca o desmarca un elemento de la lista de comprobación de una tarea (done por defecto true). Indica el elemento con item_id (ver get_task) o con su texto; " +
-                "si envías un texto que no existe en la lista, se añade como elemento nuevo.",
+            description = "Marca o desmarca un elemento de la lista de comprobación (done por defecto true). Indícalo con item_id (get_task) o con su texto; un texto que no existe se añade como elemento nuevo.",
             permission = TareasModule.View,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "id" to McpSchema.uuid("Id de la tarea."),
-                    "item_id" to McpSchema.uuid("Id del elemento (ver get_task)."),
-                    "text" to McpSchema.string("Texto del elemento: lo busca en la lista (sin distinguir mayúsculas) o lo añade si no existe."),
-                    "done" to McpSchema.boolean("true para marcarlo, false para desmarcarlo; por defecto true."),
+                    "item_id" to McpSchema.uuid("Id del elemento (get_task)."),
+                    "text" to McpSchema.string("Texto del elemento (sin distinguir mayúsculas)."),
+                    "done" to McpSchema.boolean("true marca, false desmarca."),
                 ),
                 required = listOf("id"),
             ),

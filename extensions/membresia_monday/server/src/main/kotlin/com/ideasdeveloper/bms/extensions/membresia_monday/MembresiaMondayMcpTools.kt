@@ -25,39 +25,39 @@ object MembresiaMondayMcpTools {
         McpTool(
             name = "monday_list_boards",
             title = "Tableros de monday",
-            description = "Lista los tableros de monday.com de la cuenta (id, nombre, espacio y numero de elementos), con el token guardado en la app.",
+            description = "Lista los tableros de monday.com (id, nombre, espacio y numero de elementos).",
             permission = MembresiaModule.Import,
             readOnly = true,
         ) { call -> guarded(call) { listBoards(call) } },
         McpTool(
             name = "monday_read_board",
             title = "Leer un tablero de monday",
-            description = "Lee en segundo plano un tablero de monday (puede tardar minutos) con el mapeo de columnas sugerido automaticamente y deja la importacion " +
-                "en revision; no crea nada todavia. Consulta el resumen con monday_import_status y, si el usuario lo confirma, usa monday_apply.",
+            description = "Lee en segundo plano un tablero (puede tardar minutos) con el mapeo de columnas sugerido y deja la importacion en revision; no crea nada. " +
+                "Resumen en monday_import_status; si el usuario confirma, monday_apply.",
             permission = MembresiaModule.Import,
             inputSchema = McpSchema.obj(
-                mapOf("board_id" to McpSchema.string("Id numerico del tablero (de monday_list_boards).")),
+                mapOf("board_id" to McpSchema.string("Id numerico (monday_list_boards).")),
                 required = listOf("board_id"),
             ),
         ) { call -> guarded(call) { readBoard(call) } },
         McpTool(
             name = "monday_import_status",
             title = "Estado de la importacion de monday",
-            description = "Estado de una importacion (la ultima si no se indica job_id): avance, conteos y, en revision, la cantidad de miembros, visitas y planes nuevos y los codigos de problema. No devuelve nombres ni textos de monday: el detalle se ve en la pantalla Importar.",
+            description = "Estado de una importacion (la ultima sin job_id): avance, conteos y, en revision, cantidad de miembros, visitas y planes nuevos y codigos de problema. No devuelve nombres ni textos de monday: el detalle esta en la pantalla Importar.",
             permission = MembresiaModule.Import,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion; opcional."))),
+            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion."))),
         ) { call -> guarded(call) { status(call) } },
         McpTool(
             name = "monday_apply",
             title = "Aplicar la importacion de monday",
-            description = "Aplica una importacion que esta en revision: crea planes, clientes, membresias y visitas (unas 200 filas por minuto, en segundo plano). " +
-                "Usala solo despues de mostrar el resumen al usuario: confirm_members debe ser la cantidad de miembros del resumen y tiene que dictarla el usuario, no la deduzcas tu.",
+            description = "Aplica una importacion en revision: crea planes, clientes, membresias y visitas (unas 200 filas por minuto, en segundo plano). " +
+                "Antes muestra el resumen: confirm_members debe ser la cantidad de miembros del resumen, dictada por el usuario; no la deduzcas.",
             permission = MembresiaModule.Import,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "job_id" to McpSchema.uuid("Id de la importacion en revision (de monday_read_board)."),
-                    "confirm_members" to McpSchema.integer("Cantidad de miembros del resumen, dictada por el usuario para confirmar.", 0, 1_000_000),
+                    "job_id" to McpSchema.uuid("Id de la importacion en revision."),
+                    "confirm_members" to McpSchema.integer("Miembros del resumen, dictada por el usuario.", 0, 1_000_000),
                 ),
                 required = listOf("job_id", "confirm_members"),
             ),

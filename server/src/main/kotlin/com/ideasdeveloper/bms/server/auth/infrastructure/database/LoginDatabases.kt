@@ -12,6 +12,8 @@ import com.ideasdeveloper.bms.server.admins.ServerAdminPasswords
 import com.ideasdeveloper.bms.server.admins.ServerAdminRow
 import com.ideasdeveloper.bms.server.admins.ServerAdminStore
 import com.ideasdeveloper.bms.server.admins.ServerPermission
+import com.ideasdeveloper.bms.server.auth.application.AccountLockout
+import com.ideasdeveloper.bms.server.auth.application.reauthenticationLockout
 import com.ideasdeveloper.bms.server.auth.application.CompanySwitcher
 import com.ideasdeveloper.bms.server.auth.application.DatabaseLoginScope
 import com.ideasdeveloper.bms.server.auth.application.SessionOpener
@@ -70,6 +72,14 @@ class LoginDatabases(
     internal val companyLoginGlobalAttempts: PasswordAttemptLimiter = PasswordAttemptLimiter(maxFailures = ServerLoginGlobalMaxFailures, window = ServerLoginWindow),
     // Seals the TOTP secrets of two-step verification (BMS_MASTER_KEY, TWO_FACTOR.md).
     private val secrets: SecretBox = MasterKeySecretBox(null),
+    // Failures of logins that do not exist (server and companies), for the same delay as the two global counters, so
+    // the delay never tells whether a login exists (SECURITY_FIXES.md F4); apart, so made-up logins never push out real ones.
+    // Full (a flood of made-up logins), the rest are counted in shared buckets instead of being dropped (S-B3).
+    internal val unknownLoginAttempts: PasswordAttemptLimiter = PasswordAttemptLimiter(maxFailures = ServerLoginGlobalMaxFailures, window = ServerLoginWindow, overflowBuckets = UnknownLoginBuckets),
+    // A company account locked after many failures from any address (SECURITY_FIXES.md F5).
+    internal val companyAccountLock: AccountLockout = AccountLockout(),
+    // Failed re-authentications of sensitive changes per account, fed only by its own sessions (verifyPassword).
+    internal val reauthenticationLock: AccountLockout = reauthenticationLockout(),
 ) : AutoCloseable {
     /** The central database (server users, companies, settings). */
     val centralSource: DataSource get() = central
@@ -110,8 +120,9 @@ class LoginDatabases(
      */
     fun serverLoginDelayMillis(credentials: LoginCredentials): Long {
         val code = credentials.companyCode
-        val blocked = if (code == null) serverLoginGlobalAttempts.isBlocked(serverLoginGlobalKey(credentials.username))
-            else companyLoginGlobalAttempts.isBlocked(companyLoginGlobalKey(code, credentials.username))
+        val key = if (code == null) serverLoginGlobalKey(credentials.username) else companyLoginGlobalKey(code, credentials.username)
+        // A login that exists and one that does not are delayed alike (F4).
+        val blocked = (if (code == null) serverLoginGlobalAttempts else companyLoginGlobalAttempts).isBlocked(key) || unknownLoginAttempts.isBlocked(key)
         return if (blocked) ServerLoginDelayMillis else 0L
     }
 
@@ -244,7 +255,8 @@ class LoginDatabases(
     /**
      * Whether [opener] could still enter [companyCode] the way it did (the rule the switcher enforces): a server
      * owner; an active administrator with server.companies.enter and the company (and its owner group) in scope; or
-     * the still active business owner of a company that is active and in the same owner group.
+     * the still active business owner of a company that is active and in the same owner group, when the active
+     * business owner of [companyCode] is still the same account (same user and password, like switchCompany).
      */
     fun openerMayEnter(companyCode: String, opener: SessionOpener): Boolean = when (opener.kind) {
         SessionOpener.Server -> when (val who = companySwitcher.serverSwitcher(opener.userId)) {
@@ -257,18 +269,23 @@ class LoginDatabases(
             val sameGroup = central.connection.use { connection ->
                 connection.prepareStatement(
                     """
-                    SELECT origin.database_name FROM companies origin JOIN companies target ON target.owner_group = origin.owner_group
+                    SELECT origin.database_name, target.database_name FROM companies origin JOIN companies target ON target.owner_group = origin.owner_group
                     WHERE origin.code = ? AND target.code = ? AND origin.is_active AND target.is_active
                       AND NOT origin.is_server_workspace AND NOT target.is_server_workspace
                       AND NOT origin.group_suspended AND NOT target.group_suspended
                     """.trimIndent()
                 ).use { query ->
                     query.setString(1, origin); query.setString(2, companyCode)
-                    query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                    query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getString(2) else null }
                 }
-            }
-            val owner = sameGroup?.let { tenantScope(it) }?.businessOwner()?.takeIf { it.isActive }
-            owner != null && java.util.UUID.fromString(owner.id.toString()) == opener.userId
+            } ?: return false
+            val originScope = tenantScope(sameGroup.first) ?: return false
+            val owner = originScope.businessOwner()?.takeIf { it.isActive }
+            if (owner == null || java.util.UUID.fromString(owner.id.toString()) != opener.userId) return false
+            // The rule of the switch itself: the owner of the company entered is still the same account (user and password).
+            val targetScope = tenantScope(sameGroup.second) ?: return false
+            val targetOwner = targetScope.businessOwner()?.takeIf { it.isActive } ?: return false
+            com.ideasdeveloper.bms.server.auth.application.OwnerAccountMatch.sameAccount(originScope.dataSource, owner, targetScope.dataSource, targetOwner)
         }
         else -> false
     }
@@ -391,12 +408,14 @@ class LoginDatabases(
 
     /**
      * Signs the business owner of [fromCode] (session [token]) into [toCode] as the business owner
-     * of [toCode], without a password, when both companies are active and share the owner group
-     * (control V008). Only the server owner puts companies in a group (duplicating with the same
-     * owner or linking them), so the group says both owners are the same person even when each
-     * company has its own user. Null when any of that does not hold.
+     * of [toCode], without a password, when both companies are active, share the owner group
+     * (control V008) and both owners are the same account (same user and password); see
+     * [CompanySwitcher.switchCompany]. Null when any of that does not hold.
      */
     fun switchCompany(fromCode: String, token: String, toCode: String): LoginSuccessResponse? = companySwitcher.switchCompany(fromCode, token, toCode)
+
+    /** A business owner's password or account changed: the companies offered to switch into are read again. */
+    fun ownerAccountsChanged() = companySwitcher.ownerTargets.forget()
 
     // An active administrator behind [user], read now.
     internal fun activeAdmin(user: ApplicationUser): ServerAdminRow? = companySwitcher.activeAdmin(user)
@@ -650,6 +669,8 @@ val ServerLoginWindow: java.time.Duration = java.time.Duration.ofMinutes(5)
 /** Failures of one login from any address per window after which each attempt is delayed (never refused). */
 const val ServerLoginGlobalMaxFailures = 50
 const val ServerLoginDelayMillis = 2000L
+/** Shared counters of made-up logins once their map is full: a login without its own counter is delayed only when both its buckets are full. */
+const val UnknownLoginBuckets = 16_384
 
 /** How long a switcher row outlives the company session it tracks (clock differences, rounding). */
 const val SwitcherRowMarginSeconds = 3600L

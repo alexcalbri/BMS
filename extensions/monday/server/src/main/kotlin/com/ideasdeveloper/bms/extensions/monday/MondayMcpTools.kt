@@ -20,19 +20,19 @@ object MondayMcpTools {
         McpTool(
             name = "list_monday_boards",
             title = "Tableros de monday",
-            description = "Lista los tableros de monday.com de la cuenta, con el token guardado en la app.",
+            description = "Lista los tableros de monday.com de la cuenta.",
             permission = CrmPermissionIds.Settings,
             readOnly = true,
         ) { call -> mondayBoards(call) },
         McpTool(
             name = "import_monday",
             title = "Importar tableros de monday",
-            description = "Lee en segundo plano los tableros elegidos de monday.com (puede tardar minutos) y crea una importacion; consulta su avance con get_import.",
+            description = "Lee en segundo plano los tableros elegidos (puede tardar minutos) y crea una importacion; avance en get_import.",
             permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf("boards" to buildJsonObject {
                     put("type", "array")
-                    put("description", "Ids de los tableros (list_monday_boards).")
+                    put("description", "Ids (list_monday_boards).")
                     put("items", buildJsonObject { put("type", "string") })
                 }),
                 required = listOf("boards"),

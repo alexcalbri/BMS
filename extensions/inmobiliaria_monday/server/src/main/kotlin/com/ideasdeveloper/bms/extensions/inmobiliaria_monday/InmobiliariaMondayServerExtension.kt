@@ -56,7 +56,7 @@ object InmobiliariaMondayServerExtension : ServerExtension, CrmScreenProvider, C
         module = "crm",
         displayName = "Importacion de monday para Inmobiliaria",
         description = "Migra desde monday los tableros de listados y de deals hacia la extension Inmobiliaria: lee el tablero con el token de la empresa, mapea sus columnas y aplica la importacion. Se desinstala al terminar.",
-        version = "2.0.0",
+        version = "2.0.1",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

@@ -72,7 +72,7 @@ object CrmCloudbedsExtension : ServerExtension, CrmActionProvider, CrmScreenProv
         module = "crm",
         displayName = "Cloudbeds",
         description = "Busca habitaciones libres, crea reservas y hace el check-in en Cloudbeds desde el lead; envia la bienvenida y archiva al salir el huesped.",
-        version = "2.0.2",
+        version = "2.0.3",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,

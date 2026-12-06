@@ -218,3 +218,7 @@ options) never change with the language. Notices to staff are written in each re
 
 The body of the actions' POST is read with the Core's bounded reader (`server.http`): same 100 KB cap and same `413 BODY_TOO_LARGE` answer; a body that
 declares more than the cap is refused before it is read. `minCoreVersion` is now 0.15.0.
+
+## 0.6.1: shorter MCP tool texts
+
+The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.

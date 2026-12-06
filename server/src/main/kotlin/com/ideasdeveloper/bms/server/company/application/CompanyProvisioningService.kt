@@ -93,6 +93,7 @@ class CompanyProvisioningService(
         findCompanyAnyState = { connection, code -> registry.findCompanyAnyState(connection, code) },
         tenantRuntimeConnection = { tenant -> registry.tenantRuntimeConnection(tenant) },
         actorName = { actor -> activityRecorder.actorName(actor) },
+        quickTenantConnection = { tenant -> registry.tenantRuntimeConnection(tenant, quick = true) },
     )
     private val duplication = CompanyDuplication(
         central = central,

@@ -75,8 +75,7 @@ object MondayOutboundMcp {
         val status = McpTool(
             name = prefix + "outbound_status",
             title = "Estado del envio a monday",
-            description = "Resumen de la cola de envio a monday (pendientes, enviados, fallidos, omitidos), la configuracion por tipo de registro y los envios fallidos con su razon. " +
-                "Usalo antes de reintentar o descartar.",
+            description = "Cola de envio a monday (pendientes, enviados, fallidos, omitidos), configuracion por tipo de registro y envios fallidos con su razon. Usalo antes de reintentar o descartar.",
             permission = permission,
             readOnly = true,
             handler = { call ->
@@ -98,11 +97,10 @@ object MondayOutboundMcp {
         val boards = McpTool(
             name = prefix + "outbound_boards",
             title = "Tableros de monday",
-            description = "Sin argumentos lista los tableros de monday que el token puede leer. Con board_id devuelve sus columnas (id, titulo, tipo) y grupos, " +
-                "para elegir el mapeo con ${prefix}outbound_configure.",
+            description = "Sin board_id lista los tableros que el token puede leer; con el, sus columnas (id, titulo, tipo) y grupos, para el mapeo de ${prefix}outbound_configure.",
             permission = permission,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("board_id" to McpSchema.string("Id numerico del tablero; vacio lista los tableros."))),
+            inputSchema = McpSchema.obj(mapOf("board_id" to McpSchema.string("Id numerico del tablero."))),
             handler = { call ->
                 guard(call)
                 val apiToken = requireToken(call)
@@ -131,9 +129,8 @@ object MondayOutboundMcp {
         val configure = McpTool(
             name = prefix + "outbound_configure",
             title = "Configurar el envio a monday",
-            description = "Configura el envio de un tipo de registro a un tablero de monday. Solo cambia lo que mandes; lo demas queda como esta. " +
-                "columns es un objeto campo -> id de columna (cadena vacia quita el mapeo); las columnas deben existir en el tablero y aceptar el tipo del campo " +
-                "(consultalas con ${prefix}outbound_boards). Activar (enabled=true) exige tablero. No toca el token.",
+            description = "Configura el envio de un tipo de registro a un tablero de monday; solo cambia lo enviado. " +
+                "columns: campo -> id de columna (vacio quita el mapeo); deben existir en el tablero y aceptar el tipo del campo (${prefix}outbound_boards). enabled=true exige tablero.",
             permission = permission,
             // Decides which board of monday receives the company's records, and which of their fields.
             outbound = true,
@@ -178,22 +175,22 @@ object MondayOutboundMcp {
             },
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "record_type" to McpSchema.string("Tipo de registro, p. ej. el de los leads."),
-                    "enabled" to McpSchema.boolean("Activar o apagar el envio."),
+                    "record_type" to McpSchema.string("Tipo de registro, ej. el de leads."),
+                    "enabled" to McpSchema.boolean("Activa o apaga el envio."),
                     "board_id" to McpSchema.string("Id numerico del tablero."),
-                    "group_id" to McpSchema.string("Id del grupo de los elementos nuevos; vacio usa el primero."),
+                    "group_id" to McpSchema.string("Grupo de los elementos nuevos; vacio usa el primero."),
                     "send_created" to McpSchema.boolean("Enviar altas."),
                     "send_updated" to McpSchema.boolean("Enviar cambios."),
                     "send_notes" to McpSchema.boolean("Enviar notas como actualizaciones."),
                     "send_files" to McpSchema.boolean("Enviar archivos."),
-                    "send_imports" to McpSchema.boolean("Enviar tambien lo importado (nunca lo que viene de monday)."),
-                    "files_column" to McpSchema.string("Id de la columna de archivos; vacio los manda como actualizacion."),
-                    "key_column" to McpSchema.string("Id de una columna de texto para la clave del registro."),
-                    "max_file_mb" to McpSchema.integer("Tamano maximo de archivo en MB.", 1, MondayOutboundConfig.MaxFileMb),
+                    "send_imports" to McpSchema.boolean("Enviar lo importado (nunca lo que viene de monday)."),
+                    "files_column" to McpSchema.string("Columna de archivos; vacio los manda como actualizacion."),
+                    "key_column" to McpSchema.string("Columna de texto para la clave del registro."),
+                    "max_file_mb" to McpSchema.integer("Maximo de archivo en MB.", 1, MondayOutboundConfig.MaxFileMb),
                     "phone_country" to McpSchema.string("Pais de los telefonos, 2 letras."),
                     "columns" to buildJsonObject {
                         put("type", "object")
-                        put("description", "Mapeo campo -> id de columna de monday.")
+                        put("description", "Campo -> id de columna.")
                         put("additionalProperties", buildJsonObject { put("type", "string") })
                     },
                 ),
@@ -250,7 +247,7 @@ object MondayOutboundMcp {
         val retry = McpTool(
             name = prefix + "outbound_retry",
             title = "Reintentar envios a monday",
-            description = "Devuelve a la cola un envio fallido (con id) o todos los fallidos (sin id). Se entregan en la proxima pasada del trabajo.",
+            description = "Devuelve a la cola un envio fallido (con id) o todos (sin id); salen en la proxima pasada.",
             permission = permission,
             // Puts failed notices back in the queue: the records they carry are sent to monday again.
             outbound = true,
@@ -273,7 +270,7 @@ object MondayOutboundMcp {
                     )
                 }
             },
-            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.string("Id del envio fallido; vacio reintenta todos los fallidos."))),
+            inputSchema = McpSchema.obj(mapOf("id" to McpSchema.string("Envio fallido; vacio reintenta todos."))),
             handler = { call ->
                 guard(call)
                 val id = call.string("id", 20)
@@ -291,7 +288,7 @@ object MondayOutboundMcp {
         val discard = McpTool(
             name = prefix + "outbound_discard",
             title = "Descartar un envio a monday",
-            description = "Descarta un envio fallido: no se enviara nunca a monday. No borra nada en BMS ni en monday.",
+            description = "Descarta un envio fallido: no se enviara nunca. No borra nada en BMS ni en monday.",
             permission = permission,
             destructive = true,
             preview = { call ->

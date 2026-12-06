@@ -23,16 +23,14 @@ import com.ideasdeveloper.bms.modules.crm.leads.CrmReservations
  */
 object CrmIntegrationMcpTools {
     private val leadId = "lead" to McpSchema.uuid("Id del lead.")
-    private val itemId = "item" to McpSchema.uuid("Id del elemento del lead (get_lead_items).")
+    private val itemId = "item" to McpSchema.uuid("Id del elemento (get_lead_items).")
 
     val tools = listOf(
         // ---- Integration settings (crm.settings) ----
         McpTool(
             name = "get_integrations",
             title = "Integraciones del CRM",
-            description = "Estado de las integraciones instaladas sin credenciales: " +
-                "solo si estan configuradas, mas sus ultimos errores. Cada integracion es una extension de la empresa: " +
-                "las demas herramientas de integraciones responden que la extension no esta activa si no esta instalada y activa en Empresa > Extensiones.",
+            description = "Estado de las integraciones instaladas, sin credenciales: si estan configuradas y sus ultimos errores.",
             permission = CrmScreens.Settings,
             readOnly = true,
         ) { call -> integrations(call) },
@@ -40,7 +38,7 @@ object CrmIntegrationMcpTools {
         McpTool(
             name = "get_lead_items",
             title = "Propiedades, habitaciones y reservas de un lead",
-            description = "Lista los elementos de interes de un lead visible (propiedades, habitaciones, otros) y sus reservas.",
+            description = "Lista los elementos de interes de un lead (propiedades, habitaciones, otros) y sus reservas.",
             permission = CrmScreens.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf(leadId), required = listOf("lead")),
@@ -48,10 +46,10 @@ object CrmIntegrationMcpTools {
         McpTool(
             name = "add_lead_item",
             title = "Agregar interes manual",
-            description = "Agrega a un lead visible un elemento de interes escrito a mano (algo que no viene de una integracion).",
+            description = "Agrega a un lead un elemento de interes escrito a mano.",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(
-                mapOf(leadId, "title" to McpSchema.string("Nombre, hasta 300 caracteres."), "subtitle" to McpSchema.string("Detalle opcional.")),
+                mapOf(leadId, "title" to McpSchema.string("Nombre, hasta 300 caracteres."), "subtitle" to McpSchema.string("Detalle.")),
                 required = listOf("lead", "title"),
             ),
         ) { call -> addItem(call) },
@@ -68,7 +66,7 @@ object CrmIntegrationMcpTools {
         McpTool(
             name = "remove_lead_item",
             title = "Quitar interes de un lead",
-            description = "Quita un elemento de los intereses de un lead visible.",
+            description = "Quita un elemento de los intereses de un lead.",
             permission = CrmScreens.Manage,
             inputSchema = McpSchema.obj(mapOf(leadId, itemId), required = listOf("lead", "item")),
         ) { call -> removeItem(call) },

@@ -187,7 +187,7 @@ class AssistantEngine(
             val now = clock()
             // Calls of the last response never answered (a cut answer, a crashed turn) are answered first, truthfully.
             val answers = answers(conversationId, toolbox = null, token = turn.token, sink = null)
-            store.completePending(conversationId, turn.token, JsonArray(answers + listOf(contextBlock(caller, now), textBlock(text.trim()))), now)
+            store.completePending(conversationId, turn.token, JsonArray(answers + listOf(contextBlock(caller, now), textBlock(neutralize(text.trim())))), now)
             if (turn.conversation.title.isBlank()) store.updateConversation(conversationId, caller.userId, caller.ownerKey, text.trim().take(80), null, now)
             loop(caller, runtime, toolbox, conversationId, turn.token, sink)
         }
@@ -431,6 +431,12 @@ class AssistantEngine(
                     sink.event(AssistantIds.EventToolFinished, finishedEvent(id(use), tool.name, tool.label, if (result.ok) "ok" else "error", result.text.takeUnless { result.ok }?.take(300)))
                     Planned(use, tool, toolResult(id(use), result.ok, result.text))
                 }
+                // Keys the tool does not take never reach a card (rows that look alike): the model gets the error and may retry.
+                AssistantTools.unexpectedArguments(tool, arguments).isNotEmpty() -> {
+                    val refusal = AssistantTools.unexpectedArgumentsRefusal(AssistantTools.unexpectedArguments(tool, arguments))
+                    sink.event(AssistantIds.EventToolFinished, finishedEvent(id(use), tool.name, tool.label, "error", refusal.take(300)))
+                    Planned(use, tool, toolResult(id(use), false, refusal))
+                }
                 else -> Planned(use, tool, null, policy)
             }
         }
@@ -659,18 +665,49 @@ class AssistantEngine(
             ((block as JsonObject)["text"] as? JsonPrimitive)?.contentOrNull?.startsWith(ContextPrefix) == false
 
         /**
-         * Today's date in the company's time zone and the user's language, after the cached prefix (in the user's turn),
-         * so neither changes the system prompt.
+         * Who the user is (name, role, company), today's date in the company's time zone and the user's language, after the
+         * cached prefix (in the user's turn), so none of it changes the system prompt. Stored once with the turn, so older
+         * turns replay byte-identical even if the name changes later. Values are cleaned and cannot close the block.
          */
-        fun contextBlock(caller: AssistantCaller, now: Instant) = textBlock(
-            "$ContextPrefix Fecha de hoy: ${now.atZone(caller.zone).toLocalDate()} (zona horaria ${caller.zone.id}). " +
-                "Idioma preferido del usuario: ${if (caller.language == "en") "ingles" else "espanol"}. </contexto_bms>",
-        )
+        fun contextBlock(caller: AssistantCaller, now: Instant): JsonObject {
+            val role = when {
+                caller.serverRole == "owner" -> "dueno del servidor"
+                caller.serverRole == "admin" -> "administrador del servidor"
+                caller.businessOwner -> "duena o dueno de la empresa"
+                else -> "usuario de la empresa"
+            }
+            val where = if (caller.serverRole != null) "espacio del servidor (${clean(caller.companyName)}, codigo ${clean(caller.companyCode)})" else "${clean(caller.companyName)} (codigo ${clean(caller.companyCode)})"
+            return textBlock(
+                "$ContextPrefix Usuario: ${clean(caller.displayName)} ($role). Empresa: $where. " +
+                    "Fecha de hoy: ${now.atZone(caller.zone).toLocalDate()} (zona horaria ${caller.zone.id}). " +
+                    "Idioma preferido del usuario: ${if (caller.language == "en") "ingles" else "espanol"}. </contexto_bms>",
+            )
+        }
 
+        private val contextTag = Regex("<(?=\\s*/?\\s*contexto_bms)", RegexOption.IGNORE_CASE)
+        private val formatCharacters = Regex("\\p{Cf}")
+        private val unsafeInContext = Regex("[\\p{Cc}\\p{Cf}<>\\uFF1C\\uFF1E\\u2039\\u203A\\u3008\\u3009\\u00AB\\u00BB\\u27E8\\u27E9\\u2329\\u232A]")
+
+        /**
+         * [text] (the user's, or a tool result going to the model) with any `<contexto_bms` or `</contexto_bms` made harmless
+         * (`<` becomes `‹`): only the system writes that block. Looked for after NFKC and without format characters, so a
+         * full-width `＜` or a zero-width character inside the tag does not hide it; only a text that has one is sent so
+         * normalized, any other is sent as it is.
+         */
+        fun neutralize(text: String): String {
+            val normalized = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).replace(formatCharacters, "")
+            return if (contextTag.containsMatchIn(normalized)) normalized.replace(contextTag, "\u2039") else text
+        }
+
+        // Normalized (NFKC), no control or format characters, no angle brackets or look-alikes (the block cannot be closed or faked), at most 200.
+        private fun clean(text: String) = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC)
+            .replace(unsafeInContext, " ").trim().take(200)
+
+        /** A tool_result block; its text goes to the model [neutralize]d (what the tool stored is not touched). */
         fun toolResult(toolUseId: String, ok: Boolean, text: String) = buildJsonObject {
             put("type", "tool_result")
             put("tool_use_id", toolUseId)
-            put("content", text.ifEmpty { if (ok) "(sin contenido)" else "Error" })
+            put("content", neutralize(text).ifEmpty { if (ok) "(sin contenido)" else "Error" })
             if (!ok) put("is_error", true)
         }
 

@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.server.modules
 
+import com.ideasdeveloper.bms.server.auth.application.OwnerAccountMatch
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityLog
 import com.ideasdeveloper.bms.server.auth.domain.LoginCredentials
@@ -344,33 +345,31 @@ class ModuleAccessService(
         central.connection.use { connection -> OwnerGroupScope.companies(connection, companyCode) }
 
     /**
-     * The business owner of [fromCode] acting in [toCode], another company of the same owner group,
-     * as the business owner of [toCode]: each company may have its own user, so being the same person
-     * means the same owner group and the same business owner email in both, read now. [fromTenant] and [fromUserId] are
+     * The business owner of [fromCode] acting in [toCode], another company of the same owner group, as the business owner
+     * of [toCode]: the same owner group, the same owner email and the same account (user and stored password, the rule of
+     * the owner's switch, OwnerAccountMatch) in both, read now. [fromTenant] and [fromUserId] are
      * the caller's own company and user; that user must be its active business owner now. Null when
      * any rule fails, without saying which, so the answer never tells whether a company exists.
-     * [fromTenant] is closed once the origin is checked, before the target's connection is asked for; the caller closes the returned one.
+     * [fromTenant] stays the caller's (agents reuse it for every company); with [closeOrigin] it is closed once checked, before the target's is asked for (pools).
      */
-    fun groupOwnerAccess(fromTenant: Connection, fromCode: String, fromUserId: UUID, toCode: String): Pair<Connection, UserModuleAccess>? {
+    @JvmOverloads fun groupOwnerAccess(fromTenant: Connection, fromCode: String, fromUserId: UUID, toCode: String, closeOrigin: Boolean = false): Pair<Connection, UserModuleAccess>? {
         if (fromCode == toCode || !CompanyCodePattern.matches(toCode) || !CompanyCodePattern.matches(fromCode)) return null
         val fromOwner = OwnerGroupScope.activeBusinessOwner(fromTenant)?.takeIf { it.id == fromUserId } ?: return null
+        val fromAccount = OwnerAccountMatch.ownerAccount(fromTenant) ?: return null
         if (ownerGroupCompanies(fromCode).none { it.code == toCode }) return null
-        fromTenant.close()
+        if (closeOrigin) fromTenant.close()
         val tenant = tenantConnectionForCompany(toCode) ?: return null
         val granted = try {
-            // The group alone is not enough: both companies must have the same business owner email now (a company linked by mistake or whose owner changed is out).
+            // The group alone is not enough: the same owner email and the same account now (a company linked by mistake or whose owner changed is out).
             OwnerGroupScope.activeBusinessOwner(tenant)
-                ?.takeIf { OwnerGroupScope.sameOwner(fromOwner, it) }
+                ?.takeIf { OwnerGroupScope.sameOwner(fromOwner, it) && OwnerAccountMatch.ownerAccount(tenant)?.let { to -> OwnerAccountMatch.sameAccount(fromAccount, to) } == true }
                 ?.let { owner -> userAccess(tenant, toCode, owner.id, serverOwner = false) }
                 ?.takeIf { it.businessOwner }
         } catch (failure: Exception) {
             tenant.close()
             throw failure
         }
-        if (granted == null) {
-            tenant.close()
-            return null
-        }
+        if (granted == null) return null.also { tenant.close() }
         return tenant to granted
     }
 

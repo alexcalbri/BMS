@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmHost
 import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
 import com.ideasdeveloper.bms.modules.crm.api.CrmUser
+import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.modules.McpPreviewRow
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
@@ -19,8 +20,6 @@ import kotlinx.serialization.json.putJsonArray
  * Conservan los nombres y textos que tenian dentro del CRM (CRM_EXTENSION_API.md 2.4). El secreto del plugin solo se genera en la app.
  */
 object WordPressMcpTools {
-    private const val Confirm = " Confirma con el usuario antes."
-
     private val leadId = "lead" to McpSchema.uuid("Id del lead.")
     private val itemId = "item" to McpSchema.uuid("Id del elemento del lead (get_lead_items).")
 
@@ -28,8 +27,7 @@ object WordPressMcpTools {
         McpTool(
             name = "update_wordpress",
             title = "Cambiar integracion WordPress",
-            description = "Activa o desactiva el sitio WordPress (plugin BMS Connector) y cambia su direccion. Solo cambia lo enviado. El secreto del plugin " +
-                "se genera en la app.$Confirm",
+            description = "Activa o desactiva el sitio WordPress (plugin BMS Connector) y cambia su direccion; solo lo enviado.",
             permission = CrmPermissionIds.Settings,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
@@ -37,14 +35,14 @@ object WordPressMcpTools {
             inputSchema = McpSchema.obj(
                 mapOf(
                     "enabled" to McpSchema.boolean("Activar WordPress."),
-                    "siteUrl" to McpSchema.string("Direccion del sitio con https://; vacio la quita."),
+                    "siteUrl" to McpSchema.string("Direccion con https://; vacio la quita."),
                 ),
             ),
         ) { call -> gated(call) { updateWordPress(call) } },
         McpTool(
             name = "wordpress_test",
             title = "Probar conexion con WordPress",
-            description = "Comprueba la conexion con el plugin del sitio y devuelve su nombre y versiones.",
+            description = "Prueba la conexion con el plugin y devuelve su nombre y versiones.",
             permission = CrmPermissionIds.Settings,
             preview = { call -> wordPressTestPreview(call) },
             // Sends something out of the company (the assistant's confirmation card says so).
@@ -53,7 +51,7 @@ object WordPressMcpTools {
         McpTool(
             name = "wordpress_sync_agents",
             title = "Sincronizar agentes del sitio",
-            description = "Lee los agentes del sitio WordPress; los nuevos se vinculan al usuario del CRM con el mismo correo de avisos.",
+            description = "Lee los agentes del sitio; los nuevos se vinculan al usuario del CRM con el mismo correo de avisos.",
             permission = CrmPermissionIds.Settings,
             preview = { call -> wordPressSyncPreview(call) },
             // Sends something out of the company (the assistant's confirmation card says so).
@@ -62,25 +60,27 @@ object WordPressMcpTools {
         McpTool(
             name = "wordpress_map_agent",
             title = "Vincular agente del sitio",
-            description = "Vincula un agente del sitio (wpUserId de get_integrations) a un usuario del CRM, que sera el usuario sugerido para asignar en sus leads (al aprobarlo se anade a los asignados).",
+            description = "Vincula un agente del sitio (wpUserId de get_integrations) a un usuario del CRM, que sera el sugerido en sus leads.",
             permission = CrmPermissionIds.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "wpUserId" to McpSchema.integer("Id del agente en el sitio.", 1),
-                    "user" to McpSchema.string("Nombre o id del usuario del CRM; vacio quita el vinculo."),
+                    "user" to McpSchema.string("Nombre o id; vacio quita el vinculo."),
                 ),
                 required = listOf("wpUserId", "user"),
             ),
-        ) { call -> gated(call) { wordPressMapAgent(call) } },
+        ) { call -> gated(call) { wordPressMapAgent(call) } }
+            // Etiqueta de la tarjeta de confirmación del asistente (no viaja al modelo).
+            .withFieldLabels(mapOf("wpUserId" to msg("Usuario de WordPress"))),
         McpTool(
             name = "search_properties",
             title = "Buscar propiedades del sitio",
-            description = "Busca propiedades en el sitio WordPress por texto y rango de precio, 20 por pagina.",
+            description = "Busca propiedades del sitio por texto y rango de precio, 20 por pagina.",
             permission = CrmPermissionIds.Manage,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "query" to McpSchema.string("Texto a buscar: zona, tipo, MLS..."),
+                    "query" to McpSchema.string("Zona, tipo, MLS..."),
                     "minPrice" to McpSchema.number("Precio minimo."),
                     "maxPrice" to McpSchema.number("Precio maximo."),
                     "page" to McpSchema.integer("Pagina.", 1, 100),
@@ -90,20 +90,20 @@ object WordPressMcpTools {
         McpTool(
             name = "link_property",
             title = "Vincular propiedad a un lead",
-            description = "Agrega una propiedad del sitio (id de search_properties) a los intereses de un lead visible.",
+            description = "Agrega una propiedad del sitio (id de search_properties) a los intereses de un lead.",
             permission = CrmPermissionIds.Manage,
-            inputSchema = McpSchema.obj(mapOf(leadId, "listing" to McpSchema.integer("Id de la propiedad en el sitio.", 1)), required = listOf("lead", "listing")),
+            inputSchema = McpSchema.obj(mapOf(leadId, "listing" to McpSchema.integer("Id de la propiedad.", 1)), required = listOf("lead", "listing")),
         ) { call -> gated(call) { linkProperty(call) } },
         McpTool(
             name = "close_property_sale",
             title = "Cerrar venta de propiedad",
-            description = "Cierra la venta de una propiedad del sitio vinculada a un lead: la marca vendida en el sitio web y en el lead, y gana el lead.$Confirm",
+            description = "Cierra la venta de una propiedad vinculada a un lead: la marca vendida en el sitio y en el lead, y gana el lead.",
             permission = CrmPermissionIds.Manage,
             // Sends something out of the company or changes where it goes (the assistant's confirmation card says so).
             outbound = true,
             preview = { call -> closeSalePreview(call) },
             inputSchema = McpSchema.obj(
-                mapOf(leadId, itemId, "price" to McpSchema.number("Precio de venta (opcional)."), "date" to McpSchema.date("Fecha de venta; por defecto hoy.")),
+                mapOf(leadId, itemId, "price" to McpSchema.number("Precio de venta."), "date" to McpSchema.date("Fecha de venta; por defecto hoy.")),
                 required = listOf("lead", "item"),
             ),
         ) { call -> closeSale(call) },

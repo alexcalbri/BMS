@@ -25,8 +25,6 @@ import java.util.UUID
  * (la misma logica que las pantallas). Nunca reciben ni devuelven credenciales.
  */
 object InmobiliariaMcpTools {
-    private const val Confirm = " Confirma con el usuario antes."
-
     private val kindIds = PropertyKind.entries.map { it.id }
     private val statusIds = PropertyStatus.entries.map { it.id }
     private val roleIds = PartyRole.entries.map { it.id }
@@ -35,21 +33,20 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_search_properties",
             title = "Buscar propiedades del inventario",
-            description = "Busca en el inventario de propiedades de la inmobiliaria (todos los usuarios con acceso al CRM ven el inventario completo). Filtra por texto " +
-                "(codigo, titulo, zona o desarrollo), zona, tipo, estado, agente del listado, rango de precio o solo los listados propios. Devuelve hasta 50 por pagina, " +
-                "las mas recientes primero, con precio, precio por m2, si esta rebajada (precio actual menor que el anterior) y su agente.",
+            description = "Busca en el inventario de propiedades. Filtra por texto, zona, tipo, estado, agente del listado, rango de precio o solo los propios. " +
+                "Hasta 50 por pagina, las mas recientes primero, con precio, precio por m2, si esta rebajada y su agente.",
             permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "query" to McpSchema.string("Texto a buscar en codigo, titulo, zona o desarrollo."),
-                    "zone" to McpSchema.string("Zona o barrio (coincidencia parcial)."),
-                    "kind" to McpSchema.string("Tipo de propiedad.", kindIds),
+                    "query" to McpSchema.string("Codigo, titulo, zona o desarrollo."),
+                    "zone" to McpSchema.string("Zona o barrio (parcial)."),
+                    "kind" to McpSchema.string("Tipo.", kindIds),
                     "status" to McpSchema.string("Estado: intake (captacion), for_sale (en venta), negotiation, sold, withdrawn.", statusIds),
-                    "agent" to McpSchema.string("Agente del listado: nombre o id del usuario."),
+                    "agent" to McpSchema.string("Agente del listado: nombre o id."),
                     "minPrice" to McpSchema.number("Precio minimo."),
                     "maxPrice" to McpSchema.number("Precio maximo."),
-                    "mine" to McpSchema.boolean("Solo mis listados (de los que soy agente o que capte)."),
+                    "mine" to McpSchema.boolean("Solo mis listados (agente o captador)."),
                     "page" to McpSchema.integer("Pagina (50 por pagina).", 1, 1000),
                 ),
             ),
@@ -57,8 +54,7 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_get_property",
             title = "Ficha de una propiedad",
-            description = "Devuelve la ficha completa de una propiedad (por id o por codigo, por ejemplo ERE-0123): datos, enlaces por portal, historial de precios y " +
-                "las transacciones de la propiedad que el usuario puede ver.",
+            description = "Ficha de una propiedad (id o codigo, ej. ERE-0123): datos, enlaces por portal, historial de precios y sus transacciones visibles.",
             permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("property" to McpSchema.string("Id o codigo de la propiedad.")), required = listOf("property")),
@@ -66,15 +62,13 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_update_property",
             title = "Cambiar precio o estado de una propiedad",
-            description = "Cambia el precio y/o el estado de una propiedad. Solo pueden hacerlo el agente del listado, quien la capto y los usuarios que ven todos los " +
-                "leads. Un precio nuevo deja el anterior en el historial (y la propiedad se ve rebajada si baja). Estados: intake, for_sale, negotiation, sold " +
-                "(con fecha de venta opcional), withdrawn.$Confirm",
+            description = "Cambia el precio y/o el estado de una propiedad. Un precio nuevo deja el anterior en el historial (rebajada si baja).",
             permission = CrmPermissionIds.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "property" to McpSchema.string("Id o codigo de la propiedad."),
-                    "price" to McpSchema.number("Precio nuevo (hasta 2 decimales)."),
-                    "priceNote" to McpSchema.string("Motivo del cambio de precio (opcional, hasta 500 caracteres)."),
+                    "price" to McpSchema.number("Precio nuevo, hasta 2 decimales."),
+                    "priceNote" to McpSchema.string("Motivo del cambio de precio, hasta 500 caracteres."),
                     "status" to McpSchema.string("Estado nuevo.", statusIds),
                     "soldOn" to McpSchema.date("Fecha de venta, solo con estado sold; por defecto hoy."),
                 ),
@@ -84,19 +78,18 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_list_deals",
             title = "Listar transacciones",
-            description = "Lista las transacciones (cierres) que el usuario puede ver: las que creo, en las que es parte o de propiedades que lista; con todos los " +
-                "leads a la vista, todas. Filtra por etapa, agente, propiedad, lead comprador o solo abiertas. Incluye comision total, partes con su porcentaje y monto, " +
-                "y un aviso si los porcentajes no suman 100.",
+            description = "Lista las transacciones (cierres) visibles. Filtra por etapa, agente, propiedad, lead comprador o solo abiertas. " +
+                "Incluye comision total, partes con porcentaje y monto, y un aviso si no suman 100.",
             permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "stage" to McpSchema.string("Nombre o id de la etapa."),
-                    "agent" to McpSchema.string("Agente: nombre o id del usuario (es parte o lista la propiedad)."),
+                    "agent" to McpSchema.string("Agente (parte o listador): nombre o id."),
                     "mine" to McpSchema.boolean("Solo mis transacciones."),
                     "property" to McpSchema.string("Id o codigo de la propiedad."),
                     "lead" to McpSchema.uuid("Id del lead comprador."),
-                    "openOnly" to McpSchema.boolean("Solo transacciones en una etapa abierta."),
+                    "openOnly" to McpSchema.boolean("Solo en etapa abierta."),
                     "page" to McpSchema.integer("Pagina (50 por pagina).", 1, 1000),
                 ),
             ),
@@ -104,21 +97,20 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_create_deal",
             title = "Abrir una transaccion",
-            description = "Abre una transaccion de una propiedad (en la primera etapa abierta si no se indica etapa). Sin precio acordado usa el de la propiedad y sin " +
-                "porcentaje la comision por defecto de la empresa. Las partes (agentes, abogados, referidos...) llevan cada una su porcentaje SOBRE LA COMISION TOTAL; " +
-                "deberian sumar 100. Si hay lead comprador, su item pasa a Elegida y la propiedad En venta pasa a En negociacion.$Confirm",
+            description = "Abre una transaccion de una propiedad (primera etapa abierta si no hay etapa). Sin precio acordado usa el de la propiedad; sin porcentaje, la comision por defecto. " +
+                "Cada parte lleva su porcentaje SOBRE LA COMISION TOTAL; deberian sumar 100. Con lead comprador, su item pasa a Elegida y la propiedad En venta a En negociacion.",
             permission = CrmPermissionIds.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
                     "property" to McpSchema.string("Id o codigo de la propiedad."),
-                    "lead" to McpSchema.uuid("Id del lead comprador (opcional)."),
-                    "customer" to McpSchema.uuid("Id del cliente comprador (opcional; por defecto el del lead)."),
-                    "stage" to McpSchema.string("Nombre o id de la etapa (opcional)."),
+                    "lead" to McpSchema.uuid("Lead comprador."),
+                    "customer" to McpSchema.uuid("Cliente comprador; por defecto el del lead."),
+                    "stage" to McpSchema.string("Nombre o id de la etapa."),
                     "agreedPrice" to McpSchema.number("Precio acordado."),
-                    "commissionPct" to McpSchema.number("Porcentaje de comision sobre el precio (0 a 100)."),
-                    "commissionAmount" to McpSchema.number("Monto fijo de comision; reemplaza el calculo con el porcentaje."),
+                    "commissionPct" to McpSchema.number("Comision sobre el precio, 0 a 100."),
+                    "commissionAmount" to McpSchema.number("Comision fija; reemplaza el porcentaje."),
                     "estimatedCloseOn" to McpSchema.date("Fecha estimada de cierre."),
-                    "comments" to McpSchema.string("Comentarios (hasta 5000 caracteres)."),
+                    "comments" to McpSchema.string("Hasta 5000 caracteres."),
                     "parties" to partiesSchema(),
                 ),
                 required = listOf("property"),
@@ -127,16 +119,15 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_advance_deal",
             title = "Mover o fechar una transaccion",
-            description = "Mueve una transaccion a otra etapa y/o fija sus fechas. Al pasar a una etapa ganada la propiedad queda vendida (fecha de cierre real), el item del " +
-                "lead pasa a vendido y, si el sitio WordPress esta activo y la propiedad esta enlazada, se marca vendida alli. Al pasar a una perdida, la propiedad en " +
-                "negociacion vuelve a en venta.$Confirm",
+            description = "Mueve una transaccion de etapa y/o fija sus fechas. Ganada: la propiedad queda vendida (cierre real), el item del lead pasa a vendido y, con WordPress activo y propiedad enlazada, se marca vendida alli. " +
+                "Perdida: la propiedad en negociacion vuelve a en venta.",
             permission = CrmPermissionIds.Manage,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "deal" to McpSchema.uuid("Id de la transaccion (inmobiliaria_list_deals)."),
+                    "deal" to McpSchema.uuid("Transaccion (inmobiliaria_list_deals)."),
                     "stage" to McpSchema.string("Nombre o id de la etapa nueva."),
                     "estimatedCloseOn" to McpSchema.date("Fecha estimada de cierre."),
-                    "closedOn" to McpSchema.date("Fecha real de cierre (con una etapa ganada; por defecto hoy)."),
+                    "closedOn" to McpSchema.date("Cierre real, con etapa ganada; por defecto hoy."),
                 ),
                 required = listOf("deal"),
             ),
@@ -144,13 +135,12 @@ object InmobiliariaMcpTools {
         McpTool(
             name = "inmobiliaria_closings_by_month",
             title = "Cierres estimados por mes",
-            description = "Resume las transacciones abiertas con fecha de cierre estimada, por mes: cantidad, suma de precios acordados y suma de comisiones. Solo cuenta " +
-                "las transacciones que el usuario puede ver.",
+            description = "Resume por mes las transacciones abiertas con cierre estimado: cantidad, suma de precios acordados y de comisiones.",
             permission = CrmPermissionIds.View,
             readOnly = true,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "agent" to McpSchema.string("Solo las de este agente: nombre o id del usuario."),
+                    "agent" to McpSchema.string("Agente: nombre o id."),
                     "mine" to McpSchema.boolean("Solo mis transacciones."),
                 ),
             ),
@@ -159,17 +149,17 @@ object InmobiliariaMcpTools {
 
     private fun partiesSchema() = kotlinx.serialization.json.buildJsonObject {
         put("type", "array")
-        put("description", "Partes de la transaccion: cada una con rol, quien es (agent, customer o name) y su porcentaje sobre la comision total.")
+        put("description", "Cada parte: rol, quien es (agent, customer o name) y su porcentaje sobre la comision total.")
         put(
             "items",
             McpSchema.obj(
                 mapOf(
                     "role" to McpSchema.string("Rol.", roleIds),
-                    "agent" to McpSchema.string("Agente interno: nombre o id del usuario."),
+                    "agent" to McpSchema.string("Agente interno: nombre o id."),
                     "customer" to McpSchema.uuid("Id de un cliente."),
-                    "name" to McpSchema.string("Nombre de una parte externa (abogado, referido...)."),
-                    "sharePct" to McpSchema.number("Porcentaje de la comision total (0 a 100)."),
-                    "notes" to McpSchema.string("Notas (hasta 500 caracteres)."),
+                    "name" to McpSchema.string("Parte externa (abogado, referido...)."),
+                    "sharePct" to McpSchema.number("0 a 100."),
+                    "notes" to McpSchema.string("Hasta 500 caracteres."),
                 ),
                 required = listOf("role", "sharePct"),
             ),

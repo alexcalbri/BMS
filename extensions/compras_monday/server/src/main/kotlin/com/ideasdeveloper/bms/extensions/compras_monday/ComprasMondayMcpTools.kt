@@ -27,27 +27,26 @@ object ComprasMondayMcpTools {
         McpTool(
             name = "monday_list_boards",
             title = "Tableros de monday",
-            description = "Lista los tableros de monday.com de la cuenta (con el token guardado en la app). Con board_id devuelve ademas los grupos (propiedades) " +
-                "y las columnas de ese tablero, para elegir los grupos a importar.",
+            description = "Lista los tableros de monday.com. Con board_id devuelve ademas sus grupos (propiedades) y columnas, para elegir los grupos a importar.",
             permission = ComprasMondayImport.ImportPermission,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("board_id" to McpSchema.string("Id de un tablero, para ver sus grupos y columnas; opcional."))),
+            inputSchema = McpSchema.obj(mapOf("board_id" to McpSchema.string("Tablero, para ver sus grupos y columnas."))),
         ) { call -> guarded { listBoards(call) } },
         McpTool(
             name = "monday_start_import",
             title = "Importar un tablero de monday",
-            description = "Lee en segundo plano los grupos elegidos de un tablero de monday.com (puede tardar unos minutos) con el mapeo de columnas sugerido. " +
-                "No crea solicitudes todavia: consulta el avance con monday_import_status y confirma con monday_apply_import. Muestra al usuario lo que vas a importar y espera su confirmacion.",
+            description = "Lee en segundo plano los grupos elegidos de un tablero (puede tardar minutos) con el mapeo de columnas sugerido. " +
+                "No crea solicitudes: avance en monday_import_status; se aplica con monday_apply_import. Muestra al usuario lo que importaras y espera su confirmacion.",
             permission = ComprasMondayImport.ImportPermission,
             inputSchema = McpSchema.obj(
                 mapOf(
-                    "board_id" to McpSchema.string("Id del tablero (monday_list_boards)."),
+                    "board_id" to McpSchema.string("Tablero (monday_list_boards)."),
                     "group_ids" to buildJsonObject {
                         put("type", "array")
-                        put("description", "Ids de los grupos a importar (monday_list_boards con board_id); cada grupo es una propiedad.")
+                        put("description", "Grupos a importar (monday_list_boards con board_id); cada uno es una propiedad.")
                         put("items", buildJsonObject { put("type", "string") })
                     },
-                    "currency" to McpSchema.string("Moneda de 3 letras, por ejemplo USD; por defecto la de Compras."),
+                    "currency" to McpSchema.string("3 letras, ej. USD; por defecto la de Compras."),
                 ),
                 required = listOf("board_id", "group_ids"),
             ),
@@ -55,18 +54,17 @@ object ComprasMondayMcpTools {
         McpTool(
             name = "monday_import_status",
             title = "Estado de la importacion de monday",
-            description = "Muestra el estado de una importacion de monday (leyendo, lista, importando, terminada o con error), sus conteos y los primeros problemas. Sin job_id usa la mas reciente.",
+            description = "Estado de una importacion (leyendo, lista, importando, terminada o con error), conteos y primeros problemas. Sin job_id, la mas reciente.",
             permission = ComprasMondayImport.ImportPermission,
             readOnly = true,
-            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion; opcional."))),
+            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion."))),
         ) { call -> guarded { status(call) } },
         McpTool(
             name = "monday_apply_import",
             title = "Aplicar la importacion de monday",
-            description = "Crea en Compras las solicitudes de una importacion ya leida (estado lista). Se hace en segundo plano; consulta monday_import_status. " +
-                "Es idempotente: lo ya importado no se duplica. Pide confirmacion al usuario antes de usarla.",
+            description = "Crea en Compras las solicitudes de una importacion ya leida (lista), en segundo plano; avance en monday_import_status. Idempotente: no duplica lo importado. Confirma antes con el usuario.",
             permission = ComprasMondayImport.ImportPermission,
-            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion (monday_start_import).")), required = listOf("job_id")),
+            inputSchema = McpSchema.obj(mapOf("job_id" to McpSchema.uuid("Id de la importacion.")), required = listOf("job_id")),
         ) { call -> guarded { apply(call) } },
     )
 

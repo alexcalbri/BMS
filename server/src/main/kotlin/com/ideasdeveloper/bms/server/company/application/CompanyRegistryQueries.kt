@@ -133,11 +133,19 @@ internal class CompanyRegistryQueries(
         }
     }
 
-    fun tenantRuntimeConnection(tenant: TenantDatabaseConfig): Connection {
+    /**
+     * A connection to [tenant] as the runtime role. It never waits forever to connect (10 s to open the socket, 15 s
+     * for the whole sign-in); [quick] (work on many companies in one request) also limits the connection to 5 s and
+     * each read to 30 s, so a company that is down or blocked does not hang the request.
+     */
+    fun tenantRuntimeConnection(tenant: TenantDatabaseConfig, quick: Boolean = false): Connection {
         val source = PGSimpleDataSource().apply {
             setURL(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly.urlForNow(tenant.jdbcUrl))
             setUser(tenant.user)
             setPassword(tenant.password)
+            connectTimeout = if (quick) 5 else 10
+            loginTimeout = if (quick) 5 else 15
+            if (quick) socketTimeout = 30
         }
         return source.connection.let(com.ideasdeveloper.bms.server.viewas.ViewAsReadOnly::forNow)
     }

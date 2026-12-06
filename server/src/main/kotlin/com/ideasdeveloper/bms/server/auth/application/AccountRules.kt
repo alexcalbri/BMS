@@ -102,10 +102,15 @@ class PasswordAttemptLimiter(
     private val maxFailures: Int = MaxFailures,
     private val window: Duration = Window,
     private val clock: () -> Instant = Instant::now,
+    // With buckets, a key that finds the map full is counted in two shared buckets (two hashes of the key modulo
+    // [overflowBuckets]) instead of being dropped, and read as the smaller of the two: for counters that only delay, where a
+    // bucket shared by several keys is acceptable. A key with its own entry never reads the buckets.
+    private val overflowBuckets: Int = 0,
 ) {
     private class Entry(val windowStart: Instant, var failures: Int)
 
     private val entries = ConcurrentHashMap<String, Entry>()
+    private val overflow = ConcurrentHashMap<Int, Entry>()
 
     companion object {
         const val MaxFailures = 5
@@ -113,28 +118,43 @@ class PasswordAttemptLimiter(
         const val MaxEntries = 10_000
     }
 
-    fun isBlocked(key: String): Boolean {
-        val entry = entries[key] ?: return false
-        synchronized(entry) { return entry.failures >= maxFailures && live(entry, clock()) }
-    }
+    fun isBlocked(key: String): Boolean = failures(key) >= maxFailures
 
     fun recordFailure(key: String) {
         val now = clock()
         if (entries.size >= MaxEntries) entries.entries.removeIf { !live(it.value, now) }
-        if (entries.size >= MaxEntries && !entries.containsKey(key)) return
-        val entry = entries.compute(key) { _, old -> if (old == null || !live(old, now)) Entry(now, 0) else old }!!
-        synchronized(entry) { entry.failures++ }
+        if (entries.size >= MaxEntries && !entries.containsKey(key)) {
+            if (overflowBuckets > 0) buckets(key).forEach { count(overflow, it, now) }
+            return
+        }
+        count(entries, key, now)
     }
 
-    /** Failures recorded for [key] in its current window (0 when none or expired). */
+    /**
+     * Failures recorded for [key] in its current window (0 when none or expired). A key with its own entry uses only its
+     * own counter; one without reads its buckets (the smaller), so filling some buckets does not delay every other key.
+     */
     fun failures(key: String): Int {
-        val entry = entries[key] ?: return 0
-        synchronized(entry) { return if (live(entry, clock())) entry.failures else 0 }
+        val now = clock()
+        entries[key]?.let { entry -> return synchronized(entry) { if (live(entry, now)) entry.failures else 0 } }
+        if (overflowBuckets <= 0) return 0
+        return buckets(key).minOf { bucket -> overflow[bucket]?.let { entry -> synchronized(entry) { if (live(entry, now)) entry.failures else 0 } } ?: 0 }
     }
 
-    /** Forgets [key] (a successful sign-in). */
+    /** Forgets [key] (a successful sign-in); its buckets, shared with other keys, are kept. */
     fun reset(key: String) {
         entries.remove(key)
+    }
+
+    /** The shared buckets of [key] (one or two): two independent hashes of it modulo [overflowBuckets]. */
+    internal fun buckets(key: String): List<Int> {
+        val hash = key.hashCode()
+        return listOf(Math.floorMod(hash, overflowBuckets), Math.floorMod(Integer.rotateLeft(hash * -0x61c88647, 16), overflowBuckets)).distinct()
+    }
+
+    private fun <K> count(map: ConcurrentHashMap<K, Entry>, key: K, now: Instant) {
+        val entry = map.compute(key) { _, old -> if (old == null || !live(old, now)) Entry(now, 0) else old }!!
+        synchronized(entry) { entry.failures++ }
     }
 
     private fun live(entry: Entry, now: Instant) = entry.windowStart.plus(window).isAfter(now)

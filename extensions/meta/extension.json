@@ -4,7 +4,7 @@
   "displayName": "Meta (WhatsApp, Messenger e Instagram)",
   "description": "Recibe y responde mensajes de WhatsApp, Messenger e Instagram en el CRM, con la app de Meta de la empresa o la del servidor.",
   "activityActorNames": ["Meta", "WhatsApp Business"],
-  "version": "2.0.0",
+  "version": "2.0.1",
   "minModuleVersion": "0.40.0",
   "minCoreVersion": "0.17.0",
   "source": { "type": "github", "url": "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/meta" },

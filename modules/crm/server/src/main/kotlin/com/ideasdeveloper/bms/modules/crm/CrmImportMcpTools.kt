@@ -33,8 +33,6 @@ import com.ideasdeveloper.bms.modules.crm.importing.CrmImportSources
  * source ([CrmImportSources.mcpTools]).
  */
 object CrmImportMcpTools {
-    private const val Confirm = " Confirma con el usuario antes."
-
     // The MCP endpoint of Agentes reads at most 1 MB per request, so a longer CSV never arrives whole.
     const val MaxCsvChars = 1_000_000
 
@@ -50,29 +48,29 @@ object CrmImportMcpTools {
         McpTool(
             name = "list_imports",
             title = "Importaciones",
-            description = "Lista las importaciones recientes con su estado y totales, los campos a los que se puede mapear una columna y los mapeos guardados.",
+            description = "Lista las importaciones recientes (estado y totales), los campos a los que se mapea una columna (fields) y los mapeos guardados.",
             permission = CrmScreens.Settings,
             readOnly = true,
         ) { call -> imports(call) },
         McpTool(
             name = "import_csv",
             title = "Importar CSV",
-            description = "Lee leads desde un texto CSV (con encabezados) y crea una importacion en mapeo. Despues revisa el mapeo con get_import y empiezala con start_import. La peticion completa no puede pasar de 1 MB: para un CSV mas grande usa import_from_url.",
+            description = "Lee leads de un CSV (con encabezados) y crea una importacion en mapeo; sigue con get_import y start_import. Maximo 1 MB por peticion: para mas usa import_from_url.",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(
-                mapOf("csv" to McpSchema.string("Contenido CSV con la fila de encabezados."), "name" to McpSchema.string("Nombre de la importacion (opcional).")),
+                mapOf("csv" to McpSchema.string("CSV con encabezados."), "name" to McpSchema.string("Nombre de la importacion.")),
                 required = listOf("csv"),
             ),
         ) { call -> read(call) { "file" to (call.string("name", 80).ifEmpty { "CSV pegado ${it.today}" } to CrmImportParse.csv(call.requiredString("csv", MaxCsvChars))) } },
         McpTool(
             name = "import_from_url",
             title = "Importar desde una direccion",
-            description = "Descarga un CSV o XLSX publico (https://, por ejemplo un Google Sheets publicado) y crea una importacion en mapeo.",
+            description = "Descarga un CSV o XLSX publico (https://, ej. Google Sheets publicado) y crea una importacion en mapeo.",
             permission = CrmScreens.Settings,
             // Sends something out of the company (the assistant's confirmation card says so).
             outbound = true,
             preview = { call -> McpPreviewRow("Direccion que se descarga", call.requiredString("url", 2_000)).let { row -> listOf(row, McpPreviewRow("Que se envia y a donde", "El servidor hace una solicitud GET a esa direccion (sin datos de la empresa) y crea una importacion con lo que devuelva; no importa nada hasta que se inicie.")) } },
-            inputSchema = McpSchema.obj(mapOf("url" to McpSchema.string("Direccion https:// del archivo.")), required = listOf("url")),
+            inputSchema = McpSchema.obj(mapOf("url" to McpSchema.string("Direccion https://.")), required = listOf("url")),
         ) { call ->
             read(call) {
                 val url = call.requiredString("url", 2_000)
@@ -82,8 +80,8 @@ object CrmImportMcpTools {
         McpTool(
             name = "get_import",
             title = "Ver importacion",
-            description = "Devuelve una importacion: estado, columnas con su mapeo actual, filas de ejemplo, valores distintos de etapa, responsable e interes " +
-                "para mapearlos, la vista previa de lo que hara y, si termino, las filas con conflicto o error.",
+            description = "Devuelve una importacion: estado, columnas y mapeo, filas de ejemplo, valores distintos de etapa, responsable e interes, " +
+                "vista previa y, si termino, filas con conflicto o error.",
             permission = CrmScreens.Settings,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf(jobArgument), required = listOf("job")),
@@ -91,21 +89,21 @@ object CrmImportMcpTools {
         McpTool(
             name = "map_import",
             title = "Mapear importacion",
-            description = "Define a que campo va cada columna (claves de fields en list_imports; columnas no enviadas no se importan) y, opcionalmente, como se " +
-                "traducen los valores de etapa, responsable e interes a los del CRM. Puede guardarse como mapeo reutilizable. Devuelve la vista previa.",
+            description = "Define el campo de cada columna (las no enviadas no se importan) y, si hace falta, la traduccion de valores de etapa, responsable e interes. " +
+                "Puede guardarse como mapeo reutilizable. Devuelve la vista previa.",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(
                 mapOf(
                     jobArgument,
                     "columns" to map(
-                        "Columna del archivo -> clave del campo (ver fields en list_imports): campos del lead, files (archivos del lead), " +
-                            "crm:<clave> o cliente:<clave> para campos existentes, new:crm o new:cliente para crear el campo. " +
-                            "Datos de la persona (documento de identidad, nacimiento, direccion) van como campo del cliente. Confirma con el usuario antes de crear campos.",
+                        "Columna -> clave de fields en list_imports: campos del lead, files (archivos), " +
+                            "crm:<clave> o cliente:<clave> para campos existentes, new:crm o new:cliente para crear el campo (confirma antes). " +
+                            "Datos de la persona (documento, nacimiento, direccion) son campos del cliente.",
                     ),
-                    "stages" to map("Valor de la columna de etapa -> nombre de la etapa del CRM."),
-                    "owners" to map("Persona de la columna de asignados (una columna puede traer varias, separadas por coma o punto y coma) -> nombre del usuario del CRM. Tambien se empareja por correo o nombre; las personas sin usuario se omiten y se anotan en el informe."),
-                    "interests" to map("Valor de la columna de interes -> nombre del interes del CRM."),
-                    "presetName" to McpSchema.string("Guardar este mapeo con este nombre (opcional)."),
+                    "stages" to map("Valor de la columna de etapa -> etapa del CRM."),
+                    "owners" to map("Persona de la columna de asignados (varias separadas por coma o punto y coma) -> usuario del CRM; tambien se empareja por correo o nombre. Sin usuario se omite y se anota en el informe."),
+                    "interests" to map("Valor de la columna de interes -> interes del CRM."),
+                    "presetName" to McpSchema.string("Guarda el mapeo con este nombre."),
                 ),
                 required = listOf("job", "columns"),
             ),
@@ -113,14 +111,14 @@ object CrmImportMcpTools {
         McpTool(
             name = "apply_import_preset",
             title = "Usar mapeo guardado",
-            description = "Aplica a la importacion un mapeo guardado (nombres en list_imports) y devuelve la vista previa.",
+            description = "Aplica un mapeo guardado (list_imports) y devuelve la vista previa.",
             permission = CrmScreens.Settings,
-            inputSchema = McpSchema.obj(mapOf(jobArgument, "preset" to McpSchema.string("Nombre del mapeo guardado.")), required = listOf("job", "preset")),
+            inputSchema = McpSchema.obj(mapOf(jobArgument, "preset" to McpSchema.string("Mapeo guardado.")), required = listOf("job", "preset")),
         ) { call -> applyPreset(call) },
         McpTool(
             name = "start_import",
             title = "Empezar importacion",
-            description = "Empieza a aplicar la importacion (300 filas por minuto): crea y actualiza leads y clientes segun la vista previa.$Confirm",
+            description = "Aplica la importacion (300 filas por minuto): crea y actualiza leads y clientes segun la vista previa.",
             permission = CrmScreens.Settings,
             inputSchema = McpSchema.obj(mapOf(jobArgument), required = listOf("job")),
         ) { call -> startImport(call) },
@@ -134,7 +132,7 @@ object CrmImportMcpTools {
         McpTool(
             name = "bulk_update_leads",
             title = "Acciones en lote (vista Lista de Leads)",
-            description = "Mueve de etapa, cambia los usuarios asignados o elimina varios leads visibles a la vez (hasta 500). Asignar: owners (lista de nombres) con ownersMode add (anade), remove (quita) o replace (reemplaza; vacio deja sin asignar); owner (uno solo) reemplaza. Eliminar necesita el permiso de eliminar leads.$Confirm",
+            description = "Mueve de etapa, cambia asignados o elimina varios leads a la vez (hasta 500). Asignar exige owners; replace con lista vacia deja sin asignar.",
             permission = CrmScreens.Manage,
             destructive = true,
             preview = { call -> bulkPreview(call) },
@@ -143,14 +141,14 @@ object CrmImportMcpTools {
                     "leads" to buildJsonObject {
                         put("type", "array")
                         put("description", "Ids de los leads.")
-                        put("items", McpSchema.uuid("Id del lead."))
+                        put("items", buildJsonObject { put("type", "string"); put("format", "uuid") })
                     },
-                    "action" to McpSchema.string("move: mover a etapa; assign: anadir, quitar o reemplazar asignados; delete: eliminar.", listOf("move", "assign", "delete")),
+                    "action" to McpSchema.string("move: mover a stage; assign: cambiar asignados segun ownersMode; delete: eliminar.", listOf("move", "assign", "delete")),
                     "stage" to McpSchema.string("Etapa destino (move)."),
                 ) + CrmMcpTools.ownerArguments,
                 required = listOf("leads", "action"),
             ),
-        ) { call -> bulk(call) },
+        ) { call -> bulk(call) }.withAcceptedArguments(CrmMcpTools.LegacyOwnerArgument),
     )
 
     private fun context(call: McpToolCall) = CrmScreens.Context.load(call.tenant, call.permissions, call.access.serverMail)

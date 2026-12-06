@@ -85,7 +85,7 @@ object EmpleadosServerModule : ServerModule {
         id = EmpleadosModule.id,
         displayName = EmpleadosModule.displayName,
         description = "Fichas de empleados, sedes y departamentos, horario habitual con turnos concretos, vista semanal por sede, solicitudes de ausencia con aprobacion y avisos de cambios de turno.",
-        version = "0.5.0",
+        version = "0.5.1",
         minCoreVersion = "0.17.0",
         minAppVersion = "0.7.0",
         permissions = listOf(

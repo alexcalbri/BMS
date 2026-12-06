@@ -464,6 +464,11 @@ internal class ServerModuleInstaller(
                     } catch (failure: Exception) {
                         log.error("Autosave keys migration failed for company {}", companyCode, failure)
                     }
+                    try {
+                        tenantSchema.applyTextIntakeMigration(tenant)
+                    } catch (failure: Exception) {
+                        log.error("Text intake usage migration failed for company {}", companyCode, failure)
+                    }
                     tenantSchema.grantRuntimeDefaults(tenant)
                     val enabled = tenant.prepareStatement("SELECT module_id FROM tenant_modules WHERE status = 'enabled'").use { query ->
                         query.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getString(1)) } }
