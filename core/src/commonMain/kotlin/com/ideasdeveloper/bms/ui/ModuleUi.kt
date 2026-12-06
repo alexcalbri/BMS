@@ -488,8 +488,8 @@ data class UiListItem(
     val badges: List<UiBadge> = emptyList(),
     // Runs when the item is tapped.
     val action: UiAction? = null,
-    // [subtitle] translated into the viewer's language when it is a user-written note (I18N.md §8).
-    // Shown under the original; null when there is none. Older clients ignore it.
+    // Kept only for binary compatibility with installed packages (published signature): no module fills it any more;
+    // texts are translated per record (I18N.md §8b) and arrive already in the viewer's language.
     val translation: String? = null,
 )
 
@@ -509,8 +509,8 @@ data class UiTimelineEntry(
     // Who and when, e.g. "ana - 2026-10-28 14:05".
     val caption: String = "",
     val tone: String = UiTone.Neutral,
-    // [body] translated into the viewer's language (user-written notes, I18N.md §8). The app shows it
-    // under the original, which is never replaced; null when there is none. Older clients ignore it.
+    // Kept only for binary compatibility with installed packages (published signature): no module fills it any more;
+    // texts are translated per record (I18N.md §8b) and arrive already in the viewer's language.
     val translation: String? = null,
 )
 

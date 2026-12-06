@@ -514,15 +514,15 @@ object MantenimientoRepository {
         if (!current.active || !PlanSchedule.due(current.nextDue, current.leadDays, today, hasOpenOrder(tenant, current.id))) return@transaction null
         val due = current.nextDue ?: return@transaction null
         val assignee = current.defaultAssignee?.takeIf { isAssignable(tenant, it) }
-        val id = UUID.randomUUID()
+        val id = UUID.randomUUID().also { com.ideasdeveloper.bms.server.texts.RecordTexts.systemWrite(tenant) } // la orden lleva el original de la descripción del plan: no se encola
         val created = tenant.query(
             """
-            INSERT INTO mantenimiento_orders (id, kind, status, priority, title, description, property_id, asset_id, plan_id, plan_due, due_date, assignee_id, requested_by_name)
-            VALUES (?, 'preventive', 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Plan preventivo')
+            INSERT INTO mantenimiento_orders (id, kind, status, priority, title, description, property_id, asset_id, plan_id, plan_due, due_date, assignee_id, requested_by_name, text_original)
+            VALUES (?, 'preventive', 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Plan preventivo', (SELECT CASE WHEN jsonb_exists(text_original, 'description') THEN jsonb_build_object('description', text_original->'description') ELSE '{}'::jsonb END FROM mantenimiento_plans WHERE id = ?))
             ON CONFLICT (plan_id, plan_due) WHERE plan_id IS NOT NULL AND plan_due IS NOT NULL DO NOTHING
             RETURNING number
             """.trimIndent(),
-            listOf(id, current.priority.id, current.title, current.description, current.propertyId, current.assetId, current.id, due, due, assignee),
+            listOf(id, current.priority.id, current.title, current.description, current.propertyId, current.assetId, current.id, due, due, assignee, current.id),
         ) { it.getLong("number") }.firstOrNull()
         if (created != null) {
             tenant.update(
@@ -656,8 +656,8 @@ object MantenimientoRepository {
         if (text.isNotEmpty()) {
             val pattern = "%${like(text)}%"
             val number = MantenimientoFolio.parse(text)
-            where += "(lower(o.title) LIKE ? OR lower(o.description) LIKE ?" + (if (number != null) " OR o.number = ?" else "") + ")"
-            params.addAll(listOf(pattern, pattern))
+            where += "(lower(o.title) LIKE ? OR lower(o.description) LIKE ? OR lower(o.text_original->'description'->>'o') LIKE ?" + (if (number != null) " OR o.number = ?" else "") + ")"
+            params.addAll(listOf(pattern, pattern, pattern))
             if (number != null) params += number
         }
         params += filter.limit.coerceIn(1, MaxListed)
@@ -700,8 +700,6 @@ object MantenimientoRepository {
 
     /** Sin comprobar permisos: quien llama aplica [MantenimientoScope.seesOrder]. */
     fun getOrder(tenant: Connection, id: UUID): Order? = tenant.query("SELECT $OrderSelect WHERE o.id = ?", listOf(id)) { order(it) }.firstOrNull()
-
-    fun getOrderByNumber(tenant: Connection, number: Long): Order? = tenant.query("SELECT $OrderSelect WHERE o.number = ?", listOf(number)) { order(it) }.firstOrNull()
 
     /** La orden solo si el [scope] la ve (la visibilidad va en SQL) y no está archivada. */
     fun getOrderVisible(tenant: Connection, scope: MantenimientoScope, id: UUID): Order? {
@@ -866,24 +864,6 @@ object MantenimientoRepository {
         "costAmount" to order.costAmount, "costCurrency" to order.costCurrency, "resolution" to MantenimientoActivity.text(order.resolution),
     )
 
-    /** Asigna (o quita con null) el responsable; solo a usuarios asignables. Devuelve la orden actualizada o null si no existe. */
-    fun assignOrder(tenant: Connection, id: UUID, assigneeId: UUID?, actor: MantenimientoActor): Order? = transaction(tenant) {
-        val before = lockOrder(tenant, id) ?: return@transaction null
-        if (assigneeId != null && !isAssignable(tenant, assigneeId)) fail(tr("Esa persona no puede ser responsable de órdenes de mantenimiento."))
-        tenant.update("UPDATE mantenimiento_orders SET assignee_id = ?, updated_at = now() WHERE id = ?", listOf(assigneeId, id))
-        insertNote(tenant, id, "assign", assignText(tenant, assigneeId), actor)
-        markSync(tenant, id)
-        if (before.assigneeId != assigneeId) {
-            val oldName = before.assigneeId?.let { userLabel(tenant, it) }
-            val newName = assigneeId?.let { userLabel(tenant, it) }
-            MantenimientoActivity.write(tenant, actor.activity, "orden", id.toString(), before.title, ActivityActions.Assigned,
-                if (newName == null) "Quito el responsable de la orden ${MantenimientoActivity.folio(before.number)}."
-                else "Asigno la orden ${MantenimientoActivity.folio(before.number)} a $newName.",
-                listOf(ActivityChange("assignee", "Responsable", oldName, newName)))
-        }
-        getOrder(tenant, id)
-    }
-
     /** Tomar una orden de trabajo sin responsable: atómico, true solo si esta llamada la tomó. */
     fun takeOrder(tenant: Connection, id: UUID, actor: MantenimientoActor): Boolean {
         val userId = actor.userId ?: return false
@@ -946,8 +926,9 @@ object MantenimientoRepository {
             """.trimIndent(),
             listOf(to.id, done, done, actor.userId, approving, approving, actor.userId, rejecting, cleanReason, id),
         )
-        val note = "Estado: ${current.status.label} → ${to.label}." + if (cleanReason.isNotEmpty()) " Motivo: $cleanReason" else ""
-        insertNote(tenant, id, "status", note.take(MaxNoteLength), actor)
+        val reasonNote = cleanReason.isNotEmpty() && !rejecting && noteCount(tenant, id) < MaxNotesPerOrder - 1 // Con la orden llena de notas no se crea la del motivo
+        val note = "Estado: ${current.status.label} → ${to.label}." + when { rejecting && cleanReason.isNotEmpty() -> " El motivo del rechazo está en la orden."; reasonNote -> " El motivo está en una nota aparte."; else -> "" } // Nunca el motivo: el rechazo vive en rejected_reason y otro va en una nota escrita justo después (ambos se traducen)
+        insertNote(tenant, id, "status", note.take(MaxNoteLength), actor).also { if (reasonNote) insertNote(tenant, id, "note", cleanReason.take(MaxNoteLength), actor, after = true) }
         if (current.planId != null && (done || to == OrderStatus.Cancelled)) advanceFloatingPlan(tenant, current.planId, done, today)
         markSync(tenant, id)
         val changes = buildList {
@@ -997,14 +978,14 @@ object MantenimientoRepository {
 
     // ---- notas ----
 
-    private fun insertNote(tenant: Connection, orderId: UUID, kind: String, body: String, actor: MantenimientoActor): UUID {
-        val id = UUID.randomUUID()
+    private fun insertNote(tenant: Connection, orderId: UUID, kind: String, body: String, actor: MantenimientoActor, after: Boolean = false): UUID = UUID.randomUUID().also { id ->
         tenant.update(
-            "INSERT INTO mantenimiento_order_notes (id, order_id, kind, body, author_id, author_name) VALUES (?, ?, ?, ?, ?, ?)",
-            listOf(id, orderId, kind, body, actor.userId, actor.name.trim().take(120)),
+            "INSERT INTO mantenimiento_order_notes (id, order_id, kind, body, author_id, author_name, created_at) VALUES (?, ?, ?, ?, ?, ?, now() + CASE WHEN ?::boolean THEN interval '1 microsecond' ELSE interval '0' END)",
+            listOf(id, orderId, kind, body, actor.userId, actor.name.trim().take(120), after), // after: un microsegundo después de la nota anterior de la transacción (mismo now()), justo detrás de ella
         )
-        return id
     }
+
+    private fun noteCount(tenant: Connection, orderId: UUID): Int = tenant.query("SELECT count(*) AS total FROM mantenimiento_order_notes WHERE order_id = ?", listOf(orderId)) { it.getInt("total") }.firstOrNull() ?: 0
 
     /** Agrega una nota escrita (hasta [MaxNoteLength] caracteres y [MaxNotesPerOrder] por orden). */
     fun addNote(tenant: Connection, orderId: UUID, body: String, actor: MantenimientoActor): UUID {
@@ -1013,8 +994,7 @@ object MantenimientoRepository {
         if (clean.length > MaxNoteLength) fail(tr("La nota admite hasta {0} caracteres.", MaxNoteLength))
         return transaction(tenant) {
             val order = lockOrder(tenant, orderId) ?: fail(tr("La orden ya no existe."))
-            val total = tenant.query("SELECT count(*) AS total FROM mantenimiento_order_notes WHERE order_id = ?", listOf(orderId)) { it.getInt("total") }.firstOrNull() ?: 0
-            if (total >= MaxNotesPerOrder) fail(tr("La orden ya tiene el máximo de {0} notas.", MaxNotesPerOrder))
+            if (noteCount(tenant, orderId) >= MaxNotesPerOrder) fail(tr("La orden ya tiene el máximo de {0} notas.", MaxNotesPerOrder))
             val noteId = insertNote(tenant, orderId, "note", clean, actor)
             MantenimientoActivity.write(tenant, actor.activity, "orden", orderId.toString(), order.title, ActivityActions.Commented,
                 "Anoto en la orden ${MantenimientoActivity.folio(order.number)}.", listOf(ActivityChange("note", "Nota", null, clean)))
@@ -1054,12 +1034,6 @@ object MantenimientoRepository {
             listOf<Any?>(orderId) + params,
         ) { checkOf(it) }
     }
-
-    /** Sin comprobar permisos: solo para trabajos e importaciones. */
-    fun listChecklistUnscoped(tenant: Connection, orderId: UUID): List<OrderCheck> = tenant.query(
-        "SELECT id, order_id, text, done, position, done_by, done_at FROM mantenimiento_order_checklist WHERE order_id = ? ORDER BY position, id",
-        listOf(orderId),
-    ) { checkOf(it) }
 
     private fun checkOf(it: ResultSet) = run {
         OrderCheck(it.uuid("id") ?: NilId, it.uuid("order_id") ?: NilId, it.getString("text"), it.getBoolean("done"), it.getInt("position"), it.uuid("done_by"), it.instant("done_at")) }

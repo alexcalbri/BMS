@@ -332,6 +332,8 @@ object EmpleadosMcpTools {
 
     private fun getEmployee(call: McpToolCall): JsonElement {
         val employee = EmpleadosService.visibleEmployee(call.tenant, scope(call), call.requiredUuid("id"))
+        // Reading an employee through the assistant counts as opening the record: what was never evaluated is queued ahead of the rest.
+        call.access.textTranslation.records.openedRecord(call.tenant, EmpleadosTextSpecs.Employee, employee.id, EmpleadosTexts.employeeTexts(employee))
         return buildJsonObject { put("employee", employeeJson(employee)) }
     }
 

@@ -31,6 +31,7 @@ import java.util.UUID
 import com.ideasdeveloper.bms.server.net.PinnedHost
 import com.ideasdeveloper.bms.server.net.PinnedHostException
 import com.ideasdeveloper.bms.modules.crm.importing.CrmImportApply.leadSnapshot
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.modules.crm.importing.CrmImportApply.updateFields
 import com.ideasdeveloper.bms.modules.crm.importing.CrmImportApply.addNotes
 import kotlinx.serialization.json.contentOrNull
@@ -673,6 +674,8 @@ object CrmImport {
                 val values = values(row, job.mapping, context)
                 var (status, message) = try {
                     transaction(tenant) {
+                        // An import is not queued for translation (what it writes is translated when somebody opens the lead).
+                        RecordTexts.importing(tenant)
                         val (outcome, text) = apply(tenant, values, jobContext, sourceLabel, row[ListingsColumn])
                         outcome.status to text
                     }

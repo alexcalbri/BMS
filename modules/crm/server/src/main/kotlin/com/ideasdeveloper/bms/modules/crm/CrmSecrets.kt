@@ -10,7 +10,7 @@ import java.sql.Connection
 import com.ideasdeveloper.bms.modules.crm.CrmMail
 import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 /**
- * Cifrado de los secretos del CRM (tokens, claves de API, contrasenas de correo). Toda lectura pasa por [open] y toda
+ * Cifrado de los secretos del CRM (tokens, claves de API, contrasenas de correo). La clave del traductor ya no es del CRM: es del Core. Toda lectura pasa por [open] y toda
  * escritura por [seal]; las pantallas y las herramientas MCP siguen mostrando solo la mascara. La llave de datos es la de
  * la base de la conexion que se pasa (cada empresa tiene la suya, y el espacio del servidor tambien).
  */
@@ -73,12 +73,8 @@ object CrmSecrets {
 
     /** Todas las columnas con secretos de la base de una empresa. */
     val tenantColumns = listOf(
-        Column("crm_settings", listOf("id"), listOf("translation_api_key")),
         Column("crm_mail_settings", listOf("id"), listOf("imap_password")),
     )
-
-    /** Columnas del espacio del servidor: ninguna (las apps de integraciones del dueno del servidor viven en sus extensiones, que las sellan al guardar). */
-    val serverColumns: List<Column> = emptyList()
 
     /** Cifra lo que siga en claro en [columns]; devuelve cuantos valores cifro. Sin llave no hace nada. */
     fun sealAll(tenant: Connection, secrets: SecretBox, columns: List<Column>): Int {

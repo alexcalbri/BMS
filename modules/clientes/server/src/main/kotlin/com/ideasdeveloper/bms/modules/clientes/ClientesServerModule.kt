@@ -25,6 +25,7 @@ import com.ideasdeveloper.bms.server.modules.ModuleViewDefinition
 import com.ideasdeveloper.bms.server.modules.ServerModule
 import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
 import com.ideasdeveloper.bms.server.modules.requireModulePermission
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,6 +43,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.slf4j.LoggerFactory
 import java.sql.Connection
+import java.time.Duration
 import java.util.UUID
 
 object ClientesServerModule : ServerModule {
@@ -62,6 +64,7 @@ object ClientesServerModule : ServerModule {
         "modules/clientes/migrations/V012__email_verification.sql",
         "modules/clientes/migrations/V013__field_translations.sql",
         "modules/clientes/migrations/V014__field_sections.sql",
+        "modules/clientes/migrations/V015__text_records.sql",
     )
 
     override val runtimeTables = listOf("customer_activity", "customer_notes", "customer_history", "customer_link_jobs", "customer_merges", "customer_accounts", "customer_link_origins")
@@ -70,6 +73,9 @@ object ClientesServerModule : ServerModule {
     override val jobs: List<ModuleJob>
         get() = listOf(ClientesLinking.job)
 
+    // The free text of customers, notes and manual history entries (TRADUCCION_FASES_FINALES.md F-D): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = ClientesTextSpecs.all
+
     // A duplicated company starts with the same custom customer fields and their sections, without customers (sections first: fields point to them).
     override val duplicatedSettings = listOf(SettingsTable("customer_field_sections"), SettingsTable("customer_field_definitions"))
 
@@ -77,8 +83,8 @@ object ClientesServerModule : ServerModule {
         id = ClientesModule.id,
         displayName = ClientesModule.displayName,
         description = "Gestiona la identidad compartida de clientes.",
-        version = "0.16.1",
-        minCoreVersion = "0.23.0",
+        version = "0.17.0",
+        minCoreVersion = "0.26.0",
         locked = true,
         permissions = listOf(
             ModulePermissionDefinition("clientes.view", "Ver clientes", "Permite consultar la lista y ficha de clientes."),
@@ -164,7 +170,10 @@ object ClientesServerModule : ServerModule {
                 // emailState: verified | unverified | unknown (only the customers in that state of their email).
                 val emailState = call.request.queryParameters["emailState"].orEmpty()
                 val answer = withContext(Dispatchers.IO) {
-                    tenantReply(access, call) { tenant -> json(HttpStatusCode.OK, CustomerQuery.page(tenant, query, cursor, limit, emailState)) }
+                    tenantReply(access, call) { tenant ->
+                        // Long texts in the language of the reader, from the cache (never the provider).
+                        json(HttpStatusCode.OK, ClientesCustomerTexts.annotate(access.textTranslation.records, tenant, CustomerQuery.page(tenant, query, cursor, limit, emailState)))
+                    }
                 }
                 answer(call)
             }
@@ -193,12 +202,15 @@ object ClientesServerModule : ServerModule {
                 val permissions = call.requirePermission(access, "clientes.edit") ?: return@put
                 val customerId = call.parameters["customerId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     ?: return@put call.respond(HttpStatusCode.BadRequest, ClientesErrorResponse("INVALID_CUSTOMER", tr("Cliente invalido.")))
-                val request = call.receive<CreateCustomerRequest>()
+                val sent = call.receive<CreateCustomerRequest>()
                 val answer = withContext(Dispatchers.IO) {
                     tenantReply(access, call) { tenant ->
-                        validateCustomerRequest(tenant, request)?.let { return@tenantReply json(HttpStatusCode.BadRequest, it) }
+                        validateCustomerRequest(tenant, sent)?.let { return@tenantReply json(HttpStatusCode.BadRequest, it) }
                         val before = activeCustomer(tenant, customerId)?.takeIf { ClientesSharing.visible(tenant, customerId) }
                             ?: return@tenantReply failure(HttpStatusCode.NotFound, "CUSTOMER_NOT_FOUND", tr("Cliente no encontrado."))
+                        // The long texts that came back as the form drew them (translated or in the original) stay as saved; the ones the person changed are theirs.
+                        val texts = ClientesCustomerTexts.resolve(access.textTranslation.records, permissions.companyCode, tenant, customerId, before, sent)
+                        val request = texts.request
                         if (emailExists(tenant, request.primaryEmail.trim(), customerId)) {
                             return@tenantReply failure(HttpStatusCode.Conflict, "CUSTOMER_DUPLICATE_EMAIL", tr("Ya existe otro cliente con ese correo."))
                         }
@@ -207,7 +219,7 @@ object ClientesServerModule : ServerModule {
                             return@tenantReply failure(HttpStatusCode.Conflict, "CUSTOMER_DUPLICATE_EMAIL", it)
                         }
                         val author = ClientesActivity.author(tenant, permissions, access)
-                        val updated = updateCustomerLogged(tenant, customerId, before, request, author)
+                        val updated = updateCustomerLogged(tenant, customerId, before, request, author, texts.reset)
                         if (!updated) return@tenantReply failure(HttpStatusCode.NotFound, "CUSTOMER_NOT_FOUND", tr("Cliente no encontrado."))
                         // One record for the companies it is shared with: the edit reaches every copy.
                         propagateLogged(access, tenant, permissions.companyCode, customerId, author.actor)
@@ -346,7 +358,7 @@ object ClientesServerModule : ServerModule {
     // Records what changed in an edit (customer history and activity log); an edit that changed nothing is not recorded.
     internal fun recordUpdate(tenant: Connection, id: UUID, before: CustomerResponse, request: CreateCustomerRequest, author: ClientesAuthor) {
         val labels = loadFields(tenant).associate { it.fieldKey to it.label }
-        ClientesActivity.changes(before, request, labels)?.let { ClientesActivity.record(tenant, id, "updated", it, author) }
+        ClientesActivity.changes(before, request, labels, ClientesTextSpecs.textareaKeys(tenant).toSet())?.let { ClientesActivity.record(tenant, id, "updated", it, author) }
         ClientesLog.customerUpdated(tenant, author.actor, id, before, request, labels)
     }
 
@@ -358,8 +370,11 @@ object ClientesServerModule : ServerModule {
     }
 
     /** False when the customer does not exist (or is archived): nothing is written then. */
-    internal fun updateCustomerLogged(tenant: Connection, id: UUID, before: CustomerResponse, request: CreateCustomerRequest, author: ClientesAuthor): Boolean = ClientesLog.atomically(tenant) {
+    internal fun updateCustomerLogged(
+        tenant: Connection, id: UUID, before: CustomerResponse, request: CreateCustomerRequest, author: ClientesAuthor, resetOriginals: Set<String> = emptySet(),
+    ): Boolean = ClientesLog.atomically(tenant) {
         if (!upsertCustomer(tenant, id, request, insert = false)) return@atomically false
+        RecordTextForm.reset(tenant, ClientesTextSpecs.Customer, id, resetOriginals)
         recordUpdate(tenant, id, before, request, author)
         true
     }
@@ -525,7 +540,14 @@ object ClientesServerModule : ServerModule {
 }
 
 @Serializable
-data class CreateCustomerRequest(val displayName: String, val primaryEmail: String, val primaryPhone: String, val dynamicFields: JsonObject = JsonObject(emptyMap()))
+data class CreateCustomerRequest(
+    val displayName: String,
+    val primaryEmail: String,
+    val primaryPhone: String,
+    val dynamicFields: JsonObject = JsonObject(emptyMap()),
+    // What the form was drawn with, as the page gave it (CustomerResponse.textParams: "orig0", "tran0"); absent: the texts are saved as sent.
+    val textParams: Map<String, String> = emptyMap(),
+)
 
 @Serializable
 data class CreateCustomerFieldRequest(
@@ -587,7 +609,10 @@ data class CustomerFieldResponse(
 data class CustomerFieldsResponse(val fields: List<CustomerFieldResponse>, val sections: List<CustomerFieldSectionResponse> = emptyList())
 
 @Serializable
-data class CustomerResponse(val id: String, val displayName: String, val primaryEmail: String, val primaryPhone: String, val status: String, val dynamicFields: JsonObject = JsonObject(emptyMap()), val customerType: String = "general", val customerCode: String = "", val emailStatus: String = "")
+data class CustomerResponse(val id: String, val displayName: String, val primaryEmail: String, val primaryPhone: String, val status: String, val dynamicFields: JsonObject = JsonObject(emptyMap()), val customerType: String = "general", val customerCode: String = "", val emailStatus: String = "",
+    // Only in the page of customers: for each textarea field of [dynamicFields] (the saved Spanish) that this reader sees in another form, what they see; and
+    // what the form sends back as `textParams` when it saves (the Core's orig0 / tran0).
+    val textShown: Map<String, CustomerTextShown> = emptyMap(), val textParams: Map<String, String> = emptyMap())
 
 @Serializable
 data class CustomersResponse(val customers: List<CustomerResponse>, val nextCursor: String? = null)

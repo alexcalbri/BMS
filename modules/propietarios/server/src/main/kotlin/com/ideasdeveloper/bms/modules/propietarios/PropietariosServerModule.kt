@@ -57,6 +57,7 @@ object PropietariosServerModule : ServerModule {
     override val migrationPaths = listOf(
         "modules/propietarios/migrations/V001__create_propietarios.sql",
         "modules/propietarios/migrations/V002__rendimiento.sql",
+        "modules/propietarios/migrations/V003__text_records.sql",
     )
 
     override val runtimeTables = listOf(
@@ -69,6 +70,9 @@ object PropietariosServerModule : ServerModule {
 
     // Los desarrollos, lotes y titulares son datos de la empresa, no configuracion: una empresa duplicada empieza vacia.
     override val duplicatedSettings = emptyList<com.ideasdeveloper.bms.server.modules.SettingsTable>()
+
+    // The free text of its records (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = PropietariosTextSpecs.all
 
     override val jobs = listOf(
         // Archivos de adjuntos quitados y subidas cuyo formulario nunca se guardo.
@@ -109,8 +113,8 @@ object PropietariosServerModule : ServerModule {
         id = PropietariosModule.id,
         displayName = PropietariosModule.displayName,
         description = "Registro de desarrollos, lotes y propietarios: area, numero de registro y estado de cada lote, titulares vigentes con su porcentaje, historial de cambios de titularidad y adjuntos como escrituras y planos.",
-        version = "0.6.1",
-        minCoreVersion = "0.17.0",
+        version = "0.7.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(

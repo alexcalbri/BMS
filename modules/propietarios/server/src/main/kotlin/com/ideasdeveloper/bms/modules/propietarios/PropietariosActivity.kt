@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityEntry
 import com.ideasdeveloper.bms.server.activity.ActivityLog
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.sql.Connection
 import java.time.LocalDate
 
@@ -49,8 +50,12 @@ internal object PropietariosActivity {
         summary: String,
         changes: List<ActivityChange> = emptyList(),
     ) {
-        ActivityLog.record(tenant, activity, ActivityEntry(ModuleId, entityType, entityId, label, action, summary, changes))
+        ActivityLog.record(tenant, activity, ActivityEntry(ModuleId, entityType, entityId, label, action, summary, changes.map(::lengthOnly)))
     }
+
+    // Las notas (se traducen) nunca entran al registro: solo cuanto miden.
+    private fun lengthOnly(change: ActivityChange): ActivityChange =
+        if (change.field == "notes" && !change.secret) change.copy(old = RecordTextForm.lengthOf(change.old), new = RecordTextForm.lengthOf(change.new)) else change
 
     fun developmentValues(input: DevelopmentInput): Map<String, Any?> = mapOf(
         "name" to text(input.name), "location" to text(input.location), "mapUrl" to text(input.mapUrl),

@@ -29,6 +29,7 @@ import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTimeline
 import com.ideasdeveloper.bms.ui.UiTimelineEntry
 import com.ideasdeveloper.bms.ui.UiTone
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.math.BigDecimal
 import java.time.LocalDate
 import com.ideasdeveloper.bms.modules.propietarios.api.LotStatus
@@ -52,15 +53,18 @@ object PropietariosScreens {
         // Puede ver clientes (clientes.view): sin ello no se eligen titulares ni se abre la ficha del cliente.
         val canSeeCustomers: Boolean,
         val today: LocalDate,
+        // Lo que el Core sabe de los textos libres (notas) para mostrarlos traducidos; null en pantallas sin registro de texto.
+        val texts: PropietariosTexts.Reader? = null,
     )
 
-    data class DevelopmentData(val development: Development, val totals: Map<LotStatus, StatusTotals>, val lots: List<Lot>)
+    data class DevelopmentData(val development: Development, val totals: Map<LotStatus, StatusTotals>, val lots: List<Lot>, val texts: RecordTextForm.View? = null)
 
     data class LotDetail(
         val lot: Lot,
         val ownerships: List<Ownership>,
         val history: List<LotHistoryEntry>,
         val attachments: List<LotAttachment>,
+        val texts: RecordTextForm.View? = null,
     )
 
     // ---- formato ----
@@ -206,8 +210,9 @@ object PropietariosScreens {
         val development = data.development
         val id = development.id.toString()
         val body = buildList<UiNode> {
-            val details = listOfNotNull(development.location.takeIf { it.isNotBlank() }, development.notes.takeIf { it.isNotBlank() })
+            val details = listOfNotNull(development.location.takeIf { it.isNotBlank() }, (data.texts?.text("notes", development.notes) ?: development.notes).takeIf { it.isNotBlank() })
             details.forEach { add(hint(it)) }
+            data.texts?.pending("notes")?.takeIf { it.isNotBlank() }?.let { add(hint(it)) }
             val buttons = buildList<UiNode> {
                 if (context.canManage) add(UiButton(tr("Nuevo lote"), UiNavigate("lote", mapOf("development" to id))))
                 addAll(mapButton(PropietariosRules.mapLink(development.mapUrl, development.latitude, development.longitude)))
@@ -244,9 +249,9 @@ object PropietariosScreens {
                         listOf(
                             UiForm(
                                 id = "development",
-                                fields = developmentFields(),
-                                values = developmentValues(development) + submitted.orEmpty(),
-                                submit = UiButton(tr("Guardar"), UiRequest("$Route/desarrollo", params = mapOf("op" to "dev-save", "id" to id), formId = "development"), style = "secondary"),
+                                fields = developmentFields().let { data.texts?.decorate(it) ?: it },
+                                values = developmentValues(development) + data.texts?.values().orEmpty() + submitted.orEmpty(),
+                                submit = UiButton(tr("Guardar"), UiRequest("$Route/desarrollo", params = mapOf("op" to "dev-save", "id" to id) + data.texts?.params.orEmpty(), formId = "development"), style = "secondary"),
                             ),
                             UiButton(
                                 tr("Archivar desarrollo"), UiRequest("$Route/desarrollo", params = mapOf("op" to "dev-archive", "id" to id), confirm = tr("Se archivará el desarrollo y todos sus lotes. ¿Continuar?")),
@@ -384,9 +389,9 @@ object PropietariosScreens {
                     listOf(
                         UiForm(
                             id = "lot",
-                            fields = lotFields(readOnly = !canEdit),
-                            values = lotValues(lot) + submitted.orEmpty().filterKeys { it in lotValues(null).keys },
-                            submit = UiButton(tr("Guardar"), request("save", formId = "lot")).takeIf { canEdit },
+                            fields = lotFields(readOnly = !canEdit).let { detail.texts?.decorate(it) ?: it },
+                            values = lotValues(lot) + detail.texts?.values().orEmpty() + submitted.orEmpty().filterKeys { it in lotValues(null).keys },
+                            submit = UiButton(tr("Guardar"), request("save", formId = "lot", extra = detail.texts?.params.orEmpty())).takeIf { canEdit },
                         ),
                     ),
                     title = tr("Datos del lote"),
@@ -486,13 +491,13 @@ object PropietariosScreens {
         return screen(context, tr("Cambiar titularidad"), "desarrollos", notice, body)
     }
 
-    fun ownership(context: Context, ownership: Ownership, lot: Lot, notice: UiNotice? = null, submitted: Map<String, String>? = null): UiScreen {
+    fun ownership(context: Context, ownership: Ownership, lot: Lot, notice: UiNotice? = null, submitted: Map<String, String>? = null, texts: RecordTextForm.View? = null): UiScreen {
         val values = mapOf(
             "share" to area(ownership.sharePercent),
             "starts_on" to ownership.startsOn?.toString().orEmpty(),
             "ends_on" to ownership.endsOn?.toString().orEmpty(),
             "notes" to ownership.notes,
-        ) + submitted.orEmpty()
+        ) + texts?.values().orEmpty() + submitted.orEmpty()
         val form = UiForm(
             id = "ownership",
             fields = listOf(
@@ -500,9 +505,9 @@ object PropietariosScreens {
                 UiField("starts_on", tr("Inicio"), type = "date"),
                 UiField("ends_on", tr("Fin"), type = "date", help = tr("Con fecha de fin el titular deja de ser vigente (en esa fecha).")),
                 UiField("notes", tr("Notas"), type = "textarea"),
-            ),
+            ).let { texts?.decorate(it) ?: it },
             values = values,
-            submit = UiButton(tr("Guardar"), UiRequest("$Route/titularidad", params = mapOf("op" to "save", "id" to ownership.id.toString()), formId = "ownership")),
+            submit = UiButton(tr("Guardar"), UiRequest("$Route/titularidad", params = mapOf("op" to "save", "id" to ownership.id.toString()) + texts?.params.orEmpty(), formId = "ownership")),
         )
         val body = listOf(
             hint("${lot.developmentName} · Lote ${lot.lotNumber} · ${ownership.customerName}"),

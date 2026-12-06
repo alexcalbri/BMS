@@ -102,6 +102,7 @@ It decides the proposed member price and the line "Miembro vigente: {plan} hasta
 ## Jobs
 
 - `cierre` (1 h): published or full events that ended more than 6 hours ago become `realizado` (batch of 500, idempotent).
+- The free text of events and registrations is evaluated by the single job `text-intake` of the Core (1 min, its own lane) with the `textSpecs` the module declares (see "Traducción"); saving an event checks the permission before its texts are read.
 - `import-runner` (1 min, 40 s budget): moves forward the reading and applying of the active import sources.
 
 ## Code layout
@@ -191,7 +192,7 @@ Lists never show the e-mail or phone of a customer.
 Every text the module shows (screens, errors, confirmations, notices, permissions and the module description) is available in
 Spanish (source) and English: the code writes `tr("Texto en espanol")` and the English catalog is
 `server/src/main/resources/modules/eventos/i18n/en.json`. Customer data, names typed by users (event titles, series, spaces,
-categories, hosts), notes, payments and the rows already stored (history, import origin, default categories and spaces, the
+categories, hosts), payments and the rows already stored (history, import origin, default categories and spaces, the
 "Sistema"-style authors) are not translated. Values the app sends back (`op`, ids, filter and option values such as "Todos",
 "Miembro" or "Público") never change with the language. Notices to staff are written in each recipient's language.
 
@@ -203,3 +204,12 @@ declares more than the cap is refused before it is read. `minCoreVersion` is now
 ## 0.5.1: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.6.0: Traducción (needs Core 0.26.0)
+
+The free text of Eventos goes through the common mechanism of the Core (`server.texts`; `V003__text_records.sql` installs `text_original` and the triggers that queue and forget; the job `text-intake` runs `EventosTextSpecs.all`):
+
+- Translated: `eventos_events.description`, `notes`, `cancel_reason` and `eventos_registrations.note`. Written in another language they are saved in Spanish and the original is kept; a reader sees the text in their language (screens of the event and the registration, notes of the roster) and the edit form shows what the reader sees with the saved Spanish and the original below it. A text shown and not touched is not rewritten when saving.
+- Never translated or sent to the translator: titles, series, spaces, hosts, the note of a payment (`eventos_payments.note`), categories, the activity and the data of the customer (name, email, phone, code); the title and the names of the people involved are hidden from the text before it goes out.
+- The import (`EventosImportApply`) is not queued (`RecordTexts.importing`): an imported event is translated when somebody opens it, and reimporting the same original keeps the Spanish.
+- The activity log of the event only says how long a description, a note or a reason of cancellation is ("120 caracteres"); it never keeps the text.

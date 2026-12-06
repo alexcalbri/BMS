@@ -3,14 +3,13 @@ package com.ideasdeveloper.bms.modules.crm.mail
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.tr
 import java.sql.Connection
-import com.ideasdeveloper.bms.modules.crm.CrmActivity
 import com.ideasdeveloper.bms.modules.crm.api.CrmAudit
 import com.ideasdeveloper.bms.modules.crm.customers.CrmCustomerEvents
 
 /**
- * Dynamic translation of what the staff of a company writes (I18N.md §8): stage names, shown translated as labels, and the
- * notes of a lead, shown with their translation under the original. Core does the work ([com.ideasdeveloper.bms.server.i18n.TextTranslation]);
- * this object only calls it safely: no Core access (tests), another language or any failure shows the originals.
+ * Dynamic translation of the names the staff of a company writes (I18N.md §8): stage names, shown translated as labels, and their manual
+ * translations. Core does the work ([com.ideasdeveloper.bms.server.i18n.TextTranslation]); this object only calls it safely: no Core access
+ * (tests), another language or any failure shows the originals. The free text of the leads (notes included) is not here: see `texts/CrmTextSpecs`.
  *
  * Never pass customer data here (names, emails, phones, custom field values, imported content, customer emails).
  */
@@ -21,21 +20,6 @@ object CrmTexts {
         val access = CrmCustomerEvents.access ?: return names
         return runCatching { access.textTranslation.translate(companyCode, tenant, names) }.getOrDefault(names).takeIf { it.size == names.size } ?: names
     }
-
-    /** The translation to show under each note (null where there is none); one call for all the notes of a screen. */
-    fun notes(tenant: Connection, companyCode: String, notes: List<String>): List<String?> {
-        val none = notes.map { null }
-        if (notes.isEmpty()) return none
-        val access = CrmCustomerEvents.access ?: return none
-        return runCatching { access.textTranslation.noteTranslations(companyCode, tenant, notes) }.getOrDefault(none).takeIf { it.size == notes.size } ?: none
-    }
-
-    /**
-     * The entries of a lead's history whose text may be translated: notes written by staff inside BMS (an author user). Imported notes
-     * (CSV, external sources, forms: no user) are customer or third-party content and are never sent (I18N.md §8).
-     */
-    fun staffNotes(activities: List<CrmActivity>): List<CrmActivity> =
-        activities.filter { it.kind == "note" && it.userId != null && it.body.isNotBlank() }
 
     /** Languages a manual translation of a name can be written in: the supported ones except the company's own. */
     fun otherLanguages(companyCode: String): List<String> {

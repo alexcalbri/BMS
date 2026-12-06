@@ -113,7 +113,7 @@ y `propietarios_payments`.
 
 ## Trabajos
 
-`attachments-cleanup` (cada hora): borra adjuntos quitados y subidas cuyo formulario no se guardó en 24 horas. `import-runner` (cada minuto).
+Las notas nuevas las traduce el único trabajo `text-intake` del Core (cada minuto) con las `textSpecs` del módulo; los dueños de un lote (nombres, contactos y códigos) se enmascaran en las notas del lote, del desarrollo y de la titularidad; con más de 500 dueños esas notas no se envían al traductor (se muestran tal cual). `attachments-cleanup` (cada hora): borra adjuntos quitados y subidas cuyo formulario no se guardó en 24 horas. `import-runner` (cada minuto).
 
 ## Registro de actividad (0.4.0, needs Core 0.12.0)
 
@@ -138,3 +138,7 @@ and translated only where they are shown. Developments, lots, owners, customers,
 ## 0.6.1: textos de las herramientas MCP más cortos
 
 Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.
+
+## 0.7.0: traducción de textos (needs Core 0.26.0)
+
+Migración V003 (`text_record_install` del Core). Las notas de desarrollos, lotes y titularidades se traducen al español con el mecanismo común del Core; el original queda en `text_original` y quien lee en otro idioma lo ve tal cual. Nunca van al traductor los nombres, ubicaciones, número de lote o de registro, la propiedad ni los datos del titular. El historial de titularidad (`propietarios_lot_history`) es texto del sistema y no se traduce. Las listas solo leen la caché; abrir la pantalla encola; importar no encola; «Ver como» no escribe. El registro de actividad guarda solo «N caracteres» de las notas.

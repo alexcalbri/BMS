@@ -2,6 +2,8 @@ package com.ideasdeveloper.bms.modules.mantenimiento
 
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.ThreadShown
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiBoard
@@ -87,6 +89,9 @@ object MantenimientoScreens {
         val plan: Plan? = null,
         // Compras está activo y el usuario puede usar su herramienta ahora mismo.
         val purchaseAvailable: Boolean = false,
+        // Los textos libres de la orden y sus notas como los ve quien lee (TRADUCCION_FASES_FINALES.md F-E).
+        val texts: RecordTextForm.View? = null,
+        val thread: ThreadShown? = null,
     )
 
     // ---- tonos e insignias ----
@@ -402,7 +407,7 @@ object MantenimientoScreens {
     fun canReject(scope: MantenimientoScope, order: Order): Boolean =
         order.archivedAt == null && OrderTransitions.allowed(order.kind, order.status, OrderStatus.Rejected, TransitionRole.of(scope, order))
 
-    private fun orderRequest(op: String, order: Order, extra: Map<String, String> = emptyMap(), confirm: String? = null, formId: String? = null) =
+    internal fun orderRequest(op: String, order: Order, extra: Map<String, String> = emptyMap(), confirm: String? = null, formId: String? = null) =
         UiRequest("$Route/order", params = mapOf("op" to op, "id" to order.id.toString()) + extra, confirm = confirm, formId = formId)
 
     /** Los botones de compra: solo si Compras está disponible para este usuario. */
@@ -489,7 +494,7 @@ object MantenimientoScreens {
             UiButton(
                 action.label,
                 // Completar lleva el costo y la resolución del formulario.
-                orderRequest("status", order, mapOf("status" to action.status.id), confirm = action.confirm, formId = "order".takeIf { action.status == OrderStatus.Done && hasForm }),
+                orderRequest("status", order, mapOf("status" to action.status.id) + detail.texts?.params.orEmpty(), confirm = action.confirm, formId = "order".takeIf { action.status == OrderStatus.Done && hasForm }),
                 style = action.style,
             )
         }
@@ -519,19 +524,19 @@ object MantenimientoScreens {
         val filesInMain = canEdit
         val form = UiForm(
             id = "order",
-            fields = orderFields(context, detail, canEdit, canWork, withFiles = filesInMain),
-            values = orderValues(context, detail, filesInMain) + submitted.orEmpty(),
-            submit = UiButton(tr("Guardar"), orderRequest("save", order, formId = "order")).takeIf { hasForm },
+            fields = orderFields(context, detail, canEdit, canWork, withFiles = filesInMain).let { detail.texts?.decorate(it) ?: it },
+            values = orderValues(context, detail, filesInMain) + detail.texts?.values(MantenimientoTexts.OrderFormFields).orEmpty() + submitted.orEmpty(),
+            submit = UiButton(tr("Guardar"), orderRequest("save", order, detail.texts?.params.orEmpty(), formId = "order")).takeIf { hasForm },
         )
         val body = buildList<UiNode> {
             add(header)
-            if (order.status == OrderStatus.Rejected && order.rejectedReason.isNotBlank()) add(hint(tr("Motivo del rechazo: {0}", order.rejectedReason), UiTone.Warning))
+            if (order.status == OrderStatus.Rejected && order.rejectedReason.isNotBlank()) add(hint(tr("Motivo del rechazo: {0}", detail.texts?.text("rejected_reason", order.rejectedReason) ?: order.rejectedReason), UiTone.Warning))
             add(actions)
             if (canReject(scope, order)) add(decisionCard(order))
             add(UiCard(listOf(form), title = tr("Detalles")))
             if (!filesInMain) add(attachmentsCard(order, detail.attachments, canAttach))
             add(checklistCard(order, detail.checklist, MantenimientoActions.canWorkChecklist(scope, order), canEdit))
-            add(notesCard(context, order, detail.notes, MantenimientoActions.canNote(scope, order)))
+            add(MantenimientoTexts.notesCard(context, order, detail.notes, detail.thread, MantenimientoActions.canNote(scope, order)))
             detail.plan?.let { plan ->
                 add(
                     UiCard(
@@ -611,31 +616,6 @@ object MantenimientoScreens {
         }
         val title = if (order.checklistTotal > 0) tr("Lista de comprobación ({0}/{1})", order.checklistDone, order.checklistTotal) else tr("Lista de comprobación")
         return UiCard(children, title = title)
-    }
-
-    private fun notesCard(context: Context, order: Order, notes: List<OrderNote>, canNote: Boolean): UiNode {
-        val children = buildList<UiNode> {
-            add(
-                UiTimeline(
-                    notes.map { note ->
-                        val caption = listOf(note.authorName, stamp(note.createdAt, context.zone)).filter { it.isNotBlank() }.joinToString(" - ")
-                        if (note.kind == "note") UiTimelineEntry(note.authorName.ifBlank { tr("Nota") }, note.body, stamp(note.createdAt, context.zone))
-                        else UiTimelineEntry(note.body, caption = caption)
-                    },
-                    emptyText = tr("Aún no hay notas."),
-                ),
-            )
-            if (canNote) {
-                add(
-                    UiForm(
-                        id = "note",
-                        fields = listOf(UiField("body", tr("Nota"), type = "textarea", required = true)),
-                        submit = UiButton(tr("Anotar"), orderRequest("note", order, formId = "note"), style = "secondary"),
-                    ),
-                )
-            }
-        }
-        return UiCard(children, title = tr("Notas e historial ({0})", notes.size))
     }
 
     // ---- Nueva orden (avería o proyecto) ----
@@ -736,10 +716,11 @@ object MantenimientoScreens {
         plans: List<Plan>,
         notice: UiNotice? = null,
         submitted: Map<String, String>? = null,
+        texts: RecordTextForm.View? = null,
     ): UiScreen {
         val canManage = context.scope.canManage
         fun request(op: String, confirm: String? = null, formId: String? = null) =
-            UiRequest("$Route/asset", params = mapOf("op" to op) + asset?.let { mapOf("id" to it.id.toString()) }.orEmpty(), confirm = confirm, formId = formId)
+            UiRequest("$Route/asset", params = mapOf("op" to op) + asset?.let { mapOf("id" to it.id.toString()) }.orEmpty() + if (op == "save") texts?.params.orEmpty() else emptyMap(), confirm = confirm, formId = formId)
 
         val values = mapOf(
             "name" to asset?.name.orEmpty(),
@@ -747,7 +728,7 @@ object MantenimientoScreens {
             "category" to asset?.category.orEmpty(),
             "location" to asset?.location.orEmpty(),
             "notes" to asset?.notes.orEmpty(),
-        ) + submitted.orEmpty()
+        ) + texts?.values().orEmpty() + submitted.orEmpty()
         val propertyOptions = listOf(MantenimientoActions.NoProperty) + (context.properties.map { it.name } + listOfNotNull(asset?.propertyName)).distinctBy { it.lowercase() }
         val form = UiForm(
             id = "asset",
@@ -757,7 +738,7 @@ object MantenimientoScreens {
                 UiField("category", tr("Categoría"), readOnly = !canManage),
                 UiField("location", tr("Ubicación"), readOnly = !canManage),
                 UiField("notes", tr("Notas"), type = "textarea", readOnly = !canManage),
-            ),
+            ).let { texts?.decorate(it) ?: it },
             values = values,
             submit = UiButton(if (asset == null) tr("Crear activo") else tr("Guardar"), request("save", formId = "asset")).takeIf { canManage },
         )
@@ -806,10 +787,11 @@ object MantenimientoScreens {
         assets: AssetOptions,
         notice: UiNotice? = null,
         submitted: Map<String, String>? = null,
+        texts: RecordTextForm.View? = null,
     ): UiScreen {
         val canManage = context.scope.canManage
         fun request(op: String, extra: Map<String, String> = emptyMap(), confirm: String? = null, formId: String? = null) =
-            UiRequest("$Route/plan", params = mapOf("op" to op) + plan?.let { mapOf("id" to it.id.toString()) }.orEmpty() + extra, confirm = confirm, formId = formId)
+            UiRequest("$Route/plan", params = mapOf("op" to op) + plan?.let { mapOf("id" to it.id.toString()) }.orEmpty() + extra + if (op == "save") texts?.params.orEmpty() else emptyMap(), confirm = confirm, formId = formId)
 
         val propertyOptions = listOf(MantenimientoActions.NoProperty) + (context.properties.map { it.name } + listOfNotNull(plan?.propertyName)).distinctBy { it.lowercase() }
         val retired = plan?.defaultAssignee?.let { id -> context.users.none { it.id == id } } == true
@@ -826,7 +808,7 @@ object MantenimientoScreens {
             "lead_days" to (plan?.leadDays ?: 7).toString(),
             "assignee" to (plan?.defaultAssignee?.let { context.names.label(it) } ?: MantenimientoActions.NoAssignee),
             "priority" to (plan?.priority ?: OrderPriority.Medium).label,
-        ) + submitted.orEmpty()
+        ) + texts?.values().orEmpty() + submitted.orEmpty()
         val form = UiForm(
             id = "plan",
             fields = listOf(
@@ -847,7 +829,7 @@ object MantenimientoScreens {
                 UiField("lead_days", tr("Días de anticipación"), type = "number", readOnly = !canManage, help = tr("La orden se crea tantos días antes de la fecha.")),
                 UiField("assignee", tr("Responsable por defecto"), type = "dropdown", options = assigneeOptions, readOnly = !canManage),
                 UiField("priority", tr("Prioridad"), type = "dropdown", options = OrderPriority.entries.map { it.label }, readOnly = !canManage),
-            ),
+            ).let { texts?.decorate(it) ?: it },
             values = values,
             submit = UiButton(if (plan == null) tr("Crear plan") else tr("Guardar"), request("save", formId = "plan")).takeIf { canManage },
         )

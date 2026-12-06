@@ -14,6 +14,7 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.modules.crm.api.CrmStage
 import com.ideasdeveloper.bms.modules.crm.api.StageKind
 import com.ideasdeveloper.bms.modules.crm.followUpState
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiBadge
@@ -68,13 +69,15 @@ internal object CrmLeadTable {
         val keep = CrmScreens.filterParams(params) - "fStage" + (CrmScreens.ShowArchivedKey to showArchived.toString())
         fun more(stage: String) = UiNavigate("leads", keep + (CrmScreens.ViewKey to CrmScreens.ViewList) + ("fStage" to stage))
         val shown = mutableListOf<CrmLead>()
+        // The messages in the language of the reader (one query and one call to Core for the page; none for a Spanish reader).
+        val messages = messages(context, byStage.values.flatten())
         val groups = context.stages.map { stage ->
             val leads = byStage[stage.id].orEmpty()
             val total = totals[stage.id] ?: 0
             shown += leads
             UiDataGroup(
                 id = stage.id.toString(), title = context.stageLabel(stage.name), color = CrmStageColors.of(stage),
-                rows = leads.map { row(context, it, keep) }, total = total,
+                rows = leads.map { row(context, it, keep, messages) }, total = total,
                 more = more(stage.name).takeIf { total > leads.size },
             )
         } + listOfNotNull(
@@ -84,10 +87,11 @@ internal object CrmLeadTable {
                 val total = CrmRepository.count(context.tenant, context.scope, archived)
                 val leads = CrmRepository.leads(context.tenant, context.scope, archived, PerGroup, 0)
                 shown += leads
+                val archivedMessages = messages(context, leads)
                 // Found only by the search (checkbox off): no empty "Archivados" group when nothing archived matches.
                 if (!showArchived && total == 0) null else UiDataGroup(
                     id = ArchivedGroup, title = tr("Archivados"), color = UiLabelColor.Gray,
-                    rows = leads.map { row(context, it, keep) }, total = total,
+                    rows = leads.map { row(context, it, keep, archivedMessages) }, total = total,
                     more = more(ArchivedOption).takeIf { total > leads.size },
                 )
             },
@@ -107,11 +111,12 @@ internal object CrmLeadTable {
         val leads = CrmRepository.leads(context.tenant, context.scope, filter, CrmScreens.PageSize, (page - 1) * CrmScreens.PageSize)
         val keep = CrmScreens.filterParams(params) + (CrmScreens.ShowArchivedKey to showArchived.toString()) + ("page" to page.toString())
         val stage = filter.stageId?.let { context.stage(it) }
+        val messages = messages(context, leads)
         val group = UiDataGroup(
             id = stage?.id?.toString() ?: ArchivedGroup,
             title = stage?.let { context.stageLabel(it.name) } ?: tr("Archivados"),
             color = stage?.let { CrmStageColors.of(it) } ?: UiLabelColor.Gray,
-            rows = leads.map { row(context, it, keep) }, total = total,
+            rows = leads.map { row(context, it, keep, messages) }, total = total,
         )
         return table(
             context, if (total == 0) emptyList() else listOf(group), columns(context, keep), keep, leads, total, showArchived,
@@ -188,7 +193,12 @@ internal object CrmLeadTable {
 
     private fun stayKey(fieldKey: String) = "stay:$fieldKey"
 
-    private fun row(context: CrmScreens.Context, lead: CrmLead, keep: Map<String, String>): UiDataRow {
+    // What each lead of the page shows in the column "Mensaje" when the reader is not Spanish: the original of the client in their language, or the saved Spanish
+    // translated to it (RecordTexts.listShown: from the cache, never from the translator); the leads that are not there show the saved text.
+    private fun messages(context: CrmScreens.Context, leads: List<CrmLead>): Map<UUID, String> =
+        CrmTextSpecs.records()?.listShown(context.tenant, CrmTextSpecs.Lead, "message", leads.associate { it.id to it.message }).orEmpty()
+
+    private fun row(context: CrmScreens.Context, lead: CrmLead, keep: Map<String, String>, messages: Map<UUID, String> = emptyMap()): UiDataRow {
         val access = context.readAccess(lead)
         val stage = context.stage(lead.stageId)
         val stay = CrmStay.effective(context.stay, context.fields)
@@ -200,7 +210,7 @@ internal object CrmLeadTable {
                 editable = lead.archivedAt == null && access.canWrite,
             ),
             "owners" to UiDataCell(people = lead.ownerUserIds.map { owner(context, it) }),
-            "message" to UiDataCell(lead.message.replace('\n', ' ').let { if (it.length > 90) it.take(87) + "..." else it }),
+            "message" to UiDataCell((messages[lead.id] ?: lead.message).replace('\n', ' ').let { if (it.length > 90) it.take(87) + "..." else it }),
             "source" to UiDataCell(lead.source),
             "language" to UiDataCell(lead.language),
             "created" to UiDataCell(lead.createdAt.atZone(ZoneId.systemDefault()).toLocalDate().toString()),

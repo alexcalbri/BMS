@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.modules.tareas
 import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.ThreadShown
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiBarChart
@@ -88,6 +90,8 @@ object TareasScreens {
         val zone: ZoneId = ZoneId.systemDefault(),
         // Board and group names are company configuration: original name -> translation for the viewer (see TareasRoutes.withNames).
         val nameLabels: Map<String, String> = emptyMap(),
+        // The description of each board as the viewer reads it (the original of the client or its translation, from the cache; see TareasRoutes.withDescriptions).
+        val descriptions: Map<UUID, String> = emptyMap(),
     ) {
         val names: UserNames = UserNames(users)
 
@@ -95,6 +99,9 @@ object TareasScreens {
         fun shown(name: String): String = nameLabels[name] ?: name
 
         fun shownOrNull(name: String?): String? = name?.let { shown(it) }
+
+        /** The description of [board] as this viewer reads it. */
+        fun description(board: Board): String = descriptions[board.id] ?: board.description
     }
 
     /**
@@ -117,8 +124,9 @@ object TareasScreens {
         val activity: List<TaskActivity>,
         val attachments: List<TaskAttachment>,
         val customerName: String? = null,
-        // Translation of each comment body (same order as [comments]); null or missing: nothing to show under it.
-        val commentTranslations: List<String?> = emptyList(),
+        // The detail as the reader sees it (the translation or the original of the client) and the comments as the reader sees them: the Core's free texts.
+        val texts: RecordTextForm.View? = null,
+        val thread: ThreadShown? = null,
     )
 
     // ---- tones and badges ----
@@ -247,7 +255,7 @@ object TareasScreens {
                         boards.map { board ->
                             UiCard(
                                 children = listOfNotNull(
-                                    board.description.takeIf { it.isNotBlank() }?.let { hint(it) },
+                                    context.description(board).takeIf { it.isNotBlank() }?.let { hint(it) },
                                     UiText(tr("{0} abiertas", board.openTasks)),
                                     UiText(tr("{0} vencidas", board.overdueTasks), tone = UiTone.Danger).takeIf { board.overdueTasks > 0 },
                                     hint(tr("Privado: solo sus miembros")).takeIf { board.visibility == BoardVisibility.Private },
@@ -308,7 +316,7 @@ object TareasScreens {
             ),
         )
         val body = buildList<UiNode> {
-            if (board.description.isNotBlank()) add(hint(board.description))
+            if (board.description.isNotBlank()) add(hint(context.description(board)))
             add(selector)
             if (withFilters) add(filterForm(context, board, view, params))
             addAll(
@@ -481,7 +489,7 @@ object TareasScreens {
     )
 
     /** Fields of the task form; the customer needs [withCustomer] (clientes.view) and the files [withFiles]. */
-    fun taskFields(context: Context, groups: List<BoardGroup>, readOnly: Boolean, withFiles: Boolean = true): List<UiField> = buildList {
+    fun taskFields(context: Context, groups: List<BoardGroup>, readOnly: Boolean, withFiles: Boolean = true, texts: RecordTextForm.View? = null): List<UiField> = buildList<UiField> {
         val people = context.users.map { it.label }
         add(UiField("title", tr("Título"), required = true, readOnly = readOnly))
         add(UiField("detail", tr("Detalle"), type = "textarea", readOnly = readOnly))
@@ -500,7 +508,7 @@ object TareasScreens {
             )
         }
         if (withFiles) add(filesField(readOnly))
-    }
+    }.let { fields -> texts?.decorate(fields) ?: fields }
 
     private fun taskValues(context: Context, groups: List<BoardGroup>, task: Task?, detail: TaskDetail?): Map<String, String> = buildMap {
         put("title", task?.title.orEmpty())
@@ -515,6 +523,7 @@ object TareasScreens {
             put("customer_id", task.customerId.toString())
         }
         if (detail != null) put("files", UiFieldValues.files(fileRefs(detail.attachments)))
+        detail?.texts?.let { putAll(it.values()) }
     }
 
     private fun sectionTitle(text: String) = UiText(text, UiTextStyle.Subtitle)
@@ -543,7 +552,7 @@ object TareasScreens {
         return main + listOfNotNull(cancel.takeIf { task.status.isOpen && scope.canEditTask(task) })
     }
 
-    private fun taskRequest(op: String, task: Task, extra: Map<String, String> = emptyMap(), confirm: String? = null, formId: String? = null) =
+    internal fun taskRequest(op: String, task: Task, extra: Map<String, String> = emptyMap(), confirm: String? = null, formId: String? = null) =
         UiRequest("$Route/task", params = mapOf("op" to op, "id" to task.id.toString()) + extra, confirm = confirm, formId = formId)
 
     fun stamp(instant: Instant, zone: ZoneId): String = StampFormat.withZone(zone).format(instant)
@@ -581,9 +590,10 @@ object TareasScreens {
         val values = taskValues(context, detail.groups, task, detail) + (submitted.orEmpty())
         val form = UiForm(
             id = "task",
-            fields = taskFields(context, detail.groups, readOnly = !canEdit, withFiles = !workerOnly),
+            fields = taskFields(context, detail.groups, readOnly = !canEdit, withFiles = !workerOnly, texts = detail.texts),
             values = values,
-            submit = UiButton(tr("Guardar"), taskRequest("save", task, formId = "task")).takeIf { canEdit },
+            // What the form was drawn with (orig0 / tran0): a text shown and not touched leaves the Spanish and its original as they are.
+            submit = UiButton(tr("Guardar"), taskRequest("save", task, detail.texts?.params.orEmpty(), formId = "task")).takeIf { canEdit },
         )
         val body = buildList<UiNode> {
             if (archived) add(hint(tr("Tarea archivada: solo lectura."), UiTone.Warning))
@@ -606,7 +616,7 @@ object TareasScreens {
                 )
             }
             add(checklistCard(task, detail.checklist, canWork, canEdit))
-            add(commentsCard(context, task, detail.comments, detail.commentTranslations, canWork))
+            add(TareasCommentsCard.card(context, task, detail.comments, detail.thread, canWork))
             add(
                 UiCard(
                     listOf(
@@ -656,27 +666,6 @@ object TareasScreens {
         return UiCard(children, title = title)
     }
 
-    private fun commentsCard(context: Context, task: Task, comments: List<TaskComment>, translations: List<String?>, canWork: Boolean): UiNode {
-        val children = buildList<UiNode> {
-            add(
-                UiTimeline(
-                    comments.mapIndexed { index, it -> UiTimelineEntry(it.authorName, it.body, stamp(it.createdAt, context.zone), translation = translations.getOrNull(index)) },
-                    emptyText = tr("Aún no hay comentarios."),
-                ),
-            )
-            if (canWork) {
-                add(
-                    UiForm(
-                        id = "comment",
-                        fields = listOf(UiField("body", tr("Comentario"), type = "textarea", required = true)),
-                        submit = UiButton(tr("Comentar"), taskRequest("comment", task, formId = "comment"), style = "secondary"),
-                    ),
-                )
-            }
-        }
-        return UiCard(children, title = tr("Comentarios ({0})", comments.size))
-    }
-
     // ---- New task ----
 
     /** [groupId] preselects a group (the "Nueva tarea" button of a group card). */
@@ -722,7 +711,7 @@ object TareasScreens {
     // ---- Board edit ----
 
     /** [board] is null for a new board. */
-    fun boardEdit(context: Context, board: Board?, groups: List<BoardGroup>, notice: UiNotice? = null, submitted: Map<String, String>? = null): UiScreen {
+    fun boardEdit(context: Context, board: Board?, groups: List<BoardGroup>, notice: UiNotice? = null, submitted: Map<String, String>? = null, texts: RecordTextForm.View? = null): UiScreen {
         val idParams = board?.let { mapOf("id" to it.id.toString()) }.orEmpty()
         fun request(op: String, extra: Map<String, String> = emptyMap(), confirm: String? = null, formId: String? = null) =
             UiRequest("$Route/board-edit", params = mapOf("op" to op) + idParams + extra, confirm = confirm, formId = formId)
@@ -732,7 +721,7 @@ object TareasScreens {
             "description" to board?.description.orEmpty(),
             "visibility" to (board?.visibility ?: BoardVisibility.Company).label,
             "members" to UiFieldValues.options(board?.members.orEmpty().filter { id -> context.users.any { it.id == id } }.map { context.names.label(it) }),
-        ) + submitted.orEmpty()
+        ) + texts?.values().orEmpty() + submitted.orEmpty()
         val form = UiForm(
             id = "board",
             fields = listOf(
@@ -740,9 +729,9 @@ object TareasScreens {
                 UiField("description", tr("Descripción"), type = "textarea"),
                 UiField("visibility", tr("Visibilidad"), type = "dropdown", options = BoardVisibility.entries.map { it.label }, help = tr("Un tablero privado solo lo ven sus miembros y quien administra tableros.")),
                 UiField("members", tr("Miembros"), type = "dropdown", multiple = true, options = context.users.map { it.label }, help = tr("Solo cuenta en tableros privados.")),
-            ),
+            ).let { fields -> texts?.decorate(fields) ?: fields },
             values = values,
-            submit = UiButton(if (board == null) tr("Crear tablero") else tr("Guardar"), request("board-save", formId = "board")),
+            submit = UiButton(if (board == null) tr("Crear tablero") else tr("Guardar"), request("board-save", texts?.params.orEmpty(), formId = "board")),
         )
         val body = buildList<UiNode> {
             add(UiCard(listOf(form), title = tr("Tablero")))

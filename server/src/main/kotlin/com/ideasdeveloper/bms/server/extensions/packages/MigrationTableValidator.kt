@@ -100,8 +100,11 @@ object MigrationTableValidator {
         return problems.distinct()
     }
 
-    /** Prefijo de las tablas e indices de una extension: ext_<id>__ (doble guion bajo). */
-    fun tablePrefix(extensionId: String) = "ext_${extensionId}__"
+    /** Prefijo de las tablas e indices de una extension: ext_<id>__ (doble guion bajo). El id cumple [ExtensionIdPattern] (sin `__` ni `_` al final). */
+    fun tablePrefix(extensionId: String): String {
+        require(com.ideasdeveloper.bms.server.extensions.ExtensionIdPattern.matches(extensionId)) { "Id de extension no valido" }
+        return "ext_${extensionId}__"
+    }
 
     private fun checkStatement(statement: String, prefix: String, problems: MutableList<String>) {
         forbiddenStart.firstOrNull { (pattern, _) -> pattern.containsMatchIn(statement) }?.let { (_, label) ->

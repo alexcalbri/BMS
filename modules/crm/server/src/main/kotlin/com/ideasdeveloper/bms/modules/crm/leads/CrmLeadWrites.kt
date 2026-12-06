@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm.leads
 
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
 import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.modules.crm.CrmRepository.CustomerSuggestion
@@ -30,6 +31,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.outbound.OutboundOrigin
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.sql.Connection
 import java.util.UUID
 import kotlinx.serialization.json.JsonObject
@@ -207,6 +209,7 @@ internal object CrmLeadWrites {
         origin: String = OutboundOrigin.User,
         mergeHistory: Boolean = false,
         confirmed: Boolean = false,
+        resetOriginals: Set<String> = emptySet(),
     ): CrmAssignees.Change {
         // A lead that still waits to announce itself (automatic save, CrmDeferredEvents) announces no change: it goes out as new, once.
         val deferred = CrmDeferredEvents.pending(tenant, lead.id)
@@ -239,6 +242,10 @@ internal object CrmLeadWrites {
         ).takeIf { it.isNotEmpty() }?.let { changes ->
             CrmAuditRules.customer(tenant, actor.activity, lead.customerId, input.name, ActivityActions.Updated, "Modifico los datos del cliente ${input.name} desde el CRM.", changes)
         }
+        // The text the person wrote over a shown original or translation is a new text: its entry goes BEFORE the update that queues it (trigger of V029),
+        // in the same transaction, so the job evaluates it from nothing and no old original survives next to it.
+        // The translations of the old texts to the readers go with them (RecordTextForm.reset).
+        RecordTextForm.reset(tenant, CrmTextSpecs.Lead, lead.id, resetOriginals.map { CrmTextSpecs.storageField(it) }.toSet())
         tenant.prepareStatement(
             """
             UPDATE crm_leads SET stage_id = ?, interest_id = ?, source = ?, language = ?, message = ?, details = ?,

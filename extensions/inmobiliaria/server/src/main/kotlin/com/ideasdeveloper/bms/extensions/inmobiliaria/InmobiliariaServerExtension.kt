@@ -18,6 +18,7 @@ import com.ideasdeveloper.bms.server.extensions.ExtensionContext
 import com.ideasdeveloper.bms.server.extensions.ExtensionManifest
 import com.ideasdeveloper.bms.server.extensions.ExtensionSource
 import com.ideasdeveloper.bms.server.extensions.ExtensionSourceType
+import com.ideasdeveloper.bms.server.extensions.ExtensionTextTable
 import com.ideasdeveloper.bms.server.extensions.ExtensionUninstallDefinition
 import com.ideasdeveloper.bms.server.extensions.ExtensionUninstallOption
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
@@ -46,7 +47,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         module = "crm",
         displayName = "Inmobiliaria (corretaje)",
         description = "Convierte el CRM en una herramienta de corretaje: inventario de propiedades con enlaces por portal e historial de precios, captaciones, transacciones con partes y comisiones, y herramientas para agentes de IA.",
-        version = "2.0.1",
+        version = "2.1.0",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
@@ -58,7 +59,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         ),
         // Los ajustes (moneda y comision por defecto) viven en ext_inmobiliaria__settings: ninguno es obligatorio para activarla.
         settings = emptyList(),
-        migrations = listOf("migrations/V001__inmobiliaria.sql"),
+        migrations = listOf("migrations/V001__inmobiliaria.sql", "migrations/V002__text_records.sql"),
         uninstall = ExtensionUninstallDefinition(
             listOf(
                 ExtensionUninstallOption(PropertiesOption, "Inventario de propiedades, enlaces e historial de precios", UninstallDefault.Keep),
@@ -67,7 +68,18 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         ),
     )
 
-    override val migrationPaths = listOf("extensions/inmobiliaria/migrations/V001__inmobiliaria.sql")
+    override val migrationPaths = listOf("extensions/inmobiliaria/migrations/V001__inmobiliaria.sql", "extensions/inmobiliaria/migrations/V002__text_records.sql")
+
+    // El Core instala la columna text_original y los disparadores (una migracion de paquete no puede llamar funciones ni crear disparadores).
+    override val textTables = listOf(
+        ExtensionTextTable(InmobiliariaStore.PropertiesTable, "property", listOf("description", "notes")),
+        ExtensionTextTable(InmobiliariaStore.DealsTable, "deal", listOf("comments")),
+        ExtensionTextTable(InmobiliariaStore.PartiesTable, "party", listOf("notes")),
+        ExtensionTextTable(InmobiliariaStore.PriceChangesTable, "price_change", listOf("note")),
+    )
+
+    // El texto libre de propiedades, transacciones, partes y cambios de precio (TRADUCCION_FASES_FINALES.md F-E): lo evalua el trabajo unico `text-intake` del Core.
+    override val textSpecs get() = InmobiliariaTextSpecs.all
 
     // Columnas sin FK que guardan un customers.id: Clientes las reapunta al fusionar y las devuelve al separar empresas.
     override val customerReferences = listOf(
@@ -89,6 +101,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
     /** Sin rutas propias: solo toma el acceso a Clientes para escribir en el historial del cliente. */
     override fun routes(route: Route, access: ExtensionAccess) {
         InmobiliariaCustomerEvents.access = access.modules
+        InmobiliariaTexts.records = access.modules.textTranslation.records
     }
 
     /** Crea las etapas de la plantilla si la empresa aun no tiene ninguna. */

@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.modules.crm.api.CrmListing
 import com.ideasdeveloper.bms.modules.crm.api.CrmListingException
 import com.ideasdeveloper.bms.modules.crm.api.CrmHost
@@ -245,7 +246,7 @@ object InmobiliariaService {
                 CrmAudit.record(
                     s.tenant, s.actor.activity, InmobiliariaAudit.PropertyType, id.toString(), InmobiliariaAudit.propertyLabel(current), ActivityActions.Updated,
                     "Cambio el precio de la propiedad ${InmobiliariaAudit.propertyLabel(current)}.",
-                    listOfNotNull(ActivityChange.of("price", "Precio", current.price, valid), note.trim().takeIf { it.isNotEmpty() }?.let { ActivityChange.of("note", "Nota del cambio", null, it) }),
+                    listOfNotNull(ActivityChange.of("price", "Precio", current.price, valid), RecordTextForm.lengthOf(note)?.let { ActivityChange.of("note", "Nota del cambio", null, it) }),
                 )
             }
         }
@@ -440,7 +441,7 @@ object InmobiliariaService {
             )
             val parties = checkedParties(s, draft.parties)
             val id = InmobiliariaStore.createDeal(s.tenant, property.id, stage.id, edit, s.access.userId, draft.importKey)
-            InmobiliariaStore.replaceParties(s.tenant, id, parties)
+            InmobiliariaParties.replace(s.tenant, id, parties)
             val created = requireNotNull(InmobiliariaStore.findDeal(s.tenant, id)) { "La transaccion recien creada no existe" }
             InmobiliariaAudit.created(
                 s.tenant, s.actor.activity, InmobiliariaAudit.DealType, id, InmobiliariaAudit.dealLabel(created), "la transaccion",
@@ -466,7 +467,7 @@ object InmobiliariaService {
             if (!s.access.canEditDeal(current)) throw InmobiliariaException(tr("No puedes cambiar esta transaccion."))
             val checked = checkedEdit(s, edit.copy(closedOn = current.closedOn), DealEdit.of(current))
             InmobiliariaStore.updateDeal(s.tenant, id, checked)
-            if (parties != null) InmobiliariaStore.replaceParties(s.tenant, id, checkedParties(s, parties, current.parties))
+            if (parties != null) InmobiliariaParties.replace(s.tenant, id, checkedParties(s, parties, current.parties))
             if (current.stageOutcome == DealOutcome.Won && checked.agreedPrice != current.agreedPrice) syncSoldItemPrice(s, current, checked.agreedPrice)
             val saved = requireNotNull(InmobiliariaStore.findDeal(s.tenant, id))
             InmobiliariaAudit.updated(

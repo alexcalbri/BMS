@@ -4,12 +4,16 @@ import com.ideasdeveloper.bms.server.i18n.localizedPayload
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.modules.CustomerHistoryEntry
 import com.ideasdeveloper.bms.server.modules.CustomerNote
 import com.ideasdeveloper.bms.server.modules.CustomerHistoryWriter
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
+import com.ideasdeveloper.bms.server.texts.RecordTextHelp
+import com.ideasdeveloper.bms.server.texts.RecordTexts
+import com.ideasdeveloper.bms.server.texts.ThreadShown
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiButton
@@ -40,6 +44,8 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -89,7 +95,7 @@ internal object ClientesProfile {
 
     class Note(val id: UUID, val body: String, val author: String, val companyCode: String, val userId: UUID?, val at: OffsetDateTime)
 
-    class HistoryRow(val at: OffsetDateTime, val moduleId: String, val kind: String, val title: String, val detail: String, val author: String, val link: UiAction?)
+    class HistoryRow(val id: UUID, val at: OffsetDateTime, val moduleId: String, val kind: String, val title: String, val detail: String, val author: String, val link: UiAction?)
 
     // Ids of the modules that wrote in the customer's history (a handful): the visible ones are decided once for all of them.
     fun historyModules(tenant: Connection, customerId: UUID): Set<String> =
@@ -100,7 +106,7 @@ internal object ClientesProfile {
 
     // SQL of [history]: the module filter and the limit run in the database.
     const val HistorySql =
-        "SELECT created_at, module_id, kind, title, detail, author, link::text AS link FROM customer_history WHERE customer_id = ? AND module_id = ANY(?) ORDER BY created_at DESC LIMIT ?"
+        "SELECT id, created_at, module_id, kind, title, detail, author, link::text AS link FROM customer_history WHERE customer_id = ? AND module_id = ANY(?) ORDER BY created_at DESC LIMIT ?"
 
     // Recorded history of the customer in the company of [tenant] written by [modules], newest first.
     fun history(tenant: Connection, customerId: UUID, modules: Set<String>, limit: Int): List<HistoryRow> = if (modules.isEmpty()) emptyList() else tenant.prepareStatement(
@@ -114,6 +120,7 @@ internal object ClientesProfile {
                 while (rows.next()) {
                     add(
                         HistoryRow(
+                            id = rows.getObject("id", UUID::class.java),
                             at = rows.getObject("created_at", OffsetDateTime::class.java),
                             moduleId = rows.getString("module_id"),
                             kind = rows.getString("kind"),
@@ -133,11 +140,46 @@ internal object ClientesProfile {
         if (!ClientesSharing.supportsSharing(tenant)) return emptyList()
         val currentCode = access.companyOf(tenant)?.code ?: return emptyList()
         val customer = ClientesSharing.customer(tenant, customerId, currentCode)?.takeIf { it.visible } ?: return emptyList()
-        val notes = ClientesSharing.onCompany(access, tenant, currentCode, customer.origin) { origin -> notes(origin, customerId) }
+        val view = ClientesSharing.onCompany(access, tenant, currentCode, customer.origin) { origin -> notesView(access.textTranslation.records, customer.origin, origin, customerId, limit) }
             ?: throw ClientesSharingException(tr("No se pudo abrir la empresa del cliente."))
         val names = companyNames(access, currentCode)
-        return notes.take(limit).map { note ->
-            CustomerNote(note.at.toInstant(), note.body, note.author, nameOf(names, note.companyCode))
+        return view.notes.map { note ->
+            CustomerNote(note.at.toInstant(), withCaption(view.thread.texts[note.id] ?: note.body, view.thread.caption(note.id)), note.author, nameOf(names, note.companyCode))
+        }
+    }
+
+    /** A text with what goes after it (where it was written, or that its translation is on its way); the text alone when there is nothing to say. */
+    fun withCaption(text: String, caption: String): String = if (caption.isBlank()) text else "$text\n$caption"
+
+    /** The notes of a customer and what the reader sees of each one ([thread]). */
+    class NotesView(val notes: List<Note>, val thread: ThreadShown)
+
+    /**
+     * The newest [limit] notes of the customer read in [origin], the database of the company [originCode] that stores them, as the reader sees them: the original
+     * of the client in their language or the saved Spanish translated to it from the cache of that database; what the cache lacks is asked in the background.
+     * Opening them counts as opening the notes (TRADUCCION_FASES_FINALES.md F-D): their queue, their cache and their quota are those of [originCode].
+     */
+    internal fun notesView(records: RecordTexts, originCode: String, origin: Connection, customerId: UUID, limit: Int = 200): NotesView {
+        val notes = notes(origin, customerId).take(limit)
+        val ids = notes.map { it.id }
+        val thread = records.thread(
+            originCode, origin, ClientesTextSpecs.Note, "body", notes.associate { it.id to it.body }, RecordTexts.originals(origin, ClientesTextSpecs.Note, ids),
+        )
+        return NotesView(notes, thread)
+    }
+
+    /**
+     * The detail of the manual entries of [rows] as the reader sees it, with its caption (the other rows come back as they are): one query for the originals and
+     * one for the cache, the provider only in the background. [companyCode] is the company whose database is [tenant].
+     */
+    fun shownHistory(records: RecordTexts, companyCode: String, tenant: Connection, rows: List<HistoryRow>): List<HistoryRow> {
+        val manual = rows.filter { it.moduleId == ClientesModule.id && it.kind == "manual" && it.detail.isNotBlank() }
+        if (manual.isEmpty()) return rows
+        val thread = records.thread(
+            companyCode, tenant, ClientesTextSpecs.History, "detail", manual.associate { it.id to it.detail }, RecordTexts.originals(tenant, ClientesTextSpecs.History, manual.map { it.id }),
+        )
+        return rows.map { row ->
+            if (row in manual) HistoryRow(row.id, row.at, row.moduleId, row.kind, row.title, withCaption(thread.texts[row.id] ?: row.detail, thread.caption(row.id)), row.author, row.link) else row
         }
     }
 
@@ -215,45 +257,50 @@ internal object ClientesProfile {
                     // The note lives in the origin company; the activity row goes to the company where the person acted.
                     ClientesLog.atomically(connection) {
                         ClientesSharing.onCompany(access, connection, currentCode, customer.origin) { origin ->
-                            origin.prepareStatement(
-                                "INSERT INTO customer_notes (id, customer_id, body, user_id, author, company_code) VALUES (?, ?, ?, ?, ?, ?)"
-                            ).use { insert ->
-                                insert.setObject(1, UUID.randomUUID())
-                                insert.setObject(2, id)
-                                insert.setString(3, body)
-                                // User ids belong to one company's database: only kept for notes written there.
-                                insert.setObject(4, author.userId.takeIf { customer.origin == currentCode })
-                                insert.setString(5, author.name)
-                                insert.setString(6, currentCode)
-                                insert.executeUpdate()
+                            val insertNote = {
+                                origin.prepareStatement(
+                                    "INSERT INTO customer_notes (id, customer_id, body, user_id, author, company_code) VALUES (?, ?, ?, ?, ?, ?)"
+                                ).use { insert ->
+                                    insert.setObject(1, UUID.randomUUID())
+                                    insert.setObject(2, id)
+                                    insert.setString(3, body)
+                                    // User ids belong to one company's database: only kept for notes written there.
+                                    insert.setObject(4, author.userId.takeIf { customer.origin == currentCode })
+                                    insert.setString(5, author.name)
+                                    insert.setString(6, currentCode)
+                                    insert.executeUpdate()
+                                }
                             }
+                            // A note written from another company is not queued in the origin (its quota pays for what its own people read): it is
+                            // evaluated when somebody of the origin opens it.
+                            if (customer.origin == currentCode) insertNote() else RecordTexts.systemWriting(origin) { insertNote() }
                         } ?: throw ClientesSharingException(tr("No se pudo abrir la empresa del cliente para guardar la nota."))
                         ClientesLog.record(
                             connection, author.actor, ClientesLog.Customer, id, customer.name, ActivityActions.Commented, "Agrego una nota al cliente ${customer.name}.",
-                            listOf(ActivityChange.of("note", "Nota", null, body)),
+                            listOf(ActivityChange.of("note", "Nota", null, RecordTextForm.lengthOf(body))),
                         )
                     }
                     UiNotice(tr("Nota agregada."), UiTone.Success)
                 }
                 "deletenote" -> {
                     val noteId = params["note"]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: throw ClientesSharingException(tr("Nota invalida."))
-                    val deletedText = ClientesLog.atomically(connection) {
+                    val deletedLength = ClientesLog.atomically(connection) {
                         ClientesSharing.onCompany(access, connection, currentCode, customer.origin) { origin ->
                             val note = notes(origin, id).firstOrNull { it.id == noteId } ?: return@onCompany null
                             if (!canDeleteNote(permissions, note, currentCode)) throw ClientesSharingException(tr("Solo quien escribio la nota o el business owner pueden borrarla."))
-                            // The activity row first, with the note's text (it disappears right after).
+                            // The activity row first, with the length of the note (its text never goes to the log).
                             ClientesLog.record(
                                 connection, author.actor, ClientesLog.Note, noteId, customer.name, ActivityActions.Deleted, "Borro una nota del cliente ${customer.name}.",
-                                listOf(ActivityChange.of("note", "Nota", note.body, null), ActivityChange.of("noteAuthor", "Autor de la nota", note.author, null)),
+                                listOf(ActivityChange.of("note", "Nota", RecordTextForm.lengthOf(note.body), null), ActivityChange.of("noteAuthor", "Autor de la nota", note.author, null)),
                             )
                             origin.prepareStatement("DELETE FROM customer_notes WHERE id = ? AND customer_id = ?").use { delete ->
                                 delete.setObject(1, noteId)
                                 delete.setObject(2, id)
-                                if (delete.executeUpdate() == 1) note.body else null
+                                if (delete.executeUpdate() == 1) note.body.length else null
                             }
                         }?.also { ClientesActivity.record(connection, id, "note_deleted", noteDeletedBody(it), author) }
                     }
-                    if (deletedText == null) throw ClientesSharingException(tr("Nota no encontrada."))
+                    if (deletedLength == null) throw ClientesSharingException(tr("Nota no encontrada."))
                     UiNotice(tr("Nota borrada."), UiTone.Success)
                 }
                 "history" -> {
@@ -277,7 +324,7 @@ internal object ClientesProfile {
                         ClientesLog.record(
                             connection, author.actor, ClientesLog.HistoryEntry, id, customer.name, ActivityActions.Created,
                             "Agrego una entrada al historial del cliente ${customer.name}.",
-                            listOf(ActivityChange.of("title", "Titulo", null, title), ActivityChange.of("detail", "Detalle", null, detail.ifBlank { null })),
+                            listOf(ActivityChange.of("title", "Titulo", null, title), ActivityChange.of("detail", "Detalle", null, RecordTextForm.lengthOf(detail))),
                         )
                     }
                     UiNotice(tr("Agregado al historial de {0}.", ClientesSharing.companyName(access, currentCode, currentCode)), UiTone.Success)
@@ -296,7 +343,7 @@ internal object ClientesProfile {
                         ClientesLog.record(
                             connection, author.actor, ClientesLog.HistoryEntry, entryId, customer.name, ActivityActions.Deleted,
                             "Borro una entrada del historial del cliente ${customer.name}.",
-                            listOf(ActivityChange.of("title", "Titulo", entry.first, null), ActivityChange.of("detail", "Detalle", entry.second.ifBlank { null }, null)),
+                            listOf(ActivityChange.of("title", "Titulo", entry.first, null), ActivityChange.of("detail", "Detalle", RecordTextForm.lengthOf(entry.second), null)),
                         )
                         deleteManualEntry(connection, id, entryId)?.also { ClientesActivity.record(connection, id, "history_deleted", historyDeletedBody(it), author) }
                     } ?: throw ClientesSharingException(tr("Solo se pueden borrar las entradas agregadas a mano en esta empresa."))
@@ -311,8 +358,8 @@ internal object ClientesProfile {
     private fun canRestore(permissions: ModulePermissions, customer: ClientesSharing.Customer, currentCode: String): Boolean =
         customer.archived && customer.origin == currentCode && permissions.has("clientes.delete")
 
-    /** Text of the activity row left when a note is deleted: it keeps what the note said. */
-    fun noteDeletedBody(text: String): String = "Nota borrada: ${text.trim()}"
+    /** Text of the activity row left when a note is deleted: only how long it was (the text of a note is never written in the history). */
+    fun noteDeletedBody(length: Int): String = "Nota borrada ($length caracteres)"
 
     fun historyDeletedBody(title: String): String = "Entrada borrada del historial: ${title.trim()}"
 
@@ -479,6 +526,9 @@ internal object ClientesProfile {
             ),
         )
 
+        // The custom fields of free text (textarea) in the language of the reader (TRADUCCION_FASES_FINALES.md F-D).
+        val longTexts = longTextsCard(access, tenant, currentCode, customer.id)
+
         // Optional link with the user account of this company; it grants no permission. Only who may link sees it.
         val accountCard = if (accountsReady && ClientesAccounts.canLink(permissions)) accountSection(tenant, customer, userLink, ::post) else null
 
@@ -511,7 +561,8 @@ internal object ClientesProfile {
         )
 
         val content: List<UiNode> = if (tab == NotesTab) {
-            val notes = ClientesSharing.onCompany(access, tenant, currentCode, customer.origin) { origin -> notes(origin, customer.id) }
+            val view = ClientesSharing.onCompany(access, tenant, currentCode, customer.origin) { origin -> notesView(access.textTranslation.records, customer.origin, origin, customer.id) }
+            val notes = view?.notes
             listOfNotNull(
                 UiText(tr("Gustos, preferencias y datos generales del cliente, para no preguntarlos en cada visita o lead. Se ven en todas las empresas donde esta el cliente y en sus leads del CRM."), UiTextStyle.Caption),
                 if (notes == null) {
@@ -520,8 +571,9 @@ internal object ClientesProfile {
                     UiList(
                         items = notes.map { note ->
                             UiListItem(
-                                title = note.body,
-                                subtitle = listOf(note.author, nameOf(names, note.companyCode)).filter { it.isNotBlank() }.joinToString(" - "),
+                                title = view.thread.texts[note.id] ?: note.body,
+                                subtitle = listOf(listOf(note.author, nameOf(names, note.companyCode)).filter { it.isNotBlank() }.joinToString(" - "), view.thread.caption(note.id))
+                                    .filter { it.isNotBlank() }.joinToString(" "),
                                 trailing = note.at.toLocalDate().toString(),
                                 action = if (canDeleteNote(permissions, note, currentCode)) post("deletenote", mapOf("note" to note.id.toString()), confirm = tr("Borrar esta nota?")) else null,
                             )
@@ -584,7 +636,34 @@ internal object ClientesProfile {
                 },
             )
         }
-        return UiScreen(title = customer.name, notice = notice, body = listOfNotNull(details, accountCard, summary, tabRow) + content)
+        return UiScreen(title = customer.name, notice = notice, body = listOfNotNull(details, longTexts, accountCard, summary, tabRow) + content)
+    }
+
+    /**
+     * The custom fields of type textarea that the customer has filled, each one as the reader sees it: the original of the client in the language of the
+     * reader, else the saved Spanish translated to it from the cache of the customer (asked in the background the first time). Null when there is none.
+     * Opening the customer counts as opening it: what was never evaluated is queued ahead of the rest.
+     */
+    private fun longTextsCard(access: ModuleAccessService, tenant: Connection, companyCode: String, customerId: UUID): UiCard? {
+        val keys = ClientesTextSpecs.textareaKeys(tenant)
+        if (keys.isEmpty()) return null
+        val attributes = ClientesSharing.row(tenant, customerId)?.attributes?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: return null
+        val state = ClientesTextSpecs.stateOf(tenant, customerId, attributes, keys)
+        if (state.texts.isEmpty()) return null
+        val records = access.textTranslation.records
+        val pending = customerId in records.opened(tenant, ClientesTextSpecs.Customer, listOf(state))
+        val shown = records.shown(companyCode, tenant, ClientesTextSpecs.Customer, state, pending)
+        val labels = ClientesFields.localized(ClientesFieldTexts.env(access, tenant, companyCode), tenant).fields.filter { it.fieldType == "textarea" }
+        val children = labels.flatMap { field ->
+            val name = ClientesTextSpecs.storageField(field.fieldKey)
+            val text = shown[name] ?: return@flatMap emptyList<UiNode>()
+            listOfNotNull(
+                UiText(field.label, UiTextStyle.Caption),
+                UiText(text.text),
+                RecordTextHelp.helpFor(state.entries[name], text).takeIf { it.isNotBlank() }?.let { UiText(it, UiTextStyle.Caption) },
+            )
+        }
+        return if (children.isEmpty()) null else UiCard(title = tr("Datos del cliente"), children = children)
     }
 
     // "Cuenta de usuario": the linked account with Desenlazar, or the free accounts with this card's email to link.

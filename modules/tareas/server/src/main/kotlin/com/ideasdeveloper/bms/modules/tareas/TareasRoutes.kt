@@ -5,6 +5,8 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModulePermissionLookup
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiNavigate
@@ -202,19 +204,6 @@ object TareasRoutes {
     }
 
     /**
-     * Translations for [comments], index-aligned: only comments with an author (written inside BMS) are passed to [translate];
-     * imported ones (monday: no author) and blank ones get null and are never sent.
-     */
-    fun staffCommentTranslations(comments: List<TaskComment>, translate: (List<String>) -> List<String?>): List<String?> {
-        val staff = comments.indices.filter { comments[it].authorId != null && comments[it].body.isNotBlank() }
-        val result = MutableList<String?>(comments.size) { null }
-        if (staff.isEmpty()) return result
-        val translated = translate(staff.map { comments[it].body })
-        staff.forEachIndexed { position, index -> result[index] = translated.getOrNull(position) }
-        return result
-    }
-
-    /**
      * Board and group names are configuration written by the company: shown translated through the dynamic translation
      * (one batched lookup per screen); the values the app posts back stay the originals.
      */
@@ -229,6 +218,14 @@ object TareasRoutes {
         if (texts.isEmpty()) return context
         val translated = runCatching { access.textTranslation.translate(permissions.companyCode, tenant, texts) }.getOrNull() ?: return context
         return context.copy(nameLabels = texts.zip(translated).filter { (original, shown) -> original != shown }.toMap())
+    }
+
+    /** The description of each board as the viewer reads it, from the cache (never the provider): one extra query per page. */
+    private fun withDescriptions(context: TareasScreens.Context, access: ModuleAccessService, tenant: Connection, boards: List<Board>): TareasScreens.Context {
+        val texts = boards.filter { it.description.isNotBlank() }.associate { it.id to it.description }
+        if (texts.isEmpty()) return context
+        val shown = access.textTranslation.records.listShown(tenant, TareasTextSpecs.Board, "description", texts)
+        return if (shown.isEmpty()) context else context.copy(descriptions = shown)
     }
 
     private fun build(
@@ -246,7 +243,7 @@ object TareasRoutes {
             uuid(params, key)?.let { TareasRepository.getBoard(tenant, it) }?.takeIf { scope.seesBoard(it) } ?: throw missing(tr("Tablero no encontrado."))
         return when (screen) {
             "boards" -> TareasRepository.listBoards(tenant, scope).let { boards ->
-                TareasScreens.boards(withNames(context, access, tenant, permissions, boards.map { it.name }), boards, notice)
+                TareasScreens.boards(withDescriptions(withNames(context, access, tenant, permissions, boards.map { it.name }), access, tenant, boards), boards, notice)
             }
             "board" -> {
                 val board = visibleBoard("id")
@@ -268,7 +265,7 @@ object TareasRoutes {
                     context, access, tenant, permissions,
                     listOf(board.name) + groups.map { it.name } + shownTasks.map { it.groupName } + shownTasks.map { it.boardName },
                 )
-                TareasScreens.board(named, data, params, notice)
+                TareasScreens.board(withDescriptions(named, access, tenant, listOf(board)), data, params, notice)
             }
             "task" -> {
                 val task = TareasService.visibleTask(tenant, scope, uuid(params, "id") ?: throw missing(tr("Tarea no encontrada.")))
@@ -285,11 +282,12 @@ object TareasRoutes {
                         activity = TareasRepository.listActivity(tenant, task.id),
                         attachments = TareasRepository.listAttachments(tenant, task.id),
                         customerName = customerName,
-                        // Only comments written by staff in BMS (an author) are translated, under the original (never the task title or detail,
-                        // never imported comments); Core also requires the company's notes switch (I18N.md §8).
-                        commentTranslations = runCatching {
-                            staffCommentTranslations(comments) { bodies -> access.textTranslation.noteTranslations(permissions.companyCode, tenant, bodies) }
-                        }.getOrDefault(emptyList()),
+                        // The detail and the comments as the reader sees them (the original of the client or its translation, from the cache; TRADUCCION_FASES_FINALES.md F-E).
+                        texts = RecordTextForm.view(access.textTranslation.records, permissions.companyCode, tenant, TareasTextSpecs.Task, task.id, mapOf("detail" to task.detail), opening = true),
+                        thread = access.textTranslation.records.thread(
+                            permissions.companyCode, tenant, TareasTextSpecs.Comment, "body", comments.associate { it.id to it.body },
+                            RecordTexts.originals(tenant, TareasTextSpecs.Comment, comments.map { it.id }),
+                        ),
                     ),
                     notice, submitted,
                 )
@@ -309,7 +307,10 @@ object TareasRoutes {
             "board-edit" -> {
                 if (!scope.admin) throw missing(tr("Solo quien administra tableros puede abrir esa pantalla."))
                 val board = uuid(params, "id")?.let { TareasRepository.getBoard(tenant, it) ?: throw missing(tr("Tablero no encontrado.")) }
-                TareasScreens.boardEdit(withNames(context, access, tenant, permissions, listOf(board?.name)), board, board?.let { TareasRepository.listGroups(tenant, it.id) }.orEmpty(), notice, submitted)
+                TareasScreens.boardEdit(
+                    withNames(context, access, tenant, permissions, listOf(board?.name)), board, board?.let { TareasRepository.listGroups(tenant, it.id) }.orEmpty(), notice, submitted,
+                    texts = board?.let { RecordTextForm.view(access.textTranslation.records, permissions.companyCode, tenant, TareasTextSpecs.Board, it.id, mapOf("description" to it.description), opening = true) },
+                )
             }
             else -> mineTasks(tenant, context).let { tasks ->
                 TareasScreens.mine(withNames(context, access, tenant, permissions, tasks.map { it.boardName } + tasks.map { it.groupName }), tasks, notice)
@@ -397,9 +398,12 @@ object TareasRoutes {
                         val scope = TareasService.scope(tenant, permissions)
                         val task = TareasService.visibleTask(tenant, scope, id)
                         val groups = TareasRepository.listGroups(tenant, task.boardId)
-                        val input = TareasActions.taskInput(task.boardId, values, users, groups, customers, task)
+                        // A detail shown in the reader's language and not touched stays as saved; one the person changed is theirs (its entry of text_original goes).
+                        val texts = RecordTextForm.resolve(access.textTranslation.records, permissions.companyCode, tenant, TareasTextSpecs.Task, id, mapOf("detail" to task.detail), params, values.filterKeys { it == "detail" })
+                        val input = TareasActions.taskInput(task.boardId, values + texts.values, users, groups, customers, task)
                         TareasRepository.transaction(tenant) {
                             TareasService.updateTask(tenant, access, permissions, id, input, canSeeCustomers = customers)
+                            RecordTextForm.reset(tenant, TareasTextSpecs.Task, id, texts.reset)
                             applyFiles(tenant, permissions, id, values)
                         }
                         taskOutcome(id, tr("Cambios guardados."))
@@ -452,12 +456,21 @@ object TareasRoutes {
                 fun edited(id: UUID, text: String) = success("board-edit", mapOf("id" to id.toString()), text)
                 when (op) {
                     "board-save" -> {
-                        val form = TareasActions.boardForm(values, users)
                         val id = uuid(params, "id")
+                        // The permission first: the board is read (and its texts resolved) only for whoever may save it.
+                        TareasService.requireBoardAdmin(tenant, permissions)
+                        val texts = id?.let { board ->
+                            val saved = TareasRepository.getBoard(tenant, board)?.description.orEmpty()
+                            RecordTextForm.resolve(access.textTranslation.records, permissions.companyCode, tenant, TareasTextSpecs.Board, board, mapOf("description" to saved), params, values.filterKeys { it == "description" })
+                        }
+                        val form = TareasActions.boardForm(values + texts?.values.orEmpty(), users)
                         if (id == null) {
                             edited(TareasService.createBoard(tenant, permissions, form.name, form.description, form.visibility, form.members), tr("Tablero creado."))
                         } else {
-                            TareasService.updateBoard(tenant, permissions, id, form.name, form.description, form.visibility, form.members)
+                            TareasRepository.transaction(tenant) {
+                                TareasService.updateBoard(tenant, permissions, id, form.name, form.description, form.visibility, form.members)
+                                RecordTextForm.reset(tenant, TareasTextSpecs.Board, id, texts?.reset.orEmpty())
+                            }
                             edited(id, tr("Tablero guardado."))
                         }
                     }

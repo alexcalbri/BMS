@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.propietarios
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -307,6 +309,8 @@ object PropietariosImportApply {
     private class Candidate(val identity: String, val name: String, val email: String, val phone: String, val share: BigDecimal?, val startsOn: LocalDate?, val ownerKey: String)
 
     private fun write(tenant: Connection, activity: ActivityActor, developmentIdArg: UUID, row: ImportedLot, key: String, lotNumber: String, author: String, actorId: UUID?, today: LocalDate): Applied {
+        // Lo que escribe una importacion no se encola: se traduce cuando alguien abre el lote.
+        RecordTexts.importing(tenant)
         lock(tenant, "propietarios-import:$key")
         val developmentName = row.developmentName?.trim()?.takeIf { it.isNotEmpty() }
         val developmentId = if (developmentName != null) {
@@ -380,7 +384,7 @@ object PropietariosImportApply {
                 latitude = coordinates?.first ?: old.latitude,
                 longitude = coordinates?.second ?: old.longitude,
                 mapUrl = mapUrl.ifEmpty { old.mapUrl },
-                notes = notes.ifEmpty { old.notes },
+                notes = RecordTextForm.imported(tenant, PropietariosTextSpecs.Lot, lotId, "notes", old.notes, notes.ifEmpty { old.notes }),
             )
             if (lotChanged(old, merged)) {
                 PropietariosRepository.updateLot(tenant, lotId, merged)

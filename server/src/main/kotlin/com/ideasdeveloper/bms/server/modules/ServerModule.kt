@@ -23,6 +23,10 @@ interface ServerModule {
     // Periodic work run for every company that has the module enabled (see ModuleJob).
     val jobs: List<ModuleJob>
         get() = emptyList()
+    // The free text of the module's records (see RecordTextSpec): the one job `text-intake` of the Core evaluates their queue in every company that has the
+    // module enabled; only the specs whose moduleId is this module's id are run. Override it with a getter.
+    val textSpecs: List<com.ideasdeveloper.bms.server.texts.RecordTextSpec>
+        get() = emptyList()
     // The module's own MCP for AI agents: its instructions and tools, each tool behind a permission
     // (see ModuleMcp). Override it with a getter (`get() = ...`) so it is built when first read.
     val mcp: ModuleMcp?

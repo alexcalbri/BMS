@@ -4,6 +4,8 @@ import com.ideasdeveloper.bms.server.admins.ServerAudit
 import com.ideasdeveloper.bms.server.activity.companyActivityRoutes
 import com.ideasdeveloper.bms.server.assistant.assistantRoutes
 import com.ideasdeveloper.bms.server.assistant.assistantServerRoutes
+import com.ideasdeveloper.bms.server.translation.TranslationServerAdmin
+import com.ideasdeveloper.bms.server.translation.translationServerRoutes
 import com.ideasdeveloper.bms.server.admins.serverAdminRoutes
 import com.ideasdeveloper.bms.sayHello
 import com.ideasdeveloper.bms.server.auth.api.authRoutes
@@ -497,6 +499,7 @@ fun Application.module() {
         moduleRegistry, moduleAccessService,
         ready = { extensionsReady.count == 0L },
         blocked = companyProvisioning::moduleMigrationFailed,
+        extensions = { extensionRegistry.all },
     ).also { it.start() }
     // Turning another account's two-step verification off (TWO_FACTOR.md §8).
     val twoFactorResets = com.ideasdeveloper.bms.server.auth.twofactor.TwoFactorResetService(
@@ -528,6 +531,31 @@ fun Application.module() {
         serverActors = serverActors,
         liveServerActor = { userId -> ServerOwnerAuthorizer.liveActor(loginDatabases.admins, DatabaseFactory.getDataSource(), userId) },
     )
+    // The server's translator (TRADUCTOR_SERVIDOR_DISENO.md): its settings in server_settings, the key of each company in its own database,
+    // registered in Core as the last provider, with the daily limit of each company for the free text of records.
+    val serverTranslation = com.ideasdeveloper.bms.server.translation.ServerTranslationConfig(DatabaseFactory.getDataSource(), secretBox)
+    val companyTranslation = com.ideasdeveloper.bms.server.translation.CompanyTranslationConfig(secretBox)
+    val translationQuotas = com.ideasdeveloper.bms.server.translation.TranslationQuotas(serverTranslation, DatabaseFactory.getDataSource())
+    // A company activated, deactivated or deleted: the split is recalculated now and no key in clear of a company stays in memory.
+    companyProvisioning.companiesChanged = {
+        translationQuotas.invalidate()
+        companyTranslation.forgetKeys()
+    }
+    // A company that changes to its own key (or back) tells the server, which splits its budget without it.
+    companyTranslation.ownKeyChanged = { tenant, own -> moduleAccessService.companyOf(tenant)?.code?.let { serverTranslation.setOwnKey(it, own) } }
+    // The notices of the monthly quota are written in the server workspace by one daemon thread: the translator only enqueues.
+    val translationNotices = java.util.concurrent.Executors.newSingleThreadExecutor { task -> Thread(task, "translation-notices").apply { isDaemon = true } }
+    val coreTranslator = com.ideasdeveloper.bms.server.translation.CoreTextTranslator(
+        serverTranslation, companyTranslation, DatabaseFactory.getDataSource(), { tenant -> moduleAccessService.companyOf(tenant)?.code },
+        translationQuotas,
+        onThreshold = { code, threshold, used, quota ->
+            translationNotices.execute {
+                runCatching { notifyTranslationQuota(DatabaseFactory.getDataSource(), moduleAccessService, code, threshold, used, quota) }
+            }
+        },
+    )
+    moduleAccessService.textTranslation.attachCore(coreTranslator, companyTranslation, coreTranslator::companyCap)
+    moduleAccessService.registerTextTranslator(com.ideasdeveloper.bms.server.i18n.TextTranslation.CoreProviderId, coreTranslator)
     val assistantJob = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "assistant-upkeep").apply { isDaemon = true } }
     assistantJob.scheduleWithFixedDelay({
         try {
@@ -696,6 +724,8 @@ fun Application.module() {
             // The in-app assistant (GLOBAL_AGENT.md): company routes (SSE turns) and the server's settings.
             assistantRoutes(assistantService)
             assistantServerRoutes(serverActors, com.ideasdeveloper.bms.server.assistant.AssistantServerAdmin(DatabaseFactory.getDataSource(), assistantService))
+            // The server's translator: key, limits and use per company (TRADUCTOR_SERVIDOR_DISENO.md).
+            translationServerRoutes(serverActors, TranslationServerAdmin(serverTranslation, translationQuotas, DatabaseFactory.getDataSource()))
         }
         // Centro de notificaciones del Core: la campana de la app lee y marca las del usuario.
         rateLimit(RateLimitName("public")) {

@@ -9,6 +9,8 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.storage.FileTooLargeException
 import com.ideasdeveloper.bms.server.modules.JobBackoff
 import com.ideasdeveloper.bms.server.storage.ModuleFiles
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import java.io.InputStream
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -246,7 +248,11 @@ object TareasImportApply {
         if (key.isEmpty()) return ImportOutcome.Skipped("El ítem no tiene identificador.")
         if (key.length > ExternalTaskRequest.MaxExternalRef) return ImportOutcome.Skipped("El identificador del ítem $key es demasiado largo.")
         if (row.title.isBlank()) return ImportOutcome.Skipped("El ítem $key no tiene título.")
-        return TareasRepository.transaction(tenant) { applyRow(tenant, source, boardId, key, row, users, actorId, today, actor) }
+        // What an import writes is not queued for translation (it is translated when somebody opens it).
+        return TareasRepository.transaction(tenant) {
+            RecordTexts.importing(tenant)
+            applyRow(tenant, source, boardId, key, row, users, actorId, today, actor)
+        }
     }
 
     private fun applyRow(tenant: Connection, source: String, boardId: UUID, key: String, row: ImportedTask, users: List<TareasUser>, actorId: UUID?, today: LocalDate, actor: ActivityActor): ImportOutcome {
@@ -292,6 +298,8 @@ object TareasImportApply {
         }
         val taskId: UUID = resolved ?: throw TareasValidationException(tr("No se pudo guardar el ítem {0}.", key))
         if (!created) {
+            // Importing the same original again does not undo its translation: the saved Spanish stays.
+            val savedDetail = existing?.detail?.let { RecordTextForm.imported(tenant, TareasTextSpecs.Task, taskId, "detail", it, detail) } ?: detail
             tenant.exec(
                 """
                 UPDATE tareas_tasks
@@ -301,7 +309,7 @@ object TareasImportApply {
                     updated_at = now()
                 WHERE id = ?
                 """.trimIndent(),
-                listOf(title, detail, row.status.code, row.priority.code, row.dueDate, groupId, reviewerUser?.id, done, done, actorId, taskId),
+                listOf(title, savedDetail, row.status.code, row.priority.code, row.dueDate, groupId, reviewerUser?.id, done, done, actorId, taskId),
             )
         }
         TareasRepository.setAssignees(tenant, taskId, assigneeIds.take(TaskInput.MaxAssignees))
@@ -334,10 +342,10 @@ object TareasImportApply {
         if (created) {
             TareasLog.record(
                 tenant, actor, TareasLog.Task, taskId, after.title, ActivityActions.Created, "Importo la tarea ${after.title} desde $source.",
-                ActivityChanges.created(values(after), labels) + extra,
+                RecordTextForm.lengthsOnly(ActivityChanges.created(values(after), labels), emptyMap(), values(after), TareasLog.TextFields) + extra,
             )
         } else {
-            val changes = ActivityChanges.diff(values(before), values(after), labels) + extra
+            val changes = RecordTextForm.lengthsOnly(ActivityChanges.diff(values(before), values(after), labels), values(before), values(after), TareasLog.TextFields) + extra
             if (changes.isNotEmpty()) {
                 TareasLog.record(tenant, actor, TareasLog.Task, taskId, after.title, ActivityActions.Updated, "Actualizo la tarea ${after.title} desde $source.", changes)
             }

@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.empleados
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -56,8 +57,14 @@ internal object EmpleadosActivity {
         summary: String,
         changes: List<ActivityChange> = emptyList(),
     ) {
-        ActivityLog.record(tenant, actor, ActivityEntry(EmpleadosModule.id, type, id?.toString(), label, action, summary, changes))
+        ActivityLog.record(tenant, actor, ActivityEntry(EmpleadosModule.id, type, id?.toString(), label, action, summary, changes.map(::lengthOnly)))
     }
+
+    // Los textos libres (se traducen) nunca entran al registro: solo cuánto miden.
+    private val TextFields = setOf("notes", "availability", "note", "reason")
+
+    private fun lengthOnly(change: ActivityChange): ActivityChange =
+        if (change.field in TextFields && !change.secret) change.copy(old = RecordTextForm.lengthOf(change.old), new = RecordTextForm.lengthOf(change.new)) else change
 
     fun day(date: LocalDate): String = date.format(DayFormat)
 

@@ -25,4 +25,5 @@ internal fun englishCustomersPart(): Map<String, String> = mapOf(
     "Campo guardado." to "Field saved.",
     "Campo eliminado. Los valores de los clientes se conservan." to "Field deleted. The values already saved in the customers are kept.",
     "No se pudo guardar el cambio." to "The change could not be saved.",
+    "Guardado en español" to "Saved in Spanish",
 )

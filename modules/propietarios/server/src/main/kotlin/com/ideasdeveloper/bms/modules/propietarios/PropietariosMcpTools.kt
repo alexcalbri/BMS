@@ -246,6 +246,9 @@ object PropietariosMcpTools {
         val lot = PropietariosRepository.getLot(call.tenant, call.requiredUuid("lot_id")) ?: throw McpToolException("Lote no encontrado.")
         val withEmail = canSeeCustomers(call)
         val ownerships = PropietariosRepository.listOwnerships(call.tenant, lot.id, PropietariosRepository.today())
+        // Reading a lot through the assistant counts as opening it: what was never evaluated is queued ahead of the rest.
+        // The tool needs PropietariosModule.View; Propietarios has no visibility per lot (whoever may see the module sees every lot).
+        call.access.textTranslation.records.openedRecord(call.tenant, PropietariosTextSpecs.Lot, lot.id, mapOf("notes" to lot.notes))
         return buildJsonObject {
             put("lot", lotJson(lot))
             put("current_owners", buildJsonArray { ownerships.filter { it.current }.forEach { add(ownershipJson(it, withEmail)) } })

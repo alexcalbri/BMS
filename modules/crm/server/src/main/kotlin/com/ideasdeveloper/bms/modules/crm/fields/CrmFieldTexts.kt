@@ -2,10 +2,6 @@ package com.ideasdeveloper.bms.modules.crm.fields
 
 import com.ideasdeveloper.bms.modules.crm.CrmFieldSection
 import com.ideasdeveloper.bms.modules.crm.CrmFieldSections
-import com.ideasdeveloper.bms.modules.crm.CrmHttp
-import com.ideasdeveloper.bms.modules.crm.CrmJavaHttp
-import com.ideasdeveloper.bms.modules.crm.CrmTranslate
-
 import com.ideasdeveloper.bms.modules.crm.api.CrmField
 import com.ideasdeveloper.bms.modules.crm.customers.CrmCustomerEvents
 import com.ideasdeveloper.bms.server.i18n.I18n
@@ -40,41 +36,16 @@ object CrmFieldTexts {
 
     /**
      * The translator of the company through Core's [TextTranslation.translateNow] (CRM 0.45.0): its own connection to the company's database, the
-     * texts to the provider in small chunks, and a TOTAL time (6 s) after which what is pending stays untranslated. The provider is the one the CRM
-     * registered with Core (Configuracion > Integraciones). Never throws.
+     * texts to the provider in small chunks, and a TOTAL time (6 s) after which what is pending stays untranslated. The provider is Core's (the key of the
+     * company or of the server). Never throws.
      */
     fun coreTranslator(service: TextTranslation, companyCode: String): Translator = Translator { texts, from, to ->
         runCatching { service.translateNow(companyCode, texts, from, to) }.getOrDefault(texts.map { null })
     }
 
-    /**
-     * The translator of the company without Core's service (tests, before the module is started): its CRM provider, never failing, one text at a
-     * time and none after [budgetMillis] in total.
-     */
-    fun providerTranslator(tenant: Connection, http: CrmHttp = CrmJavaHttp, budgetMillis: Long = TextTranslation.SaveBudgetMillis): Translator = Translator { texts, from, to ->
-        val settings = runCatching { CrmTranslate.load(tenant) }.getOrNull()
-        val provider = settings?.let { CrmTranslate.translator(it, http) }
-        if (settings == null || provider == null || CrmTranslate.coolingDown(settings)) return@Translator texts.map { null }
-        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(budgetMillis)
-        var failed = false
-        val answers = texts.map { text ->
-            if (failed || System.nanoTime() - deadline >= 0) return@map null
-            try {
-                provider.translate(".", text, false, from, to).second.trim().ifEmpty { null }
-            } catch (failure: Exception) {
-                // The same cooldown as the templates: one failure does not make every field wait for the provider.
-                CrmTranslate.markFailed(settings)
-                failed = true
-                null
-            }
-        }
-        if (!failed) CrmTranslate.markWorking(settings)
-        answers
-    }
-
     /** Where the translator comes from (the connection and the company code of the request); tests replace it (restoring it afterwards). */
     @Volatile
-    var translatorOf: (Connection, String) -> Translator = { tenant, company -> textTranslationOf()?.let { coreTranslator(it, company) } ?: providerTranslator(tenant) }
+    var translatorOf: (Connection, String) -> Translator = { _, company -> textTranslationOf()?.let { coreTranslator(it, company) } ?: Translator { texts, _, _ -> texts.map { null } } }
 
     /**
      * Who writes and for whom: the [language] of the person (interface language of the request), the [base] language of the company, the
@@ -108,8 +79,8 @@ object CrmFieldTexts {
     var textTranslationOf: () -> TextTranslation? = { CrmCustomerEvents.access?.textTranslation }
 
     /**
-     * [texts] (base language, Spanish) in the language of the request: from the cache of Core, asking the provider the CRM registered with
-     * Core for the misses. Core takes Spanish as the source whatever the company's own language is ([TextTranslation.translateFrom]), so an
+     * [texts] (base language, Spanish) in the language of the request: from the cache of Core, asking Core's translator for the misses. The
+     * decision depends only on the language of the reader, never on the company's own language ([TextTranslation.translateFrom]), so an
      * English reader of a company whose default language is English still sees the translation. Without Core access (tests), without
      * provider, in a read-only observation or on failure the texts come back as they are.
      */

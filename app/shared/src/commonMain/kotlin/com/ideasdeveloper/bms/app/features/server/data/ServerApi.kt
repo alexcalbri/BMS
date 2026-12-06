@@ -1,5 +1,11 @@
 package com.ideasdeveloper.bms.app.features.server.data
 
+import com.ideasdeveloper.bms.TranslationCompanyRequest
+import com.ideasdeveloper.bms.TranslationKeyRequest
+import com.ideasdeveloper.bms.TranslationServerSettingsRequest
+import com.ideasdeveloper.bms.TranslationServerSettingsResponse
+import com.ideasdeveloper.bms.TranslationTestResponse
+import com.ideasdeveloper.bms.TranslationUsageResponse
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.features.company.data.AuthorizeUnsignedModuleRequest
 import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
@@ -15,6 +21,7 @@ import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -327,3 +334,54 @@ suspend fun CompanyApi.updateDefaultStorageQuota(accessToken: String, defaultQuo
         setBody(DefaultStorageQuotaRequest(defaultQuotaBytes))
     }
 }
+
+// Traductor del servidor (TRADUCTOR_SERVIDOR_DISENO.md, permiso server.translation.manage): ajustes, clave, prueba, consumo mensual y cuota por empresa.
+suspend fun CompanyApi.translationSettings(accessToken: String): TranslationServerSettingsResponse = call(tr("No se pudo cargar la configuración del traductor.")) {
+    client.get("$baseUrl/server/translation/settings") { bearerAuth(accessToken) }
+}
+
+suspend fun CompanyApi.updateTranslationSettings(accessToken: String, request: TranslationServerSettingsRequest): TranslationServerSettingsResponse =
+    call(tr("No se pudo guardar la configuración del traductor.")) {
+        client.put("$baseUrl/server/translation/settings") {
+            bearerAuth(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+// La clave viaja una vez en el cuerpo y el servidor nunca la devuelve.
+suspend fun CompanyApi.setTranslationKey(accessToken: String, request: TranslationKeyRequest): TranslationServerSettingsResponse =
+    call(tr("No se pudo guardar la clave.")) {
+        client.put("$baseUrl/server/translation/key") {
+            bearerAuth(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+suspend fun CompanyApi.removeTranslationKey(accessToken: String): TranslationServerSettingsResponse = call(tr("No se pudo quitar la clave.")) {
+    client.delete("$baseUrl/server/translation/key") { bearerAuth(accessToken) }
+}
+
+suspend fun CompanyApi.testTranslation(accessToken: String): TranslationTestResponse = call(tr("No se pudo probar la conexión.")) {
+    client.post("$baseUrl/server/translation/test") { bearerAuth(accessToken) }
+}
+
+// Consumo del mes (formato YYYY-MM; null = el mes actual) y reparto por empresa. Hasta 12 meses atras.
+suspend fun CompanyApi.translationUsage(accessToken: String, month: String?): TranslationUsageResponse = call(tr("No se pudo cargar el consumo del traductor.")) {
+    client.get("$baseUrl/server/translation/usage") {
+        bearerAuth(accessToken)
+        if (month != null) parameter("month", month)
+    }
+}
+
+// Fija la cuota mensual de una empresa (null = vuelve a parte igual); responde con el consumo del mes actual.
+// Si la suma de cuotas ajustadas pasa del presupuesto el servidor responde 409 con su mensaje.
+suspend fun CompanyApi.updateTranslationCompany(accessToken: String, code: String, monthlyChars: Long?): TranslationUsageResponse =
+    call(tr("No se pudo guardar la cuota.")) {
+        client.put("$baseUrl/server/translation/companies/${code.encodeURLPathPart()}") {
+            bearerAuth(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(TranslationCompanyRequest(monthlyChars))
+        }
+    }

@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm.mcp
 
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
 import com.ideasdeveloper.bms.modules.crm.CrmReservationNames
 import com.ideasdeveloper.bms.server.outbound.OutboundOrigin
 import com.ideasdeveloper.bms.server.modules.McpSchema
@@ -190,7 +191,7 @@ object CrmMcpTools {
         McpTool(
             name = "get_lead",
             title = "Ver lead",
-            description = "Devuelve un lead con sus datos, owners, mentioned y actividad reciente (notas, etapas, mensajes). readOnly=true si lo ve solo por una mencion.",
+            description = "Lead con datos, owners, mentioned y actividad. readOnly=true si lo ve por mencion. Si se tradujo: messageOriginal/detailsOriginal y ...Language.",
             permission = CrmScreens.View,
             readOnly = true,
             inputSchema = McpSchema.obj(mapOf("id" to McpSchema.uuid("Id del lead.")), required = listOf("id")),
@@ -455,10 +456,14 @@ object CrmMcpTools {
                 }
             }
             putJsonArray("activity") {
-                CrmRepository.activity(call.tenant, lead.id, 30).forEach { entry ->
+                val entries = CrmRepository.activity(call.tenant, lead.id, 30)
+                // Reading the notes counts as opening them (what was never evaluated is queued, one statement).
+                entries.filter { it.kind == "note" && it.id != null }.let { notes -> CrmTextSpecs.thread(call.permissions.companyCode, call.tenant, CrmTextSpecs.Note, notes.associate { it.id!! to it.body }, notes.associate { it.id!! to it.entries }) }
+                entries.forEach { entry ->
                     add(buildJsonObject {
                         put("kind", entry.kind)
                         put("body", entry.body.take(2_000))
+                        if (entry.kind == "note") CrmTextSpecs.agentBody(entry.entries).forEach { (key, value) -> put(key, value.take(2_000)) }
                         entry.fromStage?.let { put("fromStage", it) }
                         entry.toStage?.let { put("toStage", it) }
                         put("author", entry.author)
@@ -507,12 +512,16 @@ object CrmMcpTools {
         return buildJsonObject {
             put("id", lead.id.toString())
             putJsonArray("messages") {
-                CrmInbox.messages(call.tenant, lead.id, call.int("limit", 20, 1..100)).forEach { message ->
+                val thread = CrmInbox.messages(call.tenant, lead.id, call.int("limit", 20, 1..100))
+                val received = thread.filter { it.direction == "in" }
+                CrmTextSpecs.thread(call.permissions.companyCode, call.tenant, CrmTextSpecs.Message, received.associate { it.id to it.body }, received.associate { it.id to it.entries })
+                thread.forEach { message ->
                     add(buildJsonObject {
                         put("direction", if (message.direction == "out") "enviado" else "recibido")
                         put("channel", CrmChannels.find(message.channel)?.label ?: message.channel)
                         if (message.subject.isNotEmpty()) put("subject", message.subject)
                         put("body", message.body.take(5_000))
+                        CrmTextSpecs.agentBody(message.entries).forEach { (key, value) -> put(key, value.take(5_000)) }
                         put("status", message.status)
                         if (message.error.isNotEmpty()) put("error", message.error)
                         put("author", message.author)
@@ -701,6 +710,9 @@ object CrmMcpTools {
             put("language", lead.language)
             put("message", lead.message)
             put("details", lead.details)
+            // The original of the client (and its language) when the text was translated: the model answers in the language of the person.
+            // Opening a lead through the assistant counts as opening it: what was never evaluated is queued (RecordTexts.opened).
+            CrmTextSpecs.agentOriginals(CrmTextSpecs.opened(context.tenant, lead, context.fields)).forEach { (key, value) -> put(key, value) }
             lead.targetStart?.let { put("targetStart", it.toString()) }
             lead.targetEnd?.let { put("targetEnd", it.toString()) }
             lead.suggestedOwnerUserId?.let { put("suggestedOwner", context.names.user(it)) }

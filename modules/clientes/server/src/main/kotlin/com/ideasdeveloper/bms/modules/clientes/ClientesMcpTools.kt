@@ -271,6 +271,10 @@ object ClientesMcpTools {
         val code = call.string("customerCode", 64)
         if (id == null && code.isEmpty()) throw McpToolException("Envia el id o el codigo del cliente.")
         val found = find(call, id, code) ?: throw McpToolException("Cliente no encontrado.")
+        // Reading a customer through the assistant counts as opening it: what was never evaluated is queued ahead of the rest (never fails the reading).
+        customerId(found)?.let { cid ->
+            runCatching { call.access.textTranslation.records.opened(call.tenant, ClientesTextSpecs.Customer, listOf(ClientesTextSpecs.stateOf(call.tenant, cid, found.dynamicFields))) }
+        }
         val link = customerId(found)?.let { cid -> if (ClientesAccounts.supported(call.tenant)) ClientesAccounts.linkOf(call.tenant, cid) else null }
         val showAccount = ClientesAccounts.canSeeAccount(call.permissions)
         // The account (name, email) is shown only to who may link accounts; everyone else just sees the role "Usuario".

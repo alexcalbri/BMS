@@ -33,8 +33,8 @@ internal object CrmLeadQueries {
         val search = filter.search.trim().lowercase()
         if (search.isNotEmpty()) {
             val pattern = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            parts += "(lower(c.display_name) LIKE ? OR lower(c.primary_email) LIKE ? OR c.primary_phone LIKE ? OR lower(l.source) LIKE ? OR lower(l.message) LIKE ? OR lower(l.text_original->'message'->>'o') LIKE ?)"
-            repeat(6) { values += pattern }
+            parts += "(lower(c.display_name) LIKE ? OR lower(c.primary_email) LIKE ? OR c.primary_phone LIKE ? OR lower(l.source) LIKE ? OR lower(l.message) LIKE ? OR lower(l.text_original->'message'->>'o') LIKE ? OR lower(l.text_original->'details'->>'o') LIKE ?)"
+            repeat(7) { values += pattern }
         }
         return parts.joinToString(" AND ") to values
     }

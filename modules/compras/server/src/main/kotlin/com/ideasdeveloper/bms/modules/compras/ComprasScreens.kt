@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.compras
 import com.ideasdeveloper.bms.server.i18n.localizedFor
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiBarChart
 import com.ideasdeveloper.bms.ui.UiBoard
@@ -108,6 +109,8 @@ object ComprasScreens {
         val attachments: List<ComprasAttachments.Attachment>,
         val events: List<RequestEvent>,
         val departments: List<Department>,
+        val texts: RecordTextForm.View? = null, // lo que ve quien lee: descripción y motivo de la decisión
+        val quoteNotes: Map<UUID, String> = emptyMap(),
     )
 
     data class NewData(val departments: List<Department>, val defaultCurrency: String)
@@ -232,6 +235,7 @@ object ComprasScreens {
         submitted: Map<String, String>? = null,
         // Contexto para las fuentes de importacion (solo la pantalla Importar lo pide).
         importContext: (() -> ComprasImportContext)? = null,
+        texts: ComprasTexts.Reader? = null, // el texto libre en el idioma de quien lee (TRADUCCION_FASES_FINALES.md F-E)
     ): UiScreen {
         if (!canOpen(screen, actor::can)) {
             return frame(actor, "home", tr(ComprasModule.displayName), UiNotice(tr("No tienes permiso para ver esta seccion."), UiTone.Danger), emptyList())
@@ -246,7 +250,7 @@ object ComprasScreens {
             )
             "high" -> highScreen(actor, ComprasRepository.list(tenant, actor, RequestFilter(highOnly = true), MaxPageSize, 0), notice)
             "totals" -> loadTotals(tenant, actor, params, notice)
-            "request" -> loadDetail(tenant, actor, params, notice, submitted)
+            "request" -> loadDetail(tenant, actor, params, notice, submitted, texts)
             "new" -> newScreen(actor, NewData(ComprasRepository.departments(tenant, onlyActive = true), ComprasRepository.settings(tenant).defaultCurrency), notice, submitted)
             "import" -> {
                 val ctx = importContext?.invoke()
@@ -316,17 +320,20 @@ object ComprasScreens {
         return totalsScreen(actor, data, notice)
     }
 
-    private fun loadDetail(tenant: Connection, actor: Actor, params: Map<String, String>, notice: UiNotice?, submitted: Map<String, String>?): UiScreen {
+    private fun loadDetail(tenant: Connection, actor: Actor, params: Map<String, String>, notice: UiNotice?, submitted: Map<String, String>?, texts: ComprasTexts.Reader?): UiScreen {
         val id = params["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         val request = id?.let { ComprasRepository.get(tenant, it, actor) }
             ?: return frame(actor, "requests", title("request"), notice ?: UiNotice(tr("Esa solicitud no existe o no tienes acceso a ella."), UiTone.Warning), emptyList())
+        val quotes = ComprasRepository.quotes(tenant, actor, request.id)
         val data = DetailData(
             request = request,
             approver = ComprasRepository.approver(tenant, actor),
-            quotes = ComprasRepository.quotes(tenant, actor, request.id),
+            quotes = quotes,
             attachments = ComprasAttachments.forRequest(tenant, actor, request.id),
             events = ComprasRepository.events(tenant, actor, request.id),
             departments = ComprasRepository.departments(tenant),
+            texts = texts?.let { ComprasTexts.request(it, tenant, request) },
+            quoteNotes = texts?.let { ComprasTexts.quoteNotes(it, tenant, quotes) }.orEmpty(),
         )
         return detailScreen(actor, data, notice, submitted)
     }
@@ -620,12 +627,12 @@ object ComprasScreens {
         },
     )
 
-    private fun decisionText(request: PurchaseRequest): String? {
+    private fun decisionText(request: PurchaseRequest, shownReason: String? = request.decisionReason): String? {
         val at = request.decidedAt ?: return null
         val who = request.decidedByName ?: tr("Alguien")
         val verb = if (request.status == RequestStatus.Rejected) tr("Rechazada") else tr("Aprobada")
         val amount = request.approvedAmount?.let { tr(" Monto aprobado: {0}.", money(it, request.approvedCurrency ?: request.approvalCurrency)) }.orEmpty()
-        val reason = request.decisionReason?.takeIf { it.isNotBlank() }?.let { " Motivo: $it" }.orEmpty()
+        val reason = shownReason?.takeIf { it.isNotBlank() }?.let { " Motivo: $it" }.orEmpty()
         return tr("{0} por {1} el {2}.{3}{4}", verb, who, time(at), amount, reason)
     }
 
@@ -663,8 +670,8 @@ object ComprasScreens {
                         minItemWidth = 180,
                     ),
                 )
-                if (request.description.isNotBlank()) add(UiText(request.description))
-                decisionText(request)?.let { add(UiText(it, tone = if (request.status == RequestStatus.Rejected) UiTone.Danger else UiTone.Success)) }
+                (data.texts?.text("description", request.description) ?: request.description).takeIf { it.isNotBlank() }?.let { add(UiText(it)) }
+                decisionText(request, data.texts?.text("decision_reason", request.decisionReason.orEmpty()))?.let { add(UiText(it, tone = if (request.status == RequestStatus.Rejected) UiTone.Danger else UiTone.Success)) }
             },
         )
 
@@ -694,14 +701,14 @@ object ComprasScreens {
         }
 
         val editCard = if (canEdit) {
-            val values = submitted?.takeIf { it.containsKey("title") } ?: valuesOf(request)
+            val values = submitted?.takeIf { it.containsKey("title") } ?: (valuesOf(request) + data.texts?.values(listOf("description")).orEmpty())
             listOf(
                 UiCard(
                     title = tr("Datos de la solicitud"),
                     children = listOf(
                         UiForm(
-                            "request", requestFields(data.departments, request.departmentName, withFiles = false), values,
-                            submit = UiButton(tr("Guardar cambios"), UiRequest("$UiRoute/request", params = id + ("op" to "save"), formId = "request")),
+                            "request", requestFields(data.departments, request.departmentName, withFiles = false).let { data.texts?.decorate(it) ?: it }, values,
+                            submit = UiButton(tr("Guardar cambios"), UiRequest("$UiRoute/request", params = id + ("op" to "save") + data.texts?.params.orEmpty(), formId = "request")),
                         ),
                     ),
                 ),
@@ -723,7 +730,7 @@ object ComprasScreens {
                 UiTableColumn("supplier", tr("Proveedor")), UiTableColumn("amount", tr("Monto")), UiTableColumn("notes", tr("Notas")), UiTableColumn("chosen", tr("Elegida")),
             ),
             rows = data.quotes.map {
-                mapOf("supplier" to it.supplier, "amount" to money(it.amount, it.currency), "notes" to it.notes, "chosen" to if (it.selected) "Si" else "")
+                mapOf("supplier" to it.supplier, "amount" to money(it.amount, it.currency), "notes" to (data.quoteNotes[it.id] ?: it.notes), "chosen" to if (it.selected) "Si" else "")
             },
             emptyText = tr("Sin cotizaciones (son opcionales)."),
         )

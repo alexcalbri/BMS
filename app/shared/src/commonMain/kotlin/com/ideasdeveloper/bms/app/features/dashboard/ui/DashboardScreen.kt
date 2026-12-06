@@ -97,6 +97,8 @@ fun DashboardScreen(
     // Asistente global (Core >= 0.14.0): el chat es el boton flotante de App; aqui solo la tarjeta de sus ajustes del servidor,
     // y solo con el Core que lo tiene.
     var assistantSupported by remember { mutableStateOf(false) }
+    // Traductor del servidor con presupuesto mensual (Core >= 0.26.0).
+    var translationSupported by remember { mutableStateOf(false) }
     var targets by remember(session?.accessToken) { mutableStateOf<SwitchTargetsResponse?>(null) }
     var companyMessage by remember { mutableStateOf<String?>(null) }
     var switching by remember { mutableStateOf(false) }
@@ -191,6 +193,7 @@ fun DashboardScreen(
             val version = StartupProbes.version(serverUrl, session)
             serverAdminsSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 11, 0) } == true
             assistantSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 14, 0) } == true
+            translationSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 26, 0) } == true
             // El aviso de actualizaciones y su boton son para quien puede actualizar el Core.
             if (!session.can(ServerPermission.CoreUpdate)) return@LaunchedEffect
             val notices = buildList {
@@ -285,13 +288,13 @@ fun DashboardScreen(
             val cards = buildList {
                 // Con la barra lateral estas entradas van en el menu de la cuenta y el inicio ya no las muestra.
                 if (homeContent == null) {
-                    adminEntries(session, serverAdminsSupported, assistantSupported, activityLogAvailable).forEach {
+                    adminEntries(session, serverAdminsSupported, assistantSupported, translationSupported, activityLogAvailable).forEach {
                         add(DashboardCardData(it.title, it.description, it.iconText, it.moduleId))
                     }
                 }
                 // Modulos activos recibidos desde el servidor (con la barra lateral van en ella).
                 if (homeContent == null) enabledModules
-                    .filter { it != "empresa" && it != "server-modules" && it != "server-staff" && it != "server-logs" && it != "server-update" && it != "server-admins" && it != "server-audit" && it != "company-activity" && it != "assistant" && it != "server-assistant" }
+                    .filter { it != "empresa" && it != "server-modules" && it != "server-staff" && it != "server-logs" && it != "server-update" && it != "server-admins" && it != "server-audit" && it != "company-activity" && it != "assistant" && it != "server-assistant" && it != "server-translation" }
                     .forEach { moduleId ->
                         val module = moduleId.toDashboardModule()
                         add(DashboardCardData(module.title, module.description, module.iconText, moduleId))

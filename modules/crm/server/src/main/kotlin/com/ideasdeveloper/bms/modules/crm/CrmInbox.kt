@@ -38,8 +38,11 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmChannel
 import com.ideasdeveloper.bms.modules.crm.api.CrmChannelContext
 import com.ideasdeveloper.bms.modules.crm.api.CrmChannelException
 import com.ideasdeveloper.bms.modules.crm.leads.CrmAuditRules
+import com.ideasdeveloper.bms.server.i18n.TextOriginal
+import com.ideasdeveloper.bms.server.i18n.TextOriginals
 
 data class CrmMessage(
+    val id: UUID,
     val direction: String,
     val channel: String,
     val subject: String,
@@ -48,6 +51,8 @@ data class CrmMessage(
     val error: String,
     val author: String,
     val createdAt: Instant,
+    // `text_original` of a message that came in, by field ("body"); empty for the rest and for what was never evaluated.
+    val entries: Map<String, TextOriginal> = emptyMap(),
 )
 
 /** Turns inbound contacts into leads and keeps the conversation of each lead. */
@@ -441,14 +446,17 @@ object CrmInbox {
     }
 
     fun messages(tenant: Connection, leadId: UUID, limit: Int): List<CrmMessage> = tenant.prepareStatement(
-        "SELECT direction, channel, subject, body, status, error, author, created_at FROM crm_messages WHERE lead_id = ? ORDER BY created_at DESC LIMIT ?"
+        "SELECT id, direction, channel, subject, body, status, error, author, created_at, CASE WHEN direction = 'in' THEN text_original::text END FROM crm_messages WHERE lead_id = ? ORDER BY created_at DESC LIMIT ?"
     ).use { query ->
         query.setObject(1, leadId)
         query.setInt(2, limit)
         query.executeQuery().use { rows ->
             buildList {
                 while (rows.next()) add(
-                    CrmMessage(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6), rows.getString(7), rows.getTimestamp(8).toInstant())
+                    CrmMessage(
+                        rows.getObject(1, UUID::class.java), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6), rows.getString(7), rows.getString(8),
+                        rows.getTimestamp(9).toInstant(), rows.getString(10)?.let { TextOriginals.decode(it) }.orEmpty(),
+                    )
                 )
             }
         }

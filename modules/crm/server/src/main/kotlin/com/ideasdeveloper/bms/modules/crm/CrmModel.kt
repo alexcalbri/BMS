@@ -13,6 +13,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import com.ideasdeveloper.bms.modules.crm.api.CrmField
+import com.ideasdeveloper.bms.server.i18n.TextOriginal
 import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
 import com.ideasdeveloper.bms.modules.crm.api.CrmStage
 import com.ideasdeveloper.bms.modules.crm.api.CrmUser
@@ -31,8 +32,8 @@ data class CrmActivity(
     val createdAt: Instant,
     // Id of the history entry (a note's mentions hang from it); null when built without the database.
     val id: UUID? = null,
-    // User who wrote the entry; null for imports and the system. Only notes with an author are staff-written (I18N.md §8).
-    val userId: UUID? = null,
+    // `text_original` of a note by field ("body"): empty for the rest of the entries and for what was never evaluated.
+    val entries: Map<String, TextOriginal> = emptyMap(),
 )
 
 /**
@@ -41,10 +42,6 @@ data class CrmActivity(
  */
 fun unqualifiedSql(interestsEnabled: Boolean): String =
     if (interestsEnabled) "(l.interest_id IS NULL AND ${CrmAssignees.NoneSql})" else CrmAssignees.NoneSql
-
-/** Same rule as [unqualifiedSql] without the database, for tests and for rows already loaded. */
-fun isUnqualified(interestId: UUID?, ownerUserIds: Collection<UUID>, interestsEnabled: Boolean): Boolean =
-    ownerUserIds.isEmpty() && (!interestsEnabled || interestId == null)
 
 /** SQL condition over crm_leads "l" for the archived state of [filter]; null when archived and open leads both show. */
 fun archivedSql(filter: CrmLeadFilter): String? = when {

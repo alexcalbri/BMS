@@ -153,6 +153,15 @@ object ServerRoutePolicies {
         put("GET /server/assistant/companies", needs(ServerPermission.AssistantManage))
         put("PUT /server/assistant/companies/{code}", scoped(ServerPermission.AssistantManage))
         put("GET /server/assistant/usage", needs(ServerPermission.AssistantManage))
+        // The server's translator (TRADUCTOR_SERVIDOR_DISENO.md): settings and key apply to every company (all in scope), the
+        // usage list keeps to the administrator's scope and the allowance of a company is scoped by the company of the path.
+        put("GET /server/translation/settings", RoutePolicy.Requires(ServerPermission.TranslationManage, allCompanies = true))
+        put("PUT /server/translation/settings", RoutePolicy.Requires(ServerPermission.TranslationManage, allCompanies = true))
+        put("PUT /server/translation/key", RoutePolicy.Requires(ServerPermission.TranslationManage, allCompanies = true))
+        put("DELETE /server/translation/key", RoutePolicy.Requires(ServerPermission.TranslationManage, allCompanies = true))
+        put("POST /server/translation/test", RoutePolicy.Requires(ServerPermission.TranslationManage, allCompanies = true))
+        put("GET /server/translation/usage", needs(ServerPermission.TranslationManage))
+        put("PUT /server/translation/companies/{code}", RoutePolicy.Requires(ServerPermission.TranslationManage, allCompanies = true))
         // The caller itself
         put("GET /server/me", RoutePolicy.AnyServerUser(duringPasswordChange = true))
         put("PUT /auth/password", RoutePolicy.AnyServerUser(duringPasswordChange = true))

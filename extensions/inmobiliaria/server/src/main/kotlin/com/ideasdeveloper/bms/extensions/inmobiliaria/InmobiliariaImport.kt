@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.extensions.inmobiliaria
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.modules.crm.api.CrmPermissionIds
 import com.ideasdeveloper.bms.modules.crm.api.CrmActor
 import com.ideasdeveloper.bms.modules.crm.api.CrmHost
@@ -331,6 +333,8 @@ object InmobiliariaImport {
         // Una transaccion corta por tramo de ImportChunk registros (no una para todo el lote): el bloqueo de los codigos y las filas
         // tocadas se sueltan al terminar cada tramo. Cada registro sigue aislado por su savepoint.
         for (chunk in records.chunked(ImportChunk)) InmobiliariaStore.inTransaction(tenant) {
+            // Lo que escribe una importacion no se encola: se traduce cuando alguien abre la propiedad o la transaccion.
+            RecordTexts.importing(tenant)
             // Los codigos del tramo se reservan una vez (un bloqueo y un max()), antes de los savepoints, solo si algun registro los necesita.
             context.codes = if (kind == KindProperty && chunk.any { InmobiliariaImportRules.clip(it.values["code"]).isEmpty() }) InmobiliariaStore.reserveCodes(tenant) else null
             for (record in chunk) {
@@ -468,7 +472,8 @@ object InmobiliariaImport {
             development = parsed.development.ifEmpty { existing.development }, listingAgentId = agent?.id ?: existing.listingAgentId,
             ownerCustomerId = owner ?: existing.ownerCustomerId, lotAreaM2 = parsed.lot ?: existing.lotAreaM2, builtAreaM2 = parsed.built ?: existing.builtAreaM2,
             bedrooms = parsed.bedrooms ?: existing.bedrooms, bathrooms = parsed.bathrooms ?: existing.bathrooms, currency = parsed.currency,
-            description = parsed.description.ifEmpty { existing.description }, notes = notes.ifEmpty { existing.notes },
+            description = RecordTextForm.imported(c.tenant, InmobiliariaTextSpecs.Property, existing.id, "description", existing.description, parsed.description.ifEmpty { existing.description }),
+            notes = RecordTextForm.imported(c.tenant, InmobiliariaTextSpecs.Property, existing.id, "notes", existing.notes, notes.ifEmpty { existing.notes }),
             wordpressListingId = existing.wordpressListingId, publishedOn = existing.publishedOn,
         )
         InmobiliariaService.updateProperty(s, existing.id, fields)
@@ -597,7 +602,7 @@ object InmobiliariaImport {
             currency = existing.currency,
             estimatedCloseOn = estimatedClose ?: existing.estimatedCloseOn,
             closedOn = existing.closedOn,
-            comments = text("comments").ifEmpty { existing.comments },
+            comments = RecordTextForm.imported(c.tenant, InmobiliariaTextSpecs.Deal, existing.id, "comments", existing.comments, text("comments").ifEmpty { existing.comments }),
         )
         InmobiliariaService.updateDeal(s, existing.id, edit, buyer.parties.ifEmpty { null })
         // Solo si cambia la etapa se aplican sus efectos; la misma etapa ganada solo ajusta la fecha de cierre.

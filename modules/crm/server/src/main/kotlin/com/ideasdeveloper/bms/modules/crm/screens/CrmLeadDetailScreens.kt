@@ -13,9 +13,13 @@ import com.ideasdeveloper.bms.modules.crm.CrmScreens.Settings
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.UiRoute
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.leadValues
 import com.ideasdeveloper.bms.modules.crm.CrmScreens.restoreRequest
-import com.ideasdeveloper.bms.modules.crm.texts.CrmTextHelp
-import com.ideasdeveloper.bms.modules.crm.texts.CrmTextQueue
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
 import com.ideasdeveloper.bms.server.i18n.TextOriginal
+import com.ideasdeveloper.bms.server.texts.RecordTextHelp
+import com.ideasdeveloper.bms.server.texts.RecordTextShown
+import com.ideasdeveloper.bms.server.texts.ShownField
+import com.ideasdeveloper.bms.server.texts.ThreadShown
+import com.ideasdeveloper.bms.server.texts.ShownKind
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
@@ -63,7 +67,6 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.modules.crm.CrmMentions
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
 import com.ideasdeveloper.bms.modules.crm.CrmScreenProviders
-import com.ideasdeveloper.bms.modules.crm.mail.CrmTexts
 import com.ideasdeveloper.bms.modules.crm.api.CrmUser
 
 /** Lo que antes eran miembros privados de [CrmScreens]: se movio sin cambiar su comportamiento (CRM_EXTENSION_API.md C1.4). */
@@ -83,6 +86,8 @@ internal object CrmLeadDetailScreens {
         genericEmail: Boolean = false,
         // Estado y original del texto libre ya traducido al espanol, por campo ("message", "details"); vacio en un alta.
         texts: Map<String, TextOriginal> = emptyMap(),
+        // Lo que ve el lector de cada campo de texto libre: el original del cliente, su traduccion o el español guardado; vacio en un alta.
+        shown: Map<String, ShownField> = emptyMap(),
     ): List<UiField> {
         val suggest = UiSuggest(CustomerSuggestRoute).takeIf { suggestCustomers }
         val customer = systemTitle(context, CrmFieldSections.Customer)
@@ -136,15 +141,7 @@ internal object CrmLeadDetailScreens {
                 add(UiField("source", tr("Origen"), readOnly = readOnly, placeholder = tr("Sitio web, WhatsApp, referido..."), section = followup))
                 add(UiField("estimatedValue", tr("Valor estimado"), type = "number", readOnly = readOnly, section = followup))
             },
-            CrmFieldSections.Message to listOfNotNull(
-                UiField("message", tr("Mensaje del lead"), type = "textarea", readOnly = readOnly, help = CrmTextHelp.help(texts["message"]), section = message),
-                CrmTextHelp.originalField(CrmTextHelp.MessageOriginal, tr("Mensaje original"), texts["message"], message),
-                UiField(
-                    "details", tr("Detalles"), type = "textarea", readOnly = readOnly, section = message,
-                    help = CrmTextHelp.help(texts["details"], tr("Cotizacion, personas y lo propio de esta oportunidad. Gustos y preferencias que valen siempre van en Notas del cliente.")),
-                ),
-                CrmTextHelp.originalField(CrmTextHelp.DetailsOriginal, tr("Detalles originales"), texts["details"], message),
-            ),
+            CrmFieldSections.Message to messageFields(readOnly, message, texts, shown),
             CrmFieldSections.Documents to listOf(
                 UiField(
                     CrmFields.Documents, tr(CrmFields.DocumentsLabel), type = "files", readOnly = readOnly, files = Files, section = systemTitle(context, CrmFieldSections.Documents),
@@ -162,15 +159,52 @@ internal object CrmLeadDetailScreens {
                 section.systemKey?.let { builtIn[it] }?.let { addAll(it) }
                 context.fields.filter { (it.sectionId == section.id || section.id == home.id && it.sectionId !in placed) && it.type != CrmFieldType.Button }
                     .sortedWith(compareBy({ it.position }, { it.label.lowercase() }))
-                    .forEach { add(customField(context, it, readOnly, context.fieldTexts.section(section))) }
+                    .forEach { field ->
+                        val where = context.fieldTexts.section(section)
+                        if (field.type == CrmFieldType.Textarea) {
+                            // Free text: the reader sees what RecordTexts.shown says, with the saved Spanish or the original below (like the message).
+                            val label = context.fieldTexts.label(field)
+                            add(customField(context, field, readOnly, where, RecordTextHelp.helpFor(texts[field.key], shown[field.key])))
+                            addAll(textBelow(field.key, tr("{0} (guardado en espanol)", label), tr("{0} (original)", label), where, texts, shown))
+                        } else {
+                            add(customField(context, field, readOnly, where))
+                        }
+                    }
             }
         }
     }
-    // Valores de los campos de solo lectura con el original (solo los que se muestran).
-    private fun originalValues(texts: Map<String, TextOriginal>): Map<String, String> = listOfNotNull(
-        CrmTextHelp.originalValue(texts["message"])?.let { CrmTextHelp.MessageOriginal to it },
-        CrmTextHelp.originalValue(texts["details"])?.let { CrmTextHelp.DetailsOriginal to it },
-    ).toMap()
+    // The message and the details: what the reader sees (the saved Spanish, the original of the client or its translation, RecordTexts.shown) with, below,
+    // the read-only fields that say the rest (the saved Spanish, or the original of a text shown translated).
+    private fun messageFields(readOnly: Boolean, section: String, texts: Map<String, TextOriginal>, shown: Map<String, ShownField>): List<UiField> =
+        listOf(UiField("message", tr("Mensaje del lead"), type = "textarea", readOnly = readOnly, help = RecordTextHelp.helpFor(texts["message"], shown["message"]), section = section)) +
+            textBelow("message", tr("Mensaje guardado (espanol)"), tr("Mensaje original"), section, texts, shown) +
+            UiField(
+                "details", tr("Detalles"), type = "textarea", readOnly = readOnly, section = section,
+                help = RecordTextHelp.helpFor(
+                    texts["details"], shown["details"],
+                    tr("Cotizacion, personas y lo propio de esta oportunidad. Gustos y preferencias que valen siempre van en Notas del cliente."),
+                ),
+            ) +
+            textBelow("details", tr("Detalles guardados (espanol)"), tr("Detalles originales"), section, texts, shown)
+    // The read-only fields under a free text: the saved Spanish (when the field shows the original or its translation) and the original (when there is one to show).
+    private fun textBelow(field: String, savedLabel: String, originalLabel: String, section: String, texts: Map<String, TextOriginal>, shown: Map<String, ShownField>): List<UiField> {
+        val kind = shown[field]?.kind ?: ShownKind.Stored
+        val original = RecordTextHelp.originalField(RecordTextHelp.originalKey(field), originalLabel, texts[field], section)
+        // Pending shows the saved text as it is: the original (if there is one) is below, like for a stored one.
+        return if (kind == ShownKind.Stored || kind == ShownKind.Pending) listOfNotNull(original)
+        else listOfNotNull(RecordTextHelp.savedField(RecordTextHelp.savedKey(field), savedLabel, section), original.takeIf { kind == ShownKind.Translated })
+    }
+    // Valores de los campos de lectura de los textos libres: lo que ve el lector y, debajo, el español guardado o el original (solo los que se muestran).
+    private fun textValues(lead: CrmLead, fields: List<String>, texts: Map<String, TextOriginal>, shown: Map<String, ShownField>): Map<String, String> = buildMap {
+        fields.forEach { field ->
+            val view = shown[field]
+            if (view != null && (view.kind == ShownKind.Original || view.kind == ShownKind.Translated)) {
+                put(field, view.text)
+                put(RecordTextHelp.savedKey(field), CrmTextSpecs.stored(lead, field))
+            }
+            if (view == null || view.kind != ShownKind.Original) RecordTextHelp.originalValue(texts[field])?.let { put(RecordTextHelp.originalKey(field), it) }
+        }
+    }
     // Title of a built-in section as the viewer reads it (the catalog, unless the company translated it).
     private fun systemTitle(context: Context, key: String): String =
         context.fieldTexts.section(CrmFieldSections.sorted(context.sections).first { it.systemKey == key })
@@ -181,12 +215,13 @@ internal object CrmLeadDetailScreens {
     private val Files = UiFiles(upload = FilesRoute, download = FilesRoute, maxFileBytes = CrmAttachments.MaxFileBytes)
     // The name, the options and the section are what the viewer reads (see [CrmFieldTexts.Viewer]); the options keep their own labels so the
     // dictionary of the interface never touches the ones of the company.
-    internal fun customField(context: Context, field: CrmField, readOnly: Boolean, section: String) = UiField(
+    internal fun customField(context: Context, field: CrmField, readOnly: Boolean, section: String, help: String = "") = UiField(
         field.key,
         context.fieldTexts.label(field),
         type = field.type.uiType,
         required = field.required,
         readOnly = readOnly,
+        help = help,
         options = field.options,
         optionLabels = context.fieldTexts.optionLabels(field),
         section = section,
@@ -253,20 +288,25 @@ internal object CrmLeadDetailScreens {
             ),
         )
         val legacyOwners = CrmRepository.legacyUsers(context.tenant, context.users, lead.ownerUserIds)
-        val texts = CrmTextQueue.originals(context.tenant, lead.id)
+        // Opening the lead queues what was never evaluated (a lead of before, an imported one) and says so in the help of the field; the reader sees the
+        // original of the client in their language, else the saved Spanish translated to it from the cache of the lead (Core, masked).
+        val view = CrmTextSpecs.view(context.tenant, context.permissions.companyCode, lead, context.fields, opening = true)
+        val texts = view.entries
+        val shown = view.shown
+        val shownParams = RecordTextShown.params(shown)
         val form = UiCard(
             listOf(
                 UiForm(
                     "lead",
-                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll, genericEmail = CrmGenericEmail.isGeneric(lead.email), texts = texts),
+                    leadFields(context, readOnly = !canEdit, currentInterest = lead.interestId, legacyOwners = legacyOwners, showCustomerCode = context.scope.seesAll, genericEmail = CrmGenericEmail.isGeneric(lead.email), texts = texts, shown = shown),
                     // The customer code (WiFi portal credential) is only for who sees every lead.
-                    (leadValues(context, lead, legacyOwners) + originalValues(texts)).let { if (context.scope.seesAll) it else it - "customerCode" } + submitted.orEmpty() +
+                    (leadValues(context, lead, legacyOwners) + textValues(lead, CrmTextSpecs.Fields + CrmTextSpecs.textareaKeys(context.fields), texts, shown)).let { if (context.scope.seesAll) it else it - "customerCode" } + submitted.orEmpty() +
                         (if (context.scope.seesAll) mapOf("customerCode" to lead.customerCode) else emptyMap()),
                     // owners0: the assigned users the form was drawn with; saving applies only the difference to them.
-                    submit = if (canEdit) UiButton(tr("Guardar cambios"), UiRequest(UiRoute + "/lead", params = id + ("op" to "save") + (OwnersBeforeKey to lead.ownerUserIds.joinToString(",")), formId = "lead")) else null,
+                    submit = if (canEdit) UiButton(tr("Guardar cambios"), UiRequest(UiRoute + "/lead", params = id + ("op" to "save") + (OwnersBeforeKey to lead.ownerUserIds.joinToString(",")) + shownParams, formId = "lead")) else null,
                     collapsibleSections = true,
                     openSections = openLeadSections(context),
-                    autosave = if (canEdit) CrmLeadAutosave.config(lead, created = false).unlessObserving() else null,
+                    autosave = if (canEdit) CrmLeadAutosave.config(lead, created = false, shownParams).unlessObserving() else null,
                 ),
             ),
             title = tr("Datos del lead"),
@@ -316,16 +356,16 @@ internal object CrmLeadDetailScreens {
         }
         val noteMentions = CrmMentions.byNote(context.tenant, lead.id)
         val activities = CrmRepository.activity(context.tenant, lead.id, 100)
-        // Only notes written by staff inside BMS (an author user) get a translation under them, one provider call for all of them (and only
-        // when the company turned the notes switch on, Core checks it). Imported notes (no user) and everything else are never sent.
-        val noted = CrmTexts.staffNotes(activities)
-        val noteTexts = noted.map { it.id }.zip(CrmTexts.notes(context.tenant, context.permissions.companyCode, noted.map { it.body })).toMap()
+        // Every note (the staff's and the imported ones) goes through the common mechanism of texts: what was never evaluated is queued with one statement and the
+        // reader sees the original in their language or the saved Spanish; the cache is read in one batch, the provider is never called here.
+        val notes = activities.filter { it.kind == "note" && it.id != null }
+        val thread = CrmTextSpecs.thread(context.permissions.companyCode, context.tenant, CrmTextSpecs.Note, notes.associate { it.id!! to it.body }, notes.associate { it.id!! to it.entries })
         val timeline = UiCard(
             listOf(
                 UiTimeline(
                     activities.map { activity ->
                         val mentioned = activity.id?.let { noteMentions[it] }.orEmpty().map { user -> CrmRepository.displayNames(context.tenant, context.names, listOf(user)) }
-                        entry(activity, mentioned, noteTexts[activity.id])
+                        entry(activity, mentioned, thread)
                     },
                 ),
             ),
@@ -411,7 +451,7 @@ internal object CrmLeadDetailScreens {
         )
     }
     // [mentioned]: names of the users the note mentions; the entry is highlighted (the app has no inline styles) and says who.
-    private fun entry(activity: CrmActivity, mentioned: List<String> = emptyList(), translation: String? = null): UiTimelineEntry {
+    private fun entry(activity: CrmActivity, mentioned: List<String> = emptyList(), thread: ThreadShown? = null): UiTimelineEntry {
         val (title, tone) = when (activity.kind) {
             "created" -> tr("Lead creado") to UiTone.Info
             "note" -> if (mentioned.isEmpty()) tr("Nota del lead") to UiTone.Neutral else tr("Nota del lead - menciona a {0}", CrmMentions.label(mentioned)) to UiTone.Info
@@ -421,8 +461,10 @@ internal object CrmLeadDetailScreens {
             "files" -> tr("Archivos") to UiTone.Info
             else -> tr("Actualizado") to UiTone.Neutral
         }
-        val body = if (activity.kind == "stage" && activity.fromStage != null && activity.toStage != null) "${activity.fromStage} -> ${activity.toStage}" else activity.body
-        return UiTimelineEntry(title, body, "${activity.author} - ${time(activity.createdAt)}", tone, translation)
+        val body = if (activity.kind == "stage" && activity.fromStage != null && activity.toStage != null) "${activity.fromStage} -> ${activity.toStage}"
+        else if (activity.kind == "note") activity.id?.let { thread?.texts?.get(it) } ?: activity.body else activity.body
+        val caption = listOf("${activity.author} - ${time(activity.createdAt)}", if (activity.kind == "note") thread?.caption(activity.id).orEmpty() else "").filter { it.isNotEmpty() }.joinToString(" ")
+        return UiTimelineEntry(title, body, caption, tone)
     }
     private fun time(instant: Instant) = timeFormat.format(instant.atZone(ZoneId.systemDefault()))
 

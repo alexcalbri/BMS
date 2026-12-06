@@ -66,8 +66,8 @@ data class PartyInput(
     val name: String = "",
     val sharePct: BigDecimal = BigDecimal.ZERO,
     val notes: String = "",
-    // Id de una parte actual de la transaccion cuyo cliente se conserva cuando el formulario no lo trae (cliente fuera de la vista); lo resuelve el servicio.
-    val keepPartyId: UUID? = null,
+    // keepPartyId: parte actual cuyo cliente se conserva si el formulario no lo trae (fuera de la vista). partyId: parte actual que esta fila edita (nulo: nueva).
+    val keepPartyId: UUID? = null, val partyId: UUID? = null,
 )
 
 data class LinkInput(val label: String, val url: String)
@@ -873,33 +873,5 @@ object InmobiliariaStore {
         } finally {
             array.free()
         }
-    }
-
-    /** Reemplaza las partes de la transaccion (ya validadas por el servicio), en el orden dado. */
-    fun replaceParties(tenant: Connection, dealId: UUID, parties: List<PartyInput>) = inTransaction(tenant) {
-        tenant.prepareStatement("DELETE FROM $PartiesTable WHERE deal_id = ?").use { delete ->
-            delete.setObject(1, dealId)
-            delete.executeUpdate()
-        }
-        tenant.prepareStatement("INSERT INTO $PartiesTable (id, deal_id, role, user_id, customer_id, name, share_pct, notes, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").use { insert ->
-            parties.forEachIndexed { index, party ->
-                insert.setObject(1, UUID.randomUUID())
-                insert.setObject(2, dealId)
-                insert.setString(3, party.role.id)
-                insert.uuid(4, party.userId)
-                insert.uuid(5, party.customerId)
-                insert.setString(6, party.name)
-                insert.setBigDecimal(7, party.sharePct)
-                insert.setString(8, party.notes)
-                insert.setInt(9, index)
-                insert.addBatch()
-            }
-            insert.executeBatch()
-        }
-        tenant.prepareStatement("UPDATE $DealsTable SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { touch ->
-            touch.setObject(1, dealId)
-            touch.executeUpdate()
-        }
-        Unit
     }
 }

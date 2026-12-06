@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityEntry
 import com.ideasdeveloper.bms.server.activity.ActivityLog
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.sql.Connection
 
 /**
@@ -41,8 +42,14 @@ internal object MantenimientoActivity {
         summary: String,
         changes: List<ActivityChange> = emptyList(),
     ) {
-        ActivityLog.record(tenant, activity, ActivityEntry(ModuleId, entityType, entityId, label, action, summary, changes))
+        ActivityLog.record(tenant, activity, ActivityEntry(ModuleId, entityType, entityId, label, action, summary, changes.map(::lengthOnly)))
     }
+
+    // Los textos libres (se traducen) nunca entran al registro: solo cuánto miden.
+    private val TextFields = setOf("description", "notes", "resolution", "reason", "note")
+
+    private fun lengthOnly(change: ActivityChange): ActivityChange =
+        if (change.field in TextFields && !change.secret) change.copy(old = RecordTextForm.lengthOf(change.old), new = RecordTextForm.lengthOf(change.new)) else change
 
     fun folio(number: Long): String = MantenimientoFolio.format(number)
 

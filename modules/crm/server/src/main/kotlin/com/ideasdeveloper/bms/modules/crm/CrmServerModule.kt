@@ -2,6 +2,7 @@ package com.ideasdeveloper.bms.modules.crm
 
 import com.ideasdeveloper.bms.server.i18n.localizedPayload
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModuleDefinition
@@ -122,6 +123,9 @@ object CrmServerModule : ServerModule {
         "modules/crm/migrations/V028__field_translations.sql",
         "modules/crm/migrations/V029__fields_require_section.sql",
         "modules/crm/migrations/V030__text_intake.sql",
+        "modules/crm/migrations/V031__translator_to_core.sql",
+        "modules/crm/migrations/V032__text_records_core.sql",
+        "modules/crm/migrations/V033__text_records_notes_messages.sql",
     )
 
     override val runtimeTables = listOf(
@@ -152,7 +156,6 @@ object CrmServerModule : ServerModule {
         "crm_template_translations",
         "crm_automations",
         "crm_automation_runs",
-        "crm_text_queue",
     )
 
     /**
@@ -198,6 +201,9 @@ object CrmServerModule : ServerModule {
     private val secretsWarned = java.util.concurrent.atomic.AtomicBoolean(false)
 
     // Los trabajos del CRM y, despues, los de las extensiones enlazadas (ver CrmExtensionJobs).
+    // The free text of leads, notes and incoming messages (TRADUCCION_FASES_FINALES.md F-C): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = CrmTextSpecs.all
+
     override val jobs: List<ModuleJob>
         get() = ownJobs + CrmExtensionJobs.of(CrmModuleExtensions.linkedExtensions(), ownJobs.map { it.id })
 
@@ -252,11 +258,6 @@ object CrmServerModule : ServerModule {
                 org.slf4j.LoggerFactory.getLogger("CrmExtensions").warn("CRM: sin BMS_MASTER_KEY los secretos de las integraciones siguen sin cifrar.")
             }
         },
-        // Free text of the leads saved in Spanish (TRADUCCION_DATOS_DISENO.md): the queue of V030 and the backfill of the old leads, up to 40
-        // a minute and 20 s a run. Its own lane: a run every minute per company must not queue the imports behind it.
-        ModuleJob("text-intake", Duration.ofMinutes(1), lane = "text-intake") { context ->
-            com.ideasdeveloper.bms.modules.crm.texts.CrmTextIntake.run(context.tenant, context.access.textTranslation.intake)
-        },
         // Stored files of removed attachments, deleted leads and forms never saved.
         ModuleJob("attachments-cleanup", Duration.ofMinutes(15)) { context ->
             CrmAttachments.cleanup(context.tenant, context.access.files(context.companyCode, CrmModule.id))
@@ -298,8 +299,8 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.46.0",
-        minCoreVersion = "0.25.0",
+        version = "0.48.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,
         permissions = listOf(
@@ -317,8 +318,8 @@ object CrmServerModule : ServerModule {
 
     override fun routes(route: Route, access: ModuleAccessService) {
         CrmCustomerEvents.access = access
-        // The dynamic translation of Core (stage names, notes) asks the provider configured in the CRM settings of each company.
-        access.registerTextTranslator(CrmModule.id, CrmTranslate.textTranslator())
+        // The translator is Core's (the key of the server or of the company, Integraciones > Traduccion): the CRM only asks for it.
+        CrmTranslate.service = access.textTranslation
         CrmLeadEvents.access = access
         // Secrets of the integrations are sealed with the key of each company database (CrmSecrets).
         CrmSecrets.box = access.secrets

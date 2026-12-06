@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.eventos
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import java.sql.Connection
 import java.sql.SQLException
@@ -118,7 +119,7 @@ object EventosService {
      * Edits an event. The kind never changes and the capacity cannot go below the seats taken; Published and Full are recomputed
      * from the new capacity.
      */
-    fun updateEvent(tenant: Connection, access: ModuleAccessService, permissions: ModulePermissions, id: UUID, input: EventInput): Event {
+    fun updateEvent(tenant: Connection, access: ModuleAccessService, permissions: ModulePermissions, id: UUID, input: EventInput, resetOriginals: Set<String> = emptySet()): Event {
         requirePermission(permissions, EventosModule.Manage)
         validate(input, requireClient = false)
         EventosRepository.transaction(tenant) {
@@ -130,6 +131,7 @@ object EventosService {
             if (input.responsibleUserId != event.responsibleUserId) requireResponsible(tenant, input.responsibleUserId)
             val beforeResponsible = responsibleName(tenant, event.responsibleUserId)
             EventosRepository.updateEvent(tenant, id, input)
+            RecordTextForm.reset(tenant, EventosTextSpecs.Event, id, resetOriginals)
             EventosActivity.eventUpdated(tenant, permissions.activityActor, event, beforeResponsible, input, responsibleName(tenant, input.responsibleUserId), clientName(tenant, input.clientCustomerId))
             val status = EventosRules.statusAfterOccupancy(event.status, input.capacity, current.stats.occupied)
             if (status != event.status) {

@@ -458,10 +458,13 @@ object CrmAutomationEngine {
         // A mapped stay date keeps its rule: the end is never before the start.
         CrmStay.datesAfterSave(CrmStay.effective(CrmStay.load(tenant), refs.fields), refs.fields, lead.customFields, changes)
         CrmAudit.atomically(tenant) {
-            tenant.prepareStatement("UPDATE crm_leads SET custom_fields = CAST(? AS jsonb), updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { update ->
-                update.setString(1, after.toString())
-                update.setObject(2, lead.id)
-                update.executeUpdate()
+            // A value set by an automation is text of the system, not of a person: it is not queued for translation (the rest of the transaction still is).
+            com.ideasdeveloper.bms.server.texts.RecordTexts.systemWriting(tenant) {
+                tenant.prepareStatement("UPDATE crm_leads SET custom_fields = CAST(? AS jsonb), updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { update ->
+                    update.setString(1, after.toString())
+                    update.setObject(2, lead.id)
+                    update.executeUpdate()
+                }
             }
             CrmStay.resync(tenant, lead.id)
             CrmRepository.addActivity(

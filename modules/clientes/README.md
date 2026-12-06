@@ -241,3 +241,36 @@ Confirmation card of the Core's in-app assistant (GLOBAL_AGENT.md): delete_custo
 ## 0.16.1: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.17.0 (needs Core 0.26.0): translation of the free text of customers (V015)
+
+Free text goes through the common mechanism of the Core (`access.textTranslation.records`, `server/.../texts/`, TRADUCCION_FASES_FINALES.md F-B and F-D). `ClientesTextSpecs`
+declares three records (`ClientesServerModule.textSpecs`); the single job `text-intake` of the Core (lane `text-intake`, every minute, one pass over the companies)
+evaluates them where Clientes is enabled. A shared customer read from another company only shows what is saved or cached in its company of origin
+(`RecordTexts.cachedOnly`): nothing is queued, asked to the provider or charged there, and a note written from another company is not queued in the origin (it is
+evaluated when somebody of the origin opens it). The REST list reads the cache of every textarea field of a page in one query.
+
+| Record | Fields translated | Never translated |
+|---|---|---|
+| `customers` (entity `customer`) | the custom fields of type **textarea** (`customer_field_definitions.field_type = 'textarea'`, keys `cf.<key>` of `flexible_attributes`) | name, email, phone, code, custom fields of any other type (`text`, `email`, `phone`, `number`, `money`, `date`, `datetime`, `boolean`, `select`, `multi_select`), field labels (they have `label_translations` and `text_translations`) |
+| `customer_notes` (entity `note`) | `body` | the author |
+| `customer_history` (entity `history`) | `detail` of the entries added by hand (`module_id = 'clientes'`, `kind = 'manual'`) | `title`, the entries other modules write, `customer_activity`, `customer_merges.reason` |
+
+- **V015** calls `text_record_install` for the three tables: column `text_original` (what the client wrote, language and state) and the triggers that queue a text when a
+  person or an agent writes it (not an import `bms.text_import`, nor the system `bms.text_intake`). It fails with a clear message if the Core lacks it.
+- **Masked**: the translator never gets the name, email, phone, code or short own fields of the customer, nor the name of whoever wrote the text (`ClientesTextSpecs.valuesOf`,
+  one query for the whole batch). The log of the activity gets lengths only ("Texto (182 caracteres)").
+- **The reader sees their language**: the profile (`ClientesProfile`) shows the notes, the textarea fields (new card "Datos del cliente") and, through the customer's history
+  (`ClientesActivity.timeline`, also the REST and the agent), the detail of the manual entries as the client wrote it when it is in the reader's language; else the saved Spanish
+  translated to the reader's language from the cache of the record (`text_record_cache` of the company that stores it). What the cache lacks is asked in the background (one task per
+  thread, masked, against the quota, never per row and never in the request) and appears the next time; the page says so meanwhile. Nothing is asked or saved in "Ver como".
+  The notes live in the company where the customer was created: their queue, cache and quota are that company's.
+- **Merging and copying**: the winner's empty key filled from the loser takes the loser's `cf.<key>` entry; notes that move keep their `text_original` (also in the stored log used by
+  "Separar"); copies between companies (`upsertCopy`, `writeCopyUpdate`) carry `text_original` and are system writes, so they are not queued; a copy without evaluation is
+  evaluated when somebody opens it. The cache is never copied.
+- `get_customer` counts as opening the customer. No tool, schema or description changed.
+- **Activity**: the company log (`activity_log`) and `customer_activity` carry lengths only ("12 caracteres") for the notes, the entries added by hand and the textarea custom
+  fields, also in the summary; the text never goes to the log.
+- **REST (`CustomerResponse`)**: `textShown` (`{"<field>": {text, kind: "original"|"translated"|..., help}}`) is what the reader sees of each free text of the customer and
+  `textParams` (`orig0`, `tran0`) says what the form was drawn with; the app sends `textParams` back in `CreateCustomerRequest.textParams` so a save that did not touch a text keeps
+  the Spanish and its original. `dynamicFields` keeps the saved Spanish.

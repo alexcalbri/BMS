@@ -29,6 +29,7 @@ import com.ideasdeveloper.bms.ui.UiTableColumn
 import com.ideasdeveloper.bms.ui.UiText
 import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -40,8 +41,11 @@ object InmobiliariaDealForms {
     /**
      * Partes con algo escrito (filas p1_role, p1_agent, p1_customer, p1_name, p1_share, p1_notes...); las filas vacias se saltan.
      * [keep] relaciona el numero de fila con el id de la parte actual cuyo cliente el usuario no ve: el servicio conserva ese cliente.
+     * [rows] relaciona el numero de fila con el id de la parte actual que muestra: esa fila edita esa parte (el servicio solo acepta ids de la transaccion).
      */
-    fun parseParties(values: Map<String, String>, agents: List<CrmUser>, maxRows: Int = InmobiliariaService.MaxParties, keep: Map<Int, UUID> = emptyMap()): List<PartyInput> =
+    fun parseParties(
+        values: Map<String, String>, agents: List<CrmUser>, maxRows: Int = InmobiliariaService.MaxParties, keep: Map<Int, UUID> = emptyMap(), rows: Map<Int, UUID> = emptyMap(),
+    ): List<PartyInput> =
         (1..maxRows).mapNotNull { row ->
             fun text(key: String) = values["p${row}_$key"].orEmpty().trim()
             val agent = text("agent").takeIf { it != NoAgent }.orEmpty()
@@ -60,6 +64,7 @@ object InmobiliariaDealForms {
                 sharePct = InmobiliariaInput.parsePercent(share, tr("El porcentaje de la parte {0}", row)) ?: BigDecimal.ZERO,
                 notes = notes,
                 keepPartyId = keep[row],
+                partyId = rows[row],
             )
         }
 
@@ -260,6 +265,7 @@ internal object InmobiliariaDealScreens {
         submitted: Map<String, String>?,
         submit: UiButton,
         visibleCustomers: Set<UUID> = emptySet(),
+        texts: RecordTextForm.View? = null,
     ): UiForm {
         val rows = InmobiliariaDealForms.partyRows(deal?.parties?.size ?: 0, submitted)
         val parties = (1..rows).flatMap { row -> partyValues(row, deal?.parties?.getOrNull(row - 1), context.users, visibleCustomers).toList() }.toMap()
@@ -270,7 +276,7 @@ internal object InmobiliariaDealScreens {
         }
         return UiForm(
             "dealForm",
-            dealFields(deal == null, stageNames, context.users.map { it.name }, rows, InmobiliariaFormat.field(settings.defaultCommissionPct)),
+            dealFields(deal == null, stageNames, context.users.map { it.name }, rows, InmobiliariaFormat.field(settings.defaultCommissionPct)).let { texts?.decorate(it) ?: it },
             base + parties + submitted.orEmpty(),
             submit = submit,
             collapsibleSections = true,
@@ -328,6 +334,10 @@ internal object InmobiliariaDealScreens {
     }
 
     private fun sheet(context: CrmScreenContext, s: InmobiliariaSession, deal: Deal, submitted: Map<String, String>?, back: UiButton): List<UiNode> {
+        // Lo que el lector ve de los textos libres (original o traduccion, de la cache); sin servicio de textos se muestra lo guardado.
+        val reader = InmobiliariaTexts.reader(context.permissions.companyCode)
+        val texts = reader?.let { InmobiliariaTexts.deal(it, context.tenant, deal) }
+        val partyNotes = InmobiliariaTexts.listed(reader, context.tenant, InmobiliariaTextSpecs.Party, "notes", deal.parties.associate { it.id to it.notes })
         val canEdit = s.access.canEditDeal(deal)
         val idParams = mapOf("id" to deal.id.toString())
         val customerIds = (deal.parties.mapNotNull { it.customerId } + listOfNotNull(deal.buyerCustomerId)).distinct()
@@ -388,7 +398,7 @@ internal object InmobiliariaDealScreens {
                             "who" to partyName(context.users, customers, party),
                             "pct" to InmobiliariaFormat.percent(party.sharePct),
                             "amount" to InmobiliariaFormat.money(deal.partyAmount(party), deal.currency),
-                            "notes" to party.notes,
+                            "notes" to (partyNotes[party.id] ?: party.notes),
                         )
                     },
                     emptyText = tr("Sin partes: agrega agentes y otras personas con su porcentaje de la comision."),
@@ -400,7 +410,8 @@ internal object InmobiliariaDealScreens {
         val buyer = listOfNotNull(
             deal.buyerLeadId?.let { tr("Lead comprador: {0}", buyerLead ?: tr(LeadOutOfScope)) },
             deal.buyerCustomerId?.let { tr("Cliente comprador: {0}", customers[it] ?: tr(CustomerOutOfScope)) },
-            deal.comments.takeIf { it.isNotBlank() }?.let { tr("Comentarios: {0}", it) },
+            (texts?.text("comments", deal.comments) ?: deal.comments).takeIf { it.isNotBlank() }?.let { tr("Comentarios: {0}", it) },
+            texts?.pending("comments")?.takeIf { it.isNotBlank() },
         )
         val details = UiCard(
             if (buyer.isEmpty()) listOf(InmobiliariaUi.caption(tr("Sin comprador ni comentarios."))) else buyer.map { UiText(it) },
@@ -417,16 +428,20 @@ internal object InmobiliariaDealScreens {
                 "commissionAmount" to InmobiliariaFormat.field(deal.commissionAmount),
                 "estimatedCloseOn" to deal.estimatedCloseOn?.toString().orEmpty(),
                 "comments" to deal.comments,
-            )
+            ) + texts?.values().orEmpty()
             // Las partes con cliente fuera de la vista viajan como referencia a la parte (no como id de cliente) para no perderlo al guardar.
             val keep = deal.parties.withIndex().filter { (_, party) -> party.customerId != null && party.customerId !in customers }.associate { (index, party) -> index + 1 to party.id }
-            val updateParams = if (keep.isEmpty()) idParams else idParams + ("keep" to InmobiliariaDealForms.keepParam(keep))
+            // Cada fila dice que parte edita: borrar o mover una parte no cruza las notas (ni sus originales) de las demas.
+            val rows = deal.parties.withIndex().associate { (index, party) -> index + 1 to party.id }
+            val withRows = if (rows.isEmpty()) idParams else idParams + ("rows" to InmobiliariaDealForms.keepParam(rows))
+            val updateParams = if (keep.isEmpty()) withRows else withRows + ("keep" to InmobiliariaDealForms.keepParam(keep))
             UiCard(
                 listOf(
                     dealForm(
                         context, emptyList(), settings, deal, base, submitted,
-                        UiButton(tr("Guardar cambios"), InmobiliariaUi.request(InmobiliariaScreenIds.Deal, "update", updateParams, formId = "dealForm")),
+                        UiButton(tr("Guardar cambios"), InmobiliariaUi.request(InmobiliariaScreenIds.Deal, "update", updateParams + texts?.params.orEmpty(), formId = "dealForm")),
                         customers.keys,
+                        texts,
                     ),
                 ),
                 title = tr("Editar transaccion"),
@@ -529,7 +544,10 @@ internal object InmobiliariaDealScreens {
             }
             "update" -> {
                 val id = requireDealId(params)
-                val current = InmobiliariaService.getDeal(s, id)
+                // Permiso y alcance primero: los textos se resuelven solo para quien puede cambiar la transaccion.
+                val current = InmobiliariaService.getDeal(s, id).also { deal ->
+                    if (!s.access.canCreate || !s.access.canEditDeal(deal)) throw InmobiliariaException(tr("No puedes cambiar esta transaccion."))
+                }
                 val shown = current.buyerLeadId?.let { InmobiliariaLookups.leadNames(context, listOf(it))[it] ?: tr(LeadOutOfScope) }
                 val currentCustomer = current.buyerCustomerId?.let { it to (InmobiliariaLookups.customerNames(context, listOf(it))[it] ?: tr(CustomerOutOfScope)) }
                 val edit = DealEdit(
@@ -544,7 +562,12 @@ internal object InmobiliariaDealScreens {
                     comments = values["comments"].orEmpty(),
                 )
                 val keep = InmobiliariaDealForms.parseKeep(params["keep"])
-                InmobiliariaService.updateDeal(s, id, edit, InmobiliariaDealForms.parseParties(values, context.users, keep = keep))
+                val reader = InmobiliariaTexts.reader(context.permissions.companyCode)
+                val resolved = reader?.let { InmobiliariaTexts.resolve(it, s.tenant, InmobiliariaTextSpecs.Deal, id, InmobiliariaTexts.dealTexts(current), params + values, values) }
+                InmobiliariaStore.inTransaction(s.tenant) {
+                    InmobiliariaService.updateDeal(s, id, edit.copy(comments = (values + resolved?.values.orEmpty())["comments"].orEmpty()), InmobiliariaDealForms.parseParties(values, context.users, keep = keep, rows = InmobiliariaDealForms.parseKeep(params["rows"])))
+                    if (resolved != null) RecordTextForm.reset(s.tenant, InmobiliariaTextSpecs.Deal, id, resolved.reset)
+                }
                 InmobiliariaUi.success(screen, tr("Transaccion guardada."), mapOf("id" to id.toString()))
             }
             "move" -> {

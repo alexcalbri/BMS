@@ -511,7 +511,13 @@ data class CreateCustomerRequest(
     val primaryEmail: String,
     val primaryPhone: String,
     val dynamicFields: JsonObject = JsonObject(emptyMap()),
+    // Con lo que se dibujo el formulario (CustomerResponse.textParams, tal cual); vacio: los textos se guardan como se envian.
+    val textParams: Map<String, String> = emptyMap(),
 )
+
+// Texto libre de un campo textarea tal como lo ve quien mira: [kind] "original" (lo escribio en su idioma) o "translated"; [help] explica cual es.
+@Serializable
+data class CustomerTextShown(val text: String, val kind: String, val help: String = "")
 
 @Serializable
 data class CustomerHistoryEntry(
@@ -540,6 +546,9 @@ data class CustomerResponse(
     val customerCode: String = "",
     // Estado del correo: "verified" (confirmo el codigo que se le envio), "unverified" (aun no) o vacio/null (sin estado).
     val emailStatus: String? = null,
+    // Servidor con traductor: por campo textarea, el texto en el idioma de quien mira; vacio en servidores antiguos o si no hay nada que mostrar distinto.
+    val textShown: Map<String, CustomerTextShown> = emptyMap(),
+    val textParams: Map<String, String> = emptyMap(),
 )
 
 @Serializable

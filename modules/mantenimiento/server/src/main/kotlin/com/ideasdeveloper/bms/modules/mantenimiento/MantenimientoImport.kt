@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.mantenimiento
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -329,6 +331,8 @@ object MantenimientoImportApply {
         if (key.length > MaxKey) return ImportOutcome.Skipped(tr("El identificador del ítem {0} es demasiado largo.", key))
         if (row.title.isBlank()) return ImportOutcome.Skipped(tr("El ítem {0} no tiene título.", key))
         return MantenimientoRepository.transaction(tenant) {
+            // Lo que escribe una importación no se encola: se traduce cuando alguien abre el plan.
+            RecordTexts.importing(tenant)
             val assignee = assigneeOf(row.assigneeEmail, row.assigneeName, users)
             val property = propertyId(tenant, row.propertyName, activity)
             val asset = assetId(tenant, property, row.assetName, activity)
@@ -367,7 +371,8 @@ object MantenimientoImportApply {
                     SET title = ?, description = ?, property_id = ?, asset_id = ?, frequency = ?, interval_days = ?, default_assignee = ?, priority = ?, updated_at = now()
                     WHERE id = ?
                     """.trimIndent(),
-                    listOf(title, description, property, asset, row.frequency.id, interval, assignee.id, row.priority.id, id),
+                    // Al repetir la importación con el mismo original se conserva el español de la traducción.
+                    listOf(title, RecordTextForm.imported(tenant, MantenimientoTextSpecs.Plan, id, "description", beforePlan?.description.orEmpty(), description), property, asset, row.frequency.id, interval, assignee.id, row.priority.id, id),
                 )
             }
             val checks = addPlanChecklist(tenant, id, row.checklist)
@@ -438,6 +443,7 @@ object MantenimientoImportApply {
         if (key.length > MaxKey) return ImportOutcome.Skipped(tr("El identificador del ítem {0} es demasiado largo.", key))
         if (row.title.isBlank()) return ImportOutcome.Skipped(tr("El ítem {0} no tiene título.", key))
         return MantenimientoRepository.transaction(tenant) {
+            RecordTexts.importing(tenant)
             val assignee = assigneeOf(row.assigneeEmail, row.assigneeName, users)
             val property = propertyId(tenant, row.propertyName, activity)
             val asset = assetId(tenant, property, row.assetName, activity)
@@ -493,7 +499,10 @@ object MantenimientoImportApply {
                         updated_at = now()
                     WHERE id = ?
                     """.trimIndent(),
-                    listOf(row.kind.id, status.id, row.priority.id, title, description, property, asset, row.dueDate, assignee.id, department, quote, quoteCurrency, quotedBy, cost, done, done, actorId, id),
+                    listOf(
+                        row.kind.id, status.id, row.priority.id, title, RecordTextForm.imported(tenant, MantenimientoTextSpecs.Order, id, "description", beforeOrder?.description.orEmpty(), description),
+                        property, asset, row.dueDate, assignee.id, department, quote, quoteCurrency, quotedBy, cost, done, done, actorId, id,
+                    ),
                 )
             }
             // Si la integración con Tareas está encendida, la orden importada se publica (sin avisos).

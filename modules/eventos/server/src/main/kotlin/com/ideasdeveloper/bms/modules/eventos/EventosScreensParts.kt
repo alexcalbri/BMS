@@ -2,6 +2,7 @@ package com.ideasdeveloper.bms.modules.eventos
 
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
 import com.ideasdeveloper.bms.ui.UiField
@@ -307,13 +308,16 @@ object EventosForms {
     private fun hour(time: LocalTime): String = "%02d:%02d".format(time.hour, time.minute)
 
     /** New event ([event] null) or edit of [event]. [submitted] is what the user typed when the last try failed. */
-    fun eventForm(context: EventosScreens.Context, kind: EventKind, event: Event?, notice: UiNotice? = null, submitted: Map<String, String>? = null): UiScreen {
+    fun eventForm(
+        context: EventosScreens.Context, kind: EventKind, event: Event?, notice: UiNotice? = null, submitted: Map<String, String>? = null, texts: RecordTextForm.View? = null,
+    ): UiScreen {
         val creating = event == null
-        val values = eventValues(context, kind, event) + submitted.orEmpty()
+        val fields = eventFields(context, kind, creating, event).let { texts?.decorate(it) ?: it }
+        val values = eventValues(context, kind, event) + texts?.values().orEmpty() + submitted.orEmpty()
         val submit = if (event == null) {
             UiButton(tr("Crear"), EventosScreens.post("nuevo", "create", mapOf("kind" to kind.code), formId = "event"))
         } else {
-            UiButton(tr("Guardar"), EventosScreens.post("editar", "save", mapOf("id" to event.id.toString()), formId = "event"))
+            UiButton(tr("Guardar"), EventosScreens.post("editar", "save", mapOf("id" to event.id.toString()) + texts?.params.orEmpty(), formId = "event"))
         }
         val title = when {
             event != null -> tr("Editar: {0}", event.title)
@@ -329,7 +333,7 @@ object EventosForms {
         val body = listOf<UiNode>(
             UiCard(
                 listOf(
-                    UiForm("event", eventFields(context, kind, creating, event), values, submit = submit),
+                    UiForm("event", fields, values, submit = submit),
                     UiRow(listOf(UiButton(tr("Volver"), back, style = "secondary"))),
                 ),
             ),

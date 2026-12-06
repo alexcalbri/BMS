@@ -5,6 +5,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.sql.Connection
 import java.util.UUID
 
@@ -63,11 +64,18 @@ object InmobiliariaAudit {
         "parties" to deal.parties.map { "${it.role.label}: ${it.name.ifEmpty { userName(tenant, it.userId) ?: customerName(tenant, it.customerId).orEmpty() }} (${it.sharePct.stripTrailingZeros().toPlainString()}%)" },
     )
 
+    // Los textos libres (se traducen) nunca entran al registro: solo cuanto miden.
+    private val TextFields = setOf("description", "notes", "comments")
+
+    private fun lengthOnly(changes: List<ActivityChange>): List<ActivityChange> = changes.map { change ->
+        if (change.field in TextFields && !change.secret) change.copy(old = RecordTextForm.lengthOf(change.old), new = RecordTextForm.lengthOf(change.new)) else change
+    }
+
     fun created(tenant: Connection, actor: ActivityActor, type: String, id: UUID, label: String, noun: String, values: Map<String, Any?>, labels: Map<String, String>) =
-        CrmAudit.record(tenant, actor, type, id.toString(), label, ActivityActions.Created, "Creo $noun $label.", ActivityChanges.created(values, labels))
+        CrmAudit.record(tenant, actor, type, id.toString(), label, ActivityActions.Created, "Creo $noun $label.", lengthOnly(ActivityChanges.created(values, labels)))
 
     fun updated(tenant: Connection, actor: ActivityActor, type: String, id: UUID, label: String, noun: String, before: Map<String, Any?>, after: Map<String, Any?>, labels: Map<String, String>) {
-        val changes = ActivityChanges.diff(before, after, labels)
+        val changes = lengthOnly(ActivityChanges.diff(before, after, labels))
         if (changes.isNotEmpty()) CrmAudit.record(tenant, actor, type, id.toString(), label, ActivityActions.Updated, "Modifico $noun $label.", changes)
     }
 

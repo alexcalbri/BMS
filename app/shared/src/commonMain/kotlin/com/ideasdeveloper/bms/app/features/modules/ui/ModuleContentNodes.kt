@@ -372,7 +372,6 @@ internal fun ModuleList(node: UiList, context: ModuleRenderContext) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                     Text(item.title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     if (item.subtitle.isNotBlank()) Text(item.subtitle, color = colors.muted, fontSize = 12.sp, maxLines = 2)
-                    item.translation?.takeIf { it.isNotBlank() && it != item.subtitle }?.let { Text(it, color = colors.muted, fontSize = 12.sp) }
                     ModuleBadges(item.badges, colors)
                 }
                 if (item.trailing.isNotBlank()) Text(item.trailing, color = colors.muted, fontSize = 12.sp)
@@ -396,11 +395,6 @@ internal fun ModuleTimeline(node: UiTimeline, colors: ModuleColors) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                     Text(entry.title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     if (entry.body.isNotBlank()) Text(entry.body, color = colors.text, fontSize = 13.sp)
-                    // Traduccion de la nota (la original no se reemplaza): debajo, en tono secundario.
-                    val translation = entry.translation
-                    if (!translation.isNullOrBlank() && translation != entry.body) {
-                        Text(translation, color = colors.muted, fontSize = 13.sp)
-                    }
                     if (entry.caption.isNotBlank()) Text(entry.caption, color = colors.muted, fontSize = 11.sp)
                 }
             }

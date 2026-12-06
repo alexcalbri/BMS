@@ -39,6 +39,9 @@ object EmpleadosService {
         if (!(scope.canShifts || scope.canManage)) throw EmpleadosValidationException(tr(NeedShifts))
     }
 
+    /** Refuses whoever does not manage employees: a route checks it before it reads the employee it saves. */
+    fun checkManage(scope: EmpleadosScope) = requireManage(scope)
+
     private fun requireManage(scope: EmpleadosScope) {
         if (!scope.canManage) throw EmpleadosValidationException(tr(NeedManage))
     }

@@ -699,12 +699,6 @@ object MembresiaRepository {
         return membershipForJob(tenant, id)
     }
 
-    // Variante sin filtro de visibilidad para los trabajos.
-    fun lockedMembershipForJob(tenant: Connection, id: UUID): Membership? {
-        val locked = query(tenant, "SELECT id FROM membresia_memberships WHERE id = ? FOR UPDATE", listOf(id)) { rows -> rows.uuid(1) }
-        return if (locked.isEmpty()) null else membershipForJob(tenant, id)
-    }
-
     // Candado de transaccion por texto (correo o cliente): serializa altas concurrentes del mismo cliente.
     private fun advisoryLock(tenant: Connection, key: String) {
         query(tenant, "SELECT pg_advisory_xact_lock(hashtext(?))", listOf(key)) { 1 }
@@ -844,7 +838,7 @@ object MembresiaRepository {
         }
 
     /** Transaccion: confirma al terminar, deshace ante cualquier error y restaura autoCommit. Si ya hay una, participa en ella. */
-    private fun <T> transaction(tenant: Connection, block: () -> T): T {
+    internal fun <T> transaction(tenant: Connection, block: () -> T): T {
         if (!tenant.autoCommit) return block()
         tenant.autoCommit = false
         try {

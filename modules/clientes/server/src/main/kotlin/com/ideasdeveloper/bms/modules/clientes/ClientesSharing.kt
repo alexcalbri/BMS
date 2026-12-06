@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.modules.GroupCompany
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Instant
@@ -28,8 +29,6 @@ object ClientesSharing {
 
     // SQL condition of the customers this company sees: its own and the copies of the companies linked with it now (Core CustomerSql).
     const val Visible = CustomerSql.Visible
-
-    const val SharePermission = "clientes.share"
 
     class Customer(
         val id: UUID,
@@ -58,10 +57,13 @@ object ClientesSharing {
         val code: String,
         val attributes: String,
         val createdAt: Instant,
+        // What the evaluation of its free text says (V015, the Core's `text_original`): the copy brings it, so each company does not evaluate the same text again.
+        val textOriginal: String = "{}",
     )
 
     // Columns read by [readRow].
-    const val RowColumns = "id, display_name, primary_email, primary_phone, status, customer_type, customer_code, flexible_attributes::text AS attributes, created_at"
+    const val RowColumns =
+        "id, display_name, primary_email, primary_phone, status, customer_type, customer_code, flexible_attributes::text AS attributes, created_at, text_original::text AS text_original"
 
     fun readRow(rows: ResultSet): Row = Row(
         id = rows.getObject("id", UUID::class.java),
@@ -73,6 +75,7 @@ object ClientesSharing {
         code = rows.getString("customer_code"),
         attributes = rows.getString("attributes"),
         createdAt = rows.getObject("created_at", OffsetDateTime::class.java).toInstant(),
+        textOriginal = rows.getString("text_original") ?: "{}",
     )
 
     fun customer(tenant: Connection, id: UUID, currentCode: String): Customer? = tenant.prepareStatement(
@@ -222,12 +225,14 @@ object ClientesSharing {
     }
 
     private fun writeCopyUpdate(target: Connection, row: Row, previous: Row?, fromCompany: String, actor: ActivityActor) {
+        // A copy is a system write: it brings the evaluation of its text (text_original) and is not queued again (TRADUCCION_FASES_FINALES.md F-D).
+        RecordTexts.systemWrite(target)
         val written = target.prepareStatement(
             """
             UPDATE customers SET display_name = ?, primary_email = ?, primary_phone = ?, status = ?, customer_type = ?,
-                flexible_attributes = CAST(? AS jsonb), updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND (display_name, primary_email, primary_phone, status, customer_type, flexible_attributes)
-                IS DISTINCT FROM (CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS jsonb))
+                flexible_attributes = CAST(? AS jsonb), text_original = CAST(? AS jsonb), updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND (display_name, primary_email, primary_phone, status, customer_type, flexible_attributes, text_original)
+                IS DISTINCT FROM (CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS jsonb), CAST(? AS jsonb))
             """.trimIndent()
         ).use { update ->
             update.setString(1, row.displayName)
@@ -236,13 +241,15 @@ object ClientesSharing {
             update.setString(4, row.status)
             update.setString(5, row.customerType)
             update.setString(6, row.attributes)
-            update.setObject(7, row.id)
-            update.setString(8, row.displayName)
-            update.setString(9, row.email)
-            update.setString(10, row.phone)
-            update.setString(11, row.status)
-            update.setString(12, row.customerType)
-            update.setString(13, row.attributes)
+            update.setString(7, row.textOriginal)
+            update.setObject(8, row.id)
+            update.setString(9, row.displayName)
+            update.setString(10, row.email)
+            update.setString(11, row.phone)
+            update.setString(12, row.status)
+            update.setString(13, row.customerType)
+            update.setString(14, row.attributes)
+            update.setString(15, row.textOriginal)
             update.executeUpdate()
         }
         if (written > 0) ClientesLog.copyWritten(target, actor, previous, row, fromCompany)
@@ -316,11 +323,13 @@ object ClientesSharing {
      * Runs [block] on the database of [code]: this one when it is the current company. Null when it cannot be opened.
      * Another company is opened only when it is linked with the current one right now (Core company_links): a customer
      * whose origin is not linked is treated as not visible ("Cliente no encontrado.").
+     * In another company the texts are only read as they are saved or cached there ([RecordTexts.cachedOnly]): the quota, the queue and the use of a
+     * company never pay for the reading of a person of another one.
      */
     fun <T> onCompany(access: ModuleAccessService, tenant: Connection, currentCode: String, code: String, block: (Connection) -> T): T? {
         if (code == currentCode) return block(tenant)
         if (access.linkedCompanies(currentCode, ClientesLinking.LinkPurpose).none { it.code == code }) throw ClientesSharingException(tr("Cliente no encontrado."))
-        return access.tenantConnectionForCompany(code)?.use(block)
+        return access.tenantConnectionForCompany(code)?.use { other -> RecordTexts.cachedOnly { block(other) } }
     }
 
     // Whether a company's database already has the V007 columns (its Clientes is up to date).
@@ -329,20 +338,27 @@ object ClientesSharing {
             statement.executeQuery("SELECT to_regclass('customer_history') IS NOT NULL").use { rows -> rows.next() && rows.getBoolean(1) }
         }
 
-    /** Inserts or refreshes the copy of [row] in [target]; a refresh keeps the copy's own created_at and writes nothing when the row is already the same. */
+    /**
+     * Inserts or refreshes the copy of [row] in [target]; a refresh keeps the copy's own created_at and writes nothing when the row is already the same. The copy
+     * brings the `text_original` of the row and is a system write: it is not queued (a copy without evaluation is evaluated when somebody opens it).
+     */
     fun upsertCopy(target: Connection, row: Row, origin: String, shared: Boolean) {
+        asSystemWrite(target) { upsertRow(target, row, origin, shared) }
+    }
+
+    private fun upsertRow(target: Connection, row: Row, origin: String, shared: Boolean) {
         target.prepareStatement(
             """
-            INSERT INTO customers (id, display_name, primary_email, primary_phone, status, customer_type, customer_code, flexible_attributes, origin_company_code, shared, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)
+            INSERT INTO customers (id, display_name, primary_email, primary_phone, status, customer_type, customer_code, flexible_attributes, origin_company_code, shared, created_at, text_original)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, CAST(? AS jsonb))
             ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name, primary_email = EXCLUDED.primary_email,
                 primary_phone = EXCLUDED.primary_phone, status = EXCLUDED.status, customer_type = EXCLUDED.customer_type,
                 flexible_attributes = EXCLUDED.flexible_attributes, origin_company_code = EXCLUDED.origin_company_code,
-                shared = EXCLUDED.shared, updated_at = CURRENT_TIMESTAMP
+                shared = EXCLUDED.shared, text_original = EXCLUDED.text_original, updated_at = CURRENT_TIMESTAMP
             WHERE (customers.display_name, customers.primary_email, customers.primary_phone, customers.status, customers.customer_type,
-                    customers.flexible_attributes, customers.origin_company_code, customers.shared)
+                    customers.flexible_attributes, customers.origin_company_code, customers.shared, customers.text_original)
                 IS DISTINCT FROM (EXCLUDED.display_name, EXCLUDED.primary_email, EXCLUDED.primary_phone, EXCLUDED.status, EXCLUDED.customer_type,
-                    EXCLUDED.flexible_attributes, EXCLUDED.origin_company_code, EXCLUDED.shared)
+                    EXCLUDED.flexible_attributes, EXCLUDED.origin_company_code, EXCLUDED.shared, EXCLUDED.text_original)
             """.trimIndent()
         ).use { upsert ->
             upsert.setObject(1, row.id)
@@ -356,8 +372,18 @@ object ClientesSharing {
             upsert.setString(9, origin)
             upsert.setBoolean(10, shared)
             upsert.setObject(11, OffsetDateTime.ofInstant(row.createdAt, ZoneOffset.UTC))
+            upsert.setString(12, row.textOriginal)
             upsert.executeUpdate()
         }
+    }
+
+    /**
+     * Runs [block], a write of the system that already brings its `text_original`, as such ([RecordTexts.systemWrite]): in the transaction the caller opened or,
+     * when there is none, in one of its own (the mark lasts until the end of the transaction).
+     */
+    internal fun <T> asSystemWrite(db: Connection, block: () -> T): T = ClientesLog.atomically(db) {
+        RecordTexts.systemWrite(db)
+        block()
     }
 
     fun row(tenant: Connection, id: UUID): Row? = tenant.prepareStatement("SELECT $RowColumns FROM customers WHERE id = ?").use { query ->

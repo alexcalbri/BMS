@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiJson
 import com.ideasdeveloper.bms.ui.UiNavigate
@@ -198,17 +199,20 @@ object MantenimientoRoutes {
 
             "order" -> {
                 val order = MantenimientoService.visibleOrder(tenant, scope, uuid(params, "id") ?: throw missing(tr("Orden no encontrada.")))
+                val notes = MantenimientoRepository.listNotes(tenant, scope, order.id)
                 val needsPurchase = order.purchaseRequestId != null || (scope.canWork(order) && order.status.isActive)
                 MantenimientoScreens.order(
                     context,
                     MantenimientoScreens.OrderDetail(
                         order = order,
                         checklist = MantenimientoRepository.listChecklist(tenant, scope, order.id),
-                        notes = MantenimientoRepository.listNotes(tenant, scope, order.id),
+                        notes = notes,
                         attachments = MantenimientoRepository.listAttachments(tenant, scope, order.id),
                         assets = MantenimientoService.assetOptions(tenant, full = scope.canEdit(order), current = order.assetId),
                         plan = order.planId?.let { MantenimientoRepository.getPlan(tenant, it) },
                         purchaseAvailable = needsPurchase && MantenimientoService.purchaseAvailable(tenant, access, permissions),
+                        texts = MantenimientoTexts.order(access, permissions, tenant, order),
+                        thread = MantenimientoTexts.thread(access, permissions, tenant, notes),
                     ),
                     notice, submitted,
                 )
@@ -233,7 +237,7 @@ object MantenimientoRoutes {
                     MantenimientoRepository.listOrders(tenant, scope, OrderFilter(assetId = it.id, sort = OrderSort.Newest, limit = MantenimientoScreens.HistoryLimit + 1))
                 }.orEmpty()
                 val plans = asset?.let { MantenimientoRepository.listPlans(tenant, assetId = it.id, limit = 50) }.orEmpty()
-                MantenimientoScreens.asset(context, asset, history, plans, notice, submitted)
+                MantenimientoScreens.asset(context, asset, history, plans, notice, submitted, asset?.let { MantenimientoTexts.asset(access, permissions, tenant, it) })
             }
 
             "plans" -> MantenimientoScreens.plans(context, MantenimientoRepository.listPlans(tenant, limit = MantenimientoScreens.ListLimit), notice)
@@ -247,7 +251,7 @@ object MantenimientoRoutes {
                     MantenimientoRepository.listOrders(tenant, scope, OrderFilter(planId = it.id, sort = OrderSort.Newest, limit = MantenimientoScreens.HistoryLimit + 1))
                 }.orEmpty()
                 val assets = MantenimientoService.assetOptions(tenant, full = scope.canManage, current = plan?.assetId)
-                MantenimientoScreens.plan(context, plan, checklist, generated, assets, notice, submitted)
+                MantenimientoScreens.plan(context, plan, checklist, generated, assets, notice, submitted, plan?.let { MantenimientoTexts.plan(access, permissions, tenant, it) })
             }
 
             "admin" -> {
@@ -330,7 +334,13 @@ object MantenimientoRoutes {
                 val id = requireId("id")
                 when (op) {
                     "save" -> {
-                        MantenimientoService.saveOrder(tenant, access, permissions, id, values)
+                        val order = MantenimientoService.visibleOrder(tenant, MantenimientoService.scope(permissions), id)
+                        // A text the form showed and the person did not touch stays as it was saved (Spanish); one they did change is theirs and loses its original.
+                        val resolved = MantenimientoTexts.resolve(access, permissions, tenant, MantenimientoTextSpecs.Order, id, MantenimientoTexts.orderTexts(order), params, values)
+                        MantenimientoRepository.transaction(tenant) {
+                            MantenimientoService.saveOrder(tenant, access, permissions, id, resolved.values)
+                            RecordTextForm.reset(tenant, MantenimientoTextSpecs.Order, id, resolved.reset)
+                        }
                         orderOutcome(id, tr("Cambios guardados."))
                     }
                     "files" -> {
@@ -338,7 +348,14 @@ object MantenimientoRoutes {
                         orderOutcome(id, tr("Adjuntos actualizados."))
                     }
                     "status" -> {
-                        val after = MantenimientoService.changeStatus(tenant, access, permissions, id, MantenimientoActions.status(params["status"]), values)
+                        val order = MantenimientoService.visibleOrder(tenant, MantenimientoService.scope(permissions), id)
+                        val resolved = MantenimientoTexts.resolve(access, permissions, tenant, MantenimientoTextSpecs.Order, id, MantenimientoTexts.orderTexts(order), params, values)
+                        val after = MantenimientoRepository.transaction(tenant) {
+                            // A reason of rejection is a new text of the person: the original of an earlier one is not its original any more.
+                            val changed = MantenimientoService.changeStatus(tenant, access, permissions, id, MantenimientoActions.status(params["status"]), resolved.values)
+                            RecordTextForm.reset(tenant, MantenimientoTextSpecs.Order, id, resolved.reset + setOfNotNull("rejected_reason".takeIf { values["reason"].orEmpty().isNotBlank() }))
+                            changed
+                        }
                         orderOutcome(id, tr("Estado: {0}.", tr(after.status.label)))
                     }
                     "take" -> {
@@ -377,7 +394,13 @@ object MantenimientoRoutes {
 
             "asset" -> when (op) {
                 "save" -> {
-                    val saved = MantenimientoService.saveAsset(tenant, permissions, uuid(params, "id"), values)
+                    // The permission first: the asset is read (and its texts resolved) only for whoever may save it.
+                    MantenimientoService.requireManage(permissions)
+                    val current = uuid(params, "id")?.let { MantenimientoRepository.getAsset(tenant, it) }
+                    val resolved = current?.let { MantenimientoTexts.resolve(access, permissions, tenant, MantenimientoTextSpecs.Asset, it.id, mapOf("notes" to it.notes), params, values) }
+                    val saved = MantenimientoRepository.transaction(tenant) {
+                        MantenimientoService.saveAsset(tenant, permissions, current?.id, resolved?.values ?: values).also { id -> resolved?.let { RecordTextForm.reset(tenant, MantenimientoTextSpecs.Asset, id, it.reset) } }
+                    }
                     success("asset", mapOf("id" to saved.toString()), tr("Activo guardado."))
                 }
                 "archive", "restore" -> {
@@ -391,7 +414,15 @@ object MantenimientoRoutes {
             "plan" -> {
                 fun planOutcome(id: UUID, text: String) = success("plan", mapOf("id" to id.toString()), text)
                 when (op) {
-                    "save" -> planOutcome(MantenimientoService.savePlan(tenant, permissions, uuid(params, "id"), values), tr("Plan guardado."))
+                    "save" -> {
+                        MantenimientoService.requireManage(permissions)
+                        val current = uuid(params, "id")?.let { MantenimientoRepository.getPlan(tenant, it) }
+                        val resolved = current?.let { MantenimientoTexts.resolve(access, permissions, tenant, MantenimientoTextSpecs.Plan, it.id, mapOf("description" to it.description), params, values) }
+                        val saved = MantenimientoRepository.transaction(tenant) {
+                            MantenimientoService.savePlan(tenant, permissions, current?.id, resolved?.values ?: values).also { id -> resolved?.let { RecordTextForm.reset(tenant, MantenimientoTextSpecs.Plan, id, it.reset) } }
+                        }
+                        planOutcome(saved, tr("Plan guardado."))
+                    }
                     "active" -> {
                         val id = requireId("id")
                         val active = params["active"].toBoolean()

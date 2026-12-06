@@ -35,6 +35,7 @@ object EmpleadosServerModule : ServerModule {
 
     override val migrationPaths = listOf(
         "modules/empleados/migrations/V001__create_empleados.sql",
+        "modules/empleados/migrations/V002__text_records.sql",
     )
 
     override val runtimeTables = listOf(
@@ -54,6 +55,9 @@ object EmpleadosServerModule : ServerModule {
         SettingsTable("empleados_sites", reset = mapOf("import_key" to null)),
         SettingsTable("empleados_departments"),
     )
+
+    // The free text of its records (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = EmpleadosTextSpecs.all
 
     override val jobs = listOf(
         // Lee y aplica las importaciones de las extensiones (un tramo corto cada minuto).
@@ -85,8 +89,8 @@ object EmpleadosServerModule : ServerModule {
         id = EmpleadosModule.id,
         displayName = EmpleadosModule.displayName,
         description = "Fichas de empleados, sedes y departamentos, horario habitual con turnos concretos, vista semanal por sede, solicitudes de ausencia con aprobacion y avisos de cambios de turno.",
-        version = "0.5.1",
-        minCoreVersion = "0.17.0",
+        version = "0.6.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(

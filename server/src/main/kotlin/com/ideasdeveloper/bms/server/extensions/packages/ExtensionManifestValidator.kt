@@ -32,7 +32,7 @@ class ExtensionManifestValidator(
     /** [folderName] es el nombre de la carpeta del paquete; [packageDir] su contenido ya extraido. */
     fun validate(manifest: ExtensionManifest, folderName: String, packageDir: Path): List<String> {
         val problems = mutableListOf<String>()
-        if (!ExtensionIdPattern.matches(manifest.id)) problems += "id '${manifest.id}' debe cumplir [a-z][a-z0-9_]{0,62}."
+        if (!ExtensionIdPattern.matches(manifest.id)) problems += "id '${manifest.id}' debe cumplir [a-z][a-z0-9_]{0,62}, sin '__' ni '_' al final."
         if (manifest.id != folderName) problems += "id '${manifest.id}' debe ser igual al nombre de la carpeta '$folderName'."
         // The version names the jar (<id>-<version>-<hash>.jar): only digits and dots, so it can never leave the package folder.
         if (!VersionPattern.matches(manifest.version)) problems += "version debe tener la forma MAYOR.MENOR.PARCHE (solo cifras)."
@@ -61,7 +61,8 @@ class ExtensionManifestValidator(
         }
 
         sourceProblem(manifest)?.let { problems += it }
-        problems += migrationProblems(manifest, packageDir)
+        // Con un id no valido no hay prefijo de tablas que comprobar: el problema del id ya esta en la lista.
+        if (ExtensionIdPattern.matches(manifest.id)) problems += migrationProblems(manifest, packageDir)
         // The display names the package writes to the activity log as (BOUNDARY_CLEANUP.md 5.1).
         runCatching { Files.readString(packageDir.resolve("extension.json")) }.getOrNull()
             ?.let { problems += com.ideasdeveloper.bms.server.activity.ActivityActorDeclarations.problems(it) }

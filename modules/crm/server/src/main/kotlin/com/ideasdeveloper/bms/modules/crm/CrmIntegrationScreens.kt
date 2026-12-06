@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.modules.crm
 import com.ideasdeveloper.bms.modules.crm.providers.CrmProviderGuard
 import com.ideasdeveloper.bms.server.i18n.localizedFor
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.translation.TranslationProviderIds
+import com.ideasdeveloper.bms.server.translation.TranslatorStatus
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
 import com.ideasdeveloper.bms.ui.UiField
@@ -32,48 +34,53 @@ object CrmIntegrationScreens {
         return cards + staySettings(context) + translation(context, submitted)
     }
 
-    // ---- Traduccion de plantillas ----
+    // ---- Traduccion ----
 
-    // Provider and language mapping used by the templates that translate to the guest's language.
+    // Core's translator (the server's by default, or a key of the company) and the language of the guest for the templates.
     private fun translation(context: CrmScreens.Context, submitted: Map<String, String>?): List<UiNode> {
         val settings = CrmTranslate.load(context.tenant)
+        val core = CrmTranslate.company(context.tenant)
         val fields = CrmTranslate.languageFields(context.fields)
-        val ai = UiFieldCondition("provider", listOf(CrmTranslate.providerLabels.getValue("anthropic")))
-        val on = UiFieldCondition("provider", CrmTranslate.providerLabels.filterKeys { it.isNotEmpty() }.values.toList())
-        val status = when {
-            settings.provider.isEmpty() -> UiStatus(tr("Traduccion desactivada"), UiTone.Neutral)
-            !settings.ready -> UiStatus(tr("Falta la clave de API"), UiTone.Warning)
-            settings.languageField.isEmpty() -> UiStatus(tr("Falta el campo de idioma del huesped"), UiTone.Warning)
-            else -> UiStatus(tr("Traduccion lista"), UiTone.Success)
+        val own = CrmTranslate.providerLabels.filterKeys { it.isNotEmpty() }
+        val ai = UiFieldCondition("provider", listOf(CrmTranslate.providerLabels.getValue(TranslationProviderIds.Claude)))
+        val keyed = UiFieldCondition("provider", own.values.toList())
+        // The translator of the company translates every module: only the business owner changes it (Core checks it again when saving).
+        val owner = context.permissions.businessOwner
+        val status = when (CrmTranslate.status(context.tenant)) {
+            TranslatorStatus.Ready ->
+                if (core.mode == "own") UiStatus(tr("Activo con la clave propia de la empresa"), UiTone.Success) else UiStatus(tr("Activo con el traductor del servidor"), UiTone.Success)
+            TranslatorStatus.Paused -> UiStatus(tr("Pausado por un error del proveedor; se reintenta solo"), UiTone.Warning)
+            TranslatorStatus.CompanyCapReached, TranslatorStatus.ServerCapReached -> UiStatus(tr("Cuota mensual del traductor agotada; sigue el mes que viene"), UiTone.Warning)
+            TranslatorStatus.KeyUnreadable -> UiStatus(tr("No se puede leer la clave guardada (revisa BMS_MASTER_KEY)"), UiTone.Danger)
+            TranslatorStatus.NotConfigured -> UiStatus(tr("El servidor aun no tiene traductor"), UiTone.Neutral)
         }
         return listOf(
             UiText(tr("Traduccion"), UiTextStyle.Subtitle),
             UiCard(
-                listOf(
+                listOfNotNull(
                     status,
+                    UiText(tr("Los leads anteriores e importados se traducen al abrirlos."), UiTextStyle.Caption),
+                    UiStatus(tr("Falta el campo de idioma del huesped"), UiTone.Warning).takeIf { settings.languageField.isEmpty() },
+                    UiText(tr("Solo el business owner puede cambiar el traductor, su clave y su modelo."), UiTextStyle.Caption).takeIf { !owner },
                     UiText(
-                        tr("Las plantillas con \"Traducir al idioma del huesped\" se traducen al idioma del huesped antes de enviarse. Solo se envia al traductor el texto de la plantilla: las variables (nombre, codigo, fechas...) se protegen y nunca salen del servidor. Si la traduccion falla, se envia el original y queda anotado en la actividad del lead."),
+                        tr("El texto libre de los leads se guarda en espanol y las plantillas con \"Traducir al idioma del huesped\" se traducen al idioma del huesped antes de enviarse. Por defecto traduce el traductor del servidor; si prefieres, pon una clave propia (la pagas tu). Solo se envia al traductor el texto: nombres, correos, telefonos, numeros, fechas y enlaces se tapan o se protegen y nunca salen del servidor. Si la traduccion de una plantilla falla, se envia el original y queda anotado en la actividad del lead."),
                     ),
                     UiForm(
                         "translation",
                         listOf(
-                            UiField("provider", tr("Proveedor"), type = "dropdown", options = CrmTranslate.providerLabels.values.toList()),
-                            UiField("apiKey", tr("Clave de API"), type = "password", visibleWhen = on),
-                            UiField("model", tr("Modelo de IA"), visibleWhen = ai, help = tr("Por defecto {0}.", CrmTranslate.DefaultModel)),
+                            UiField("provider", tr("Traductor"), type = "dropdown", options = CrmTranslate.providerLabels.values.toList(), readOnly = !owner),
+                            UiField("apiKey", tr("Clave de API"), type = "password", visibleWhen = keyed, help = tr("Solo se guarda sellada; nunca se muestra."), readOnly = !owner),
+                            UiField("model", tr("Modelo de IA"), visibleWhen = ai, help = tr("Por defecto {0}.", TranslationProviderIds.DefaultClaudeModel), readOnly = !owner),
                             UiField(
                                 "languageField", tr("Campo de idioma del huesped"), type = "dropdown", options = listOf(CrmTranslate.NoField) + fields.map { it.label },
-                                visibleWhen = on, help = tr("Un campo personalizado de tipo texto o lista del lead."),
+                                help = tr("Un campo personalizado de tipo texto o lista del lead."),
                             ),
                             UiField(
-                                "languageMap", tr("Equivalencias de idioma"), type = "textarea", visibleWhen = on,
+                                "languageMap", tr("Equivalencias de idioma"), type = "textarea",
                                 help = tr("Una por linea: Valor = codigo. Por ejemplo Ingles = en. Si el valor ya es un codigo (en, fr) no hace falta."),
                             ),
-                            UiField(
-                                "translateNotes", tr("Traducir notas del personal"), type = "boolean", visibleWhen = on,
-                                help = tr("Si se activa, las notas que escribe el personal se envian al proveedor de traduccion configurado para mostrarlas traducidas, y pueden mencionar a clientes. Las notas importadas nunca se envian. Los nombres de etapas y tableros se traducen aparte."),
-                            ),
                         ),
-                        CrmTranslate.toFormValues(settings, context.fields) + submitted.orEmpty().filterKeys { it in setOf("provider", "model", "languageField", "languageMap", "translateNotes") },
+                        CrmTranslate.toFormValues(settings, core, context.fields) + submitted.orEmpty().filterKeys { it in setOf("provider", "model", "languageField", "languageMap") },
                         submit = UiButton(tr("Guardar"), UiRequest(UiRoute + "/integrations", params = mapOf("op" to "translationSave"), formId = "translation")),
                         minFieldWidth = 220,
                     ),

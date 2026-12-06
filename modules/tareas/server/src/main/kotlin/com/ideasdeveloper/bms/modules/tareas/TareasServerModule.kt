@@ -61,6 +61,7 @@ object TareasServerModule : ServerModule {
         "modules/tareas/migrations/V001__create_tareas.sql",
         "modules/tareas/migrations/V002__import.sql",
         "modules/tareas/migrations/V003__perf.sql",
+        "modules/tareas/migrations/V004__text_records.sql",
     )
 
     override val runtimeTables = listOf(
@@ -84,6 +85,9 @@ object TareasServerModule : ServerModule {
         SettingsTable("tareas_boards", reset = mapOf("created_by" to null, "import_key" to null)),
         SettingsTable("tareas_groups"),
     )
+
+    // The free text of its records (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = TareasTextSpecs.all
 
     override val jobs = listOf(
         // Tasks due tomorrow and overdue ones: one notice per responsible and due date.
@@ -134,8 +138,8 @@ object TareasServerModule : ServerModule {
         id = TareasModule.id,
         displayName = TareasModule.displayName,
         description = "Tableros de tareas con grupos, varios responsables, revisor, lista de comprobacion, comentarios, adjuntos, avisos de vencimiento y vistas de lista, kanban, agenda y carga de trabajo.",
-        version = "0.9.1",
-        minCoreVersion = "0.20.0",
+        version = "0.10.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(

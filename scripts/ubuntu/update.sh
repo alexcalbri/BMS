@@ -2230,6 +2230,7 @@ require_release_files() {
         database/control/migrations/V018__create_two_factor_email_recovery.sql \
         database/control/migrations/V019__session_second_factor_mark.sql \
         database/control/migrations/V021__create_view_as_sessions.sql \
+        database/control/migrations/V022__create_server_translation_usage.sql \
         database/tenant/migrations/V004__create_application_permissions.sql \
         database/tenant/migrations/V005__create_application_user_credentials.sql \
         database/tenant/migrations/V006__create_extensions.sql \
@@ -2254,6 +2255,8 @@ require_release_files() {
         database/tenant/migrations/V025__session_view_as.sql \
         database/tenant/migrations/V026__create_ui_autosave_keys.sql \
         database/tenant/migrations/V027__create_text_intake_usage.sql \
+        database/tenant/migrations/V028__create_text_translation_settings.sql \
+        database/tenant/migrations/V029__create_text_records.sql \
         modules/clientes/migrations/V002__require_customer_contact_fields.sql \
         modules/clientes/migrations/V003__add_customer_type.sql \
         modules/clientes/migrations/V004__add_customer_code.sql; do
@@ -2384,6 +2387,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public_domains TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON server_owner_company_sessions TO :"db_user";
 -- Read-only observation sessions ("ver como", control V021): created, ended and pruned by the runtime.
 GRANT SELECT, INSERT, UPDATE, DELETE ON view_as_sessions TO :"db_user";
+-- What the server pays to the translator (control V022): added, changed and pruned (months older than 13) by the runtime user.
+GRANT SELECT, INSERT, UPDATE, DELETE ON server_translation_usage TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON company_links TO :"db_user";
 -- Server administrators (control V015): created by the owner from the app; no PostgreSQL role.
 GRANT INSERT (id, postgres_role, is_active, display_name, email) ON application_users TO :"db_user";
@@ -2476,6 +2481,10 @@ GRANT SELECT, INSERT, UPDATE ON application_preferences TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON ui_autosave_keys TO :"db_user";
 -- Daily use of the free-text translator (tenant V027): read, added and changed by the runtime user.
 GRANT SELECT, INSERT, UPDATE ON text_intake_usage TO :"db_user";
+-- How the company is translated (tenant V028): its one row is read, added and changed by the runtime user.
+GRANT SELECT, INSERT, UPDATE ON text_translation_settings TO :"db_user";
+-- Free text of the records (tenant V029): the queue and the cache of each record are added, changed and deleted (cleanup) by the runtime user.
+GRANT SELECT, INSERT, UPDATE, DELETE ON text_record_queue, text_record_cache TO :"db_user";
 -- Activity log (tenant V011, ACTIVITY_LOG.md): append-only, the runtime user only reads and appends.
 GRANT SELECT, INSERT ON activity_log, activity_log_chain TO :"db_user";
 GRANT USAGE ON SEQUENCE activity_log_id_seq TO :"db_user";

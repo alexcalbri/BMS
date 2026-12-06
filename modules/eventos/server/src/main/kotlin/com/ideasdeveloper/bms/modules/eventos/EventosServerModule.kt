@@ -42,6 +42,7 @@ object EventosServerModule : ServerModule {
     override val migrationPaths = listOf(
         "modules/eventos/migrations/V001__create_eventos.sql",
         "modules/eventos/migrations/V002__perf_indices.sql",
+        "modules/eventos/migrations/V003__text_records.sql",
     )
 
     override val runtimeTables = listOf(
@@ -55,6 +56,9 @@ object EventosServerModule : ServerModule {
     override val duplicatedSettings = listOf(
         SettingsTable("eventos_settings"),
     )
+
+    // The free text of its records (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = EventosTextSpecs.all
 
     override val jobs = listOf(
         // Published or full events that ended more than 6 hours ago become "realizado" (batch of 500, idempotent).
@@ -101,8 +105,8 @@ object EventosServerModule : ServerModule {
         id = EventosModule.id,
         displayName = EventosModule.displayName,
         description = "Eventos publicos con cupo, lista de espera, inscripciones, asistencia y precio de miembro, y eventos privados con contratante, monto acordado y abonos.",
-        version = "0.5.1",
-        minCoreVersion = "0.17.0",
+        version = "0.6.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(

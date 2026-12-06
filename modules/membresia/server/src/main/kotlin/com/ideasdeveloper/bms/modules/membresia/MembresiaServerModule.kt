@@ -18,6 +18,7 @@ object MembresiaServerModule : ServerModule {
         "modules/membresia/migrations/V001__create_membresia.sql",
         "modules/membresia/migrations/V002__import_keys.sql",
         "modules/membresia/migrations/V003__perf_indices.sql",
+        "modules/membresia/migrations/V004__text_records.sql",
     )
 
     // La vista es parte del contrato con otros modulos (eventos): el rol de ejecucion tambien la lee.
@@ -48,7 +49,7 @@ object MembresiaServerModule : ServerModule {
             ModulePermissionDefinition(MembresiaModule.Import, "Importar datos", "Permite ver y usar la pantalla Importar para traer miembros, membresías y visitas desde otra herramienta."),
         ),
         ui = ModuleUiEntry(type = "native", entry = MembresiaModule.UiRoute, home = "recepcion"),
-        minCoreVersion = "0.17.0",
+        minCoreVersion = "0.26.0",
         supportsExtensions = true,
         extensionPermissions = listOf(MembresiaModule.ImportWrite),
     )
@@ -57,6 +58,9 @@ object MembresiaServerModule : ServerModule {
     override fun linkExtensions(extensions: List<ServerExtension>) = MembresiaImportSources.link(extensions)
 
     override val jobs = listOf(MembresiaJobs.daily, MembresiaJobs.imports)
+
+    // The free text of plans, memberships and visits (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = MembresiaTextSpecs.all
 
     override val mcp: ModuleMcp
         get() = MembresiaMcpTools.mcp

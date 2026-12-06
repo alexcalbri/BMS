@@ -5,6 +5,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
+import com.ideasdeveloper.bms.server.i18n.TextOriginals
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
@@ -450,7 +451,9 @@ object CrmRepository {
         origin: String = OutboundOrigin.User,
         // Automatic save: the "Modificado" row joins the user's previous one of the last 10 minutes (CrmHistoryMerge).
         mergeHistory: Boolean = false, confirmed: Boolean = false, // confirmed: a person confirmed the notices of CrmPreflight
-    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin, mergeHistory, confirmed)
+        // The free text a person wrote over what the form showed in their language: its entry of text_original goes in the same transaction (RecordTextShown).
+        resetOriginals: Set<String> = emptySet(),
+    ) : CrmAssignees.Change = CrmLeadWrites.updateLead(tenant, lead, entered, stages, names, actor, fields, ownersBefore, origin, mergeHistory, confirmed, resetOriginals)
 
     /** Keys of the custom fields (and of the follow-up date) whose value this save changes: the ones a "field changed" automation watches. */
     fun changedFieldKeys(lead: CrmLead, input: CrmLeadInput, fields: List<CrmField>): List<String> {
@@ -566,7 +569,7 @@ object CrmRepository {
 
     fun activity(tenant: Connection, leadId: UUID, limit: Int): List<CrmActivity> = tenant.prepareStatement(
         """
-        SELECT a.kind, a.body, fs.name, ts.name, a.author, a.created_at, a.id, a.user_id
+        SELECT a.kind, a.body, fs.name, ts.name, a.author, a.created_at, a.id, CASE WHEN a.kind = 'note' THEN a.text_original::text END
         FROM crm_activity a
         LEFT JOIN crm_stages fs ON fs.id = a.from_stage_id
         LEFT JOIN crm_stages ts ON ts.id = a.to_stage_id
@@ -580,7 +583,9 @@ object CrmRepository {
         query.executeQuery().use { rows ->
             buildList {
                 while (rows.next()) add(
-                    CrmActivity(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getTimestamp(6).toInstant(), rows.getObject(7, UUID::class.java), rows.getObject(8, UUID::class.java))
+                    CrmActivity(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getTimestamp(6).toInstant(), rows.getObject(7, UUID::class.java),
+                    rows.getString(8)?.let { TextOriginals.decode(it) }.orEmpty(),
+                )
                 )
             }
         }

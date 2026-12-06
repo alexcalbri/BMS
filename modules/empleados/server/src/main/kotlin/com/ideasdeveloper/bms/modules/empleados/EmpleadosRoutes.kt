@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.empleados
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.i18n.localizedFor
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -168,10 +169,11 @@ object EmpleadosRoutes {
         loaded: EmpleadosScreens.Context? = null,
     ): UiScreen {
         val context = loaded ?: context(tenant, permissions)
+        val texts = EmpleadosTexts.Reader(access.textTranslation.records, permissions.companyCode)
         return try {
-            build(tenant, context, screen, params, notice, submitted, submittedForm)
+            build(tenant, context, texts, screen, params, notice, submitted, submittedForm)
         } catch (failure: EmpleadosValidationException) {
-            build(tenant, context, "mine", emptyMap(), UiNotice(failure.message.orEmpty(), UiTone.Danger), null, null)
+            build(tenant, context, texts, "mine", emptyMap(), UiNotice(failure.message.orEmpty(), UiTone.Danger), null, null)
         }
     }
 
@@ -184,6 +186,7 @@ object EmpleadosRoutes {
     private fun build(
         tenant: Connection,
         context: EmpleadosScreens.Context,
+        texts: EmpleadosTexts.Reader,
         screen: String,
         params: Map<String, String>,
         notice: UiNotice?,
@@ -221,6 +224,7 @@ object EmpleadosRoutes {
                         weekly = if (shifts) EmpleadosRepository.weekly(tenant, listOf(employee.id)) else emptyList(),
                         upcoming = upcoming,
                         siteNames = siteNames,
+                        texts = EmpleadosTexts.employee(texts, tenant, employee),
                     ),
                     notice, submitted,
                 )
@@ -245,7 +249,7 @@ object EmpleadosRoutes {
                 val employees = loaded.take(EmpleadosRepository.MaxWeekEmployees)
                 val data = EmpleadosRepository.scheduleData(tenant, employees.map { it.id }, start, start.plusDays(6))
                 EmpleadosScreens.week(
-                    context,
+                    context.copy(listed = EmpleadosTexts.listed(texts, tenant, shifts = data.shifts.values.flatten())),
                     EmpleadosScreens.WeekData(
                         start = start,
                         employees = employees,
@@ -263,46 +267,44 @@ object EmpleadosRoutes {
             "shift" -> {
                 val shift = EmpleadosService.getShift(tenant, scope, uuid(params, "id") ?: throw missing(tr("Turno no encontrado.")))
                 val name = EmpleadosRepository.basics(tenant, listOf(shift.employeeId))[shift.employeeId]?.fullName ?: tr("Empleado")
-                EmpleadosScreens.shift(context, shift, name, EmpleadosRepository.listCatalog(tenant, Catalog.Sites), EmpleadosRepository.catalogNames(tenant, Catalog.Sites), notice, submitted)
+                EmpleadosScreens.shift(context, shift, name, EmpleadosRepository.listCatalog(tenant, Catalog.Sites), EmpleadosRepository.catalogNames(tenant, Catalog.Sites), notice, submitted, EmpleadosTexts.shift(texts, tenant, shift))
             }
             "absences" -> {
                 val me = scope.myEmployeeId
                 val today = context.today
-                EmpleadosScreens.absences(
-                    context,
-                    EmpleadosScreens.AbsencesData(
-                        hasRecord = me != null,
-                        mine = me?.let { EmpleadosRepository.listAbsences(tenant, scope, it, null, null, null, 51, newestFirst = true).map { row -> row.absence } }.orEmpty(),
-                        pending = if (shifts) EmpleadosRepository.listAbsences(tenant, scope, null, listOf(AbsenceStatus.Pending), null, null, 50) else emptyList(),
-                        upcoming = if (shifts) EmpleadosRepository.listAbsences(tenant, scope, null, listOf(AbsenceStatus.Approved), today, today.plusDays(EmpleadosScreens.ApprovedDays.toLong()), 100) else emptyList(),
-                        employees = if (shifts) EmpleadosRepository.list(tenant, scope, EmployeeFilter(status = EmployeeStatus.Active, limit = EmpleadosRepository.MaxListed), FieldLevel.Basic) else emptyList(),
-                    ),
-                    notice, submitted, submittedForm,
+                val data = EmpleadosScreens.AbsencesData(
+                    hasRecord = me != null,
+                    mine = me?.let { EmpleadosRepository.listAbsences(tenant, scope, it, null, null, null, 51, newestFirst = true).map { row -> row.absence } }.orEmpty(),
+                    pending = if (shifts) EmpleadosRepository.listAbsences(tenant, scope, null, listOf(AbsenceStatus.Pending), null, null, 50) else emptyList(),
+                    upcoming = if (shifts) EmpleadosRepository.listAbsences(tenant, scope, null, listOf(AbsenceStatus.Approved), today, today.plusDays(EmpleadosScreens.ApprovedDays.toLong()), 100) else emptyList(),
+                    employees = if (shifts) EmpleadosRepository.list(tenant, scope, EmployeeFilter(status = EmployeeStatus.Active, limit = EmpleadosRepository.MaxListed), FieldLevel.Basic) else emptyList(),
                 )
+                EmpleadosScreens.absences(context.copy(listed = EmpleadosTexts.listed(texts, tenant, data.mine + (data.pending + data.upcoming).map { it.absence })), data, notice, submitted, submittedForm)
             }
             "admin" -> {
                 requireManage()
                 EmpleadosScreens.admin(context, EmpleadosRepository.listCatalog(tenant, Catalog.Sites), EmpleadosRepository.listCatalog(tenant, Catalog.Departments), notice)
             }
-            else -> mine(tenant, context, params, notice, submitted)
+            else -> mine(tenant, context, texts, params, notice, submitted)
         }
     }
 
-    private fun mine(tenant: Connection, context: EmpleadosScreens.Context, params: Map<String, String>, notice: UiNotice?, submitted: Map<String, String>?): UiScreen {
+    private fun mine(tenant: Connection, context: EmpleadosScreens.Context, texts: EmpleadosTexts.Reader, params: Map<String, String>, notice: UiNotice?, submitted: Map<String, String>?): UiScreen {
         val week = EmpleadosActions.weekOf(params["week"], context.today)
         val employee = context.scope.myEmployeeId?.let { EmpleadosRepository.get(tenant, context.scope, it) }
         if (employee == null) {
             return EmpleadosScreens.mine(context, EmpleadosScreens.MineData(null, week, emptyList(), emptyList(), emptyList(), emptyMap()), notice, submitted)
         }
         val data = EmpleadosRepository.scheduleData(tenant, listOf(employee.id), week, week.plusDays(6))
+        val absences = EmpleadosRepository.listAbsences(tenant, context.scope, employee.id, null, null, null, 51, newestFirst = true).map { it.absence }
         return EmpleadosScreens.mine(
-            context,
+            context.copy(listed = EmpleadosTexts.listed(texts, tenant, absences)),
             EmpleadosScreens.MineData(
                 employee = employee,
                 week = week,
                 days = (0..6).map { week.plusDays(it.toLong()) }.map { it to data.resolve(employee.id, it, employee.siteId) },
                 weekly = data.weekly[employee.id].orEmpty(),
-                absences = EmpleadosRepository.listAbsences(tenant, context.scope, employee.id, null, null, null, 51, newestFirst = true).map { it.absence },
+                absences = absences,
                 siteNames = EmpleadosRepository.catalogNames(tenant, Catalog.Sites),
             ),
             notice, submitted,
@@ -333,7 +335,7 @@ object EmpleadosRoutes {
     ): UiScreen {
         val context = context(tenant, permissions)
         val outcome = try {
-            perform(tenant, access, context, screen, params, values)
+            perform(tenant, access, EmpleadosTexts.Reader(access.textTranslation.records, permissions.companyCode), context, screen, params, values)
         } catch (failure: EmpleadosValidationException) {
             // La misma pantalla otra vez con el mensaje y lo que el usuario escribio.
             val form = when (params["op"]) {
@@ -349,6 +351,7 @@ object EmpleadosRoutes {
     private fun perform(
         tenant: Connection,
         access: ModuleAccessService,
+        texts: EmpleadosTexts.Reader,
         context: EmpleadosScreens.Context,
         screen: String,
         params: Map<String, String>,
@@ -409,11 +412,18 @@ object EmpleadosRoutes {
                 val id = requireId("id")
                 when (op) {
                     "save" -> {
+                        // The permission first: the employee is read (and its texts resolved) only for whoever may save it.
+                        EmpleadosService.checkManage(scope)
                         val existing = EmpleadosService.visibleEmployee(tenant, scope, id)
                         val sites = withCurrent(EmpleadosRepository.listCatalog(tenant, Catalog.Sites), { EmpleadosRepository.listCatalog(tenant, Catalog.Sites, true) }, existing.siteId)
                         val departments = withCurrent(EmpleadosRepository.listCatalog(tenant, Catalog.Departments), { EmpleadosRepository.listCatalog(tenant, Catalog.Departments, true) }, existing.departmentId)
-                        val input = EmpleadosActions.employeeInput(values, sites, departments, EmpleadosRepository.linkableUsers(tenant, existing.userId), existing, today)
-                        EmpleadosService.updateEmployee(tenant, scope, id, input)
+                        // A text the form showed and the person did not touch stays as it was saved (Spanish); one they did change is theirs and loses its original.
+                        val resolved = RecordTextForm.resolve(texts.records, texts.companyCode, tenant, EmpleadosTextSpecs.Employee, id, EmpleadosTexts.employeeTexts(existing), params, values)
+                        val input = EmpleadosActions.employeeInput(resolved.values, sites, departments, EmpleadosRepository.linkableUsers(tenant, existing.userId), existing, today)
+                        EmpleadosRepository.transaction(tenant) {
+                            EmpleadosService.updateEmployee(tenant, scope, id, input)
+                            RecordTextForm.reset(tenant, EmpleadosTextSpecs.Employee, id, resolved.reset)
+                        }
                         success("employee", same, tr("Cambios guardados."))
                     }
                     "status" -> {
@@ -467,7 +477,9 @@ object EmpleadosRoutes {
                         val shift = EmpleadosService.getShift(tenant, scope, id)
                         val sites = withCurrent(EmpleadosRepository.listCatalog(tenant, Catalog.Sites), { EmpleadosRepository.listCatalog(tenant, Catalog.Sites, true) }, shift.siteId)
                         val work = shift.kind == ShiftKind.Work
-                        EmpleadosService.moveShift(
+                        val resolved = RecordTextForm.resolve(texts.records, texts.companyCode, tenant, EmpleadosTextSpecs.Shift, id, mapOf("note" to shift.note).filterValues { it.isNotBlank() }, params, values)
+                        EmpleadosRepository.transaction(tenant) {
+                          EmpleadosService.moveShift(
                             tenant, access, scope, id,
                             ShiftPatch(
                                 date = EmpleadosActions.requiredDate(values["date"], tr("La fecha")),
@@ -475,9 +487,11 @@ object EmpleadosRoutes {
                                 end = if (work) EmpleadosActions.requiredTime(values["end"], tr("La hora de fin")) else null,
                                 setSite = work,
                                 siteId = if (work) EmpleadosActions.siteId(values["site"], sites) else null,
-                                note = values["note"].orEmpty(),
+                                note = resolved.values["note"].orEmpty(),
                             ),
-                        )
+                          )
+                          RecordTextForm.reset(tenant, EmpleadosTextSpecs.Shift, id, resolved.reset)
+                        }
                         success("shift", same, tr("Turno guardado."))
                     }
                     "delete" -> {

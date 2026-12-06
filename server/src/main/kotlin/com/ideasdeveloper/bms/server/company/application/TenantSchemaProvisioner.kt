@@ -118,6 +118,30 @@ internal class TenantSchemaProvisioner(
         applyViewAsMigration(connection)
         applyAutosaveMigration(connection)
         applyTextIntakeMigration(connection)
+        applyTextTranslationSettingsMigration(connection)
+        applyTextRecordsMigration(connection)
+    }
+
+    /**
+     * The common queue and cache of the free text of records (tenant V029, `texts` package, Core 0.26.0) and the functions the migrations of the
+     * modules call (`text_record_install`); also brought to existing companies at startup. The runtime role reads, adds, changes and deletes their rows.
+     */
+    internal fun applyTextRecordsMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V029__create_text_records.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
+        listOf("text_record_queue", "text_record_cache").forEach { table ->
+            grantIfMissing(connection, config.runtimeUser, table, listOf("SELECT", "INSERT", "UPDATE", "DELETE"))
+        }
+    }
+
+    /**
+     * How the company is translated (tenant V028, CompanyTranslationConfig, Core 0.26.0): the server's translator by default, or a key of its
+     * own; also brought to existing companies at startup. The runtime role reads, adds and changes its one row (never deletes it).
+     */
+    internal fun applyTextTranslationSettingsMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V028__create_text_translation_settings.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
+        grantIfMissing(connection, config.runtimeUser, "text_translation_settings", listOf("SELECT", "INSERT", "UPDATE"))
     }
 
     /**
@@ -598,6 +622,22 @@ internal class TenantSchemaProvisioner(
         statement.executeUpdate("GRANT CONNECT ON DATABASE ${quoteIdentifier(databaseName)} TO ${quoteIdentifier(config.adminUser)}")
     }
 
+    // The free-text tables of an extension (its migrations cannot call functions or create triggers): the column and the triggers of tenant V029, idempotent;
+    // only tables the extension itself declares ([extensionTextTableProblem]).
+    private fun installTextTables(tenant: Connection, extension: com.ideasdeveloper.bms.server.extensions.ServerExtension) {
+        val id = extension.manifest.id
+        extension.textTables.forEach { text ->
+            extensionTextTableProblem(id, extension.runtimeTables, text)?.let { throw CompanyProvisioningException(it) }
+            tenant.prepareStatement("SELECT public.text_record_install(?, ?, ?, ?)").use { install ->
+                install.setString(1, text.table)
+                install.setString(2, id)
+                install.setString(3, text.entity)
+                install.setArray(4, tenant.createArrayOf("text", text.fields.toTypedArray()))
+                install.executeQuery().use { it.next() }
+            }
+        }
+    }
+
     /**
      * Applies the pending tenant migrations of an extension in one company with the provisioning
      * role and grants its runtime tables (EXTENSIONS.md, install). Applied migrations are skipped.
@@ -628,6 +668,7 @@ internal class TenantSchemaProvisioner(
                     ?: throw CompanyProvisioningException(tr("Falta la migración {0} de la extensión {1}.", path, extension.manifest.id))
                 applyMigration(tenant, migrationModule, path, sql)
             }
+            installTextTables(tenant, extension)
             val extensionTables = extension.runtimeTables.filterNot { it.equals(ActivityLogTable, ignoreCase = true) }
             if (extensionTables.isNotEmpty()) {
                 val tables = extensionTables.joinToString(", ") { quoteIdentifier(it) }
@@ -642,6 +683,32 @@ internal class TenantSchemaProvisioner(
 
 // Tenant table of the company activity log (tenant V011); never granted beyond SELECT/INSERT.
 private const val ActivityLogTable = "activity_log"
+
+/**
+ * Why the Core does not install the triggers of the free text on [text] for the extension [id] (null when it may): the id is a valid one (no `__`), the table
+ * must be one of the extension's own [runtimeTables] and named `ext_<id>__<name>` with a name that does not start with `_`, of [MaxTextTableLength] characters
+ * at most (the name of its CHECK, table + `_text_original_check`, fits the 63 of PostgreSQL), and the entity and the fields are identifiers of the same rule as
+ * a RecordTextSpec (entity of 32 characters at most).
+ */
+internal fun extensionTextTableProblem(id: String, runtimeTables: List<String>, text: com.ideasdeveloper.bms.server.extensions.ExtensionTextTable): String? {
+    if (!com.ideasdeveloper.bms.server.extensions.ExtensionIdPattern.matches(id)) return tr("La tabla {0} no es de la extensión {1}.", text.table, id)
+    val prefix = com.ideasdeveloper.bms.server.extensions.packages.MigrationTableValidator.tablePrefix(id)
+    val own = text.table.startsWith(prefix) && text.table.length > prefix.length && text.table[prefix.length] != '_' && text.table in runtimeTables
+    return when {
+        !own || !TextIdentifier.matches(text.table) -> tr("La tabla {0} no es de la extensión {1}.", text.table, id)
+        text.table.length > MaxTextTableLength -> tr("El nombre de la tabla {0} de la extensión {1} es demasiado largo para sus textos (máximo {2} caracteres).", text.table, id, MaxTextTableLength)
+        !TextIdentifier.matches(text.entity) || text.entity.length > 32 -> tr("La entidad {0} de la extensión {1} no es válida.", text.entity, id)
+        text.fields.isEmpty() || text.fields.any { !TextIdentifier.matches(it) } || text.fields.distinct().size != text.fields.size ->
+            tr("Los campos de texto de la tabla {0} de la extensión {1} no son válidos.", text.table, id)
+        else -> null
+    }
+}
+
+/** The longest table that may hold free texts (`text_record_install` of tenant V029 refuses a longer one). */
+internal const val MaxTextTableLength = 43
+
+// The rule of the identifiers of the free texts (the same as RecordTextSpec): they are built into the triggers and the SQL of the queue.
+private val TextIdentifier = Regex("^[a-z][a-z0-9_]{0,62}$")
 
 // Privileges of the runtime role missing on what the current role owns in schema public (see grantRuntimeDefaults):
 // one GRANT statement per object. Parameters: the runtime role twice.

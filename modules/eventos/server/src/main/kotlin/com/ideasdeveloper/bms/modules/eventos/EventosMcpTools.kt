@@ -236,7 +236,16 @@ object EventosMcpTools {
     private fun event(call: McpToolCall): EventWithStats =
         EventosRepository.getEvent(call.tenant, call.requiredUuid("event_id")) ?: throw McpToolException("Evento no encontrado.")
 
-    private fun getEvent(call: McpToolCall): JsonElement = eventJson(event(call), detailed = true)
+    private fun getEvent(call: McpToolCall): JsonElement {
+        val item = event(call)
+        // Reading an event through the assistant counts as opening it: what was never evaluated is queued ahead of the rest.
+        // The tool needs EventosModule.View; Eventos has no visibility per event (whoever may see the module sees every event).
+        val event = item.event
+        call.access.textTranslation.records.openedRecord(
+            call.tenant, EventosTextSpecs.Event, event.id, mapOf("description" to event.description, "notes" to event.notes, "cancel_reason" to event.cancelReason),
+        )
+        return eventJson(item, detailed = true)
+    }
 
     private fun getCapacity(call: McpToolCall): JsonElement {
         val item = event(call)

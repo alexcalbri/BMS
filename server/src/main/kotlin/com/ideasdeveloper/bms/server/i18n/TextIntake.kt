@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import com.ideasdeveloper.bms.server.translation.TranslatorStatus
 import org.slf4j.LoggerFactory
 import java.sql.Connection
 import java.time.Instant
@@ -45,6 +46,22 @@ data class IntakeResult(val key: String, val state: IntakeState, val text: Strin
  */
 data class IntakeBatch(val results: List<IntakeResult>, val capReached: Boolean, val providerError: String?, val failedGroup: String? = null)
 
+/**
+ * Thrown by [TextTranslator.translateToBase] when the server's own daily limit of what it pays to the provider is spent (TRADUCTOR_SERVIDOR_DISENO.md §4):
+ * [TextIntake] treats it as a cap ([IntakeBatch.capReached]): the reservation of the company is given back, nothing is marked failed and the
+ * provider is not paused. The message never carries client text.
+ */
+class TranslationQuotaException(message: String) : Exception(message)
+
+/**
+ * Thrown by [TextTranslator.translateToBase] when the provider is resting after a failure and nothing was sent: [TextIntake] gives back the reservation of the
+ * company and leaves the texts pending (no try is counted). The message never carries client text.
+ */
+class TranslatorPausedException(message: String) : Exception(message)
+
+/** What a reader sees of a text (see [TextOriginals.forReader]): [original] is true when [text] is the one the client wrote. */
+data class ShownText(val text: String, val original: Boolean)
+
 /** One field of the `text_original` JSON of a record: [o] original, [l] its language, [s] state, [at] ISO instant, [h] short hash of the stored value. */
 @Serializable
 data class TextOriginal(val o: String? = null, val l: String? = null, val s: String, val at: String, val h: String)
@@ -59,6 +76,18 @@ object TextOriginals {
         if (json.isNullOrBlank()) emptyMap() else runCatching { this.json.decodeFromString(serializer, json) }.getOrDefault(emptyMap())
 
     fun encode(entries: Map<String, TextOriginal>): String = json.encodeToString(serializer, entries)
+
+    /**
+     * The text a reader of language [reader] sees (TRADUCTOR_SERVIDOR_DISENO.md §5): the original of the client when it was translated or
+     * corrected and it is written in the language of the reader (`en-US` is `en`), else the [stored] text in the base language.
+     */
+    fun forReader(entry: TextOriginal?, stored: String, reader: String = I18n.language()): ShownText {
+        val original = entry?.o
+        if (entry == null || original.isNullOrEmpty() || reader == I18n.Source) return ShownText(stored, false)
+        if (entry.s != IntakeState.Translated.id && entry.s != IntakeState.Corrected.id) return ShownText(stored, false)
+        val written = entry.l?.substringBefore('-')?.lowercase()?.takeIf { it.isNotEmpty() } ?: return ShownText(stored, false)
+        return if (written == reader.substringBefore('-').lowercase()) ShownText(original, true) else ShownText(stored, false)
+    }
 
     /** First 16 hex characters of [TextTranslation.hash]. */
     fun hash(value: String): String = TextTranslation.hash(value).take(16)
@@ -77,12 +106,13 @@ object TextOriginals {
         previous?.o != null && (previous.s == IntakeState.Translated.id || previous.s == IntakeState.Corrected.id || previous.o != value)
 
     /**
-     * The entry of a field after [result]; null when the field needs none (Spanish or doubtful text never translated: nothing is written).
-     * Once a field keeps an original of the client ([keepsOriginal]) that `o` and its language stay whatever happens next: a person who
-     * rewrites the translated text (in Spanish or in another language that is translated again) leaves it `corregido`; when the new text
-     * cannot be translated yet it is `sin_traductor`/`fallido` with the same original, and is retried.
+     * The entry of a field after [result]. Spanish or doubtful text never translated gets an entry without original (`o = null`, state `ya_es` or
+     * `dudoso`, the hash of the value): a record already evaluated is not queued again when it is opened. Once a field keeps an original of the
+     * client ([keepsOriginal]) that `o` and its language stay whatever happens next: a person who rewrites the translated text (in Spanish or in
+     * another language that is translated again) leaves it `corregido`; when the new text cannot be translated yet it is `sin_traductor`/`fallido`
+     * with the same original, and is retried.
      */
-    fun next(previous: TextOriginal?, value: String, result: IntakeResult, now: Instant): TextOriginal? {
+    fun next(previous: TextOriginal?, value: String, result: IntakeResult, now: Instant): TextOriginal {
         val at = now.toString()
         val kept = if (keepsOriginal(previous, value)) previous else null
         return when (result.state) {
@@ -90,7 +120,8 @@ object TextOriginals {
                 if (kept != null) TextOriginal(o = kept.o, l = kept.l, s = IntakeState.Corrected.id, at = at, h = hash(result.text))
                 else TextOriginal(o = value, l = result.language, s = IntakeState.Translated.id, at = at, h = hash(result.text))
             IntakeState.AlreadyBase, IntakeState.Doubtful, IntakeState.Corrected ->
-                kept?.let { TextOriginal(o = it.o, l = it.l, s = IntakeState.Corrected.id, at = at, h = hash(value)) }
+                if (kept != null) TextOriginal(o = kept.o, l = kept.l, s = IntakeState.Corrected.id, at = at, h = hash(value))
+                else TextOriginal(o = null, l = result.language, s = if (result.state == IntakeState.Doubtful) IntakeState.Doubtful.id else IntakeState.AlreadyBase.id, at = at, h = hash(value))
             IntakeState.NoTranslator, IntakeState.Failed ->
                 if (kept != null) TextOriginal(o = kept.o, l = kept.l, s = result.state.id, at = at, h = hash(value))
                 else TextOriginal(o = value, l = result.language, s = result.state.id, at = at, h = hash(value))
@@ -155,8 +186,10 @@ object JdbcTextIntakeUsage : TextIntakeUsage {
  * Nothing is cached: the free texts of records almost never repeat, a cache would grow without limit and an answer of the provider
  * must never be reused for another record. Each request carries the texts of ONE record ([IntakeText.group]), at most [Chunk] texts and
  * [MaxRequestCharacters] characters; a text longer than [MaxTextCharacters] is [IntakeState.Failed] without calling. Every answer is checked
- * before it is used: the markers must all come back, no link, email, phone, date or number may appear outside a marker, and it may not be
- * empty nor grow beyond [MaxGrowth] times the text plus [GrowthMargin] characters.
+ * before it is used: the markers must all come back, each as many times (in any order), no link, email, phone, date or number may appear outside a
+ * marker, it may not be empty nor grow beyond [MaxGrowth] times the text plus [GrowthMargin] characters and, for a text of more than
+ * [FidelityMinLength] characters, its length must stay between [MinRatio] and [MaxRatio] times the one sent (CJK characters count 3): an answer that
+ * follows instructions hidden in the text (a message of a customer, a lead of the web) instead of translating it is discarded and the text stays as written.
  */
 class TextIntake(
     private val providers: () -> List<TextTranslator>,
@@ -166,13 +199,37 @@ class TextIntake(
 ) {
     private val log = LoggerFactory.getLogger(TextIntake::class.java)
 
+    /**
+     * The daily cap of the company of a connection, set by [TextTranslation.attachCore] (the server's settings, per company). When present
+     * it replaces [dailyCharacters].
+     */
+    @Volatile
+    internal var capOf: ((Connection) -> Long)? = null
+
+    /** Whether a provider can translate for the company of [tenant] right now (its status is [TranslatorStatus.Ready]). */
+    fun ready(tenant: Connection): Boolean = providers().firstNotNullOfOrNull { provider ->
+        try {
+            provider.status(tenant)
+        } catch (failure: Exception) {
+            log.warn("No se pudo leer el estado del traductor: {}", failure.javaClass.simpleName)
+            TranslatorStatus.NotConfigured
+        }
+    } == TranslatorStatus.Ready
+
     private class Pending(val item: IntakeText, val masked: TextMask.Masked, val guessed: String?)
 
     /**
      * Evaluates [items]. With [until], no request to the provider starts at or after that instant: what is left has no result (pending), like
      * after the daily cap but without [IntakeBatch.capReached].
      */
-    fun process(tenant: Connection, items: List<IntakeText>, target: String = I18n.Source, until: Instant? = null): IntakeBatch {
+    fun process(tenant: Connection, items: List<IntakeText>, target: String = I18n.Source, until: Instant? = null): IntakeBatch =
+        process(tenant, items, target, until, emptySet())
+
+    /**
+     * [process] where the texts of the groups in [withheld] are never sent: their people could not all be read (RecordValues.complete), so a name could go out
+     * unmasked. What would have gone to the provider is [IntakeState.Failed] without a request (a text already in [target] or doubtful is decided as always).
+     */
+    internal fun process(tenant: Connection, items: List<IntakeText>, target: String, until: Instant?, withheld: Set<String>): IntakeBatch {
         val results = HashMap<String, IntakeResult>()
         val candidates = ArrayList<Pending>()
         items.forEach { item ->
@@ -182,7 +239,7 @@ class TextIntake(
                 guess.confident && guess.language == target -> results[item.key] = IntakeResult(item.key, IntakeState.AlreadyBase, item.text, target)
                 !guess.confident -> results[item.key] = IntakeResult(item.key, IntakeState.Doubtful, item.text, guess.language)
                 // Too long for one answer of the provider: never sent (a split could break a sentence or a marker).
-                masked.text.length > MaxTextCharacters -> results[item.key] = IntakeResult(item.key, IntakeState.Failed, item.text, guess.language)
+                masked.text.length > MaxTextCharacters || item.group in withheld -> results[item.key] = IntakeResult(item.key, IntakeState.Failed, item.text, guess.language)
                 else -> candidates += Pending(item, masked, guess.language)
             }
         }
@@ -234,13 +291,14 @@ class TextIntake(
             return Outcome(false, null)
         }
         val today = clock().atZone(ZoneOffset.UTC).toLocalDate()
+        val cap = capOf?.let { of -> runCatching { of(tenant) }.getOrNull() } ?: dailyCharacters
         val requests = requests(candidates)
         for ((index, request) in requests.withIndex()) {
             if (until != null && !clock().isBefore(until)) return Outcome(false, null)
             val texts = request.map { it.masked.text }.distinct()
             val characters = texts.sumOf { it.length }.toLong()
             val reserved = try {
-                usage.reserve(tenant, today, characters, dailyCharacters)
+                usage.reserve(tenant, today, characters, cap)
             } catch (failure: Exception) {
                 log.warn("No se pudo registrar el uso diario del traductor: {}", failure.javaClass.simpleName)
                 return Outcome(false, "No se pudo registrar el uso diario")
@@ -252,6 +310,14 @@ class TextIntake(
                     answer = provider.translateToBase(tenant, texts, target)
                     if (answer != null) break
                 }
+            } catch (quota: TranslationQuotaException) {
+                // The server's own daily limit: like the cap of the company, nothing is lost and nothing is marked failed.
+                runCatching { usage.release(tenant, today, characters) }
+                return Outcome(true, null)
+            } catch (paused: TranslatorPausedException) {
+                // Nothing was sent: the reservation goes back and the texts wait, without a try counted (no group failed).
+                runCatching { usage.release(tenant, today, characters) }
+                return Outcome(false, "traductor en pausa")
             } catch (rejected: TextRejectedException) {
                 // These texts, not the provider: they stay as written and the rest go on.
                 log.info("El traductor rechazo {} textos ({} caracteres): {}", texts.size, characters, rejected.javaClass.simpleName)
@@ -287,7 +353,7 @@ class TextIntake(
         val key = pending.item.key
         val original = pending.item.text
         if (answer.detected != null && answer.detected.startsWith(target, ignoreCase = true)) return IntakeResult(key, IntakeState.AlreadyBase, original, target)
-        if (!acceptable(pending.masked.text, answer.text)) return failed(pending)
+        if (!acceptable(pending.masked.text, answer.text, orderedMarkers(pending.masked))) return failed(pending)
         val restored = TextMask.unmask(answer.text, pending.masked) ?: return failed(pending)
         if (squash(restored) == squash(original)) return IntakeResult(key, IntakeState.AlreadyBase, original, target)
         return IntakeResult(key, IntakeState.Translated, restored, answer.detected ?: pending.guessed)
@@ -308,14 +374,45 @@ class TextIntake(
         const val MaxGrowth = 4
         const val GrowthMargin = 80
 
-        private val Spaces = Regex("\\s+")
+        /** Texts longer than this (masked) must keep a length between [MinRatio] and [MaxRatio] times the one sent. */
+        const val FidelityMinLength = 40
+        const val MinRatio = 0.4
+        const val MaxRatio = 2.5
 
-        /** Whether [answer] (with markers) is an acceptable translation of [sent]: not empty, not too long, no new link/email/phone/date/number. */
-        fun acceptable(sent: String, answer: String): Boolean {
+        private val Spaces = Regex("\\s+")
+        private val Markers = Regex("⟦\\d+⟧")
+
+        /**
+         * Whether [answer] (with markers) is an acceptable translation of [sent]: not empty, not too long, the same markers (in any order, except the
+         * [ordered] ones, that keep their order among themselves), no new link/email/phone/date/number and, past [FidelityMinLength], a length in proportion to the text sent.
+         */
+        // @JvmOverloads keeps acceptable(String, String), a frozen member of the SDK (CRM_EXTENSION_API.md 2.5).
+        @JvmOverloads
+        fun acceptable(sent: String, answer: String, ordered: Set<String> = emptySet()): Boolean {
             if (answer.isBlank() && sent.isNotBlank()) return false
             if (answer.length > MaxGrowth * sent.length + GrowthMargin) return false
+            if (sent.length > FidelityMinLength) {
+                val ratio = weight(answer).toDouble() / weight(sent)
+                if (ratio < MinRatio || ratio > MaxRatio) return false
+            }
+            // The same markers, each as many times, in any order: the order of the words changes from one language to another.
+            if (Markers.findAll(sent).map { it.value }.sorted().toList() != Markers.findAll(answer).map { it.value }.sorted().toList()) return false
+            // Two amounts, dates or links swapped would change what the text says: those keep the order they were sent in.
+            if (ordered.isNotEmpty() && Markers.findAll(sent).map { it.value }.filter { it in ordered }.toList() != Markers.findAll(answer).map { it.value }.filter { it in ordered }.toList()) return false
             return !TextMask.introducesData(answer)
         }
+
+        /** The markers of [masked] that hide a link, email, phone, date or number (also a value of the record that carries one, as a code; never a name): their order may not change. */
+        fun orderedMarkers(masked: TextMask.Masked): Set<String> =
+            masked.values.indices.filter { TextMask.introducesData(masked.values[it]) }.map { "⟦$it⟧" }.toSet()
+
+        // Length where a CJK character (Han, kana, Hangul) counts 3: one of them says about as much as three letters.
+        private fun weight(text: String): Int = text.codePoints().map { point ->
+            when (Character.UnicodeScript.of(point)) {
+                Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> 3
+                else -> 1
+            }
+        }.sum().coerceAtLeast(1)
 
         private fun defaultDailyCharacters(): Long =
             System.getenv("BMS_TEXT_INTAKE_DAILY_CHARS")?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: DefaultDailyCharacters

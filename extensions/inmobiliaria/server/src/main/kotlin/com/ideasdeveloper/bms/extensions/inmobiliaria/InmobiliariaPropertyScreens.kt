@@ -27,6 +27,7 @@ import com.ideasdeveloper.bms.ui.UiTableColumn
 import com.ideasdeveloper.bms.ui.UiText
 import com.ideasdeveloper.bms.ui.UiTextStyle
 import com.ideasdeveloper.bms.ui.UiTone
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.util.UUID
 
 /** Lectura pura de los enlaces por portal de un formulario (filas l1_label, l1_url, l2_label...). */
@@ -295,7 +296,11 @@ internal object InmobiliariaPropertyScreens {
         }
         val property = detail.property
         val canEdit = s.access.canEditProperty(property)
-        val view = sheet(context, s, detail)
+        // Lo que el lector ve de los textos libres (original o traduccion, de la cache); sin servicio de textos se muestra lo guardado.
+        val reader = InmobiliariaTexts.reader(context.permissions.companyCode)
+        val texts = reader?.let { InmobiliariaTexts.property(it, context.tenant, property) }
+        val priceNotes = InmobiliariaTexts.listed(reader, context.tenant, InmobiliariaTextSpecs.PriceChange, "note", detail.priceChanges.associate { it.id to it.note })
+        val view = sheet(context, s, detail, texts, priceNotes)
         val idParams = mapOf("id" to property.id.toString())
         val edit: List<UiNode> = if (!canEdit) emptyList() else {
             val linkRows = InmobiliariaLinkForms.rows(detail.links.size, submitted)
@@ -347,9 +352,9 @@ internal object InmobiliariaPropertyScreens {
                     listOf(
                         UiForm(
                             "propertyData",
-                            dataFields(context.users.map { it.name }, creating = false),
-                            dataValues(context, property, settings) + sent.filterKeys { it != "price" && it != "note" },
-                            submit = UiButton(tr("Guardar datos"), InmobiliariaUi.request(InmobiliariaScreenIds.Property, "save", idParams, formId = "propertyData")),
+                            dataFields(context.users.map { it.name }, creating = false).let { texts?.decorate(it) ?: it },
+                            dataValues(context, property, settings) + texts?.values().orEmpty() + sent.filterKeys { it != "price" && it != "note" },
+                            submit = UiButton(tr("Guardar datos"), InmobiliariaUi.request(InmobiliariaScreenIds.Property, "save", idParams + texts?.params.orEmpty(), formId = "propertyData")),
                         ),
                     ),
                     title = tr("Datos de la propiedad"),
@@ -389,7 +394,7 @@ internal object InmobiliariaPropertyScreens {
         return view + edit + listOfNotNull(leadCard)
     }
 
-    private fun sheet(context: CrmScreenContext, s: InmobiliariaSession, detail: PropertyDetail): List<UiNode> {
+    private fun sheet(context: CrmScreenContext, s: InmobiliariaSession, detail: PropertyDetail, texts: RecordTextForm.View?, priceNotes: Map<UUID, String>): List<UiNode> {
         val property = detail.property
         val canEdit = s.access.canEditProperty(property)
         val idParams = mapOf("id" to property.id.toString())
@@ -433,11 +438,12 @@ internal object InmobiliariaPropertyScreens {
             tr("Publicada") to property.publishedOn?.toString().orEmpty(),
             tr("Vendida") to property.soldOn?.toString().orEmpty(),
             tr("Listado del sitio web") to property.wordpressListingId?.toString().orEmpty(),
-            tr("Descripcion") to property.description,
-            tr("Notas") to property.notes,
+            tr("Descripcion") to (texts?.text("description", property.description) ?: property.description),
+            tr("Notas") to (texts?.text("notes", property.notes) ?: property.notes),
         ).filter { it.second.isNotBlank() }
+        val pending = listOf("description", "notes").mapNotNull { texts?.pending(it)?.takeIf { notice -> notice.isNotBlank() } }.distinct()
         val data = UiCard(
-            listOf(UiColumn(facts.map { (label, value) -> UiText(tr("{0}: {1}", label, value)) }, spacing = 4)),
+            listOf(UiColumn(facts.map { (label, value) -> UiText(tr("{0}: {1}", label, value)) } + pending.map { InmobiliariaUi.caption(it) }, spacing = 4)),
             title = tr("Datos"),
         )
         // Solo enlaces http/https validos: el servicio ya los exige al guardar, pero la ficha no confia en lo guardado.
@@ -456,7 +462,7 @@ internal object InmobiliariaPropertyScreens {
                             "old" to InmobiliariaFormat.money(change.oldPrice, property.currency),
                             "new" to InmobiliariaFormat.money(change.newPrice, property.currency),
                             "by" to InmobiliariaUi.agentName(context.users, change.changedBy),
-                            "note" to change.note,
+                            "note" to (priceNotes[change.id] ?: change.note),
                         )
                     },
                     emptyText = tr("Sin cambios de precio."),
@@ -522,16 +528,31 @@ internal object InmobiliariaPropertyScreens {
         return when (op) {
             "save" -> {
                 val id = optionalId(params)
-                val currentOwner = id?.let { InmobiliariaService.getProperty(s, it).property.ownerCustomerId }?.let { owner ->
+                // Permiso y alcance primero: los textos se resuelven solo para quien puede cambiar la propiedad.
+                val current = id?.let { InmobiliariaService.getProperty(s, it).property }?.also { property ->
+                    if (!s.access.canCreate) throw InmobiliariaException(tr("No tienes permiso para crear ni cambiar propiedades y transacciones."))
+                    if (!s.access.canEditProperty(property)) throw InmobiliariaException(tr("Solo el agente del listado, quien la capto o un gerente pueden cambiar esta propiedad."))
+                }
+                val currentOwner = current?.ownerCustomerId?.let { owner ->
                     owner to (InmobiliariaLookups.customerNames(context, listOf(owner))[owner] ?: tr(OutOfScope))
                 }
-                val fields = InmobiliariaForms.parseProperty(propertyValues(values, currentOwner)) { name -> InmobiliariaService.findAgent(s, name).id }
+                // Los textos que vuelven sin tocar conservan el espanol guardado; los que cambian pierden su original.
+                val reader = InmobiliariaTexts.reader(context.permissions.companyCode)
+                val resolved = if (current != null && reader != null) {
+                    InmobiliariaTexts.resolve(reader, s.tenant, InmobiliariaTextSpecs.Property, current.id, InmobiliariaTexts.propertyTexts(current), params + values, values)
+                } else {
+                    null
+                }
+                val fields = InmobiliariaForms.parseProperty(propertyValues(values + resolved?.values.orEmpty(), currentOwner)) { name -> InmobiliariaService.findAgent(s, name).id }
                 if (id == null) {
                     val price = InmobiliariaInput.parseMoney(values["price"], msg("El precio"))
                     val created = InmobiliariaService.createProperty(s, fields, price)
                     InmobiliariaUi.success(screenId, tr("Propiedad {0} captada.", created.code), mapOf("id" to created.id.toString()))
                 } else {
-                    val updated = InmobiliariaService.updateProperty(s, id, fields)
+                    val updated = InmobiliariaStore.inTransaction(s.tenant) {
+                        InmobiliariaService.updateProperty(s, id, fields).also { if (resolved != null) RecordTextForm.reset(s.tenant, InmobiliariaTextSpecs.Property, id, resolved.reset) }
+                    }
+
                     InmobiliariaUi.success(screenId, tr("Propiedad {0} guardada.", updated.code), mapOf("id" to updated.id.toString()))
                 }
             }

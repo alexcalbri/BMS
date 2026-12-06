@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.membresia
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.extensions.ServerExtension
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import java.math.BigDecimal
@@ -310,6 +311,8 @@ object MembresiaImportApply {
         activity: ActivityActor,
     ): Applied {
         val importKey = row.key.trim()
+        // Lo que escribe una importacion no se encola: se traduce cuando alguien abre la membresia.
+        RecordTexts.importing(tenant)
         // Serializa corridas simultaneas de la misma fila.
         tenant.prepareStatement("SELECT pg_advisory_xact_lock(hashtext(?))").use { lock ->
             lock.setString(1, "membresia-import:$importKey")

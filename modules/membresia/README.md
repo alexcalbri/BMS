@@ -76,6 +76,8 @@ answer the next screen with a notice; `GET /modules/membresia/ui/suggest/members
 
 ## Daily job
 
+The new free texts are translated into Spanish by the single job `text-intake` of the Core (every minute, its own lane) with the `textSpecs` the module declares; Membresia has no job of its own for them.
+
 `membresia-diario` runs every day at 07:00 (each step is guarded, bounded and idempotent):
 
 1. `programada` to `activa` when it started.
@@ -222,3 +224,7 @@ declares more than the cap is refused before it is read. `minCoreVersion` is now
 ## 0.6.1: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.7.0: text translation (needs Core 0.26.0)
+
+Migration V004 (`text_record_install` of the Core). The description of a plan, the notes and the reason of cancellation of a membership and the note of a visit are translated into Spanish with the common mechanism of the Core; the original stays in `text_original` and a reader in another language sees it as it was written. Plan names, host, guest, unit, sources and the data of the member never go to the translator. Lists read the cache only; opening the edit screen queues; an import does not queue; "Ver como" writes nothing. The activity log keeps only "N caracteres" of those texts.

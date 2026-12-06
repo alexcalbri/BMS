@@ -29,6 +29,7 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmEmail
 import com.ideasdeveloper.bms.modules.crm.CrmImportTargets
 import com.ideasdeveloper.bms.modules.crm.CrmInbox
 import com.ideasdeveloper.bms.modules.crm.api.CrmLead
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
 import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
 import com.ideasdeveloper.bms.modules.crm.CrmMail
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
@@ -53,6 +54,10 @@ object CrmAdminScreens {
 
     fun conversation(context: CrmScreens.Context, lead: CrmLead, canSend: Boolean, submitted: Map<String, String>?): UiNode {
         val messages = CrmInbox.messages(context.tenant, lead.id, 100)
+        // What customers wrote: the original in the reader's language or the saved Spanish (cache read in one batch, the provider is never called here);
+        // what was never evaluated is queued with one statement. What leaves (the replies) is shown as it was sent.
+        val received = messages.filter { it.direction == "in" }
+        val thread = CrmTextSpecs.thread(context.permissions.companyCode, context.tenant, CrmTextSpecs.Message, received.associate { it.id to it.body }, received.associate { it.id to it.entries })
         val entries = messages.map { message ->
             val incoming = message.direction == "in"
             val title = (if (incoming) tr("Recibido por {0}", CrmInbox.shownLabel(message.channel)) else tr("Enviado por {0}", CrmInbox.shownLabel(message.channel))) +
@@ -62,8 +67,9 @@ object CrmAdminScreens {
                 incoming -> UiTone.Info
                 else -> UiTone.Success
             }
-            val body = message.body + if (message.status == "failed") tr("\nNo se envio: {0}", message.error) else ""
-            UiTimelineEntry(title, body, "${message.author} - ${time(message.createdAt)}", tone)
+            val body = (if (incoming) thread.texts[message.id] ?: message.body else message.body) + if (message.status == "failed") tr("\nNo se envio: {0}", message.error) else ""
+            val caption = listOf("${message.author} - ${time(message.createdAt)}", if (incoming) thread.caption(message.id) else "").filter { it.isNotEmpty() }.joinToString(" ")
+            UiTimelineEntry(title, body, caption, tone)
         }
         val channelContext = CrmChannelContext(context.tenant, context.serverMail)
         val channels = CrmChannels.all.map { it to it.unavailable(channelContext, lead) }
@@ -188,6 +194,8 @@ object CrmAdminScreens {
         }
         val variables = CrmTemplateMailer.variableHelp(context.fields, CrmImportTargets.customerFields(context.tenant))
         val translation = CrmTranslate.load(context.tenant)
+        // Core's translator can answer now (a key of the company or of the server, not paused, no limit spent).
+        val translatorReady = CrmTranslate.status(context.tenant) == com.ideasdeveloper.bms.server.translation.TranslatorStatus.Ready
         val values = (editing?.let { mapOf("name" to it.name, "subject" to it.subject, "body" to it.body, "baseLanguage" to it.baseLanguage, "translate" to it.translate.toString()) }
             ?: mapOf("baseLanguage" to "es", "translate" to "false")) + submitted.orEmpty()
         val recent = recentLeads(context)
@@ -206,7 +214,7 @@ object CrmAdminScreens {
                             UiField("baseLanguage", tr("Idioma en que esta escrita (codigo)"), help = tr("Por ejemplo es o en."), section = tr("Traduccion")),
                             UiField(
                                 "translate", tr("Traducir al idioma del huesped"), type = "boolean", section = tr("Traduccion"),
-                                help = if (translation.ready && translation.languageField.isNotEmpty()) tr("Se traduce solo si el huesped tiene otro idioma. Las variables y el formato no se tocan.")
+                                help = if (translatorReady && translation.languageField.isNotEmpty()) tr("Se traduce solo si el huesped tiene otro idioma. Las variables y el formato no se tocan.")
                                 else tr("Configura el traductor y el campo de idioma en Integraciones > Traduccion."),
                             ),
                         ),

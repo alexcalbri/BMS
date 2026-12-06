@@ -27,6 +27,7 @@ import java.io.IOException
 import java.math.BigDecimal
 import java.sql.Connection
 import java.sql.SQLException
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.util.UUID
@@ -157,6 +158,8 @@ object MembresiaRoutes {
         val rights = baseRights.copy(importEnabled = importSources.isNotEmpty())
         val settings = MembresiaRepository.settings(tenant)
         val expiringDays = settings.expiringDays
+        // Lo que el Core sabe de los textos libres, para mostrarlos traducidos (sin env no hay quien lea: se muestra lo guardado).
+        val texts = env?.let { MembresiaTexts.Reader(it.access.textTranslation.records, it.companyCode) }
         fun fallback(message: String): UiScreen {
             val home = MembresiaScreens.home(rights) ?: "recepcion"
             return render(tenant, rights, if (home == screen) "ajustes" else home, emptyMap(), today, failure(message))
@@ -175,7 +178,7 @@ object MembresiaRoutes {
                 val customerId = uuid(params["customer"]) ?: return fallback(tr("El miembro no es válido."))
                 val detail = MembresiaRepository.member(tenant, customerId, today, expiringDays) ?: return fallback(tr("El miembro no existe o no está disponible."))
                 val wifiCode = if (rights.visits || rights.manage) MembresiaRepository.customerCode(tenant, customerId) else null
-                MembresiaScreens.miembro(rights, detail, today, expiringDays, notice, overrideReason, wifiCode)
+                MembresiaScreens.miembro(rights, texts?.let { detail.copy(visits = MembresiaTexts.visits(it, tenant, detail.visits)) } ?: detail, today, expiringDays, notice, overrideReason, wifiCode)
             }
             "miembros" -> {
                 val status = DisplayStatus.fromKey(params["estado"])
@@ -185,7 +188,7 @@ object MembresiaRoutes {
                 )
             }
             "niveles" -> MembresiaScreens.niveles(rights, MembresiaRepository.activeByPlan(tenant, today), today, expiringDays, notice)
-            "visitas" -> MembresiaScreens.visitas(rights, today, MembresiaRepository.visitsOn(tenant, today), notice)
+            "visitas" -> MembresiaScreens.visitas(rights, today, MembresiaRepository.visitsOn(tenant, today).let { visits -> texts?.let { MembresiaTexts.visits(it, tenant, visits) } ?: visits }, notice)
             "nueva" -> {
                 val customer = uuid(params["customer"])?.let { MembresiaRepository.visibleCustomer(tenant, it) }
                 MembresiaScreens.nueva(
@@ -199,12 +202,13 @@ object MembresiaRoutes {
             }
             "editar" -> {
                 val membership = uuid(params["id"])?.let { MembresiaRepository.membership(tenant, it) } ?: return fallback(tr("La membresía no existe."))
-                MembresiaScreens.editar(rights, membership, settings, MembresiaRepository.hostCandidates(tenant), values, notice)
+                MembresiaScreens.editar(rights, membership, settings, MembresiaRepository.hostCandidates(tenant), values, notice, texts?.let { MembresiaTexts.membership(it, tenant, membership) })
             }
             "planes" -> {
                 val plans = MembresiaRepository.plans(tenant, includeInactive = true)
                 val editing = uuid(params["edit"] ?: params["id"])?.let { id -> plans.firstOrNull { it.id == id } }
-                MembresiaScreens.planes(rights, plans, settings.currency, editing, values ?: MembresiaScreens.planValues(editing), notice)
+                val view = editing?.let { plan -> texts?.let { MembresiaTexts.plan(it, tenant, plan) } }
+                MembresiaScreens.planes(rights, plans, settings.currency, editing, values ?: (MembresiaScreens.planValues(editing) + view?.values().orEmpty()), notice, view)
             }
             "ingresos" -> {
                 val rows = MembresiaRepository.revenueRows(tenant, today)
@@ -237,6 +241,7 @@ object MembresiaRoutes {
         fun member(customerId: UUID, notice: UiNotice, override: String? = null) =
             show("miembro", mapOf("customer" to customerId.toString()), notice, override = override)
         val author = MembresiaService.authorName(access, tenant, permissions)
+        val texts = MembresiaTexts.Reader(access.textTranslation.records, permissions.companyCode)
         // Quien hace el cambio para el registro de actividad ("Agente de ..." si llega por un agente).
         val actor = permissions.activityActor
         return try {
@@ -273,12 +278,16 @@ object MembresiaRoutes {
                     }
                     val currentMembership = MembresiaRepository.membership(tenant, id)
                     val host = hostOf(values["host"], hosts, currentMembership)
+                    // Las notas que vuelven sin tocar conservan el espanol guardado; las que cambian pierden su original.
+                    val resolved = MembresiaTexts.resolve(texts, tenant, MembresiaTextSpecs.Membership, id, "notes", currentMembership?.notes.orEmpty(), values, values)
                     try {
-                        val edited = MembresiaService.edit(
-                            tenant, id,
-                            MembershipEdit(endsOn, amount, values["source"].orEmpty().trim(), host?.userId, host?.name.orEmpty(), values["unit"].orEmpty(), values["notes"].orEmpty()),
-                            actor, today,
-                        ) ?: return show("recepcion", emptyMap(), failure(tr("Membresía no encontrada.")))
+                        val edited = MembresiaRepository.transaction(tenant) {
+                            MembresiaService.edit(
+                                tenant, id,
+                                MembershipEdit(endsOn, amount, values["source"].orEmpty().trim(), host?.userId, host?.name.orEmpty(), values["unit"].orEmpty(), (values + resolved.values)["notes"].orEmpty()),
+                                actor, today,
+                            )?.also { RecordTextForm.reset(tenant, MembresiaTextSpecs.Membership, id, resolved.reset) }
+                        } ?: return show("recepcion", emptyMap(), failure(tr("Membresía no encontrada.")))
                         member(edited.customerId, notice(tr("Cambios guardados."), UiTone.Success))
                     } catch (invalid: MembresiaValidationException) {
                         show("editar", mapOf("id" to id.toString()), failure(invalid.errors.joinToString(" ")), values)
@@ -295,7 +304,7 @@ object MembresiaRoutes {
                         if (membership == null) show("recepcion", emptyMap(), failure(invalid.errors.joinToString(" "))) else member(membership.customerId, failure(invalid.errors.joinToString(" ")))
                     }
                 }
-                "plan-guardar" -> savePlan(tenant, values, actor, ::show)
+                "plan-guardar" -> savePlan(tenant, texts, values, actor, ::show)
                 "plan-activo" -> {
                     val id = uuid(values["id"]) ?: return show("planes", emptyMap(), failure(tr("El plan no es válido.")))
                     val active = values["active"] == "true"
@@ -429,6 +438,7 @@ object MembresiaRoutes {
 
     private fun savePlan(
         tenant: Connection,
+        texts: MembresiaTexts.Reader,
         values: Map<String, String>,
         actor: ActivityActor,
         show: (String, Map<String, String>, UiNotice, Map<String, String>?, String?) -> UiScreen,
@@ -448,9 +458,10 @@ object MembresiaRoutes {
         if (errors.isNotEmpty() || price == null || duration == null || passes == null || order == null) {
             return show("planes", formParams, failure(errors.joinToString(" ")), values, null)
         }
+        val resolved = id?.let { MembresiaTexts.resolve(texts, tenant, MembresiaTextSpecs.Plan, it, "description", MembresiaRepository.plans(tenant, includeInactive = true).firstOrNull { plan -> plan.id == it }?.description.orEmpty(), values, values) }
         val input = PlanInput(
             name = values["name"].orEmpty(),
-            description = values["description"].orEmpty(),
+            description = (values + resolved?.values.orEmpty())["description"].orEmpty(),
             price = price,
             durationDays = duration,
             includedVisits = included,
@@ -459,7 +470,9 @@ object MembresiaRoutes {
             displayOrder = order,
         )
         return try {
-            val saved = MembresiaRepository.savePlan(tenant, id, input, actor)
+            val saved = MembresiaRepository.transaction(tenant) {
+                MembresiaRepository.savePlan(tenant, id, input, actor).also { if (id != null && resolved != null) RecordTextForm.reset(tenant, MembresiaTextSpecs.Plan, id, resolved.reset) }
+            }
             show("planes", emptyMap(), notice(tr("Plan {0} guardado.", saved.name), UiTone.Success), null, null)
         } catch (invalid: MembresiaValidationException) {
             show("planes", formParams, failure(invalid.errors.joinToString(" ")), values, null)

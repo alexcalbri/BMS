@@ -550,6 +550,8 @@ Document verified variables in a table here as they are implemented:
 | `MAX_REQUEST_BODY_BYTES` | No | Core's default limit of a request body, behind Nginx's 2 MB; `4194304` (4 MB). Upload routes keep their own limits (module files: quota and per-module maximum; backup import 512 MB; extension ZIP 50 MB) and `POST /modules/<module>/ui/import` allows 25 MB (`RequestBodyLimits.kt`); `scripts/ubuntu/nginx-site.sh` gives each of them at least as much. |
 | `COMPANY_FILES_MIN_FREE_BYTES` | No | Free-disk floor of `COMPANY_FILES_ROOT`: uploads are refused (507 `STORAGE_DISK_FULL`) under it; `2147483648` (2 GiB). STORAGE_QUOTA.md. |
 | `COMPANY_FILES_MAX_CONCURRENT_UPLOADS` | No | Uploads in progress at the same time per company (429 `STORAGE_BUSY` above it); `4`. The storage quota per company is set by the server owner in the app (default 100 GiB). |
+| `BMS_TRANSLATION_MONTHLY_CHARS` | No | Default monthly budget of the server's translator, in characters (UTC month), split between the companies that use the server's key; `500000`. The server owner (or an administrator with `server.translation.manage`) can change it in the app ("Traductor del servidor"); the value saved there wins. Core 0.26.0, `TRADUCTOR_SERVIDOR_DISENO.md`. |
+| `BMS_TEXT_INTAKE_DAILY_CHARS` | No | Daily safety cap, per company, of the characters sent to the translator by a company that has a key of its own (and base of the daily cap of the free text); `500000`. Saved value in the app (`translation.own_daily_chars`) wins. |
 | `BMS_PUBLIC_BASE_URL` | No (installer and `update.sh` write it) | Public origin (`https://bms.example.com`, no path) used for links in emails (cancel link of the delayed two-step recovery, TWO_FACTOR.md §7) and for the OAuth metadata of Agentes. Written from the domain of the BMS Nginx site when absent; without it the request's validated `Host` is used. Change it if the public name changes. |
 | `BMS_BUILD_USER` | No | Read by `update.sh` only: the user that compiles the release (default `bms-build`, separate from the service user). `bms` goes back to compiling as the service user, only as a way out (section 15). |
 | `BMS_SYSCALL_FILTER` | No | Read by `update.sh` only: `true` adds `SystemCallFilter=@system-service` to `bms.service` (opt-in; section 16). |
@@ -696,6 +698,15 @@ the new runtime starts: core `V006` (users' `language`, central and every compan
 (`companies.default_language`, default `es`) and tenant `V010` (`text_translations`, the cache of
 translated stage names and notes); the server also brings companies up to date at startup. Nothing
 changes for a company until a user or the company picks English.
+
+### Translator of the server (Core 0.26.0)
+
+The server can translate the free text of records into Spanish (design: `TRADUCTOR_SERVIDOR_DISENO.md`, final contract:
+`TRADUCCION_FASES_FINALES.md`; mechanism: `I18N.md` §8b.1). It does nothing until the server owner puts a Google or Claude key in the app
+("Traductor del servidor", permission `server.translation.manage`, `SERVER_ADMINS.md`); the key is sealed with `BMS_MASTER_KEY`, so without that
+variable it cannot be saved. `update.sh` applies control `V022` (`server_translation_usage`), tenant `V028` (`text_translation_settings`) and
+`V029` (`text_record_queue`, `text_record_cache`, `text_record_install`) before the new runtime starts, and then the module migrations. The
+budget is `BMS_TRANSLATION_MONTHLY_CHARS` and the daily cap `BMS_TEXT_INTAKE_DAILY_CHARS` (table above). Deployment checklist: `DESPLIEGUE_TRADUCTOR.md`.
 
 Disabling a module should preserve data by default.
 

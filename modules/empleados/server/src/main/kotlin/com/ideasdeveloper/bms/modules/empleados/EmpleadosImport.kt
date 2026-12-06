@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.empleados
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
@@ -238,6 +240,8 @@ object EmpleadosImportApply {
         // [users] solo sirve para la vista previa; el enlace se hace a mano en la ficha.
         return try {
             EmpleadosRepository.transaction(tenant) {
+                // Lo que escribe una importación no se encola: se traduce cuando alguien abre la ficha.
+                RecordTexts.importing(tenant)
                 val existing = EmpleadosRepository.findByImportKey(tenant, key)
                 fun catalogId(catalog: Catalog, raw: String?, importKey: (String) -> String?): UUID? {
                     val text = raw?.trim()?.takeIf { it.isNotEmpty() }?.let { clip(it, MaxCatalogName) } ?: return null
@@ -273,7 +277,13 @@ object EmpleadosImportApply {
                     val deactivate = !row.active && existing.status == EmployeeStatus.Active
                     // Antes de cambiarla: la ficha tal como esta, para escribir solo lo que cambia.
                     val before = EmpleadosRepository.get(tenant, EmpleadosScope(null, null, canShifts = true, canManage = true, owner = true), existing.id)
-                    EmpleadosRepository.updateImported(tenant, existing.id, fields, departmentId, siteId, null, deactivate = deactivate, today = today)
+                    // Al repetir la importación con el mismo original se conserva el español de la traducción.
+                    val kept = EmpleadosRepository.ImportFields(
+                        fields.fullName, fields.jobTitle, fields.phone, fields.email,
+                        RecordTextForm.imported(tenant, EmpleadosTextSpecs.Employee, existing.id, "availability", before?.availability.orEmpty(), fields.availability),
+                        RecordTextForm.imported(tenant, EmpleadosTextSpecs.Employee, existing.id, "notes", before?.notes.orEmpty(), fields.notes),
+                    )
+                    EmpleadosRepository.updateImported(tenant, existing.id, kept, departmentId, siteId, null, deactivate = deactivate, today = today)
                     if (before != null) {
                         val changes = EmpleadosActivity.importedEmployeeChanges(before, EmpleadosRepository.userLabel(tenant, before.userId), fields, deptName, siteName, deactivate)
                         if (changes.isNotEmpty()) {

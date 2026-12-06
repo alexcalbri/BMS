@@ -35,12 +35,14 @@ object ServerPermissionIds {
     const val AssistantManage = AssistantIds.ManagePermission
     // Use the assistant in the server workspace and inside the companies the administrator may enter. Not high risk.
     const val AssistantUse = AssistantIds.ServerUsePermission
+    // The server's translator (TRADUCTOR_SERVIDOR_DISENO.md): its key, limits and the use of every company in scope. High risk.
+    const val TranslationManage = "server.translation.manage"
 
     val All: List<String> = listOf(
         CompaniesView, CompaniesCreate, CompaniesEdit, CompaniesStatus, CompaniesModules, CompaniesExtensions,
         CompaniesOwnerPassword, CompaniesEnter, CompaniesViewAs, ModulesView, ModulesInstall, ModulesRemove, ModulesAuthorizeUnsigned,
         ExtensionsInstall, ExtensionsAuthorizeUnsigned, CoreUpdate, LogsView, AuditView, Settings, Workspace, UsersTwoFactorReset,
-        AssistantManage, AssistantUse,
+        AssistantManage, AssistantUse, TranslationManage,
     )
 }
 

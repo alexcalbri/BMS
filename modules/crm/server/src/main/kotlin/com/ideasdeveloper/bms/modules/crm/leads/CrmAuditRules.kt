@@ -19,8 +19,7 @@ object CrmAuditRules {
 
     /**
      * The row that mirrors one history entry of a lead ([com.ideasdeveloper.bms.modules.crm.CrmRepository.addActivity]) when the caller gives no better one.
-     * It is built from the KIND of the entry, never from a free body (it can carry what a customer wrote); only the staff
-     * notes keep their first 500 characters.
+     * It is built from the KIND of the entry, never from a free body (it can carry what a customer wrote); a note is only its length.
      */
     fun fromHistory(kind: String, body: String, label: String): Triple<String, String, List<ActivityChange>> = when (kind) {
         "created" -> Triple(ActivityActions.Created, "Creo el lead $label.", emptyList())
@@ -29,7 +28,7 @@ object CrmAuditRules {
             Triple(ActivityActions.StatusChanged, "Movio el lead $label a la etapa $to.", listOf(ActivityChange("stage", "Etapa", from, to)))
         }
         "owner" -> Triple(ActivityActions.Assigned, "Cambio los asignados del lead $label.", listOf(ActivityChange("owners", "Asignados", null, body)))
-        "note" -> Triple(ActivityActions.Commented, "Agrego una nota al lead $label.", listOf(ActivityChange("note", "Nota", null, ActivityChanges.cut(body, 500))))
+        "note" -> Triple(ActivityActions.Commented, "Agrego una nota al lead $label.", listOfNotNull(textChange("note", "Nota", null, body)))
         "interest" -> Triple(ActivityActions.Updated, "Cambio el interes del lead $label.", listOf(ActivityChange("interest", "Interes", null, ActivityChanges.cut(body, 200))))
         "web" -> Triple(ActivityActions.Updated, "Registro actividad del sitio web en el lead $label.", emptyList())
         else -> Triple(ActivityActions.Updated, "Actualizo el lead $label.", emptyList())

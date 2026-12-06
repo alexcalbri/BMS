@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.ui.UiFileRef
 import java.sql.Connection
@@ -198,7 +199,7 @@ object TareasService {
             TareasRepository.addComment(tenant, id, scope.userId, name, body).also { commentId ->
                 TareasLog.record(
                     tenant, permissions.activityActor, TareasLog.Comment, commentId, task.title, ActivityActions.Commented, "Comento la tarea ${task.title}.",
-                    listOf(ActivityChange.of("body", "Comentario", null, body.trim())),
+                    listOf(ActivityChange.of("body", "Comentario", null, RecordTextForm.lengthOf(body))),
                 )
             }
         }
@@ -304,6 +305,11 @@ object TareasService {
         return scope
     }
 
+    /** Refuses whoever does not administer boards: a route checks it before it reads the board it saves. */
+    fun requireBoardAdmin(tenant: Connection, permissions: ModulePermissions) {
+        adminScope(tenant, permissions)
+    }
+
     fun createBoard(tenant: Connection, permissions: ModulePermissions, name: String, description: String, visibility: BoardVisibility, members: Collection<UUID>): UUID {
         val scope = adminScope(tenant, permissions)
         requireUsers(tenant, members)
@@ -312,7 +318,7 @@ object TareasService {
                 TareasRepository.getBoard(tenant, id)?.let { board ->
                     TareasLog.record(
                         tenant, permissions.activityActor, TareasLog.Board, id, board.name, ActivityActions.Created, "Creo el tablero ${board.name}.",
-                        ActivityChanges.created(TareasLog.boardValues(board, TareasRepository.users(tenant)), TareasLog.BoardLabels),
+                        TareasLog.boardCreated(TareasLog.boardValues(board, TareasRepository.users(tenant))),
                     )
                 }
             }
@@ -327,7 +333,7 @@ object TareasService {
             if (TareasRepository.updateBoard(tenant, id, name, description, visibility, members)) {
                 val users = TareasRepository.users(tenant)
                 TareasRepository.getBoard(tenant, id)?.let { after ->
-                    val changes = ActivityChanges.diff(TareasLog.boardValues(current, users), TareasLog.boardValues(after, users), TareasLog.BoardLabels)
+                    val changes = TareasLog.boardChanges(TareasLog.boardValues(current, users), TareasLog.boardValues(after, users))
                     if (changes.isNotEmpty()) {
                         TareasLog.record(tenant, permissions.activityActor, TareasLog.Board, id, after.name, ActivityActions.Updated, "Modifico el tablero ${after.name}.", changes)
                     }

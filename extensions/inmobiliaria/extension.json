@@ -3,16 +3,16 @@
   "module": "crm",
   "displayName": "Inmobiliaria (corretaje)",
   "description": "Convierte el CRM en una herramienta de corretaje: inventario de propiedades con enlaces por portal e historial de precios, captaciones, transacciones con partes y comisiones, y herramientas para agentes de IA.",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "minModuleVersion": "0.40.0",
-  "minCoreVersion": "0.17.0",
+  "minCoreVersion": "0.26.0",
   "source": { "type": "github", "url": "https://github.com/alexcalbri/bms/tree/0000000000000000000000000000000000000000/extensions/inmobiliaria" },
   "permissions": [
     "crm.items.write",
     "crm.leads.update"
   ],
   "settings": [],
-  "migrations": ["migrations/V001__inmobiliaria.sql"],
+  "migrations": ["migrations/V001__inmobiliaria.sql", "migrations/V002__text_records.sql"],
   "uninstall": { "options": [
     { "id": "properties", "label": "Inventario de propiedades, enlaces e historial de precios", "default": "keep" },
     { "id": "deals", "label": "Transacciones y sus partes", "default": "keep" }

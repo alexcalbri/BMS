@@ -9,6 +9,9 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmValidationException
 import com.ideasdeveloper.bms.modules.crm.automation.CrmPreflight
 import com.ideasdeveloper.bms.modules.crm.leads.CrmDeferredEvents
 import com.ideasdeveloper.bms.modules.crm.people.CrmNotify
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
+import com.ideasdeveloper.bms.server.texts.RecordTextShown
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.ui.UiAutosaveKeys
 import java.util.UUID
@@ -29,7 +32,14 @@ internal sealed interface CrmLeadSaved {
  * [mergeHistory] the history row joins the previous one of the user (CrmHistoryMerge). The users added are told, except while the lead still holds back its
  * notices of a new lead (CrmDeferredEvents tells them with the rest).
  */
-internal fun CrmActionRequest.saveLeadForm(lead: CrmLead, values: Map<String, String>, mergeHistory: Boolean): CrmLeadSaved {
+internal fun CrmActionRequest.saveLeadForm(lead: CrmLead, formValues: Map<String, String>, mergeHistory: Boolean): CrmLeadSaved {
+    // A text the form showed in the reader's language (the original of the client or its translation) and the person did not change is the saved Spanish
+    // as it was (nothing is lost); one they did change is theirs: it is saved as written and its entry of text_original goes with it (RecordTextShown).
+    // Only what is saved and cached is read: a save never queues, asks the provider nor writes the cache before it is accepted.
+    val texts = RecordTextShown.resolve(CrmTextSpecs.state(tenant, lead, context.fields), params, formValues) {
+        RecordTexts.cachedOnly { CrmTextSpecs.view(tenant, permissions.companyCode, lead, context.fields, opening = false).shown }
+    }
+    val values = texts.values
     val parsed = try {
         // Assigned users without access can be unchecked in the form (their labels end in "(sin acceso)"), never added.
         CrmForms.parseLead(
@@ -54,7 +64,9 @@ internal fun CrmActionRequest.saveLeadForm(lead: CrmLead, values: Map<String, St
         if (notices.isNotEmpty()) return CrmLeadSaved.NeedsConfirmation(notices)
     }
     val change = try {
-        CrmRepository.updateLead(tenant, lead, input, context.stages, context.names, actor, context.fields, before, mergeHistory = mergeHistory, confirmed = confirmed)
+        CrmRepository.updateLead(
+            tenant, lead, input, context.stages, context.names, actor, context.fields, before, mergeHistory = mergeHistory, confirmed = confirmed, resetOriginals = texts.reset,
+        )
     } catch (failure: CrmValidationException) {
         return CrmLeadSaved.Invalid(failure.field.orEmpty(), failure.message.orEmpty())
     }

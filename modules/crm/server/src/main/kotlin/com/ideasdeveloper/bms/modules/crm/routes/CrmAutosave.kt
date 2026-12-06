@@ -6,6 +6,8 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmLead
 import com.ideasdeveloper.bms.modules.crm.leads.CrmDeferredEvents
 import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadAutosave
 import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadRelink
+import com.ideasdeveloper.bms.modules.crm.texts.CrmTextSpecs
+import com.ideasdeveloper.bms.server.texts.RecordTextShown
 import com.ideasdeveloper.bms.modules.crm.CrmRepository
 import com.ideasdeveloper.bms.server.ui.UiAutosaveKeys
 import com.ideasdeveloper.bms.server.ui.UiDraftClaim
@@ -102,7 +104,7 @@ object CrmAutosave {
         val merged = UiAutosaveProtocol.merge(current, patch, base, ignore = setOf("owner"))
         val changed = merged.values.filter { (key, value) -> current[key].orEmpty() != value }
         if (changed.isEmpty()) {
-            return CrmAutosaveResult.Saved(saved = relinked != null, values = current, conflicts = merged.conflicts, autosave = CrmLeadAutosave.config(own, created))
+            return CrmAutosaveResult.Saved(saved = relinked != null, values = current, conflicts = merged.conflicts, autosave = CrmLeadAutosave.config(own, created, shownParams(own)))
         }
         return when (val saved = saveLeadForm(own, merged.values, mergeHistory = true)) {
             is CrmLeadSaved.Invalid -> CrmAutosaveResult.Invalid(mapOf(saved.field to saved.message))
@@ -116,7 +118,7 @@ object CrmAutosave {
                     // The lead moved to an interest the user does not see: this save is done, the next one finds it gone.
                     CrmAutosaveResult.Saved(saved = true, values = merged.values, notice = UiNotice(tr("Cambios guardados. El lead paso a un interes que no ves."), UiTone.Success))
                 } else {
-                    CrmAutosaveResult.Saved(saved = true, values = leadValues(own.id), conflicts = merged.conflicts, autosave = CrmLeadAutosave.config(after, created))
+                    CrmAutosaveResult.Saved(saved = true, values = leadValues(own.id), conflicts = merged.conflicts, autosave = CrmLeadAutosave.config(after, created, shownParams(after)))
                 }
             }
         }
@@ -152,6 +154,11 @@ object CrmAutosave {
     }
 
     // ---- Lectura del formulario ----
+
+    /** What the next save of the form must know about the texts it shows in the reader's language (RecordTextShown); none when nothing is shown that way. */
+    private fun CrmActionRequest.shownParams(lead: CrmLead): Map<String, String> = runCatching {
+        RecordTextShown.params(CrmTextSpecs.view(tenant, permissions.companyCode, lead, context.fields, opening = false).shown)
+    }.getOrDefault(emptyMap())
 
     private fun CrmActionRequest.visible(id: UUID): CrmLead? =
         CrmRepository.lead(tenant, id)?.takeIf { context.scope.canSee(it.interestId, it.ownerUserIds) }

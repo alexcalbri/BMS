@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.activity.ActivityEntry
 import com.ideasdeveloper.bms.server.activity.ActivityLog
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import java.sql.Connection
 import java.util.UUID
 import com.ideasdeveloper.bms.modules.tareas.api.TareasModule
@@ -35,6 +36,17 @@ object TareasLog {
         "title" to "Titulo", "detail" to "Detalle", "dueDate" to "Fecha limite", "priority" to "Prioridad",
         "assignees" to "Responsables", "reviewer" to "Revisor", "customer" to "Cliente", "group" to "Grupo", "board" to "Tablero",
     )
+
+    // The free texts the log never keeps (TRADUCCION_FASES_FINALES.md F-E): the detail of a task and the description of a board say only their length.
+    val TextFields = listOf("detail", "description")
+
+    /** Changes of the board between [before] and [after] (see [boardValues]), with the description by length. */
+    fun boardChanges(before: Map<String, Any?>, after: Map<String, Any?>): List<ActivityChange> =
+        RecordTextForm.lengthsOnly(ActivityChanges.diff(before, after, BoardLabels), before, after, TextFields)
+
+    /** The board as a new record, with the description by length. */
+    fun boardCreated(values: Map<String, Any?>): List<ActivityChange> =
+        RecordTextForm.lengthsOnly(ActivityChanges.created(values, BoardLabels), emptyMap(), values, TextFields)
 
     val BoardLabels = linkedMapOf("name" to "Nombre", "description" to "Descripcion", "visibility" to "Visibilidad", "members" to "Miembros")
 
@@ -69,7 +81,8 @@ object TareasLog {
 
     /** A task created: every filled field as a new value. */
     fun taskCreated(tenant: Connection, actor: ActivityActor, task: Task, source: String, extra: List<ActivityChange> = emptyList()) {
-        val changes = ActivityChanges.created(taskValues(tenant, task), TaskLabels) + extra
+        val values = taskValues(tenant, task)
+        val changes = RecordTextForm.lengthsOnly(ActivityChanges.created(values, TaskLabels), emptyMap(), values, TextFields) + extra
         val via = if (source == "manual") "" else " (origen $source)"
         record(tenant, actor, Task, task.id, task.title, ActivityActions.Created, "Creo la tarea ${task.title}$via.", changes)
     }
@@ -77,7 +90,9 @@ object TareasLog {
     /** A task edited: old -> new of each field of [TaskLabels] that changed; nothing is written when nothing changed. */
     fun taskUpdated(tenant: Connection, actor: ActivityActor, before: Task, after: Task) {
         val users = TareasRepository.users(tenant)
-        val changes = ActivityChanges.diff(taskValues(tenant, before, users), taskValues(tenant, after, users), TaskLabels)
+        val old = taskValues(tenant, before, users)
+        val new = taskValues(tenant, after, users)
+        val changes = RecordTextForm.lengthsOnly(ActivityChanges.diff(old, new, TaskLabels), old, new, TextFields)
         if (changes.isEmpty()) return
         record(tenant, actor, Task, after.id, after.title, ActivityActions.Updated, "Modifico la tarea ${after.title}.", changes)
     }

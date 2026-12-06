@@ -3,6 +3,7 @@ package com.ideasdeveloper.bms.modules.eventos
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiCard
@@ -86,6 +87,8 @@ object EventosScreens {
         // The user holds eventos.import and some import source is active: the "Importar" item shows.
         val importEnabled: Boolean = false,
         val zone: ZoneId = ZoneId.systemDefault(),
+        // The notes of the registrations of the list as this reader sees them (by registration); the others show their saved note.
+        val notes: Map<UUID, String> = emptyMap(),
     ) {
         fun userName(id: UUID?): String? = id?.let { wanted -> users.firstOrNull { it.id == wanted }?.name ?: tr("Usuario retirado") }
     }
@@ -97,10 +100,10 @@ object EventosScreens {
     }
 
     /** Data of the event card: the event with its numbers, registrations that are not cancelled (public) and payments (private). */
-    data class EventDetail(val event: EventWithStats, val registrations: List<Registration>, val payments: List<EventPayment>)
+    data class EventDetail(val event: EventWithStats, val registrations: List<Registration>, val payments: List<EventPayment>, val texts: RecordTextForm.View? = null)
 
     /** Data of the registration card. [email] is empty unless the user may register people. */
-    data class RegistrationDetail(val registration: Registration, val event: Event, val email: String, val membership: ActiveMembership?)
+    data class RegistrationDetail(val registration: Registration, val event: Event, val email: String, val membership: ActiveMembership?, val texts: RecordTextForm.View? = null)
 
     // ---- small helpers ----
 
@@ -331,9 +334,9 @@ object EventosScreens {
 
     private fun fact(label: String, value: String?): UiNode? = value?.takeIf { it.isNotBlank() }?.let { hint(tr("{0}: {1}", label, it)) }
 
-    private fun registrationItem(item: Registration, currency: String, zone: ZoneId, waiting: Boolean): UiListItem = UiListItem(
+    private fun registrationItem(item: Registration, currency: String, zone: ZoneId, waiting: Boolean, note: String = item.note): UiListItem = UiListItem(
         title = item.customerName,
-        subtitle = if (waiting) "En espera desde ${item.waitlistedAt?.let { EventosRules.stamp(it, zone) } ?: "—"}" else item.note,
+        subtitle = if (waiting) "En espera desde ${item.waitlistedAt?.let { EventosRules.stamp(it, zone) } ?: "—"}" else note,
         trailing = if (waiting) EventosRules.seatsLabel(item.seats) else tr("{0} · {1}", EventosRules.seatsLabel(item.seats), money(item.amount, currency)),
         badges = buildList {
             if (item.paid) add(UiBadge(tr("Pagado"), UiTone.Success))
@@ -495,8 +498,8 @@ object EventosScreens {
                         fact(tr("Serie"), event.series),
                         fact(tr("Anfitrión"), event.hostName),
                         fact(tr("Responsable"), context.userName(event.responsibleUserId)),
-                        fact(tr("Motivo de la cancelación"), event.cancelReason.takeIf { event.status == EventStatus.Cancelled }),
-                        event.description.takeIf { it.isNotBlank() }?.let { UiText(it) },
+                        fact(tr("Motivo de la cancelación"), (detail.texts?.text("cancel_reason", event.cancelReason) ?: event.cancelReason).takeIf { event.status == EventStatus.Cancelled }),
+                        (detail.texts?.text("description", event.description) ?: event.description).takeIf { it.isNotBlank() }?.let { UiText(it) },
                     ),
                     title = event.title,
                 ),
@@ -504,7 +507,7 @@ object EventosScreens {
             add(UiGrid(metrics.map { UiCard(listOf(it)) }, minItemWidth = 180))
             if (isPublic) {
                 if (canRegister(caps, event)) add(registerCard(context, detail, submitted))
-                add(UiCard(listOf(UiList(registered.map { registrationItem(it, event.currency, context.zone, waiting = false) }, emptyText = tr("Aún no hay inscritos."))), title = tr("Inscritos ({0})", registered.size)))
+                add(UiCard(listOf(UiList(registered.map { registrationItem(it, event.currency, context.zone, waiting = false, note = context.notes[it.id] ?: it.note) }, emptyText = tr("Aún no hay inscritos."))), title = tr("Inscritos ({0})", registered.size)))
                 if (waiting.isNotEmpty()) {
                     add(UiCard(listOf(UiList(waiting.map { registrationItem(it, event.currency, context.zone, waiting = true) })), title = tr("Lista de espera ({0})", waiting.size)))
                 }
@@ -512,7 +515,7 @@ object EventosScreens {
                 add(clientCard(context, detail))
                 add(paymentsCard(context, detail, submitted))
             }
-            if (event.notes.isNotBlank()) add(UiCard(listOf(UiText(event.notes)), title = tr("Notas")))
+            (detail.texts?.text("notes", event.notes) ?: event.notes).takeIf { it.isNotBlank() }?.let { add(UiCard(listOf(UiText(it)), title = tr("Notas"))) }
             if (canCancel(caps, event)) {
                 add(
                     UiCard(
@@ -581,7 +584,7 @@ object EventosScreens {
                         fact(tr("Nota del pago"), registration.paymentNote),
                         registration.attendedAt?.let { hint(tr("Asistió: {0}", EventosRules.stamp(it, context.zone)) + registration.attendedBy.takeIf { by -> by.isNotBlank() }?.let { by -> " " + tr("({0})", by) }.orEmpty()) },
                         registration.waitlistedAt?.takeIf { registration.status == RegistrationStatus.Waitlist }?.let { hint(tr("En espera desde {0}", EventosRules.stamp(it, context.zone))) },
-                        fact(tr("Nota"), registration.note),
+                        fact(tr("Nota"), detail.texts?.text("note", registration.note) ?: registration.note),
                         fact(tr("Inscrito por"), registration.createdBy),
                     ),
                     title = registration.customerName,

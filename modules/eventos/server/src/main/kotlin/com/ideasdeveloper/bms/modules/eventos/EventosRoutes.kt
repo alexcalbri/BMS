@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiNavigate
 import com.ideasdeveloper.bms.ui.UiNode
@@ -59,7 +60,7 @@ object EventosRoutes {
             if (!permissions.has(EventosActions.viewPermission(screen))) return@get call.forbidden()
             val params = call.request.queryParameters.entries().associate { it.key to it.value.firstOrNull().orEmpty() }
             call.respondEventos(access, UiScreen.serializer()) { tenant ->
-                if (screen == ImportScreen) importScreen(tenant, access, permissions, params, null) else open(tenant, permissions, screen, params, null, null)
+                if (screen == ImportScreen) importScreen(tenant, access, permissions, params, null) else open(tenant, access, permissions, screen, params, null, null)
             }
         }
 
@@ -109,19 +110,38 @@ object EventosRoutes {
 
     private fun loadEvent(tenant: Connection, id: UUID): EventWithStats = EventosRepository.getEvent(tenant, id) ?: throw missing(tr("Evento no encontrado."))
 
-    private fun detail(tenant: Connection, id: UUID): EventosScreens.EventDetail {
+    private fun detail(tenant: Connection, access: ModuleAccessService, permissions: ModulePermissions, id: UUID): EventosScreens.EventDetail {
         val item = loadEvent(tenant, id)
         val isPublic = item.event.kind == EventKind.Public
         return EventosScreens.EventDetail(
             event = item,
             registrations = if (isPublic) EventosRepository.listRegistrations(tenant, id, limit = EventosScreens.RosterLimit) else emptyList(),
             payments = if (isPublic) emptyList() else EventosRepository.listPayments(tenant, id),
+            texts = eventTexts(tenant, access, permissions, item.event, opening = true),
         )
+    }
+
+    /** What the reader sees of the free texts of [event] (a person who opens it queues what was never evaluated; "Ver como" neither writes nor queues). */
+    private fun eventTexts(tenant: Connection, access: ModuleAccessService, permissions: ModulePermissions, event: Event, opening: Boolean): RecordTextForm.View =
+        RecordTextForm.view(
+            access.textTranslation.records, permissions.companyCode, tenant, EventosTextSpecs.Event, event.id,
+            mapOf("description" to event.description, "notes" to event.notes, "cancel_reason" to event.cancelReason).filterValues { it.isNotBlank() }, opening,
+        )
+
+    // The notes of the registrations of a roster as the reader sees them: the saved text or the original of the client (a list never calls the provider).
+    private fun withRegistrationNotes(
+        tenant: Connection, access: ModuleAccessService, context: EventosScreens.Context, registrations: List<Registration>,
+    ): EventosScreens.Context {
+        val texts = registrations.filter { it.note.isNotBlank() }.associate { it.id to it.note }
+        if (texts.isEmpty()) return context
+        val shown = access.textTranslation.records.listShown(tenant, EventosTextSpecs.Registration, "note", texts)
+        return if (shown.isEmpty()) context else context.copy(notes = shown)
     }
 
     /** Builds [screen]. A rule that fails (an event that no longer exists) shows "Próximos" with the message. */
     private fun open(
         tenant: Connection,
+        access: ModuleAccessService,
         permissions: ModulePermissions,
         screen: String,
         params: Map<String, String>,
@@ -131,14 +151,16 @@ object EventosRoutes {
     ): UiScreen {
         val context = loaded ?: context(tenant, permissions)
         return try {
-            build(tenant, context, screen, params, notice, submitted)
+            build(tenant, access, permissions, context, screen, params, notice, submitted)
         } catch (failure: EventosValidationException) {
-            build(tenant, context, "proximos", emptyMap(), UiNotice(failure.message.orEmpty(), UiTone.Danger), null)
+            build(tenant, access, permissions, context, "proximos", emptyMap(), UiNotice(failure.message.orEmpty(), UiTone.Danger), null)
         }
     }
 
     private fun build(
         tenant: Connection,
+        access: ModuleAccessService,
+        permissions: ModulePermissions,
         context: EventosScreens.Context,
         screen: String,
         params: Map<String, String>,
@@ -149,13 +171,20 @@ object EventosRoutes {
             val filter = EventFilter(statuses = listOf(EventStatus.Done, EventStatus.Cancelled), newestFirst = true, limit = EventosScreens.PastLimit + 1)
             EventosScreens.pasados(context, EventosRepository.listEvents(tenant, filter), notice)
         }
-        "evento" -> EventosScreens.evento(context, detail(tenant, requireId(params)), notice, submitted)
+        "evento" -> {
+            val detail = detail(tenant, access, permissions, requireId(params))
+            EventosScreens.evento(withRegistrationNotes(tenant, access, context, detail.registrations), detail, notice, submitted)
+        }
         "inscripcion" -> {
             val registration = EventosRepository.getRegistration(tenant, requireId(params)) ?: throw missing(tr("Inscripción no encontrada."))
             val event = loadEvent(tenant, registration.eventId).event
             val email = if (context.caps.register) EventosRepository.visibleCustomer(tenant, registration.customerId)?.email.orEmpty() else ""
             val membership = if (registration.status == RegistrationStatus.Cancelled) null else EventosMembership.activeMembership(tenant, registration.customerId)
-            EventosScreens.inscripcion(context, EventosScreens.RegistrationDetail(registration, event, email, membership), notice)
+            val texts = RecordTextForm.view(
+                access.textTranslation.records, permissions.companyCode, tenant, EventosTextSpecs.Registration, registration.id,
+                mapOf("note" to registration.note).filterValues { it.isNotBlank() }, opening = true,
+            )
+            EventosScreens.inscripcion(context, EventosScreens.RegistrationDetail(registration, event, email, membership, texts), notice)
         }
         "asistencia" -> {
             val event = loadEvent(tenant, requireId(params)).event
@@ -170,7 +199,7 @@ object EventosRoutes {
         "editar" -> {
             if (!context.caps.manage) throw missing(tr("No tienes permiso para editar eventos."))
             val event = loadEvent(tenant, requireId(params)).event
-            EventosForms.eventForm(context, event.kind, event, notice, submitted)
+            EventosForms.eventForm(context, event.kind, event, notice, submitted, eventTexts(tenant, access, permissions, event, opening = true))
         }
         "duplicar" -> {
             if (!context.caps.manage) throw missing(tr("No tienes permiso para duplicar eventos."))
@@ -280,9 +309,9 @@ object EventosRoutes {
             perform(tenant, access, permissions, context, screen, params, values)
         } catch (failure: EventosValidationException) {
             // The same screen again with the message and what the user typed.
-            return open(tenant, permissions, screen, keep(screen, params), UiNotice(failure.message.orEmpty(), UiTone.Danger), values, context)
+            return open(tenant, access, permissions, screen, keep(screen, params), UiNotice(failure.message.orEmpty(), UiTone.Danger), values, context)
         }
-        return open(tenant, permissions, outcome.screen, outcome.params, outcome.notice, null, context)
+        return open(tenant, access, permissions, outcome.screen, outcome.params, outcome.notice, null, context)
     }
 
     private fun perform(
@@ -377,9 +406,16 @@ object EventosRoutes {
 
             "editar" -> when (op) {
                 "save" -> {
+                    // The permission first: the event is read (and its texts resolved) only for whoever may edit it.
+                    if (!context.caps.manage) throw missing(tr("No tienes permiso para editar eventos."))
                     val id = requireId(params)
-                    val kind = loadEvent(tenant, id).event.kind
-                    EventosService.updateEvent(tenant, access, permissions, id, EventosActions.eventInput(kind, values, context.users, context.zone))
+                    val current = loadEvent(tenant, id).event
+                    // A text the form showed and the person did not touch stays as it was saved (Spanish); one they did change is theirs and loses its original.
+                    val resolved = RecordTextForm.resolve(
+                        access.textTranslation.records, permissions.companyCode, tenant, EventosTextSpecs.Event, id,
+                        mapOf("description" to current.description, "notes" to current.notes).filterValues { it.isNotBlank() }, params, values,
+                    )
+                    EventosService.updateEvent(tenant, access, permissions, id, EventosActions.eventInput(current.kind, resolved.values, context.users, context.zone), resolved.reset)
                     success("evento", idOf(id), tr("Cambios guardados."))
                 }
                 else -> throw missing(tr("Acción no disponible."))

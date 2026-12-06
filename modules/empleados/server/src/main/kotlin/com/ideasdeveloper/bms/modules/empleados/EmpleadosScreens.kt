@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.empleados
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.ui.UiBadge
 import com.ideasdeveloper.bms.ui.UiButton
@@ -39,7 +40,7 @@ object EmpleadosScreens {
     private const val AbsencesShown = 50
 
     /** Lo que toda pantalla necesita: quien mira ([scope]), hoy y si el usuario ve "Importar". */
-    data class Context(val scope: EmpleadosScope, val today: LocalDate, val importEnabled: Boolean = false)
+    data class Context(val scope: EmpleadosScope, val today: LocalDate, val importEnabled: Boolean = false, val listed: EmpleadosTexts.Listed = EmpleadosTexts.Listed())
 
     class MineData(
         val employee: Employee?,
@@ -60,6 +61,7 @@ object EmpleadosScreens {
         val weekly: List<WeeklySlot>,
         val upcoming: List<Pair<LocalDate, DaySchedule>>,
         val siteNames: Map<UUID, String>,
+        val texts: RecordTextForm.View? = null,
     )
 
     class WeekData(
@@ -205,7 +207,7 @@ object EmpleadosScreens {
                     title = tr("Horario habitual"),
                 ),
             )
-            add(absencesCard(data.absences.take(AbsencesShown), "mine", weekParams))
+            add(absencesCard(context, data.absences.take(AbsencesShown), "mine", weekParams))
             add(
                 UiCard(
                     listOf(
@@ -223,7 +225,7 @@ object EmpleadosScreens {
         return screen(context, tr("Mi horario"), "mine", notice, body)
     }
 
-    private fun absencesCard(absences: List<Absence>, screen: String, keep: Map<String, String>): UiNode {
+    private fun absencesCard(context: Context, absences: List<Absence>, screen: String, keep: Map<String, String>): UiNode {
         val children = buildList<UiNode> {
             if (absences.isEmpty()) {
                 add(UiText(tr("No tienes solicitudes de ausencia.")))
@@ -233,7 +235,7 @@ object EmpleadosScreens {
                         absences.map { absence ->
                             UiListItem(
                                 title = absenceTitle(absence),
-                                subtitle = listOf(absence.reason, absence.decisionNote.takeIf { it.isNotBlank() }?.let { "Respuesta: $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
+                                subtitle = listOf(context.listed.reason(absence), context.listed.answer(absence).takeIf { it.isNotBlank() }?.let { "Respuesta: $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
                                 badges = listOf(badge(absence.status)),
                             )
                         },
@@ -360,9 +362,9 @@ object EmpleadosScreens {
                 // Quien administra fichas edita todo; el usuario enlazado solo se ofrece a el.
                 val form = UiForm(
                     id = "employee",
-                    fields = employeeFields(detail.sites, detail.departments, detail.users),
-                    values = employeeValues(employee, detail.users) + submitted.orEmpty(),
-                    submit = UiButton(tr("Guardar"), request("employee", "save", id, formId = "employee")),
+                    fields = employeeFields(detail.sites, detail.departments, detail.users).let { detail.texts?.decorate(it) ?: it },
+                    values = employeeValues(employee, detail.users) + detail.texts?.values().orEmpty() + submitted.orEmpty(),
+                    submit = UiButton(tr("Guardar"), request("employee", "save", id + detail.texts?.params.orEmpty(), formId = "employee")),
                     collapsibleSections = false,
                 )
                 add(UiCard(listOf(form), title = tr("Ficha")))
@@ -389,7 +391,7 @@ object EmpleadosScreens {
                             // Los campos de contacto y de ingreso son null cuando el nivel del usuario no los incluye: ni se leyeron.
                             line(tr("Teléfono"), employee.phone),
                             line(tr("Correo"), employee.email),
-                            line(tr("Disponibilidad"), employee.availability),
+                            line(tr("Disponibilidad"), employee.availability?.let { detail.texts?.text("availability", it) ?: it }),
                             line(tr("Ingreso"), employee.hireDate?.toString()),
                         ),
                         title = tr("Ficha"),
@@ -537,7 +539,7 @@ object EmpleadosScreens {
                             data.shifts.sortedWith(compareBy({ it.date }, { names[it.employeeId].orEmpty().lowercase() }, { it.start })).map { shift ->
                                 UiListItem(
                                     title = "${names[shift.employeeId] ?: "Empleado"} · ${EmpleadosNotify.dayLabel(shift.date)}",
-                                    subtitle = listOf(shift.siteId?.let { data.siteNames[it] }.orEmpty(), shift.note).filter { it.isNotBlank() }.joinToString(" · "),
+                                    subtitle = listOf(shift.siteId?.let { data.siteNames[it] }.orEmpty(), context.listed.note(shift)).filter { it.isNotBlank() }.joinToString(" · "),
                                     trailing = if (shift.kind == ShiftKind.Off) tr("Libre") else EmpleadosSchedule.formatRange(shift.start ?: java.time.LocalTime.MIDNIGHT, shift.end ?: java.time.LocalTime.MIDNIGHT),
                                     action = UiNavigate("shift", mapOf("id" to shift.id.toString())),
                                 )
@@ -554,7 +556,7 @@ object EmpleadosScreens {
 
     // ---- Turno ----
 
-    fun shift(context: Context, shift: Shift, employeeName: String, sites: List<CatalogItem>, siteNames: Map<UUID, String>, notice: UiNotice? = null, submitted: Map<String, String>? = null): UiScreen {
+    fun shift(context: Context, shift: Shift, employeeName: String, sites: List<CatalogItem>, siteNames: Map<UUID, String>, notice: UiNotice? = null, submitted: Map<String, String>? = null, texts: RecordTextForm.View? = null): UiScreen {
         val id = mapOf("id" to shift.id.toString())
         val work = shift.kind == ShiftKind.Work
         val fields = buildList {
@@ -565,7 +567,7 @@ object EmpleadosScreens {
                 add(UiField("site", tr("Sede"), type = "dropdown", options = listOf(EmpleadosActions.NoSite) + (sites.map { it.name } + listOfNotNull(shift.siteId?.let { siteNames[it] })).distinct()))
             }
             add(UiField("note", tr("Nota")))
-        }
+        }.let { texts?.decorate(it) ?: it }
         val values = buildMap {
             put("date", shift.date.toString())
             if (work) {
@@ -574,13 +576,14 @@ object EmpleadosScreens {
                 put("site", shift.siteId?.let { siteNames[it] } ?: EmpleadosActions.NoSite)
             }
             put("note", shift.note)
+            putAll(texts?.values().orEmpty())
         }
         val body = listOf<UiNode>(
             UiRow(listOf(UiButton(tr("Volver a la semana"), UiNavigate("week", mapOf("start" to EmpleadosSchedule.weekStart(shift.date).toString())), style = "secondary"))),
             UiCard(
                 listOf(
                     hint("${if (work) "Turno" else "Día libre"} de $employeeName"),
-                    UiForm("shift", fields, values + submitted.orEmpty(), submit = UiButton(tr("Guardar"), request("shift", "move", id, formId = "shift"))),
+                    UiForm("shift", fields, values + submitted.orEmpty(), submit = UiButton(tr("Guardar"), request("shift", "move", id + texts?.params.orEmpty(), formId = "shift"))),
                     UiButton(tr("Borrar"), request("shift", "delete", id, confirm = tr("¿Borrar este turno? Ese día vuelve a regir el horario habitual.")), style = "danger"),
                 ),
                 title = "${EmpleadosNotify.dayLabel(shift.date)} · $employeeName",
@@ -596,7 +599,7 @@ object EmpleadosScreens {
         val shifts = context.scope.canShifts || context.scope.canManage
         val body = buildList<UiNode> {
             if (data.hasRecord) {
-                add(absencesCard(data.mine.take(AbsencesShown), "absences", emptyMap()))
+                add(absencesCard(context, data.mine.take(AbsencesShown), "absences", emptyMap()))
                 add(
                     UiCard(
                         listOf(absenceForm("absence-request", null, submitted.orEmpty().takeIf { submittedForm == "absence-request" }.orEmpty(), UiButton(tr("Pedir ausencia"), request("absences", "absence-request", formId = "absence-request")))),
@@ -615,7 +618,7 @@ object EmpleadosScreens {
                             buildList<UiNode> {
                                 if (index > 0) add(UiDivider())
                                 add(UiText("${row.employeeName} · ${absenceTitle(row.absence)}", UiTextStyle.Body))
-                                if (row.absence.reason.isNotBlank()) add(hint(row.absence.reason))
+                                context.listed.reason(row.absence).takeIf { it.isNotBlank() }?.let { add(hint(it)) }
                                 add(UiForm(form, listOf(UiField("note", tr("Nota para el empleado"))), submit = UiButton(tr("Aprobar"), request("absences", "decide-approve", id, formId = form))))
                                 add(UiButton(tr("Rechazar"), request("absences", "decide-reject", id, confirm = tr("¿Rechazar esta solicitud?"), formId = form), style = "danger"))
                             }
@@ -628,7 +631,7 @@ object EmpleadosScreens {
                         listOf(
                             UiList(
                                 data.upcoming.map { row ->
-                                    UiListItem(title = row.employeeName, subtitle = row.absence.reason, trailing = absenceTitle(row.absence), badges = listOf(badge(row.absence.status)))
+                                    UiListItem(title = row.employeeName, subtitle = context.listed.reason(row.absence), trailing = absenceTitle(row.absence), badges = listOf(badge(row.absence.status)))
                                 },
                                 emptyText = tr("No hay ausencias aprobadas en los próximos {0} días.", ApprovedDays),
                             ),

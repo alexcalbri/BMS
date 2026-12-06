@@ -299,6 +299,8 @@ object InmobiliariaMcpTools {
         val property = InmobiliariaService.findPropertyByRef(s, call.requiredString("property", 100))
         val detail = InmobiliariaService.getProperty(s, property.id)
         val agents = agentNames(s)
+        // Reading a property through the assistant counts as opening it: what was never evaluated is queued ahead of the rest.
+        call.access.textTranslation.records.openedRecord(call.tenant, InmobiliariaTextSpecs.Property, property.id, InmobiliariaTexts.propertyTexts(property))
         return buildJsonObject {
             put("property", buildJsonObject {
                 propertyJson(detail.property, agents).forEach { (key, value) -> put(key, value) }

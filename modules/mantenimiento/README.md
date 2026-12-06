@@ -88,6 +88,7 @@ Migraciones `migrations/V001__create_mantenimiento.sql` y `V002__rendimiento.sql
 
 ## Trabajos periódicos
 
+- El texto libre de activos, planes, órdenes y notas lo evalúa el único trabajo `text-intake` del Core (1 min, su propio carril) con las `textSpecs` del módulo (ver "Traducción"). Guardar un activo o un plan comprueba el permiso antes de leerlo. La nota del sistema de un cambio de estado nunca copia el motivo: el del rechazo vive en `rejected_reason` y cualquier otro va en una nota escrita de quien cambió el estado, justo después de la del estado (se traduce como las demás); si la orden ya tiene el máximo de notas no se crea esa nota y la del estado no la menciona. Las notas de un activo enmascaran a las personas de sus órdenes (hasta 500 por lista, sin leer todas las órdenes; con más, esas notas no se envían al traductor).
 - `plan-generator` (1 h, lote de 200 planes): crea la orden preventiva de los planes activos a los que ya les toca y no tienen una abierta;
   una transacción por plan; copia la lista; asigna al responsable por defecto si sigue siendo asignable; un error por plan se registra y sigue.
 - `due-reminders` (30 min, lote de 200): órdenes abiertas con responsable que vencen en `due_soon_days` (por defecto 1) o ya vencieron; se
@@ -221,7 +222,7 @@ Cada alta, edicion (con diferencias), nota, responsable, estado, lista de compro
 Every text the module shows (screens, errors, confirmations, notices, permissions and the module description) is available in
 Spanish (source) and English: the code writes `tr("Texto en espanol")` and the English catalog is
 `server/src/main/resources/modules/mantenimiento/i18n/en.json`. Customer data, names typed by users (assets, plans, properties),
-history and notes already stored, the job and import logs, the MCP tools (names, descriptions and results) and the values the app
+history already stored, the job and import logs, the MCP tools (names, descriptions and results) and the values the app
 sends back (`op`, ids, filter and option values such as "Todos", "Sin activo" or the status and priority labels) are not translated.
 Notices to staff are written in each recipient's language.
 
@@ -234,3 +235,12 @@ Notices to staff are written in each recipient's language.
 ## 0.5.1: textos de las herramientas MCP más cortos
 
 Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.
+
+## 0.6.0: Traducción (necesita Core 0.26.0)
+
+El texto libre de Mantenimiento pasa por el mecanismo común del Core (`server.texts`; `V003__text_records.sql` instala `text_original` y los disparadores de encolar y olvidar; el trabajo `text-intake` ejecuta `MantenimientoTextSpecs.all`):
+
+- Se traducen: `mantenimiento_assets.notes`, `mantenimiento_plans.description`, `mantenimiento_orders.description`, `resolution` y `rejected_reason`, y `mantenimiento_order_notes.body` (solo las notas escritas por personas). Lo escrito en otro idioma se guarda en español y se conserva el original; quien lee ve el texto en su idioma (pantalla de la orden, motivo del rechazo, notas) y los formularios muestran lo que ve el lector con el español guardado y el original debajo. Un texto mostrado y no tocado no se reescribe al guardar. La búsqueda de órdenes también mira el original de la descripción.
+- Nunca se traducen ni se envían al traductor: nombres de propiedades, activos y planes, ubicaciones, títulos, listas de comprobación, quien solicita o cotiza, departamentos y el registro de actividad; los nombres y títulos se ocultan del texto antes de enviarlo.
+- La importación (`MantenimientoImport`) no encola (`RecordTexts.importing`): lo importado se traduce cuando alguien lo abre y repetir la importación con el mismo original conserva el español. La orden que genera un plan lleva el original de la descripción del plan (`RecordTexts.systemWrite`).
+- El registro de actividad solo dice cuánto mide una descripción, nota, resolución o motivo ("120 caracteres"); nunca guarda el texto.

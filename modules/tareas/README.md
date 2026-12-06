@@ -244,3 +244,10 @@ owner) has no tasks: 0. No screen, route or JSON of the module changes.
 ## 0.9.1: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.10.0: text translation (needs Core 0.26.0)
+
+Migration V004 (`text_record_install` of the Core). The detail of a task, the body of a comment and the description of a board are translated into Spanish with the common mechanism of the Core
+(the single job `text-intake` of the Core runs the `textSpecs` the module declares; saving a board checks that the user administers boards before it is read); the original stays in `text_original` and a reader in another language sees it as it was written. Titles, names, checklists, labels and the
+people involved never go to the translator. Lists read the cache only; opening a task queues; an import does not queue; "Ver como" writes nothing. The activity log keeps only "N caracteres" of
+those texts. The comment thread of a task now goes through the same mechanism (`ThreadShown`) instead of the old per-note translation.

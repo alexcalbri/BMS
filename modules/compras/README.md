@@ -143,7 +143,7 @@ Every text the module shows (screens, errors, confirmations, notifications, perm
 available in Spanish (source) and English: the code writes `tr("Texto en espanol")` and the English catalog is
 `server/src/main/resources/modules/compras/i18n/en.json`. Enum labels (status, priority) are stored and parsed in
 Spanish and translated only where they are shown. Notifications are written in each recipient's language.
-Customer data, names typed by users (suppliers, departments, requesters), the history and activity rows already
+Customer data, names typed by users (suppliers, departments, requesters), the history (`compras_events`) and activity rows already
 stored (events, decision names, import problems), the imported source labels and the MCP tools (names, descriptions
 and results) are not translated. Values the app sends back (`op`, ids, filters, option values) never change with the language.
 
@@ -161,3 +161,12 @@ declares more than the cap is refused before it is read. `minCoreVersion` is now
 ## 0.6.2: textos de las herramientas MCP más cortos
 
 Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.
+
+## 0.7.0: Traducción (necesita Core 0.26.0)
+
+El texto libre de Compras pasa por el mecanismo común del Core (`server.texts`; `V005__text_records.sql` instala `text_original` y los disparadores de encolar y olvidar; el único trabajo `text-intake` del Core ejecuta `ComprasTextSpecs.all`, declaradas en `ComprasServerModule.textSpecs`; quien cotizó es un nombre que se enmascara en los textos de la solicitud):
+
+- Se traducen: `compras_requests.description` y `decision_reason`, y `compras_quotes.notes`. Lo escrito en otro idioma se guarda en español y se conserva el original; quien lee ve el texto en su idioma (descripción, motivo de la decisión y notas de las cotizaciones en el detalle) y el formulario de la solicitud muestra lo que ve el lector con el español guardado y el original debajo. Un texto mostrado y no tocado no se reescribe al guardar.
+- Nunca se traducen ni se envían al traductor: títulos, proveedores, nombres de solicitantes y de quien decide, departamentos y el historial (`compras_events`); los nombres, el título, el proveedor y el departamento se ocultan del texto antes de enviarlo.
+- La importación (`ComprasImport`) no encola (`RecordTexts.importing`): lo importado se traduce cuando alguien abre la solicitud.
+- El registro de actividad solo dice cuánto mide una descripción, nota o motivo ("120 caracteres"); nunca guarda el texto.

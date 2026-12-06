@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.modules.ModulePermissionLookup
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.requireModuleAccess
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.ui.UiButton
 import com.ideasdeveloper.bms.ui.UiNavigate
 import com.ideasdeveloper.bms.ui.UiNode
@@ -66,7 +67,7 @@ object PropietariosRoutes {
             if ((screen == "traspaso" || screen == "titularidad") && !permissions.has(PropietariosModule.Manage)) return@get call.forbidden()
             val customers = if (screen in CustomerScreens) canSeeCustomers(access, call) else false
             call.respondPropietarios(access, UiScreen.serializer()) { tenant ->
-                open(tenant, permissions, customers, screen, params, null, null)
+                open(access, tenant, permissions, customers, screen, params, null, null)
             }
         }
 
@@ -113,12 +114,13 @@ object PropietariosRoutes {
 
     // ---- carga de pantallas ----
 
-    private fun context(tenant: Connection, permissions: ModulePermissions, customers: Boolean) = PropietariosScreens.Context(
+    private fun context(access: ModuleAccessService, tenant: Connection, permissions: ModulePermissions, customers: Boolean) = PropietariosScreens.Context(
         canManage = permissions.has(PropietariosModule.Manage),
         canAdmin = permissions.has(PropietariosModule.Admin),
         importEnabled = permissions.has(PropietariosModule.Import) && PropietariosImportSources.enabled(tenant, permissions.companyCode).isNotEmpty(),
         canSeeCustomers = customers,
         today = PropietariosRepository.today(),
+        texts = PropietariosTexts.Reader(access.textTranslation.records, permissions.companyCode),
     )
 
     // ---- importacion (las fuentes son extensiones: ver PropietariosImportSource) ----
@@ -131,7 +133,7 @@ object PropietariosRoutes {
 
     /** "Importar": la pantalla de una fuente, o los botones para elegir entre varias. Pide propietarios.import (lo comprueba la ruta). */
     private fun importScreen(tenant: Connection, access: ModuleAccessService, permissions: ModulePermissions, params: Map<String, String>, notice: UiNotice?): UiScreen {
-        val context = context(tenant, permissions, customers = false)
+        val context = context(access, tenant, permissions, customers = false)
         val sources = PropietariosImportSources.enabled(tenant, permissions.companyCode)
         fun screen(body: List<UiNode>) = UiScreen(
             title = tr("Importar"),
@@ -186,6 +188,7 @@ object PropietariosRoutes {
 
     /** Construye [screen]. Una regla que falla (un lote que ya no existe, una pantalla que el usuario no puede abrir) muestra "Desarrollos" con el mensaje. */
     private fun open(
+        access: ModuleAccessService,
         tenant: Connection,
         permissions: ModulePermissions,
         customers: Boolean,
@@ -195,7 +198,7 @@ object PropietariosRoutes {
         submitted: Map<String, String>?,
         loaded: PropietariosScreens.Context? = null,
     ): UiScreen {
-        val context = loaded ?: context(tenant, permissions, customers)
+        val context = loaded ?: context(access, tenant, permissions, customers)
         return try {
             build(tenant, context, screen, params, notice, submitted)
         } catch (failure: PropietariosValidationException) {
@@ -223,7 +226,10 @@ object PropietariosRoutes {
                 )
                 PropietariosScreens.development(
                     context,
-                    PropietariosScreens.DevelopmentData(development, PropietariosRepository.statusTotals(tenant, development.id), PropietariosRepository.listLots(tenant, filter)),
+                    PropietariosScreens.DevelopmentData(
+                        development, PropietariosRepository.statusTotals(tenant, development.id), PropietariosRepository.listLots(tenant, filter),
+                        context.texts?.let { PropietariosTexts.development(it, tenant, development) },
+                    ),
                     params, notice, submitted,
                 )
             }
@@ -243,6 +249,7 @@ object PropietariosRoutes {
                             PropietariosRepository.listOwnerships(tenant, lot.id, today),
                             PropietariosRepository.listHistory(tenant, lot.id, 30),
                             PropietariosRepository.listAttachments(tenant, lot.id),
+                            context.texts?.let { PropietariosTexts.lot(it, tenant, lot) },
                         ),
                         notice, submitted,
                     )
@@ -257,7 +264,7 @@ object PropietariosRoutes {
                 if (!context.canManage) throw missing(tr("No tienes permiso para editar titularidades."))
                 val ownership = uuid(params, "id")?.let { PropietariosRepository.getOwnership(tenant, it, today) } ?: throw missing(tr("Titularidad no encontrada."))
                 val lot = PropietariosRepository.getLot(tenant, ownership.lotId)?.takeIf { !it.archived } ?: throw missing(tr("Lote no encontrado."))
-                PropietariosScreens.ownership(context, ownership, lot, notice, submitted)
+                PropietariosScreens.ownership(context, ownership, lot, notice, submitted, context.texts?.let { PropietariosTexts.ownership(it, tenant, ownership) })
             }
             "propietarios" -> {
                 val query = params["q"]?.trim()?.take(200).orEmpty()
@@ -299,14 +306,14 @@ object PropietariosRoutes {
         params: Map<String, String>,
         values: Map<String, String>,
     ): UiScreen {
-        val context = context(tenant, permissions, customers)
+        val context = context(access, tenant, permissions, customers)
         val outcome = try {
             perform(tenant, access, permissions, screen, params, values)
         } catch (failure: PropietariosValidationException) {
             // La misma pantalla otra vez con el mensaje y lo que el usuario escribio.
-            return open(tenant, permissions, customers, screen, keep(screen, params), UiNotice(failure.message.orEmpty(), UiTone.Danger), values, context)
+            return open(access, tenant, permissions, customers, screen, keep(screen, params), UiNotice(failure.message.orEmpty(), UiTone.Danger), values, context)
         }
-        return open(tenant, permissions, customers, outcome.screen, outcome.params, outcome.notice, null, context)
+        return open(access, tenant, permissions, customers, outcome.screen, outcome.params, outcome.notice, null, context)
     }
 
     private fun perform(
@@ -320,6 +327,7 @@ object PropietariosRoutes {
         val op = params["op"].orEmpty()
         val actorId = permissions.userId
         val activity = permissions.activityActor
+        val texts = PropietariosTexts.Reader(access.textTranslation.records, permissions.companyCode)
         val author by lazy { access.userIdentity(tenant, permissions)?.name ?: "Usuario" }
         fun requireId(key: String): UUID = uuid(params, key) ?: throw missing(tr("Falta el elemento sobre el que actuar."))
         fun lotOutcome(id: UUID, text: String) = success("lote", mapOf("id" to id.toString()), text)
@@ -339,7 +347,12 @@ object PropietariosRoutes {
                 when (op) {
                     "dev-save" -> {
                         PropietariosService.require(permissions, PropietariosModule.Admin)
-                        PropietariosService.updateDevelopment(tenant, activity, id, PropietariosActions.developmentInput(values))
+                        val saved = PropietariosRepository.getDevelopment(tenant, id)?.notes.orEmpty()
+                        val resolved = PropietariosTexts.resolve(texts, tenant, PropietariosTextSpecs.Development, id, saved, params, values)
+                        PropietariosRepository.transaction(tenant) {
+                            PropietariosService.updateDevelopment(tenant, activity, id, PropietariosActions.developmentInput(values + resolved.values))
+                            RecordTextForm.reset(tenant, PropietariosTextSpecs.Development, id, resolved.reset)
+                        }
                         success("desarrollo", mapOf("id" to id.toString()), tr("Desarrollo guardado."))
                     }
                     "dev-archive" -> {
@@ -361,7 +374,11 @@ object PropietariosRoutes {
                         lotOutcome(created, tr("Lote creado."))
                     } else {
                         val lot = PropietariosRepository.getLot(tenant, lotId) ?: throw missing(tr("Lote no encontrado."))
-                        PropietariosService.updateLot(tenant, activity, lotId, PropietariosActions.lotInput(lot.developmentId, values), author)
+                        val resolved = PropietariosTexts.resolve(texts, tenant, PropietariosTextSpecs.Lot, lotId, lot.notes, params, values)
+                        PropietariosRepository.transaction(tenant) {
+                            PropietariosService.updateLot(tenant, activity, lotId, PropietariosActions.lotInput(lot.developmentId, values + resolved.values), author)
+                            RecordTextForm.reset(tenant, PropietariosTextSpecs.Lot, lotId, resolved.reset)
+                        }
                         lotOutcome(lotId, tr("Cambios guardados."))
                     }
                 }
@@ -409,9 +426,13 @@ object PropietariosRoutes {
                     PropietariosService.require(permissions, PropietariosModule.Manage)
                     val id = requireId("id")
                     val share = PropietariosActions.decimal(values["share"], tr("El porcentaje"))
-                    val result = PropietariosService.editOwnership(
-                        tenant, activity, id, share, PropietariosActions.date(values["starts_on"]), PropietariosActions.date(values["ends_on"]), values["notes"].orEmpty(), author,
-                    )
+                    val saved = PropietariosRepository.getOwnership(tenant, id, PropietariosRepository.today())?.notes.orEmpty()
+                    val resolved = PropietariosTexts.resolve(texts, tenant, PropietariosTextSpecs.Ownership, id, saved, params, values)
+                    val result = PropietariosRepository.transaction(tenant) {
+                        PropietariosService.editOwnership(
+                            tenant, activity, id, share, PropietariosActions.date(values["starts_on"]), PropietariosActions.date(values["ends_on"]), (values + resolved.values)["notes"].orEmpty(), author,
+                        ).also { RecordTextForm.reset(tenant, PropietariosTextSpecs.Ownership, id, resolved.reset) }
+                    }
                     lotOutcome(result.lotId, tr("Titularidad guardada."))
                 }
                 else -> throw missing(tr("Acción no disponible."))

@@ -2,6 +2,7 @@ package com.ideasdeveloper.bms.modules.eventos
 
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.activity.ActivityEntry
@@ -42,6 +43,9 @@ internal object EventosActivity {
     val PaymentLabels: Map<String, String> = linkedMapOf("paidOn" to "Fecha", "amount" to "Importe", "method" to "Método", "note" to "Nota")
     val SettingsLabels: Map<String, String> = linkedMapOf("currency" to "Moneda", "spaces" to "Espacios", "categories" to "Categorías")
     val CustomerLabels: Map<String, String> = linkedMapOf("name" to "Nombre", "email" to "Correo", "phone" to "Teléfono")
+
+    /** Free texts of an event that the activity only counts (they are translated: the log never keeps them). */
+    private val TextFields = listOf("description", "notes")
 
     private val DateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
     private val Day: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
@@ -131,30 +135,36 @@ internal object EventosActivity {
     fun eventCreated(tenant: Connection, actor: ActivityActor, id: UUID, input: EventInput, responsible: String?, client: String?, summary: String) {
         write(
             tenant, actor, EventType, id, input.title.trim(), ActivityActions.Created, summary,
-            ActivityChanges.created(valuesOf(input, responsible, client), EventLabels),
+            lengths(ActivityChanges.created(valuesOf(input, responsible, client), EventLabels), emptyMap(), valuesOf(input, responsible, client)),
         )
     }
 
     /** Edicion de un evento: solo se escribe si algun campo cambia. El tipo y el estado no cambian aqui. */
     fun eventUpdated(tenant: Connection, actor: ActivityActor, before: Event, beforeResponsible: String?, input: EventInput, responsible: String?, client: String?) {
-        val changes = ActivityChanges.diff(valuesOf(before, beforeResponsible), valuesOf(input, responsible, client), EventLabels)
+        val old = valuesOf(before, beforeResponsible)
+        val new = valuesOf(input, responsible, client)
+        val changes = lengths(ActivityChanges.diff(old, new, EventLabels), old, new)
         if (changes.isEmpty()) return
         write(tenant, actor, EventType, before.id, input.title.trim(), ActivityActions.Updated, "Modifica el evento ${input.title.trim()}.", changes)
     }
 
     /** Un evento que la importacion actualiza: lo que cambia entre el antes y el despues (solo se escribe si hay cambios). */
     fun eventChanged(tenant: Connection, actor: ActivityActor, before: Event, beforeResponsible: String?, after: Event, afterResponsible: String?, summary: String) {
-        val changes = ActivityChanges.diff(valuesOf(before, beforeResponsible), valuesOf(after, afterResponsible), EventLabels)
+        val old = valuesOf(before, beforeResponsible)
+        val new = valuesOf(after, afterResponsible)
+        val changes = lengths(ActivityChanges.diff(old, new, EventLabels), old, new)
         if (changes.isEmpty()) return
         write(tenant, actor, EventType, before.id, after.title, ActivityActions.Updated, summary, changes)
     }
+
+    private fun lengths(changes: List<ActivityChange>, before: Map<String, Any?>, after: Map<String, Any?>) = RecordTextForm.lengthsOnly(changes, before, after, TextFields)
 
     /** Cambio de estado del evento (publicar, cancelar con motivo, realizar, reabrir, llenar). */
     fun eventStatusChanged(tenant: Connection, actor: ActivityActor, id: UUID, title: String, from: EventStatus, to: EventStatus, reason: String, automatic: Boolean = false) {
         val summary = when {
             automatic && to == EventStatus.Done -> "Marca como realizado el evento $title al terminar (cierre automático)."
             to == EventStatus.Published -> "Publica el evento $title."
-            to == EventStatus.Cancelled -> "Cancela el evento $title" + (text(reason)?.let { ": $it." } ?: ".")
+            to == EventStatus.Cancelled -> "Cancela el evento $title" + (RecordTextForm.lengthOf(reason)?.let { " (motivo: $it)." } ?: ".")
             to == EventStatus.Done -> "Marca como realizado el evento $title."
             to == EventStatus.Full -> "Marca el evento $title como lleno."
             to == EventStatus.Draft -> "Reabre el evento $title como borrador."
@@ -162,7 +172,7 @@ internal object EventosActivity {
         }
         val changes = buildList {
             add(ActivityChange("status", "Estado", statusName(from), statusName(to)))
-            if (to == EventStatus.Cancelled) text(reason)?.let { add(ActivityChange("reason", "Motivo", null, it)) }
+            if (to == EventStatus.Cancelled) RecordTextForm.lengthOf(reason)?.let { add(ActivityChange("reason", "Motivo", null, it)) }
         }
         write(tenant, actor, EventType, id, title, ActivityActions.StatusChanged, summary, changes)
     }

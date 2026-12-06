@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.modules.mantenimiento
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
+import com.ideasdeveloper.bms.server.texts.RecordState
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.modules.McpToolException
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import kotlinx.serialization.json.JsonArray
@@ -368,6 +370,14 @@ object MantenimientoMcpTools {
         val order = visibleOrder(call, scope)
         val labels = names(MantenimientoRepository.assignableUsers(call.tenant))
         val role = TransitionRole.of(scope, order)
+        // Reading an order (and its notes) through the assistant counts as opening it: what was never evaluated is queued ahead of the rest.
+        val notes = MantenimientoRepository.listNotes(call.tenant, scope, order.id, 20)
+        val records = call.access.textTranslation.records
+        records.openedRecord(call.tenant, MantenimientoTextSpecs.Order, order.id, MantenimientoTexts.orderTexts(order))
+        // Only the notes written by people: the lines of the system are never translated.
+        val written = notes.filter { it.kind == "note" }
+        val noteOriginals = RecordTexts.originals(call.tenant, MantenimientoTextSpecs.OrderNote, written.map { it.id })
+        records.opened(call.tenant, MantenimientoTextSpecs.OrderNote, written.map { RecordState(it.id, mapOf("body" to it.body), noteOriginals[it.id].orEmpty()) })
         return buildJsonObject {
             put("order", orderJson(order, labels))
             put("description", order.description)
@@ -396,7 +406,7 @@ object MantenimientoMcpTools {
                 }
             }
             putJsonArray("notes") {
-                MantenimientoRepository.listNotes(call.tenant, scope, order.id, 20).forEach { note ->
+                notes.forEach { note ->
                     add(buildJsonObject { put("kind", note.kind); put("author", note.authorName); put("body", note.body); put("at", note.createdAt.toString()) })
                 }
             }
@@ -423,6 +433,7 @@ object MantenimientoMcpTools {
         val scope = scopeOf(call)
         val plan = MantenimientoRepository.getPlan(call.tenant, call.requiredUuid("id")) ?: throw McpToolException("Plan no encontrado.")
         val users = MantenimientoRepository.assignableUsers(call.tenant)
+        call.access.textTranslation.records.openedRecord(call.tenant, MantenimientoTextSpecs.Plan, plan.id, mapOf("description" to plan.description))
         return buildJsonObject {
             put("plan", planJson(plan, names(users)))
             put("description", plan.description)

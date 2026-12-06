@@ -30,6 +30,7 @@ internal fun adminEntries(
     session: LoginResponse?,
     serverAdminsSupported: Boolean,
     assistantSupported: Boolean,
+    translationSupported: Boolean,
     activityLogAvailable: Boolean,
 ): List<AdminEntry> = buildList {
     val canSeeEmpresa = session?.role == "business_owner" || session.can(ServerPermission.CompaniesView)
@@ -58,6 +59,10 @@ internal fun adminEntries(
     if (assistantSupported && session.can(ServerPermission.AssistantManage)) {
         add(AdminEntry(tr("Asistente del servidor"), tr("Activa el asistente, su clave, modelo, límites y uso por empresa"), "IA", "server-assistant"))
     }
+    // El traductor del servidor con presupuesto mensual y cuota por empresa existe desde el Core 0.26.0.
+    if (translationSupported && session.can(ServerPermission.TranslationManage)) {
+        add(AdminEntry(tr("Traductor del servidor"), tr("Clave del traductor, presupuesto mensual y cuota de cada empresa"), "T", "server-translation"))
+    }
     if (activityLogAvailable) {
         add(AdminEntry(tr("Registro de actividad"), tr("Consulta quién hizo qué y cuándo en la empresa"), "L", "company-activity"))
     }
@@ -68,6 +73,7 @@ internal fun adminEntries(
 internal fun rememberAdminEntries(serverUrl: String?, session: LoginResponse?, enabled: Boolean): List<AdminEntry> {
     var serverAdminsSupported by remember { mutableStateOf(false) }
     var assistantSupported by remember { mutableStateOf(false) }
+    var translationSupported by remember { mutableStateOf(false) }
     var activityLogAvailable by remember { mutableStateOf(false) }
     LaunchedEffect(enabled, serverUrl, session?.accessToken, session?.role, session?.companyCode) {
         activityLogAvailable = false
@@ -84,6 +90,7 @@ internal fun rememberAdminEntries(serverUrl: String?, session: LoginResponse?, e
         val version = StartupProbes.version(serverUrl, session)
         serverAdminsSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 11, 0) } == true
         assistantSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 14, 0) } == true
+        translationSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 26, 0) } == true
     }
-    return adminEntries(session, serverAdminsSupported, assistantSupported, activityLogAvailable)
+    return adminEntries(session, serverAdminsSupported, assistantSupported, translationSupported, activityLogAvailable)
 }

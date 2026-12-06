@@ -6,6 +6,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityChange
 import com.ideasdeveloper.bms.server.activity.ActivityChanges
 import com.ideasdeveloper.bms.server.activity.ActivityEntry
 import com.ideasdeveloper.bms.server.activity.ActivityLog
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -111,12 +112,16 @@ internal object ClientesLog {
     private fun labelsOf(vararg values: Map<String, Any?>, fieldLabels: Map<String, String>): Map<String, String> =
         labelsFor(values.flatMap { it.keys }.filter { it.startsWith("campo.") }.map { it.removePrefix("campo.") }, fieldLabels)
 
-    /** Customer created: every filled field as a new value. */
+    // The long texts of the customer (type textarea) say only their length in the log; the short fields stay as they are.
+    private fun lengthsOnly(changes: List<ActivityChange>, before: Map<String, Any?>, after: Map<String, Any?>, db: Connection): List<ActivityChange> =
+        RecordTextForm.lengthsOnly(changes, before, after, ClientesTextSpecs.textareaKeys(db).map { "campo.$it" })
+
+    /** Customer created: every filled field as a new value (the long texts, by length). */
     fun customerCreated(db: Connection, actor: ActivityActor, id: UUID, request: CreateCustomerRequest, fieldLabels: Map<String, String>, via: String = "") {
         val values = requestValues(request)
         record(
             db, actor, Customer, id, request.displayName.trim(), ActivityActions.Created, "Creo el cliente ${request.displayName.trim()}.$via",
-            ActivityChanges.created(values, labelsOf(values, fieldLabels = fieldLabels)),
+            lengthsOnly(ActivityChanges.created(values, labelsOf(values, fieldLabels = fieldLabels)), emptyMap(), values, db),
         )
     }
 
@@ -124,7 +129,7 @@ internal object ClientesLog {
     fun customerUpdated(db: Connection, actor: ActivityActor, id: UUID, before: CustomerResponse, request: CreateCustomerRequest, fieldLabels: Map<String, String>) {
         val old = responseValues(before)
         val new = requestValues(request)
-        val changes = ActivityChanges.diff(old, new, labelsOf(old, new, fieldLabels = fieldLabels))
+        val changes = lengthsOnly(ActivityChanges.diff(old, new, labelsOf(old, new, fieldLabels = fieldLabels)), old, new, db)
         if (changes.isEmpty()) return
         record(db, actor, Customer, id, request.displayName.trim(), ActivityActions.Updated, "Modifico el cliente ${request.displayName.trim()}.", changes)
     }
@@ -172,7 +177,7 @@ internal object ClientesLog {
         val after = rowValues(new)
         val labels = labelsFor((before.keys + after.keys).filter { it.startsWith("campo.") }.map { it.removePrefix("campo.") }, emptyMap()) +
             mapOf("status" to "Estado", "customerType" to "Tipo")
-        val changes = ActivityChanges.diff(before, after, labels)
+        val changes = lengthsOnly(ActivityChanges.diff(before, after, labels), before, after, db)
         if (old != null && changes.isEmpty()) return
         record(
             db, actor, Customer, new.id, new.displayName,

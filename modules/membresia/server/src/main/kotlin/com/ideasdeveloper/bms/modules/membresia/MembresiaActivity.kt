@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.membresia
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -60,8 +61,14 @@ internal object MembresiaActivity {
         summary: String,
         changes: List<ActivityChange> = emptyList(),
     ) {
-        ActivityLog.record(tenant, actor, ActivityEntry(MembresiaModule.Id, type, id?.toString(), label, action, summary, changes))
+        ActivityLog.record(tenant, actor, ActivityEntry(MembresiaModule.Id, type, id?.toString(), label, action, summary, changes.map(::lengthOnly)))
     }
+
+    // Los textos libres (se traducen) nunca entran al registro: solo cuanto miden.
+    private val TextFields = setOf("notes", "cancelReason", "description", "note")
+
+    private fun lengthOnly(change: ActivityChange): ActivityChange =
+        if (change.field in TextFields && !change.secret) change.copy(old = RecordTextForm.lengthOf(change.old), new = RecordTextForm.lengthOf(change.new)) else change
 
     fun day(date: LocalDate): String = date.format(DayFormat)
 
@@ -126,7 +133,7 @@ internal object MembresiaActivity {
         }
         write(
             tenant, actor, MembershipType, before.id, membershipLabel(before), ActivityActions.StatusChanged,
-            "Cancela la membresía de ${before.customerName} (${before.planName})" + (text(reason)?.let { ": $it." } ?: "."), changes,
+            "Cancela la membresía de ${before.customerName} (${before.planName})" + (RecordTextForm.lengthOf(reason)?.let { " (motivo: $it)." } ?: "."), changes,
         )
     }
 

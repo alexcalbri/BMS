@@ -120,6 +120,7 @@ Las herramientas de las extensiones de importación (`empleados.import`) se suma
 
 ## Trabajos
 
+- Los textos libres nuevos los traduce el único trabajo `text-intake` del Core (1 min, carril de textos) con las `textSpecs` que declara el módulo (ver «Traducción»); las listas leen la caché de todos los campos de las ausencias en una sola consulta.
 - `import-runner` (1 min, presupuesto de 40 s): avanza la lectura y la aplicación de las fuentes de importación activas.
 
 ## Importación
@@ -218,3 +219,7 @@ Confirmation card of the Core's in-app assistant (GLOBAL_AGENT.md): delete_shift
 ## 0.5.1: textos de las herramientas MCP más cortos
 
 Las descripciones, los esquemas y la guía (`instructions`) de las herramientas MCP se recortaron para que el asistente envíe menos texto fijo: las reglas comunes (avisos, confirmaciones, permisos) se dicen una vez en la guía del módulo y las propiedades ya no repiten su nombre ni «opcional». Sin cambios de comportamiento, de nombres, de propiedades ni de migraciones.
+
+## 0.6.0: traducción de textos (needs Core 0.26.0)
+
+Migración V002 (`text_record_install` del Core). Se traducen al español, con el mecanismo común del Core, las notas y la disponibilidad de la ficha, la nota del turno y el motivo y la respuesta de las ausencias; el original queda en `text_original` y quien lee en otro idioma lo ve tal cual. Nunca van al traductor el nombre, el puesto, el teléfono ni el correo. Las listas solo leen la caché; abrir la ficha encola; importar no encola; «Ver como» no escribe. El registro de actividad guarda solo «N caracteres» de esos textos. Las exportaciones añaden la columna «(original)».

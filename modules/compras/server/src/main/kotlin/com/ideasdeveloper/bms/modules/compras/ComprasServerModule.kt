@@ -65,6 +65,7 @@ object ComprasServerModule : ServerModule {
         "modules/compras/migrations/V002__import_keys.sql",
         "modules/compras/migrations/V003__perf_indices.sql",
         "modules/compras/migrations/V004__search_trgm.sql",
+        "modules/compras/migrations/V005__text_records.sql",
     )
 
     override val runtimeTables = listOf(
@@ -90,8 +91,8 @@ object ComprasServerModule : ServerModule {
         id = ComprasModule.id,
         displayName = ComprasModule.displayName,
         description = "Solicitudes de compra con cotizaciones opcionales, aprobadores con limite de monto, adjuntos de respaldo y totales por departamento, mes y moneda.",
-        version = "0.6.2",
-        minCoreVersion = "0.17.0",
+        version = "0.7.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.5.0",
         permissions = listOf(
             ModulePermissionDefinition(ComprasModule.View, "Ver compras", "Permite entrar a Compras y ver sus propias solicitudes."),
@@ -115,6 +116,9 @@ object ComprasServerModule : ServerModule {
     override fun linkExtensions(extensions: List<ServerExtension>) {
         ComprasImportSources.link(extensions)
     }
+
+    // The free text of its records (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = ComprasTextSpecs.all
 
     override val jobs = listOf(
         // Archivos de adjuntos quitados, de solicitudes borradas y de subidas que no se guardaron.
@@ -254,7 +258,7 @@ object ComprasServerModule : ServerModule {
                 val params = call.request.queryParameters.entries().associate { it.key to it.value.firstOrNull().orEmpty() }
                 call.respondScreen(access) { tenant ->
                     val actor = actorOf(tenant, access, permissions)
-                    homeOnInvalid(tenant, actor) { ComprasScreens.build(tenant, actor, screen, params, importContext = { importContextOf(access, permissions, tenant, actor) }) }
+                    homeOnInvalid(tenant, actor) { ComprasScreens.build(tenant, actor, screen, params, importContext = { importContextOf(access, permissions, tenant, actor) }, texts = ComprasTexts.Reader(access.textTranslation.records, permissions.companyCode)) }
                 }
             }
 
@@ -275,8 +279,9 @@ object ComprasServerModule : ServerModule {
                     val actor = actorOf(tenant, access, permissions)
                     homeOnInvalid(tenant, actor) {
                         val importContext = { importContextOf(access, permissions, tenant, actor) }
-                        val outcome = ComprasActions.run(tenant, actor, access.notificationsFor(ComprasModule.id), screen, params, values, importContext)
-                        ComprasScreens.build(tenant, actor, outcome.screen, outcome.params, outcome.notice, outcome.submitted, importContext)
+                        val texts = ComprasTexts.Reader(access.textTranslation.records, permissions.companyCode)
+                        val outcome = ComprasActions.run(tenant, actor, access.notificationsFor(ComprasModule.id), screen, params, values, importContext, texts)
+                        ComprasScreens.build(tenant, actor, outcome.screen, outcome.params, outcome.notice, outcome.submitted, importContext, texts)
                     }
                 }
             }

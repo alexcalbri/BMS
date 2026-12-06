@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.modules.tareas
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
+import com.ideasdeveloper.bms.server.texts.RecordState
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.modules.McpToolException
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import kotlinx.serialization.json.JsonArray
@@ -347,6 +349,12 @@ object TareasMcpTools {
         val task = TareasService.visibleTask(call.tenant, scope, call.requiredUuid("id"))
         val users = TareasRepository.users(call.tenant)
         val labels = names(users)
+        // Reading a task (and its comments) through the assistant counts as opening it: what was never evaluated is queued ahead of the rest.
+        val comments = TareasRepository.listComments(call.tenant, task.id, 20)
+        val records = call.access.textTranslation.records
+        records.openedRecord(call.tenant, TareasTextSpecs.Task, task.id, mapOf("detail" to task.detail))
+        val commentOriginals = RecordTexts.originals(call.tenant, TareasTextSpecs.Comment, comments.map { it.id })
+        records.opened(call.tenant, TareasTextSpecs.Comment, comments.map { RecordState(it.id, mapOf("body" to it.body), commentOriginals[it.id].orEmpty()) })
         return buildJsonObject {
             put("task", taskJson(task, labels, showCustomer = canSeeCustomers(call)))
             put("detail", task.detail)
@@ -366,7 +374,7 @@ object TareasMcpTools {
                 }
             }
             putJsonArray("comments") {
-                TareasRepository.listComments(call.tenant, task.id, 20).forEach { comment ->
+                comments.forEach { comment ->
                     add(buildJsonObject { put("author", comment.authorName); put("body", comment.body); put("at", comment.createdAt.toString()) })
                 }
             }

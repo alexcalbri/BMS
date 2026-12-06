@@ -72,6 +72,7 @@ import com.ideasdeveloper.bms.app.features.modules.data.CreateCustomerRequest
 import com.ideasdeveloper.bms.app.features.modules.data.CustomerFieldResponse
 import com.ideasdeveloper.bms.app.features.modules.data.CustomerFieldSectionResponse
 import com.ideasdeveloper.bms.app.features.modules.data.CustomerResponse
+import com.ideasdeveloper.bms.app.features.modules.data.CustomerTextShown
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleDefinition
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleException
@@ -127,6 +128,9 @@ internal fun CustomerServerDrivenContent(
     // Claves que el usuario edito y valores originales del cliente (JSON intacto) para no corromper los que no toco.
     var dynamicEdited by remember { mutableStateOf<Set<String>>(emptySet()) }
     var originalDynamic by remember { mutableStateOf(JsonObject(emptyMap())) }
+    // Textos libres del cliente que se edita tal como los ve quien mira, y con lo que el servidor dibujo el formulario (se devuelve al guardar).
+    var textShown by remember { mutableStateOf<Map<String, CustomerTextShown>>(emptyMap()) }
+    var textParams by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -202,6 +206,8 @@ internal fun CustomerServerDrivenContent(
         dynamicValues = emptyMap()
         dynamicEdited = emptySet()
         originalDynamic = JsonObject(emptyMap())
+        textShown = emptyMap()
+        textParams = emptyMap()
     }
 
     // El servidor reemplaza todos los campos dinamicos al editar: las claves que el usuario no toco
@@ -217,7 +223,7 @@ internal fun CustomerServerDrivenContent(
                 else -> JsonPrimitive(text)
             }
         }
-        return CreateCustomerRequest(displayName = name, primaryEmail = email, primaryPhone = phone, dynamicFields = JsonObject(result))
+        return CreateCustomerRequest(displayName = name, primaryEmail = email, primaryPhone = phone, dynamicFields = JsonObject(result), textParams = textParams)
     }
 
     LaunchedEffect(serverUrl, session?.accessToken, session?.companyCode, emailFilter) {
@@ -256,7 +262,9 @@ internal fun CustomerServerDrivenContent(
             // Solo los primitivos se pueden editar como texto; arrays y objetos se muestran de solo lectura.
             dynamicValues = customer.dynamicFields.mapNotNull { (key, element) ->
                 (element as? JsonPrimitive)?.let { key to (it.contentOrNull ?: "") }
-            }.toMap()
+            }.toMap() + customer.textShown.mapValues { (_, shown) -> shown.text }
+            textShown = customer.textShown
+            textParams = customer.textParams
         }
     }
     // Fuera del item de la lista: si la seccion sale de pantalla y se descompone, sigue abierta o cerrada.
@@ -314,14 +322,26 @@ internal fun CustomerServerDrivenContent(
                             Checkbox(checked = fieldValue == "true", onCheckedChange = { update(it.toString()) })
                             Text(fieldLabel)
                         }
-                        else -> OutlinedTextField(
-                            value = fieldValue,
-                            onValueChange = { value -> update(if (field.fieldType == "number") value.filter { it.isDigit() || it == '-' || it == '.' } else value) },
-                            label = { Text(fieldLabel) },
-                            singleLine = field.fieldType != "textarea",
-                            minLines = if (field.fieldType == "textarea") 3 else 1,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        else -> {
+                            OutlinedTextField(
+                                value = fieldValue,
+                                onValueChange = { value -> update(if (field.fieldType == "number") value.filter { it.isDigit() || it == '-' || it == '.' } else value) },
+                                label = { Text(fieldLabel) },
+                                singleLine = field.fieldType != "textarea",
+                                minLines = if (field.fieldType == "textarea") 3 else 1,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            // Texto libre mostrado en el idioma de quien mira: la ayuda del servidor y, si es traduccion, el espanol guardado (solo lectura).
+                            val shown = if (field.fieldType == "textarea") textShown[field.fieldKey] else null
+                            if (shown != null) {
+                                if (shown.help.isNotBlank()) Text(shown.help, color = AppTheme.colors.muted, style = MaterialTheme.typography.bodySmall)
+                                val saved = (originalDynamic[field.fieldKey] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                                if (shown.kind == "translated" && saved.isNotBlank()) {
+                                    Text(tr("Guardado en español"), color = AppTheme.colors.muted, style = MaterialTheme.typography.labelMedium)
+                                    Text(saved, color = AppTheme.colors.text)
+                                }
+                            }
+                        }
                         }
                     }
                     }

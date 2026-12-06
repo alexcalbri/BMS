@@ -151,7 +151,11 @@ object ExtensionPermissions {
     }
 }
 
-val ExtensionIdPattern = Regex("[a-z][a-z0-9_]{0,62}")
+/**
+ * The id of an extension: lowercase, digits and `_`, never `__` inside nor `_` at the end. Its tables are `ext_<id>__<name>`: with `__` or a final `_` in an id,
+ * the tables of one extension (`a__b`, `a_`) would start with the prefix of another one (`a`).
+ */
+val ExtensionIdPattern = Regex("(?!.*__)[a-z][a-z0-9_]{0,62}(?<!_)")
 
 /** What the Core gives an extension while it runs for one company. */
 class ExtensionContext(
@@ -228,6 +232,9 @@ interface ExtensionAccess {
     fun recordObject(tenant: Connection, kind: String, objectRef: String, optionId: String?)
 }
 
+/** A table of an extension with free text: its [entity] name in the texts and the TEXT columns ([fields]) that are translated. */
+data class ExtensionTextTable(val table: String, val entity: String, val fields: List<String>)
+
 interface ServerExtension {
     val manifest: ExtensionManifest
 
@@ -236,6 +243,20 @@ interface ServerExtension {
         get() = emptyList()
 
     val runtimeTables: List<String>
+        get() = emptyList()
+
+    /**
+     * Tables of the extension whose free text the Core translates (tenant V029, `text_record_install`). A package migration cannot call functions or create triggers, so the
+     * Core installs the column and the triggers after the migrations (the module id of the texts is the id of the extension).
+     */
+    val textTables: List<ExtensionTextTable>
+        get() = emptyList()
+
+    /**
+     * The free text of the extension's records (see RecordTextSpec, module id = the id of the extension, tables of [textTables]): the one job `text-intake` of
+     * the Core evaluates their queue in every company where the extension is enabled. Override it with a getter.
+     */
+    val textSpecs: List<com.ideasdeveloper.bms.server.texts.RecordTextSpec>
         get() = emptyList()
 
     /** Columns of this extension's tables that store a customers.id (see CustomerReference); used while it is enabled. */

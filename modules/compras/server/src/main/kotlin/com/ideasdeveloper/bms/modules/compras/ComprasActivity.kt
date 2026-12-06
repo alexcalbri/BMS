@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.compras
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -46,8 +47,14 @@ internal object ComprasActivity {
 
     /** Una fila de compras con quien [activity] la hizo (ActivityLog.record en la misma transaccion). */
     fun write(tenant: Connection, activity: ActivityActor, entityType: String, entityId: String?, label: String, action: String, summary: String, changes: List<ActivityChange> = emptyList()) {
-        ActivityLog.record(tenant, activity, ActivityEntry(ModuleId, entityType, entityId, label, action, summary, changes))
+        ActivityLog.record(tenant, activity, ActivityEntry(ModuleId, entityType, entityId, label, action, summary, changes.map(::lengthOnly)))
     }
+
+    // Los textos libres (se traducen) nunca entran al registro: solo cuánto miden.
+    private val TextFields = setOf("description", "notes", "reason")
+
+    private fun lengthOnly(change: ActivityChange): ActivityChange =
+        if (change.field in TextFields && !change.secret) change.copy(old = RecordTextForm.lengthOf(change.old), new = RecordTextForm.lengthOf(change.new)) else change
 
     /** Una fila sobre la solicitud [request] (entidad "solicitud"). */
     fun request(tenant: Connection, actor: Actor, request: PurchaseRequest, action: String, summary: String, changes: List<ActivityChange> = emptyList()) {

@@ -463,9 +463,8 @@ object TareasRepository {
             val pattern = "%${like(text.lowercase())}%"
             // The detail is only searched with three letters or more: shorter text matches almost everything.
             if (text.length >= 3) {
-                where.append(" AND (lower(t.title) LIKE ? OR lower(t.detail) LIKE ?)")
-                params += pattern
-                params += pattern
+                where.append(" AND (lower(t.title) LIKE ? OR lower(t.detail) LIKE ? OR lower(t.text_original->'detail'->>'o') LIKE ?)") // also the original of the client
+                repeat(3) { params += pattern }
             } else {
                 where.append(" AND lower(t.title) LIKE ?")
                 params += pattern

@@ -35,6 +35,9 @@ object MantenimientoService {
         if (!scope.canManage) throw MantenimientoValidationException(tr(NotManager))
     }
 
+    /** Refuses whoever does not manage assets and plans: a route checks it before it reads the record it saves. */
+    fun requireManage(permissions: ModulePermissions) = requireManage(scope(permissions))
+
     private fun missing(what: String): Nothing = throw MantenimientoValidationException(what)
 
     const val AssetOptionsLimit = 500

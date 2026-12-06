@@ -241,6 +241,7 @@ class CompanyProvisioningService(
         }
 
         loginDatabases.registerTenant(tenantConfig)
+        runCatching { companiesChanged?.invoke() }
 
         return CreateCompanyResponse(
             id = companyId.toString(),
@@ -312,7 +313,6 @@ class CompanyProvisioningService(
             )
         }
     }
-
 
     fun updateCompany(companyCode: String, request: UpdateCompanyRequest, provisioningRole: String, actor: AuditActor): CompanySummaryResponse {
         val normalizedCompanyCode = companyCode.trim()
@@ -401,6 +401,8 @@ class CompanyProvisioningService(
         )
     }
 
+    /** Called after a company is created, duplicated, activated, deactivated or deleted: the split of the quotas is recalculated now and the keys in clear are dropped. */
+    @Volatile var companiesChanged: (() -> Unit)? = null
 
     fun setCompanyActive(companyCode: String, active: Boolean, provisioningRole: String, actor: AuditActor): CompanySummaryResponse {
         val normalizedCompanyCode = companyCode.trim()
@@ -435,6 +437,7 @@ class CompanyProvisioningService(
             }
         }
 
+        runCatching { companiesChanged?.invoke() }
         if (active) {
             loginDatabases.registerTenant(tenantSchema.tenantConfig(company.databaseName))
         } else {
@@ -464,7 +467,7 @@ class CompanyProvisioningService(
      * between both; with a new owner the copy gets its own user and is not linked.
      */
     fun duplicateCompany(sourceCode: String, newCode: String, provisioningRole: String, actor: AuditActor, newOwner: DuplicateOwnerRequest? = null): CreateCompanyResponse =
-        duplication.duplicateCompany(sourceCode, newCode, provisioningRole, actor, newOwner)
+        duplication.duplicateCompany(sourceCode, newCode, provisioningRole, actor, newOwner).also { runCatching { companiesChanged?.invoke() } }
 
     /**
      * Links [companyCode] to the owner group of [targetCode] (the server owner says both have the
@@ -504,7 +507,7 @@ class CompanyProvisioningService(
     }
 
     fun deleteInactiveCompany(companyCode: String, provisioningRole: String, actor: AuditActor) =
-        deletion.deleteInactiveCompany(companyCode, provisioningRole, actor)
+        deletion.deleteInactiveCompany(companyCode, provisioningRole, actor).also { runCatching { companiesChanged?.invoke() } }
 
     /**
      * Sets a new password for the company's business owner and closes their open sessions. Only the
@@ -792,6 +795,5 @@ class CompanyProvisioningService(
         moduleId: String?,
         details: String,
     ) = ProvisioningAudit.insert(connection, actor, action, companyCode, moduleId, details)
-
 
 }

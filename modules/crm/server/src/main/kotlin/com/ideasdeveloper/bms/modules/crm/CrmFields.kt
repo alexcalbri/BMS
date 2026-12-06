@@ -216,10 +216,13 @@ object CrmFields {
     fun remove(tenant: Connection, field: CrmField, actor: com.ideasdeveloper.bms.server.activity.ActivityActor): Int {
         // The row goes first: the values of the field disappear from every lead.
         CrmAudit.removed(tenant, actor, "field", field.id.toString(), field.label, "el campo personalizado", fieldValues(field, sectionNames(tenant)), FieldLabels)
-        tenant.prepareStatement("UPDATE crm_leads SET custom_fields = custom_fields - ? WHERE jsonb_exists(custom_fields, ?)").use { update ->
-            update.setString(1, field.key)
-            update.setString(2, field.key)
-            update.executeUpdate()
+        // A write of the system over every lead: never queued for translation (the trigger skips a removed key anyway; this skips even its work per row).
+        com.ideasdeveloper.bms.server.texts.RecordTexts.systemWriting(tenant) {
+            tenant.prepareStatement("UPDATE crm_leads SET custom_fields = custom_fields - ? WHERE jsonb_exists(custom_fields, ?)").use { update ->
+                update.setString(1, field.key)
+                update.setString(2, field.key)
+                update.executeUpdate()
+            }
         }
         // The stored files are deleted afterwards by the attachments job.
         CrmAttachments.deleteField(tenant, field.key)
@@ -458,13 +461,19 @@ object CrmFields {
         fields.filter { it.type != CrmFieldType.Files && it.type != CrmFieldType.Button }.mapNotNull { field ->
             val old = display(before[field.key])
             val new = display(after[field.key])
-            if (old == new) null else com.ideasdeveloper.bms.server.activity.ActivityChange.of("custom.${field.key}", field.label, old.ifEmpty { null }, new.ifEmpty { null })
+            when {
+                old == new -> null
+                // Free text of the customer: only its length reaches the log, like the message and the details (it is translated by the job of the texts).
+                field.type == CrmFieldType.Textarea -> com.ideasdeveloper.bms.modules.crm.leads.CrmAuditRules.textChange("custom.${field.key}", field.label, old, new)
+                else -> com.ideasdeveloper.bms.server.activity.ActivityChange.of("custom.${field.key}", field.label, old.ifEmpty { null }, new.ifEmpty { null })
+            }
         }
 
     /** "Campo: antes -> despues" for each custom field that changed. */
     fun changes(fields: List<CrmField>, before: JsonObject, after: JsonObject): List<String> = fields.filter { it.type != CrmFieldType.Files && it.type != CrmFieldType.Button }.mapNotNull { field ->
         val old = display(before[field.key])
         val new = display(after[field.key])
-        if (old == new) null else "${field.label}: ${old.ifEmpty { "(vacio)" }} -> ${new.ifEmpty { "(vacio)" }}"
+        // Long texts would flood the history (and are free text of the customer): only say they changed, like the message.
+        if (old == new) null else if (field.type == CrmFieldType.Textarea) "${field.label} modificado" else "${field.label}: ${old.ifEmpty { "(vacio)" }} -> ${new.ifEmpty { "(vacio)" }}"
     }
 }

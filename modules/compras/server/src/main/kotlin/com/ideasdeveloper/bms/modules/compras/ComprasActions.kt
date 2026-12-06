@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.compras
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import com.ideasdeveloper.bms.ui.UiFieldValues
@@ -156,10 +157,10 @@ object ComprasActions {
     }
 
     /** Ejecuta la operacion `screen:op` ya autorizada con [permitted]. */
-    fun run(tenant: Connection, actor: Actor, notifier: ModuleNotifier?, screen: String, params: Map<String, String>, values: Map<String, String>, importContext: (() -> ComprasImportContext)? = null): Outcome {
+    fun run(tenant: Connection, actor: Actor, notifier: ModuleNotifier?, screen: String, params: Map<String, String>, values: Map<String, String>, importContext: (() -> ComprasImportContext)? = null, texts: ComprasTexts.Reader? = null): Outcome {
         val back = params - setOf("op", "to", "quote", "active", "card", "column", "user", "submit")
         return try {
-            execute(tenant, actor, notifier, screen, params, values, back, importContext)
+            execute(tenant, actor, notifier, screen, params, values, back, importContext, texts)
         } catch (failure: ComprasValidationException) {
             val target = if (screen in setOf("approvals", "board", "settings", "new", "import")) screen else "request"
             // En Importar no se reflejan los valores (pueden traer el token de una fuente).
@@ -167,7 +168,7 @@ object ComprasActions {
         }
     }
 
-    private fun execute(tenant: Connection, actor: Actor, notifier: ModuleNotifier?, screen: String, params: Map<String, String>, values: Map<String, String>, back: Map<String, String>, importContext: (() -> ComprasImportContext)?): Outcome {
+    private fun execute(tenant: Connection, actor: Actor, notifier: ModuleNotifier?, screen: String, params: Map<String, String>, values: Map<String, String>, back: Map<String, String>, importContext: (() -> ComprasImportContext)?, texts: ComprasTexts.Reader?): Outcome {
         fun ok(target: String, text: String, targetParams: Map<String, String> = back) = Outcome(target, targetParams, UiNotice(text, UiTone.Success))
         if (screen == "import") {
             // "<fuente>:<op>": la extension de la fuente atiende la operacion y devuelve el aviso.
@@ -204,14 +205,22 @@ object ComprasActions {
             }
             "request:save" -> {
                 val request = checkedRequest(tenant, actor, id)
-                val draft = draftOf(values, ComprasRepository.departments(tenant), request.currency)
-                val saved = ComprasRepository.update(tenant, actor, request.id, draft)
+                // A text the form showed and the person did not touch stays as it was saved (Spanish); one they did change is theirs and loses its original.
+                val resolved = texts?.let { ComprasTexts.resolve(it, tenant, request, params, values) }
+                val draft = draftOf(resolved?.values ?: values, ComprasRepository.departments(tenant), request.currency)
+                val saved = ComprasSql.transaction(tenant) {
+                    ComprasRepository.update(tenant, actor, request.id, draft).also { RecordTextForm.reset(tenant, ComprasTextSpecs.Request, request.id, resolved?.reset.orEmpty()) }
+                }
                 ok("request", tr("Cambios guardados en {0}.", saved.folio))
             }
             "request:transition" -> {
                 val to = RequestStatus.fromId(params["to"]) ?: throw invalid(tr("Estado no valido."))
                 val request = checkedRequest(tenant, actor, id)
-                Outcome("request", back, move(tenant, actor, notifier, request.id, to, values["reason"]))
+                // A new reason is a text of the person: the original of an earlier one is not its original any more.
+                val notice = ComprasSql.transaction(tenant) {
+                    move(tenant, actor, notifier, request.id, to, values["reason"]).also { if (!values["reason"].isNullOrBlank()) RecordTextForm.reset(tenant, ComprasTextSpecs.Request, request.id, setOf("decision_reason")) }
+                }
+                Outcome("request", back, notice)
             }
             "request:quoteAdd" -> {
                 val request = checkedRequest(tenant, actor, id)

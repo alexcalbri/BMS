@@ -5,6 +5,7 @@ import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.modules.CustomerReference
 import com.ideasdeveloper.bms.server.modules.GroupCompany
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
+import com.ideasdeveloper.bms.server.texts.RecordTextSpec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -165,7 +166,7 @@ object ClientesMerge {
     private fun normalizeName(name: String) = name.trim().lowercase().split(Regex("\\s+")).joinToString(" ")
 
     /** Winner fields after completing the empty ones with the loser's; [filled] names what was completed. */
-    class Filled(val email: String, val phone: String, val attributes: String, val filled: List<String>) {
+    class Filled(val email: String, val phone: String, val attributes: String, val filled: List<String>, val textOriginal: String = "{}") {
         val changed: Boolean get() = filled.isNotEmpty()
     }
 
@@ -176,14 +177,19 @@ object ClientesMerge {
         val own = parseObject(winner.attributes)
         val other = parseObject(loser.attributes)
         val merged = own.toMutableMap()
+        // The evaluation of the text of a field that is filled comes with it: the original of the loser's text, so it is not evaluated again nor loses its original.
+        val originals = parseObject(winner.textOriginal).toMutableMap()
+        val otherOriginals = parseObject(loser.textOriginal)
         other.forEach { (key, value) ->
             if (isEmptyValue(own[key]) && !isEmptyValue(value)) {
                 merged[key] = value
                 filled += "campo $key"
+                val field = RecordTextSpec.JsonPrefix + key
+                otherOriginals[field]?.let { originals[field] = it } ?: originals.remove(field)
             }
         }
         val attributes = if (merged.size == own.size && filled.none { it.startsWith("campo ") }) winner.attributes else JsonObject(merged).toString()
-        return Filled(email, phone, attributes, filled)
+        return Filled(email, phone, attributes, filled, if (originals == parseObject(winner.textOriginal)) winner.textOriginal else JsonObject(originals).toString())
     }
 
     private fun parseObject(text: String): JsonObject =
@@ -197,7 +203,7 @@ object ClientesMerge {
     }
 
     fun withFilled(row: ClientesSharing.Row, filled: Filled): ClientesSharing.Row =
-        ClientesSharing.Row(row.id, row.displayName, filled.email, filled.phone, row.status, row.customerType, row.code, filled.attributes, row.createdAt)
+        ClientesSharing.Row(row.id, row.displayName, filled.email, filled.phone, row.status, row.customerType, row.code, filled.attributes, row.createdAt, filled.textOriginal)
 
     /** Text of the activity of both customers: "Fusionado con {nombre} ({empresa}) por el correo {correo}". */
     fun mergedActivity(otherName: String, otherCompany: String, email: String, filled: List<String> = emptyList()): String =
@@ -230,6 +236,7 @@ object ClientesMerge {
             put("beforeEmail", before.email)
             put("beforePhone", before.phone)
             put("beforeAttributes", before.attributes)
+            put("beforeTextOriginal", before.textOriginal)
             put("afterEmail", filled.email)
             put("afterPhone", filled.phone)
             put("afterAttributes", filled.attributes)
@@ -367,7 +374,7 @@ object ClientesMerge {
             try {
                 // Fields are completed only when it is the same person (same name); a merge decided by hand with other names completes nothing.
                 val filled = if (sameName(winner.row.displayName, loser.row.displayName)) fillEmpty(winner.row, loser.row)
-                else Filled(winner.row.email, winner.row.phone, winner.row.attributes, emptyList())
+                else Filled(winner.row.email, winner.row.phone, winner.row.attributes, emptyList(), winner.row.textOriginal)
                 val winnerRow = withFilled(winner.row, filled)
                 val winnerNote = mergedActivity(loser.row.displayName, names.getValue(loser.origin), email, filled.filled)
                 val loserNote = mergedActivity(winner.row.displayName, names.getValue(winner.origin), email)
@@ -425,15 +432,19 @@ object ClientesMerge {
         }.onFailure { log.error("Could not record the incomplete merge of {} ({})", loser.row.id, ClientesLinking.describe(it)) }
     }
 
-    private fun setWinnerFields(db: Connection, id: UUID, email: String, phone: String, attributes: String) {
-        db.prepareStatement(
-            "UPDATE customers SET primary_email = ?, primary_phone = ?, flexible_attributes = CAST(? AS jsonb), updated_at = CURRENT_TIMESTAMP WHERE id = ?"
-        ).use { update ->
-            update.setString(1, email)
-            update.setString(2, phone)
-            update.setString(3, attributes)
-            update.setObject(4, id)
-            update.executeUpdate()
+    // The winner's fields with the evaluation of their text (text_original): a write of the system, it is not queued.
+    private fun setWinnerFields(db: Connection, id: UUID, email: String, phone: String, attributes: String, textOriginal: String) {
+        ClientesSharing.asSystemWrite(db) {
+            db.prepareStatement(
+                "UPDATE customers SET primary_email = ?, primary_phone = ?, flexible_attributes = CAST(? AS jsonb), text_original = CAST(? AS jsonb), updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            ).use { update ->
+                update.setString(1, email)
+                update.setString(2, phone)
+                update.setString(3, attributes)
+                update.setString(4, textOriginal)
+                update.setObject(5, id)
+                update.executeUpdate()
+            }
         }
     }
 
@@ -456,7 +467,7 @@ object ClientesMerge {
         val moved = mutableListOf<Moved>()
         // The winner: its own row gets the completed fields; every other company gets or refreshes its copy.
         if (code == winner.origin) {
-            if (filled.changed) setWinnerFields(db, winner.row.id, filled.email, filled.phone, filled.attributes)
+            if (filled.changed) setWinnerFields(db, winner.row.id, filled.email, filled.phone, filled.attributes, filled.textOriginal)
         } else {
             val savepoint = db.setSavepoint()
             try {
@@ -506,9 +517,9 @@ object ClientesMerge {
         }
 
     // General notes live only in the origin company: the loser's move to the winner's company.
-    private fun moveNotes(from: Connection, to: Connection, loser: Candidate, winner: Candidate): List<Moved> {
+    internal fun moveNotes(from: Connection, to: Connection, loser: Candidate, winner: Candidate): List<Moved> {
         val notes = from.prepareStatement(
-            "SELECT id, body, user_id, author, company_code, created_at FROM customer_notes WHERE customer_id = ? ORDER BY created_at"
+            "SELECT id, body, user_id, author, company_code, created_at, text_original::text AS text_original FROM customer_notes WHERE customer_id = ? ORDER BY created_at"
         ).use { query ->
             query.setObject(1, loser.row.id)
             query.executeQuery().use { rows ->
@@ -522,6 +533,7 @@ object ClientesMerge {
                                 put("author", rows.getString("author"))
                                 put("company_code", rows.getString("company_code"))
                                 put("created_at", rows.getObject("created_at", OffsetDateTime::class.java).toString())
+                                put("text_original", rows.getString("text_original"))
                             }
                         )
                     }
@@ -532,10 +544,11 @@ object ClientesMerge {
         return notes.map { Moved(loser.origin, "note", note = it) }
     }
 
-    private fun insertNote(db: Connection, customerId: UUID, note: JsonObject) {
+    // The note keeps its text_original (the client's own words) and is a write of the system: it is not queued again.
+    private fun insertNote(db: Connection, customerId: UUID, note: JsonObject) = ClientesSharing.asSystemWrite(db) {
         fun text(key: String) = (note[key] as? JsonPrimitive)?.contentOrNull
         db.prepareStatement(
-            "INSERT INTO customer_notes (id, customer_id, body, user_id, author, company_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING"
+            "INSERT INTO customer_notes (id, customer_id, body, user_id, author, company_code, created_at, text_original) VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb)) ON CONFLICT (id) DO NOTHING"
         ).use { insert ->
             insert.setObject(1, UUID.fromString(text("id")))
             insert.setObject(2, customerId)
@@ -544,6 +557,7 @@ object ClientesMerge {
             insert.setString(5, text("author").orEmpty())
             insert.setString(6, text("company_code").orEmpty())
             insert.setObject(7, OffsetDateTime.parse(text("created_at")))
+            insert.setString(8, text("text_original") ?: "{}")
             insert.executeUpdate()
         }
     }
@@ -635,7 +649,7 @@ object ClientesMerge {
         val companies = (moved.map { it.company } + loser.origin).toSet()
         companies.forEach { code ->
             val db = connections[code] ?: return@forEach
-            val restored = ClientesSharing.Row(current.id, current.displayName, current.email, current.phone, "active", current.customerType, current.code, current.attributes, current.createdAt)
+            val restored = ClientesSharing.Row(current.id, current.displayName, current.email, current.phone, "active", current.customerType, current.code, current.attributes, current.createdAt, current.textOriginal)
             if (code == loser.origin) {
                 db.prepareStatement("UPDATE customers SET status = 'active', shared = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { update ->
                     update.setObject(1, loser.row.id)
@@ -658,7 +672,7 @@ object ClientesMerge {
                         if (filledStillApplies(entry, now.email, now.phone, now.attributes)) {
                             val note = entry.note!!
                             fun text(key: String) = (note[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
-                            setWinnerFields(connection, winner.row.id, text("beforeEmail"), text("beforePhone"), text("beforeAttributes").ifBlank { "{}" })
+                            setWinnerFields(connection, winner.row.id, text("beforeEmail"), text("beforePhone"), text("beforeAttributes").ifBlank { "{}" }, text("beforeTextOriginal").ifBlank { "{}" })
                             if (connection === connections[winner.origin]) filledReverted = true
                         }
                     }

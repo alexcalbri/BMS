@@ -49,6 +49,7 @@ import com.ideasdeveloper.bms.app.features.serveradmin.ui.AuditLogScreen
 import com.ideasdeveloper.bms.app.features.activitylog.ui.ActivityLogScreen
 import com.ideasdeveloper.bms.app.features.assistant.ui.AssistantFloatingHost
 import com.ideasdeveloper.bms.app.features.assistant.ui.AssistantServerScreen
+import com.ideasdeveloper.bms.app.features.server.ui.ServerTranslationScreen
 import com.ideasdeveloper.bms.app.features.serveradmin.ui.ForcedPasswordChangeScreen
 import com.ideasdeveloper.bms.app.features.serveradmin.ui.ServerAdminsScreen
 import com.ideasdeveloper.bms.app.features.auth.ui.LoginScreen
@@ -406,6 +407,14 @@ fun App(initialServerUrl: String = "") {
                                 )
                             } else if (moduleId == "server-assistant" && currentSession.can(ServerPermission.AssistantManage)) {
                                 AssistantServerScreen(
+                                    serverUrl = clientConfiguration?.serverUrl,
+                                    session = currentSession,
+                                    onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                    onLogout = ::requestLogout,
+                                    onReturnToDashboard = ::openDashboard,
+                                )
+                            } else if (moduleId == "server-translation" && currentSession.can(ServerPermission.TranslationManage)) {
+                                ServerTranslationScreen(
                                     serverUrl = clientConfiguration?.serverUrl,
                                     session = currentSession,
                                     onSettings = { navController.navigate(NavRoute.Settings.routeName()) },

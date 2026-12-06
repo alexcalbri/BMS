@@ -174,6 +174,8 @@ class ModuleJobScheduler(
     private val ready: () -> Boolean = { true },
     // A module whose migrations failed in a company (module id, company code): its jobs skip that company.
     private val blocked: (String, String) -> Boolean = { _, _ -> false },
+    // The extensions loaded in the server: the job of the texts runs their specs (ServerExtension.textSpecs) where they are enabled.
+    private val extensions: () -> List<com.ideasdeveloper.bms.server.extensions.ServerExtension> = { emptyList() },
 ) {
     private val log = LoggerFactory.getLogger(ModuleJobScheduler::class.java)
     private val clock = ModuleJobClock()
@@ -236,6 +238,7 @@ class ModuleJobScheduler(
             runEachGuarded(log, byCompany.entries.toList(), { "Jobs failed for company ${it.key}" }) { (companyCode, jobs) ->
                 runForCompany(companyCode, jobs)
             }
+            runGuarded(log, "Text intake pass failed to start", ::startTextRound)
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (failure: Throwable) {
@@ -245,13 +248,98 @@ class ModuleJobScheduler(
     }
 
     // Work of the Core itself (not of a module), for every active company: it clears notifications
-    // older than 90 days once a day.
+    // older than 90 days once a day, and the translations of records not used for 30 days.
     private val coreJobs = listOf(
         ModuleJob("notifications-cleanup", Duration.ofHours(24)) { context ->
             // A company whose migration is not applied yet has nothing to clean (and no error to log).
-            if (hasNotificationsTable(context.tenant)) context.access.notifications.purgeExpired(context.tenant)
+            if (hasTable(context.tenant, "notifications")) context.access.notifications.purgeExpired(context.tenant)
+        },
+        // Cache of the translations of records (30 days), old queue rows and the rows of modules and extensions switched off; and, once a day per
+        // process, the consumption of the server of more than 13 months.
+        ModuleJob("text-records-cleanup", Duration.ofHours(24)) { context ->
+            if (hasTable(context.tenant, "text_record_cache")) {
+                context.access.textTranslation.records.cleanup(context.tenant, registry.definitions.filter { it.locked }.map { it.id })
+                context.access.textTranslation.purgeServerUsage()
+            }
         },
     )
+
+    // ---- The one job of the free texts of the records (RecordTexts, TRADUCCION_FASES_FINALES.md F-B) ----
+
+    private val textRounds = com.ideasdeveloper.bms.server.texts.RecordTextRounds()
+    private val textJob = ModuleJob(TextIntakeJobId, Duration.ofMinutes(1), lane = com.ideasdeveloper.bms.server.texts.RecordTexts.Lane) {}
+
+    // One pass a minute on the lane of the texts, never two at once: every active company in turn (RecordTextRounds), one connection each.
+    private fun startTextRound() {
+        val key = "$CoreJobsId/$TextIntakeJobId"
+        if (!longRuns.tryStart(key)) return
+        val target = longExecutors.executorFor(textJob)
+        if (target == null) {
+            longRuns.finish(key)
+            return
+        }
+        try {
+            target.execute {
+                try {
+                    runGuarded(log, "Text intake pass failed") { textRound() }
+                } finally {
+                    longRuns.finish(key)
+                }
+            }
+        } catch (rejected: RejectedExecutionException) {
+            longRuns.finish(key)
+        }
+    }
+
+    internal fun textRound() {
+        val records = access.textTranslation.records
+        textRounds.pass(access.activeCompanies()) { companyCode, until ->
+            runGuarded(log, "Text intake failed for company $companyCode") {
+                val connection = try {
+                    access.tenantConnectionForCompany(companyCode)
+                } catch (failure: Exception) {
+                    // Its database is down: it rests a few minutes instead of taking its time of every pass.
+                    textRounds.rest(companyCode)
+                    throw failure
+                }
+                connection?.use { tenant ->
+                    records.runDue(tenant, Instant.now(), until) { due -> textSpecsFor(companyCode, tenant, due) }
+                }
+            }
+        }
+    }
+
+    /**
+     * The specs of the modules and extensions of [due] that are on in the company: an installed module enabled there (or locked) whose migrations did not
+     * fail, an extension enabled there. Only the specs whose module id is the id of who declares them. A package that does not link with this Core declares none.
+     */
+    internal fun textSpecsFor(companyCode: String, tenant: Connection, due: Set<String>): List<com.ideasdeveloper.bms.server.texts.RecordTextSpec> {
+        val on = tenant.prepareStatement(
+            "SELECT module_id FROM tenant_modules WHERE status = 'enabled' AND module_id = ANY(?) UNION SELECT extension_id FROM tenant_extensions WHERE status = 'enabled' AND extension_id = ANY(?)"
+        ).use { query ->
+            val ids = tenant.createArrayOf("text", due.toTypedArray())
+            query.setArray(1, ids)
+            query.setArray(2, ids)
+            query.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getString(1)) } }
+        } + registry.definitions.filter { it.locked }.map { it.id }
+        val modules = due.filter { it in on && !blocked(it, companyCode) }.flatMap { moduleId ->
+            val module = registry.module(moduleId) ?: return@flatMap emptyList()
+            try {
+                module.textSpecs.filter { it.moduleId == moduleId }
+            } catch (e: LinkageError) {
+                registry.linkageFailed(moduleId, "textSpecs", e)
+                emptyList()
+            }
+        }
+        val fromExtensions = extensions().filter { it.manifest.id in due && it.manifest.id in on }.flatMap { extension ->
+            try {
+                extension.textSpecs.filter { it.moduleId == extension.manifest.id }
+            } catch (e: LinkageError) {
+                emptyList()
+            }
+        }
+        return modules + fromExtensions
+    }
 
     /**
      * Runs the due jobs of one company. Jobs whose schedule does not depend on the database are checked before
@@ -335,14 +423,16 @@ class ModuleJobScheduler(
 
     private fun runKey(moduleId: String, job: ModuleJob, companyCode: String) = "$moduleId/${job.id}/$companyCode"
 
-    private fun hasNotificationsTable(tenant: Connection): Boolean =
-        tenant.prepareStatement("SELECT to_regclass('notifications') IS NOT NULL").use { query ->
+    private fun hasTable(tenant: Connection, table: String): Boolean =
+        tenant.prepareStatement("SELECT to_regclass(?) IS NOT NULL").use { query ->
+            query.setString(1, table)
             query.executeQuery().use { rows -> rows.next() && rows.getBoolean(1) }
         }
 
     private companion object {
         // Id under which the Core's own jobs are scheduled; no module may use it.
         const val CoreJobsId = "core"
+        const val TextIntakeJobId = "text-intake"
     }
 }
 

@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.compras
 
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.activity.ActivityActions
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityChange
@@ -351,6 +352,8 @@ object ComprasImportEngine {
         run: Run,
     ): UUID? {
         val tenant = ctx.tenant
+        // Lo que escribe una importación no se encola: se traduce cuando alguien abre la solicitud.
+        RecordTexts.importing(tenant)
         var createdNow = false
         if (creating) {
             val match = if (canManage) plan.requesterEmail?.let { findUserByEmail(tenant, it) } else null

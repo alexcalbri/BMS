@@ -469,6 +469,16 @@ internal class ServerModuleInstaller(
                     } catch (failure: Exception) {
                         log.error("Text intake usage migration failed for company {}", companyCode, failure)
                     }
+                    try {
+                        tenantSchema.applyTextTranslationSettingsMigration(tenant)
+                    } catch (failure: Exception) {
+                        log.error("Text translation settings migration failed for company {}", companyCode, failure)
+                    }
+                    try {
+                        tenantSchema.applyTextRecordsMigration(tenant)
+                    } catch (failure: Exception) {
+                        log.error("Text records migration failed for company {}", companyCode, failure)
+                    }
                     tenantSchema.grantRuntimeDefaults(tenant)
                     val enabled = tenant.prepareStatement("SELECT module_id FROM tenant_modules WHERE status = 'enabled'").use { query ->
                         query.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getString(1)) } }

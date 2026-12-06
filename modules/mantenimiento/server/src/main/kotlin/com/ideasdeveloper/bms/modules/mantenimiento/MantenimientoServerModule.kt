@@ -17,6 +17,7 @@ object MantenimientoServerModule : ServerModule {
     override val migrationPaths = listOf(
         "modules/mantenimiento/migrations/V001__create_mantenimiento.sql",
         "modules/mantenimiento/migrations/V002__rendimiento.sql",
+        "modules/mantenimiento/migrations/V003__text_records.sql",
     )
 
     // El folio de las órdenes usa una columna de identidad: el permiso de la tabla incluye su secuencia.
@@ -48,6 +49,9 @@ object MantenimientoServerModule : ServerModule {
 
     override val jobs: List<ModuleJob> get() = MantenimientoJobs.jobs
 
+    // The free text of assets, plans, orders and notes (TRADUCCION_FASES_FINALES.md F-E): the one job `text-intake` of the Core evaluates their queue.
+    override val textSpecs get() = MantenimientoTextSpecs.all
+
     // Las extensiones de importación del módulo (Monday...) ofrecen sus fuentes, pantallas y herramientas por aquí.
     override fun linkExtensions(extensions: List<ServerExtension>) {
         MantenimientoImportSources.link(extensions)
@@ -60,8 +64,8 @@ object MantenimientoServerModule : ServerModule {
         id = MantenimientoModule.id,
         displayName = MantenimientoModule.displayName,
         description = "Órdenes de trabajo de mantenimiento por propiedad y activo: avería reportada por cualquiera, planes preventivos que generan órdenes, proyectos con aprobación, lista de comprobación, notas, adjuntos, costos, historial por activo y avisos. Se integra con Tareas y Compras si están activos e importa desde otras herramientas.",
-        version = "0.5.1",
-        minCoreVersion = "0.17.0",
+        version = "0.6.0",
+        minCoreVersion = "0.26.0",
         minAppVersion = "0.7.0",
         permissions = listOf(
             ModulePermissionDefinition(

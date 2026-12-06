@@ -1,5 +1,9 @@
 package com.ideasdeveloper.bms.server.i18n
 
+import com.ideasdeveloper.bms.server.translation.CompanyTranslationConfig
+import com.ideasdeveloper.bms.server.translation.CoreTextTranslator
+import com.ideasdeveloper.bms.server.texts.RecordTexts
+import com.ideasdeveloper.bms.server.translation.TranslatorStatus
 import org.slf4j.LoggerFactory
 import java.security.MessageDigest
 import java.sql.Connection
@@ -44,10 +48,10 @@ fun interface TextTranslator {
     fun translate(tenant: Connection, texts: List<String>, source: String, target: String): List<String>?
 
     /**
-     * Whether this company allows staff-written notes to be sent to the provider (I18N.md §8: the CRM switch
-     * "Traducir notas del personal", off by default). Core never sends a note unless a registered translator says yes.
-     * Names (stages, boards...) do not depend on it.
+     * Kept only so that packages compiled before the notes went through the masked path of the free texts of records ([TextTranslation.records]) still link:
+     * nothing calls it any more and no note is ever sent through it.
      */
+    @Deprecated("Notes are free texts of records: they go masked through TextTranslation.records.", level = DeprecationLevel.HIDDEN)
     fun notesAllowed(tenant: Connection): Boolean = false
 
     /**
@@ -57,6 +61,18 @@ fun interface TextTranslator {
      * these texts (too long, an invalid answer). Same size and order as [texts], which are always texts of ONE record.
      */
     fun translateToBase(tenant: Connection, texts: List<String>, target: String): List<BaseTranslation>? = null
+
+    /**
+     * A document (subject and body of a template, with its variables already hidden as tokens) from [source] to [target]; null when this
+     * company has no provider or its daily limit is spent (the caller then sends the original); throws on a provider error.
+     */
+    fun translateDocument(tenant: Connection, subject: String, body: String, isHtml: Boolean, source: String, target: String): Pair<String, String>? = null
+
+    /** Whether this provider can translate for the company of [tenant] and, if not, why; null when it does not say. */
+    fun status(tenant: Connection): TranslatorStatus? = null
+
+    /** When the key or the provider of this company's translator last changed (to fill what waited for it); null when unknown. */
+    fun changedAt(tenant: Connection): java.time.Instant? = null
 }
 
 /** Rows of `text_translations` (tenant V010) by hash of the trimmed source text. */
@@ -64,11 +80,8 @@ interface TextTranslationStore {
     /** Hash -> translated text for [hashes] in [language]. */
     fun find(tenant: Connection, language: String, hashes: Collection<String>): Map<String, String>
 
-    /**
-     * Stores provider translations (source -> translation); never overwrites a manual one. With [keepSource] false
-     * (notes) the source text is not stored at all (empty), only its hash.
-     */
-    fun saveAutomatic(tenant: Connection, language: String, translations: Map<String, String>, keepSource: Boolean = true)
+    /** Stores provider translations (source -> translation); never overwrites a manual one. */
+    fun saveAutomatic(tenant: Connection, language: String, translations: Map<String, String>)
 
     /** Stores a manual translation, which the provider never overwrites. */
     fun saveManual(tenant: Connection, language: String, source: String, translated: String)
@@ -92,7 +105,7 @@ interface TextTranslationStore {
  * - One cache query per call; only misses go to the provider, in one batch, in the background. The call
  *   waits at most [waitMillis] for them; what is not ready shows in the original and appears on the next load.
  * - Manual translations ([setManual]) win and are never overwritten by the provider.
- * - The free text of records is not translated here to the viewer: it is saved in the base language by [intake].
+ * - The free text of records is not handled here: it is saved in the base language and shown to each reader by [records] (queue, cache of each record and mask).
  */
 class TextTranslation(
     // Opens the company's database for the background fill (the request's own connection is not shared).
@@ -123,11 +136,60 @@ class TextTranslation(
     /** Free texts of records into the base language, with mask, language guess, cache and daily cap per company (see [TextIntake]). */
     val intake: TextIntake by lazy { TextIntake(providers = { translators.map { it.second } }) }
 
-    /** Registers (or replaces, by [id]) a provider. Providers are asked in registration order. */
+    /** The free text of the records of every module, with queue, cache per record and what each reader sees (TRADUCCION_FASES_FINALES.md F-B). */
+    val records: RecordTexts by lazy { RecordTexts(this) }
+
+    /**
+     * Registers (or replaces, by [id]) a provider. Providers are asked in registration order, except [CoreProviderId] (the server's translator),
+     * which is always the last: a module with a key of its own goes first.
+     */
     fun registerTextTranslator(id: String, translator: TextTranslator) {
         translators.removeIf { it.first == id }
         translators.add(id to translator)
+        // Stable and atomic on the copy-on-write list.
+        translators.sortWith(compareBy { it.first == CoreProviderId })
     }
+
+    // The server's translator, once [attachCore] ran.
+    @Volatile
+    private var serverTranslator: CoreTextTranslator? = null
+
+    /** Deletes the consumption of the server of more than 13 months, once a day per process (nothing without the server's translator). */
+    fun purgeServerUsage(): Int = serverTranslator?.purgeOldUsage() ?: 0
+
+    /** The company's own translator settings, once [attachCore] ran. */
+    @Volatile
+    var companySettings: CompanyTranslationConfig? = null
+        private set
+
+    /**
+     * Connects the server's translator: its company settings and the daily cap of each company (for [intake]), and registers [core] as
+     * [CoreProviderId] (the last provider).
+     */
+    fun attachCore(core: CoreTextTranslator, settings: CompanyTranslationConfig, capOf: (Connection) -> Long) {
+        companySettings = settings
+        serverTranslator = core
+        intake.capOf = capOf
+        registerTextTranslator(CoreProviderId, core)
+    }
+
+    /**
+     * A document (template) of the company of [tenant] from [source] to [target], by the first provider that answers; null when none does
+     * (no translator, daily limit spent, read-only observation). Throws the error of the provider.
+     */
+    fun translateDocument(tenant: Connection, subject: String, body: String, isHtml: Boolean, source: String, target: String): Pair<String, String>? {
+        if (com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return null
+        for ((_, translator) in translators) translator.translateDocument(tenant, subject, body, isHtml, source, target)?.let { return it }
+        return null
+    }
+
+    /** Why the company of [tenant] can or cannot be translated: the first provider that says; [TranslatorStatus.NotConfigured] when none does. */
+    fun status(tenant: Connection): TranslatorStatus =
+        translators.firstNotNullOfOrNull { (_, translator) -> runCatching { translator.status(tenant) }.getOrNull() } ?: TranslatorStatus.NotConfigured
+
+    /** The latest change of the key or provider of the company's translators. */
+    fun changedAt(tenant: Connection): Instant? =
+        translators.mapNotNull { (_, translator) -> runCatching { translator.changedAt(tenant) }.getOrNull() }.maxOrNull()
 
     fun hasProvider(): Boolean = translators.isNotEmpty()
 
@@ -136,7 +198,7 @@ class TextTranslation(
      * database is [tenant]. Same size and order; blank texts and texts without translation come back as they are.
      */
     fun translate(companyCode: String, tenant: Connection, texts: List<String>, target: String = I18n.language()): List<String> =
-        translate(companyCode, tenant, texts, target, note = false, from = null)
+        translate(companyCode, tenant, texts, target, from = null)
 
     /**
      * Like [translate] but the texts are written in [source] (not in the company language): for texts whose base language is fixed
@@ -144,7 +206,7 @@ class TextTranslation(
      * translated only when [target] differs from [source].
      */
     fun translateFrom(companyCode: String, tenant: Connection, texts: List<String>, source: String, target: String = I18n.language()): List<String> =
-        translate(companyCode, tenant, texts, target, note = false, from = source)
+        translate(companyCode, tenant, texts, target, from = source)
 
     /**
      * Translates [texts] from [source] to [target] while the person waits, for an editor that needs the answer before saving (a name
@@ -218,7 +280,83 @@ class TextTranslation(
         return texts.map { snapshot[it.trim()] }
     }
 
-    private fun translate(companyCode: String, tenant: Connection, texts: List<String>, target: String, note: Boolean, from: String?): List<String> {
+    // The translations of records to a reader run on a pool of their OWN (never the one of the labels and of the saves), at most one task per company at a
+    // time: one company that opens many records without cache cannot leave the others without translations, nor without labels.
+    @Volatile
+    internal var recordExecutor: ExecutorService = defaultRecordExecutor()
+    private val recordBusy = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Runs [work] off the caller's thread, on the pool of the records and on its OWN connection to the database of [companyCode] (the request's one is never
+     * shared), and never waits for it: the work saves its result (the cache of the record) and the next view shows it. True when a task for [key] exists now
+     * (it was started, or the same one is running). Nothing starts (false) in a read-only observation, while the company's provider rests after a failure,
+     * while another task of the same company runs or when the pool is full. A task that overruns [taskBudgetMillis] is cancelled and the company rests.
+     * Never throws.
+     */
+    internal fun background(companyCode: String, key: String, work: (Connection) -> Unit): Boolean {
+        if (translators.isEmpty() || com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return false
+        val lastFailure = failures[companyCode]
+        if (lastFailure != null && clock() - lastFailure < FailureCooldownMillis) return false
+        val slot = "record/$companyCode/$key"
+        if (!inFlight.add(slot)) return true
+        if (!recordBusy.add(companyCode)) {
+            inFlight.remove(slot)
+            return false
+        }
+        val released = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Whoever flips it first owns the release: the task when it starts, the watchdog when it cancels a task that never started.
+        val claimed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val release = {
+            if (released.compareAndSet(false, true)) {
+                inFlight.remove(slot)
+                recordBusy.remove(companyCode)
+            }
+        }
+        val future: Future<*> = try {
+            recordExecutor.submit {
+                if (!claimed.compareAndSet(false, true)) return@submit
+                try {
+                    val connection = try {
+                        openTenant(companyCode)
+                    } catch (failure: Exception) {
+                        logOnce("open:$companyCode", "Text translation: database of company {} not opened: {}", companyCode, failure.message)
+                        null
+                    } ?: return@submit
+                    try {
+                        connection.use { work(it) }
+                    } catch (failure: Exception) {
+                        // Only the class: the message of a driver may carry the text of a record.
+                        failures[companyCode] = clock()
+                        logOnce("record-work:$companyCode", "Text translation of a record for company {} failed: {}", companyCode, failure.javaClass.simpleName)
+                    }
+                } finally {
+                    release()
+                }
+            }
+        } catch (failure: Exception) {
+            release()
+            logOnce("submit-records", "Text translation of records for company {} not started: {}", companyCode, failure.javaClass.simpleName)
+            return false
+        }
+        if (taskBudgetMillis > 0) {
+            Watchdog.schedule({
+                if (!future.isDone) {
+                    future.cancel(true)
+                    failures[companyCode] = clock()
+                    if (claimed.compareAndSet(false, true)) release()
+                    logOnce("budget:$companyCode", "Text translation for company {} cancelled after {} ms", companyCode, taskBudgetMillis)
+                }
+            }, taskBudgetMillis, TimeUnit.MILLISECONDS)
+        }
+        return true
+    }
+
+    /** The provider of [companyCode] failed: it is not called again for [FailureCooldownMillis]. */
+    internal fun noteFailure(companyCode: String) {
+        failures[companyCode] = clock()
+    }
+
+    private fun translate(companyCode: String, tenant: Connection, texts: List<String>, target: String, from: String?): List<String> {
         if (texts.isEmpty() || !needsTranslation(companyCode, target, from)) return texts
         val sources = texts.map { it.trim() }.filter { it.isNotEmpty() && it.length <= MaxTextLength }.distinct()
         if (sources.isEmpty()) return texts
@@ -234,7 +372,7 @@ class TextTranslation(
         val misses = sources.filter { it !in found }
         // A read-only observation (VER_COMO_DISENO.md §3.3) never calls the provider nor stores a translation: the executor of the fill would
         // not even carry the observation over, so the texts come back as they are, or as already translated and stored.
-        if (misses.isNotEmpty() && !com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) found.putAll(fill(companyCode, tenant, target, misses, note, from))
+        if (misses.isNotEmpty() && !com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) found.putAll(fill(companyCode, tenant, target, misses, from))
         return texts.map { text -> found[text.trim()] ?: text }
     }
 
@@ -243,18 +381,12 @@ class TextTranslation(
         translate(companyCode, tenant, listOf(text), target).first()
 
     /**
-     * The translation to show under each note (UiTimelineEntry.translation), or null when there is none
-     * (same language, no provider, not ready yet, or equal to the original).
-     *
-     * Only for notes written by staff inside BMS (the caller filters out imported or customer text and keeps the
-     * lists aligned by passing blank for the ones to skip). Nothing is sent unless the company's translator reports
-     * [TextTranslator.notesAllowed]; the source text of a note is never stored in the cache (hash only).
+     * Kept only so that packages compiled before the notes went through the masked path of the free texts of records ([records]) still link: it never
+     * translates and never calls a provider (the notes of a thread are shown by [RecordTexts.thread]).
      */
-    fun noteTranslations(companyCode: String, tenant: Connection, notes: List<String>, target: String = I18n.language()): List<String?> {
-        if (notes.isEmpty() || !needsTranslation(companyCode, target) || !notesAllowed(companyCode, tenant)) return notes.map { null }
-        val translated = translate(companyCode, tenant, notes, target, note = true, from = null)
-        return notes.indices.map { index -> translated[index].takeIf { it.trim() != notes[index].trim() } }
-    }
+    @Deprecated("Notes are free texts of records: use records.thread.", level = DeprecationLevel.HIDDEN)
+    @Suppress("UNUSED_PARAMETER", "unused")
+    fun noteTranslations(companyCode: String, tenant: Connection, notes: List<String>, target: String = I18n.language()): List<String?> = notes.map { null }
 
     /** Stores a manual translation of [source] into [language] (e.g. from the stage editor). */
     fun setManual(tenant: Connection, source: String, language: String, translated: String) {
@@ -283,15 +415,6 @@ class TextTranslation(
         return rows.mapNotNull { (hash, translated) -> hashes[hash]?.let { it to translated } }.toMap()
     }
 
-    private fun notesAllowed(companyCode: String, tenant: Connection): Boolean = translators.any { (id, translator) ->
-        try {
-            translator.notesAllowed(tenant)
-        } catch (failure: Exception) {
-            logOnce("notes:$id:$companyCode", "Text translation provider {} could not tell whether notes are allowed for company {}: {}", id, companyCode, failure.message)
-            false
-        }
-    }
-
     private fun needsTranslation(companyCode: String, target: String, from: String? = null): Boolean {
         if (target !in I18n.Languages) return false
         if (from != null) return from in I18n.Languages && target != from
@@ -304,7 +427,7 @@ class TextTranslation(
     }
 
     // Asks the providers for [misses] in the background and waits a little for the answer.
-    private fun fill(companyCode: String, tenant: Connection, target: String, misses: List<String>, note: Boolean, from: String?): Map<String, String> {
+    private fun fill(companyCode: String, tenant: Connection, target: String, misses: List<String>, from: String?): Map<String, String> {
         if (translators.isEmpty() || com.ideasdeveloper.bms.server.viewas.ViewAsContext.active) return emptyMap()
         val lastFailure = failures[companyCode]
         if (lastFailure != null && clock() - lastFailure < FailureCooldownMillis) return emptyMap()
@@ -326,13 +449,7 @@ class TextTranslation(
         } catch (_: Exception) {
             I18n.Source
         }
-        // Only translators whose company allows notes may see a note.
-        val allowed = if (note) translators.filter { (_, translator) -> runCatching { translator.notesAllowed(tenant) }.getOrDefault(false) } else translators.toList()
-        if (allowed.isEmpty()) {
-            batch.forEach { inFlight.remove(keys.getValue(it)) }
-            busy.remove(companyCode)
-            return emptyMap()
-        }
+        val allowed = translators.toList()
         val released = java.util.concurrent.atomic.AtomicBoolean(false)
         // Whoever flips it first owns the release: the task when it starts, the watchdog when it cancels a task that never started.
         val claimed = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -346,7 +463,7 @@ class TextTranslation(
             executor.submit<Map<String, String>> {
                 if (!claimed.compareAndSet(false, true)) return@submit emptyMap()
                 try {
-                    providerFill(companyCode, source, target, batch, allowed, note)
+                    providerFill(companyCode, source, target, batch, allowed)
                 } finally {
                     release()
                 }
@@ -381,7 +498,7 @@ class TextTranslation(
     }
 
     private fun providerFill(
-        companyCode: String, source: String, target: String, texts: List<String>, providers: List<Pair<String, TextTranslator>>, note: Boolean,
+        companyCode: String, source: String, target: String, texts: List<String>, providers: List<Pair<String, TextTranslator>>,
     ): Map<String, String> {
         val connection = try {
             openTenant(companyCode)
@@ -401,7 +518,7 @@ class TextTranslation(
             }
             if (result.isNotEmpty()) {
                 try {
-                    store.saveAutomatic(tenant, target, result, keepSource = !note)
+                    store.saveAutomatic(tenant, target, result)
                 } catch (failure: SQLException) {
                     logOnce("save:$companyCode", "Text translations of company {} not stored: {}", companyCode, failure.message)
                 }
@@ -442,6 +559,8 @@ class TextTranslation(
     }
 
     companion object {
+        /** The id the server's own translator registers with. */
+        const val CoreProviderId = "core"
         const val DefaultWaitMillis = 800L
         const val FailureCooldownMillis = 5 * 60_000L
         const val NoProviderMillis = 5 * 60_000L
@@ -461,6 +580,13 @@ class TextTranslation(
         private fun defaultExecutor(): ExecutorService = ThreadPoolExecutor(
             2, 2, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(16),
             { runnable -> Thread(runnable, "text-translation").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy(),
+        )
+
+        // The pool of the translations of records to a reader (see [recordExecutor]): two workers; when full, the record shows its saved text.
+        private fun defaultRecordExecutor(): ExecutorService = ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(32),
+            { runnable -> Thread(runnable, "text-translation-records").apply { isDaemon = true } },
             ThreadPoolExecutor.AbortPolicy(),
         )
 
@@ -494,7 +620,7 @@ object JdbcTextTranslationStore : TextTranslationStore {
         }
     }
 
-    override fun saveAutomatic(tenant: Connection, language: String, translations: Map<String, String>, keepSource: Boolean) {
+    override fun saveAutomatic(tenant: Connection, language: String, translations: Map<String, String>) {
         tenant.prepareStatement(
             """
             INSERT INTO text_translations (hash, language, source_text, translated_text, manual, updated_at)
@@ -508,7 +634,7 @@ object JdbcTextTranslationStore : TextTranslationStore {
             translations.forEach { (source, translated) ->
                 upsert.setString(1, TextTranslation.hash(source))
                 upsert.setString(2, language)
-                upsert.setString(3, if (keepSource) source else "")
+                upsert.setString(3, source)
                 upsert.setString(4, translated)
                 upsert.setTimestamp(5, Timestamp.from(Instant.now()))
                 upsert.addBatch()

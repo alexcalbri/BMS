@@ -2,6 +2,7 @@ package com.ideasdeveloper.bms.modules.crm
 
 import com.ideasdeveloper.bms.modules.crm.people.CrmGenericEmail
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.translation.TranslatorStatus
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -58,7 +59,11 @@ object CrmTemplateMailer {
         val values = CrmInbox.templateValues(tenant, lead, names, CrmRepository.stages(tenant)) + dynamicValues(tenant, lead) + extra
         val settings = CrmTranslate.load(tenant)
         val guestLanguage = settings.languageField.takeIf { it.isNotEmpty() }?.let { guestValue(lead.customFields[it]) }
-        return compose(template, values, guestLanguage, settings, if (remote) CrmTranslate.translator(settings, http) else null, CrmTranslate.cache(tenant, template.id), remote)
+        // The translator is Core's (key of the company or of the server, daily limit, its own pause): [http] stays for the callers that pass it.
+        return compose(
+            template, values, guestLanguage, settings, if (remote) CrmTranslate.coreTranslator(tenant) else null, CrmTranslate.cache(tenant, template.id), remote,
+            paused = { CrmTranslate.status(tenant) == TranslatorStatus.Paused },
+        )
     }
 
     fun send(
@@ -95,6 +100,8 @@ object CrmTemplateMailer {
         cache: CrmTranslationCache?,
         // false: never call the translator; without a saved translation the base language goes out and [RenderedMail.note] says so.
         remote: Boolean = true,
+        // Whether Core's translator is resting after a failure of the provider (asked only when a translation is needed).
+        paused: () -> Boolean = { false },
     ): RenderedMail {
         val target = CrmTranslate.resolveLanguage(guestLanguage, settings.languageMap)
         var subject = template.subject
@@ -112,7 +119,7 @@ object CrmTemplateMailer {
                 note = "Sin traduccion guardada al idioma $target: se envia en el idioma base (${template.baseLanguage})."
             } else if (translator == null) {
                 note = "No se pudo traducir: configura el traductor en Integraciones > Traduccion."
-            } else if (CrmTranslate.coolingDown(settings)) {
+            } else if (paused()) {
                 // A translator that just failed is not called again for a while: the original goes out at once.
                 note = "No se pudo traducir: el traductor fallo hace poco; se envio el original."
             } else {
@@ -121,14 +128,11 @@ object CrmTemplateMailer {
                     subject = result.first
                     body = result.second
                     translated = true
-                    CrmTranslate.markWorking(settings)
                     // A failed cache write must not stop the email.
                     runCatching { cache?.put(target, hash, subject, body) }
                 } catch (failure: CrmTranslateException) {
-                    CrmTranslate.markFailed(settings)
                     note = "No se pudo traducir: ${failure.message}"
                 } catch (failure: Exception) {
-                    CrmTranslate.markFailed(settings)
                     note = "No se pudo traducir: error inesperado"
                 }
             }

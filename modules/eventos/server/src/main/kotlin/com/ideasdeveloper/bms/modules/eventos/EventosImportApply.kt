@@ -1,5 +1,7 @@
 package com.ideasdeveloper.bms.modules.eventos
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -167,17 +169,24 @@ object EventosImportApply {
         @Suppress("UNUSED_PARAMETER") today: LocalDate,
         // Quien importa (ActivityActor.import de quien la empezo): actor de cada fila del registro.
         activity: ActivityActor = ActivityActor.import(null),
-    ): ImportOutcome {
+    ): ImportOutcome = apply(tenant, row, users, author, activity) { customerId ->
+        runCatching { access.customerChanged(tenant, customerId) }
+            .onFailure { log.warn("No se pudo avisar a Clientes de un cliente importado ({}).", it.javaClass.simpleName) }
+    }
+
+    /** The same as the one with [ModuleAccessService]; [customerCreated] is told the id of the customer the row created (after the transaction). */
+    fun apply(tenant: Connection, row: ImportedEvent, users: List<EventosUser>, author: String, activity: ActivityActor, customerCreated: (UUID) -> Unit): ImportOutcome {
         val key = row.key.trim()
         if (key.isEmpty()) return ImportOutcome.Skipped("sin identificador")
         if (key.length > MaxKey) return ImportOutcome.Skipped("identificador demasiado largo: $key")
         if (row.startsAt == null) return ImportOutcome.Skipped("sin fecha")
         if (row.title.isBlank() && row.clientName.isBlank()) return ImportOutcome.Skipped("sin título ni cliente")
-        val applied = EventosRepository.transaction(tenant) { applyRow(tenant, key, row, users, author, activity) }
-        if (applied.createdCustomer) {
-            runCatching { access.customerChanged(tenant, applied.customerId) }
-                .onFailure { log.warn("No se pudo avisar a Clientes de un cliente importado ({}).", it.javaClass.simpleName) }
+        val applied = EventosRepository.transaction(tenant) {
+            // What an import writes is not queued: those texts are translated when somebody opens the event.
+            RecordTexts.importing(tenant)
+            applyRow(tenant, key, row, users, author, activity)
         }
+        if (applied.createdCustomer) customerCreated(applied.customerId)
         return applied.outcome
     }
 
@@ -254,6 +263,8 @@ object EventosImportApply {
             // Antes de cambiarlo: el evento tal como esta, para escribir solo lo que la importacion cambia.
             val before = EventosRepository.getEvent(tenant, eventId)?.event
             val beforeResponsible = before?.responsibleUserId?.let { id -> users.firstOrNull { it.id == id }?.name }
+            // Reimporting the same original keeps the Spanish a translation left in the description.
+            val description = RecordTextForm.imported(tenant, EventosTextSpecs.Event, eventId, "description", before?.description.orEmpty(), input.description)
             // Only the fields Monday owns: series, host and notes stay as the team left them; the responsible changes only when matched.
             tenant.exec(
                 """
@@ -263,7 +274,7 @@ object EventosImportApply {
                 WHERE id = ?
                 """.trimIndent(),
                 listOf(
-                    input.title, input.description, input.category, input.space, startsAt, endsAt, customerId,
+                    input.title, description, input.category, input.space, startsAt, endsAt, customerId,
                     input.agreedAmount, input.guests, responsible?.id, eventId,
                 ),
             )
@@ -277,7 +288,7 @@ object EventosImportApply {
             if (before != null) {
                 // Lo que la importacion escribe: campos de Monday; el estado ya tiene su fila.
                 val after = before.copy(
-                    title = input.title, description = input.description, category = input.category, space = input.space,
+                    title = input.title, description = description, category = input.category, space = input.space,
                     startsAt = startsAt, endsAt = endsAt, clientCustomerId = customerId, agreedAmount = input.agreedAmount,
                     guests = input.guests, responsibleUserId = responsible?.id ?: before.responsibleUserId,
                     clientName = if (customerId == before.clientCustomerId) before.clientName else clientName ?: before.clientName,

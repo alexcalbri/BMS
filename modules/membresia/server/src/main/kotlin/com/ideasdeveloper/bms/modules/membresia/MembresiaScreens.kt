@@ -1,5 +1,6 @@
 package com.ideasdeveloper.bms.modules.membresia
 
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
@@ -513,13 +514,16 @@ object MembresiaScreens {
         hosts: List<HostCandidate>,
         values: Map<String, String>? = null,
         notice: UiNotice? = null,
+        texts: RecordTextForm.View? = null,
     ): UiScreen {
         val form = UiForm(
             id = "editar",
-            fields = listOf(
-                UiField("endsOn", tr("Fin"), type = "date", required = true),
-                UiField("amount", tr("Monto ({0})", settings.currency), required = true),
-            ) + detailFields(settings, hosts, section = tr("Detalles"), currentSource = membership.source, currentHost = membership.hostName),
+            fields = (
+                listOf(
+                    UiField("endsOn", tr("Fin"), type = "date", required = true),
+                    UiField("amount", tr("Monto ({0})", settings.currency), required = true),
+                ) + detailFields(settings, hosts, section = tr("Detalles"), currentSource = membership.source, currentHost = membership.hostName)
+                ).let { texts?.decorate(it) ?: it },
             values = values ?: mapOf(
                 "endsOn" to membership.endsOn.toString(),
                 "amount" to membership.amount.setScale(2, RoundingMode.HALF_UP).toPlainString(),
@@ -527,8 +531,8 @@ object MembresiaScreens {
                 "host" to membership.hostName,
                 "unit" to membership.unit,
                 "notes" to membership.notes,
-            ),
-            submit = UiButton(tr("Guardar cambios"), post("editar", mapOf("id" to membership.id.toString()), formId = "editar")),
+            ) + texts?.values().orEmpty(),
+            submit = UiButton(tr("Guardar cambios"), post("editar", mapOf("id" to membership.id.toString()) + texts?.params.orEmpty(), formId = "editar")),
         )
         val body = listOf(
             UiText(tr("{0} · {1} · desde {2}", membership.customerName, membership.planName, membership.startsOn), UiTextStyle.Subtitle),
@@ -562,6 +566,7 @@ object MembresiaScreens {
         editing: Plan?,
         values: Map<String, String>,
         notice: UiNotice? = null,
+        texts: RecordTextForm.View? = null,
     ): UiScreen {
         val items = plans.map { plan ->
             UiListItem(
@@ -588,11 +593,11 @@ object MembresiaScreens {
                 UiField("guestPasses", tr("Pases de invitado"), type = "number"),
                 UiField("wifi", tr("Incluye WiFi"), type = "boolean"),
                 UiField("displayOrder", tr("Orden"), type = "number"),
-            ),
+            ).let { texts?.decorate(it) ?: it },
             values = values,
             submit = UiButton(
                 if (editing == null) tr("Crear plan") else tr("Guardar plan"),
-                post("plan-guardar", editing?.let { mapOf("id" to it.id.toString()) }.orEmpty(), formId = "plan"),
+                post("plan-guardar", editing?.let { mapOf("id" to it.id.toString()) }.orEmpty() + texts?.params.orEmpty(), formId = "plan"),
             ),
         )
         val editorActions = buildList<UiNode> {

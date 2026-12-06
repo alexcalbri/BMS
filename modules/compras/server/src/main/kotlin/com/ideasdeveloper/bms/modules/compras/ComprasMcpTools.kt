@@ -3,6 +3,8 @@ package com.ideasdeveloper.bms.modules.compras
 import com.ideasdeveloper.bms.server.modules.McpSchema
 import com.ideasdeveloper.bms.server.modules.McpTool
 import com.ideasdeveloper.bms.server.modules.McpToolCall
+import com.ideasdeveloper.bms.server.texts.RecordState
+import com.ideasdeveloper.bms.server.texts.RecordTexts
 import com.ideasdeveloper.bms.server.modules.McpToolException
 import com.ideasdeveloper.bms.server.modules.ModuleMcp
 import kotlinx.serialization.json.JsonElement
@@ -300,6 +302,12 @@ object ComprasMcpTools {
         val quotes = ComprasRepository.quotes(call.tenant, actor, request.id)
         val events = ComprasRepository.events(call.tenant, actor, request.id, 50)
         val attachments = ComprasAttachments.forRequest(call.tenant, actor, request.id)
+        // Reading a request (and the notes of its quotes) through the assistant counts as opening it: what was never evaluated is queued ahead of the rest.
+        val records = call.access.textTranslation.records
+        records.openedRecord(call.tenant, ComprasTextSpecs.Request, request.id, ComprasTexts.requestTexts(request))
+        val noted = quotes.filter { it.notes.isNotBlank() }
+        val quoteOriginals = RecordTexts.originals(call.tenant, ComprasTextSpecs.Quote, noted.map { it.id })
+        records.opened(call.tenant, ComprasTextSpecs.Quote, noted.map { RecordState(it.id, mapOf("notes" to it.notes), quoteOriginals[it.id].orEmpty()) })
         return JsonObject(
             full(request) + buildJsonObject {
                 putJsonArray("allowed_transitions") {

@@ -1,6 +1,7 @@
 package com.ideasdeveloper.bms.modules.clientes
 
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.texts.RecordTextForm
 import com.ideasdeveloper.bms.server.modules.CustomerTimeline
 import com.ideasdeveloper.bms.server.modules.CustomerTimelineEntry
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
@@ -85,9 +86,10 @@ object ClientesActivity {
         }
     }
 
-    /** "Campo: antes -> despues" for each changed value, or null when nothing changed. */
-    fun changes(before: CustomerResponse, after: CreateCustomerRequest, fieldLabels: Map<String, String>): String? {
+    /** "Campo: antes -> despues" for each changed value, or null when nothing changed. The fields of [longKeys] (long text) say only their length. */
+    fun changes(before: CustomerResponse, after: CreateCustomerRequest, fieldLabels: Map<String, String>, longKeys: Set<String> = emptySet()): String? {
         fun shown(value: String) = value.ifBlank { "(vacio)" }
+        fun lengthShown(value: String) = RecordTextForm.lengthOf(value) ?: "(vacio)"
         val lines = buildList {
             if (before.displayName != after.displayName.trim()) add("Nombre: ${shown(before.displayName)} -> ${shown(after.displayName.trim())}")
             if (before.primaryEmail != after.primaryEmail.trim()) add("Correo: ${shown(before.primaryEmail)} -> ${shown(after.primaryEmail.trim())}")
@@ -95,7 +97,9 @@ object ClientesActivity {
             (before.dynamicFields.keys + after.dynamicFields.keys).sorted().forEach { key ->
                 val old = text(before.dynamicFields[key])
                 val new = text(after.dynamicFields[key])
-                if (old != new) add("${fieldLabels[key] ?: key}: ${shown(old)} -> ${shown(new)}")
+                if (old == new) return@forEach
+                if (key in longKeys) add("${fieldLabels[key] ?: key}: ${lengthShown(old)} -> ${lengthShown(new)}")
+                else add("${fieldLabels[key] ?: key}: ${shown(old)} -> ${shown(new)}")
             }
         }
         return lines.takeIf { it.isNotEmpty() }?.joinToString("\n")
@@ -115,7 +119,8 @@ object ClientesActivity {
             // Rows written by other modules show only while that module is on and the user may see its events:
             // the visible set is computed once (a few distinct module ids) and the filter and the limit run in SQL.
             val visible = query.access.visibleCustomerEventModules(query.tenant, query.permissions, ClientesProfile.historyModules(query.tenant, query.customerId))
-            ClientesProfile.history(query.tenant, query.customerId, visible, query.limit)
+            // The detail of the manual entries as the reader sees it (the cache in a batch; the provider only in the background).
+            ClientesProfile.shownHistory(query.access.textTranslation.records, query.permissions.companyCode, query.tenant, ClientesProfile.history(query.tenant, query.customerId, visible, query.limit))
                 .map { row ->
                 CustomerTimelineEntry(row.at.toInstant(), row.kind, row.title, row.detail, row.author).apply { link = row.link }
             }

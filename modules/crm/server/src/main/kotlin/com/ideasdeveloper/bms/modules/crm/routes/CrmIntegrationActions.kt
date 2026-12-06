@@ -26,7 +26,7 @@ internal object CrmIntegrationActions {
             }
             "integrations:translationSave" -> {
                 try {
-                    CrmTranslate.save(tenant, CrmTranslate.merge(CrmTranslate.load(tenant), values, context.fields), actor.activity)
+                    CrmTranslate.save(tenant, CrmTranslate.merge(CrmTranslate.load(tenant), CrmTranslate.company(tenant), values, context.fields), actor.activity)
                 } catch (failure: CrmValidationException) {
                     return show("integrations", UiNotice(failure.message.orEmpty(), UiTone.Danger), emptyMap(), values)
                 }
