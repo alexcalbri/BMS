@@ -1202,7 +1202,7 @@ Before exposing a self-hosted installation:
   `journalctl -u bms` shows it and removing the line plus another `update.sh` (or the automatic rollback) undoes it.
 - Root helpers (`bms-domains`, `bms-domains-renew`, `bms-certbot`, `bms-backup`): `NoNewPrivileges`, `PrivateTmp`,
   `PrivateDevices`, `ProtectKernel*`, `ProtectControlGroups`, `ProtectClock`, `ProtectHostname`, `RestrictNamespaces`,
-  `RestrictRealtime`, `RestrictSUIDSGID`, `LockPersonality`. No file-system or capability limits: they run `nginx -t`,
+  `RestrictRealtime`, `LockPersonality` (not `RestrictSUIDSGID`: it makes systemd refuse `openat2()`, which GNU tar 1.35 needs, and the backup then loses `/etc/bms` and the Nginx sites). No file-system or capability limits: they run `nginx -t`,
   `certbot`, `runuser` and `psql` as root. `bms-core-update` (it runs the whole `update.sh`) is not sandboxed.
 - The build runs as `bms-build`, separate from the service user `bms` (section 15). `server.env` stays root-only
   (`600`), read by systemd; the server keeps reading its settings from the environment.

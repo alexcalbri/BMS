@@ -168,17 +168,17 @@ bms_backup_main() {
     fi
     # Company files, configuration (full: root only) and its redacted copy, and the Nginx sites.
     if [[ -d /opt/bms/company-files ]]; then
-        tar -C /opt/bms -czf "$dir/company-files.tar.gz" company-files || { bms_backup_log 'ERROR: fallo el respaldo de company-files.'; status=1; }
+        tar -C /opt/bms -czf "$dir/company-files.tar.gz" company-files || { bms_backup_log 'ERROR: fallo el respaldo de company-files.'; rm -f -- "$dir/company-files.tar.gz"; status=1; }
     fi
-    tar -C / -czf "$dir/etc-bms-secret.tar.gz" etc/bms || { bms_backup_log 'ERROR: fallo el respaldo de /etc/bms.'; status=1; }
+    tar -C / -czf "$dir/etc-bms-secret.tar.gz" etc/bms || { bms_backup_log 'ERROR: fallo el respaldo de /etc/bms.'; rm -f -- "$dir/etc-bms-secret.tar.gz"; status=1; }
     bms_redacted_env > "$dir/server.env.redactado" || status=1
-    tar -C / -czf "$dir/etc-bms.tar.gz" --exclude 'etc/bms/server.env*' --exclude 'etc/bms/backup.conf' etc/bms 2>/dev/null || true
+    tar -C / -czf "$dir/etc-bms.tar.gz" --exclude 'etc/bms/server.env*' --exclude 'etc/bms/backup.conf' etc/bms 2>/dev/null || rm -f -- "$dir/etc-bms.tar.gz"
     local nginx_files=()
     for item in etc/nginx/sites-available/bms etc/nginx/sites-available/bms-default etc/nginx/conf.d/bms-limits.conf etc/nginx/bms.d; do
         [[ -e /$item ]] && nginx_files+=("$item")
     done
     if (( ${#nginx_files[@]} > 0 )); then
-        tar -C / -czf "$dir/nginx.tar.gz" "${nginx_files[@]}" || status=1
+        tar -C / -czf "$dir/nginx.tar.gz" "${nginx_files[@]}" || { bms_backup_log 'ERROR: fallo el respaldo de los sitios de Nginx.'; rm -f -- "$dir/nginx.tar.gz"; status=1; }
     fi
     (cd "$dir" && sha256sum -- *.tar.gz server.env.redactado > SHA256SUMS) || status=1
     chmod -R go-rwx "$dir"

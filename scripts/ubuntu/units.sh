@@ -66,7 +66,9 @@ bms_default_memory_max() {
 
 # Root helpers (domain publisher, certificate renewal, backups): they run nginx -t, systemctl reload, certbot,
 # runuser and psql as root, so file system and capability limits would break them; only what they never need is
-# taken away.
+# taken away. RestrictSUIDSGID is left out on purpose: systemd cannot inspect the arguments of openat2() and refuses
+# the whole call with ENOSYS under that option, and GNU tar 1.35 (Ubuntu 26.04) then fails every path with
+# "Cannot stat: Function not implemented", so the daily backup lost /etc/bms and the Nginx sites.
 bms_helper_hardening() {
     cat <<'UNIT'
 # Managed by BMS (scripts/ubuntu/units.sh).
@@ -82,7 +84,6 @@ ProtectClock=true
 ProtectHostname=true
 RestrictNamespaces=true
 RestrictRealtime=true
-RestrictSUIDSGID=true
 LockPersonality=true
 SystemCallArchitectures=native
 UNIT
