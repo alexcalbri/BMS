@@ -79,7 +79,6 @@ import com.ideasdeveloper.bms.app.features.shell.ui.AppShellLayout
 import com.ideasdeveloper.bms.app.features.shell.ui.ConfirmDialog
 import com.ideasdeveloper.bms.app.features.shell.ui.SidebarController
 import com.ideasdeveloper.bms.app.features.shell.ui.SidebarHome
-import com.ideasdeveloper.bms.app.features.shell.ui.SidebarPhase
 import com.ideasdeveloper.bms.app.features.viewas.data.ViewAsFlow
 import com.ideasdeveloper.bms.app.features.viewas.ui.LocalViewAsMenu
 import com.ideasdeveloper.bms.app.features.viewas.ui.ViewAsBanner
@@ -114,10 +113,12 @@ fun App(initialServerUrl: String = "") {
         var assistantOpenRequest by remember { mutableStateOf(0) }
         var assistantOpenConversation by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
-        // Barra lateral de navegacion (Core 0.19.0): su estado vive aqui, por encima de la navegacion, y se recrea con otro usuario.
+        // Barra lateral de navegacion (Core 0.19.0): su estado vive aqui, por encima de la navegacion, y se recrea solo con otro inicio de sesion
+        // (login, sesion restaurada, cierre), no al cambiar de empresa (otro userId, misma persona) ni al ver como.
+        val signIn by SessionStore.signIn.collectAsState()
         val backEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backEntry?.destination?.route
-        val sidebarController = remember(currentSession?.userId) { SidebarController(currentSession?.userId.orEmpty()) }
+        val sidebarController = remember(signIn.epoch) { SidebarController(signIn.userId) }
         // Con el cambio de contrasena o la verificacion en dos pasos pendientes no se pide ni se muestra el menu.
         val shellSession = currentSession?.takeIf { !it.mustChangePassword && !it.twoFactorSetupRequired }
         var clientConfiguration by remember { mutableStateOf(ClientConfigurationStore.load()) }
@@ -345,8 +346,8 @@ fun App(initialServerUrl: String = "") {
                                 onLogout = ::requestLogout,
                                 // La configuracion guardada ahora apunta a la otra empresa.
                                 onCompanySwitched = { clientConfiguration = ClientConfigurationStore.load() },
-                                // Con la barra lateral los modulos se abren desde ella y el inicio muestra su propio contenido.
-                                homeContent = if (sidebarController.phase == SidebarPhase.Ready) ({ SidebarHome(sidebarController) }) else null,
+                                // Los modulos se abren desde la barra lateral y el inicio muestra su propio contenido (cargando, error o resumenes).
+                                homeContent = { SidebarHome(sidebarController) },
                                 viewingAll = sidebarController.viewingAll,
                             )
                         }

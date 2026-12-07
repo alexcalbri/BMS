@@ -5,6 +5,7 @@ internal fun englishShellPart(): Map<String, String> = mapOf(
     "Inicio" to "Home",
     "Bienvenido. Elige una función en el menú para empezar." to "Welcome. Pick a function from the menu to get started.",
     "No se pudo cargar el menú." to "Could not load the menu.",
+    "Este servidor necesita actualizarse para usar esta versión de la app." to "This server needs to be updated to use this version of the app.",
     "Desplegado" to "Expanded",
     "Plegado" to "Collapsed",
     "Abrir el menú" to "Open the menu",

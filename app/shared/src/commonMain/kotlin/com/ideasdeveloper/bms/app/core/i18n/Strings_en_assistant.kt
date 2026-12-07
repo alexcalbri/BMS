@@ -147,7 +147,6 @@ internal fun englishAssistantPart(): Map<String, String> = mapOf(
     "No se pudo guardar la empresa." to "Could not save the company.",
     "Asistente del servidor" to "Server assistant",
     "Pregunta y pide tareas en lenguaje natural, con tus permisos" to "Ask and request tasks in plain language, with your permissions",
-    "Activa el asistente, su clave, modelo, límites y uso por empresa" to "Turn on the assistant and manage its key, model, limits and usage per company",
     "Esta conversación no puede continuar. Empieza una conversación nueva." to "This conversation cannot continue. Start a new conversation.",
     "El asistente está ocupado, inténtalo en un momento." to "The assistant is busy, try again in a moment.",
     "Demasiadas solicitudes al asistente; espera un minuto." to "Too many requests to the assistant; wait a minute.",

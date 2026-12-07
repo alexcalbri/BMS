@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import com.ideasdeveloper.bms.ui.UiHomeSummaries
 import com.ideasdeveloper.bms.ui.UiSummaryItem
+import kotlinx.coroutines.launch
 
 // Ancho maximo de la rejilla: con tarjetas de 240dp como minimo caben hasta 4 columnas.
 private val GridMaxWidth = 1040.dp
@@ -50,6 +52,7 @@ private val CardMinWidth = 240.dp
 internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
     val state = controller.home
+    val scope = rememberCoroutineScope()
     val opener = LocalSummaryOpener.current
     var breakdown by remember { mutableStateOf<UiSummaryItem?>(null) }
     var configuring by remember { mutableStateOf(false) }
@@ -90,7 +93,15 @@ internal fun SidebarHome(controller: SidebarController, modifier: Modifier = Mod
             }
         }
         controller.notice?.let { Text(it, color = colors.muted, fontSize = 13.sp) }
-        when (state.phase) {
+        // La barra manda: con un servidor antiguo o con error no hay inicio que mostrar, pero nunca una rejilla de modulos.
+        if (controller.phase == SidebarPhase.Unsupported) {
+            Text(tr("Este servidor necesita actualizarse para usar esta versión de la app."), style = MaterialTheme.typography.bodyMedium, color = colors.text)
+        } else if (controller.phase == SidebarPhase.Failed) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(controller.errorMessage ?: tr("No se pudo cargar el menú."), color = colors.danger, fontSize = 13.sp)
+                Button(onClick = { scope.launch { controller.load() } }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
+            }
+        } else when (state.phase) {
             HomeSummariesPhase.Loading -> HomeLoading()
             HomeSummariesPhase.Unsupported ->
                 Text(tr("Bienvenido. Elige una función en el menú para empezar."), style = MaterialTheme.typography.bodyMedium, color = colors.muted)

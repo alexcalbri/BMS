@@ -2,7 +2,6 @@ package com.ideasdeveloper.bms.app.features.dashboard.ui
 
 import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveLayout
-import com.ideasdeveloper.bms.app.core.layout.AdaptiveGrid
 import com.ideasdeveloper.bms.app.core.layout.ContentWidth
 import com.ideasdeveloper.bms.app.core.layout.contentWidth
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -12,13 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.ideasdeveloper.bms.app.core.theme.accentTextOn
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -30,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,11 +48,9 @@ import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
 import com.ideasdeveloper.bms.app.features.auth.data.can
 import com.ideasdeveloper.bms.app.features.auth.data.isServerLevel
 import com.ideasdeveloper.bms.app.features.auth.data.isServerOwner
-import com.ideasdeveloper.bms.app.core.version.isCoreAtLeast
 import com.ideasdeveloper.bms.app.features.shell.data.StartupProbes
 import com.ideasdeveloper.bms.app.features.shell.ui.showsAllCompaniesHeader
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedScreen
-import com.ideasdeveloper.bms.app.features.shell.ui.adminEntries
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedTopBar
 import com.ideasdeveloper.bms.app.features.shell.ui.toComposeColor
 import com.ideasdeveloper.bms.navigation.NavRoute
@@ -72,14 +66,11 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     // La sesion paso a otra empresa del mismo business owner (la app recarga su configuracion).
     onCompanySwitched: () -> Unit = {},
-    // Con la barra lateral de la app los modulos se abren desde ella: la rejilla ya no los repite y en su lugar va este
-    // contenido (el «Inicio»). Las tarjetas de administracion pasan al menu de la cuenta.
-    homeContent: (@Composable () -> Unit)? = null,
+    // El «Inicio» de la vista principal (SidebarHome): los modulos se abren desde la barra lateral y la administracion desde el menu de la cuenta.
+    homeContent: @Composable () -> Unit,
     // La barra lateral muestra «Todas» (la sesion sigue siendo la de una empresa): el encabezado lo dice en lugar de nombrar esa empresa.
     viewingAll: Boolean = false,
 ) {
-    // Los modulos del espacio del servidor se usan con permisos implicitos completos: solo el dueno, nunca un administrador.
-    val enabledModules = if (session?.role == "server_admin") emptyList() else session?.enabledModules.orEmpty()
     // Carga la identidad visual de la empresa para pintar el dashboard; cambia al cambiar de empresa.
     val savedIdentity by CompanyIdentityStore.identity.collectAsState()
     val companyIdentity = savedIdentity ?: CompanyIdentityStore.current()
@@ -90,15 +81,6 @@ fun DashboardScreen(
     // Pasar a otra empresa: el dueno, el administrador con permiso de entrar y el business owner (tambien dentro de una empresa a la que entro el servidor).
     val canSwitch = session.can(ServerPermission.CompaniesEnter) || (session?.role == "business_owner" && companyCode != null)
     val canRenameServer = session.can(ServerPermission.Settings)
-    // Version del Core del servidor: administradores y auditoria solo existen desde 0.11.0.
-    var serverAdminsSupported by remember { mutableStateOf(false) }
-    // Registro de actividad de la empresa (Core >= 0.12.0): el business owner siempre; otro usuario si el servidor le deja leerlo.
-    var activityLogAvailable by remember { mutableStateOf(false) }
-    // Asistente global (Core >= 0.14.0): el chat es el boton flotante de App; aqui solo la tarjeta de sus ajustes del servidor,
-    // y solo con el Core que lo tiene.
-    var assistantSupported by remember { mutableStateOf(false) }
-    // Traductor del servidor con presupuesto mensual (Core >= 0.26.0).
-    var translationSupported by remember { mutableStateOf(false) }
     var targets by remember(session?.accessToken) { mutableStateOf<SwitchTargetsResponse?>(null) }
     var companyMessage by remember { mutableStateOf<String?>(null) }
     var switching by remember { mutableStateOf(false) }
@@ -177,23 +159,10 @@ fun DashboardScreen(
     var versionNotice by remember { mutableStateOf<String?>(null) }
     var coreUpdateAvailable by remember { mutableStateOf(false) }
 
-    LaunchedEffect(serverUrl, session?.accessToken, session?.role, session?.companyCode) {
-        activityLogAvailable = false
-        val url = serverUrl ?: return@LaunchedEffect
-        val active = session ?: return@LaunchedEffect
-        val code = active.companyCode ?: return@LaunchedEffect
-        if (active.isServerLevel) return@LaunchedEffect
-        // La barra lateral hace la misma consulta: StartupProbes la hace una sola vez por sesion.
-        activityLogAvailable = StartupProbes.activityLogAvailable(url, active, code)
-    }
-
     LaunchedEffect(serverUrl, session?.role, session?.serverPermissions) {
         if (session.isServerLevel && !serverUrl.isNullOrBlank()) {
             // El servidor solo da las novedades de Core y modulos a quien las pide con su sesion.
             val version = StartupProbes.version(serverUrl, session)
-            serverAdminsSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 11, 0) } == true
-            assistantSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 14, 0) } == true
-            translationSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 26, 0) } == true
             // El aviso de actualizaciones y su boton son para quien puede actualizar el Core.
             if (!session.can(ServerPermission.CoreUpdate)) return@LaunchedEffect
             val notices = buildList {
@@ -284,39 +253,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Reune las tarjetas de acceso y las reparte en una o dos columnas segun el ancho de la ventana.
-            val cards = buildList {
-                // Con la barra lateral estas entradas van en el menu de la cuenta y el inicio ya no las muestra.
-                if (homeContent == null) {
-                    adminEntries(session, serverAdminsSupported, assistantSupported, translationSupported, activityLogAvailable).forEach {
-                        add(DashboardCardData(it.title, it.description, it.iconText, it.moduleId))
-                    }
-                }
-                // Modulos activos recibidos desde el servidor (con la barra lateral van en ella).
-                if (homeContent == null) enabledModules
-                    .filter { it != "empresa" && it != "server-modules" && it != "server-staff" && it != "server-logs" && it != "server-update" && it != "server-admins" && it != "server-audit" && it != "company-activity" && it != "assistant" && it != "server-assistant" && it != "server-translation" }
-                    .forEach { moduleId ->
-                        val module = moduleId.toDashboardModule()
-                        add(DashboardCardData(module.title, module.description, module.iconText, moduleId))
-                    }
-            }
-            val gap = if (AdaptiveLayout.roomy) AdaptiveLayout.gap else 12.dp
-            if (homeContent != null) {
-                homeContent()
-                if (cards.isNotEmpty()) Spacer(modifier = Modifier.height(16.dp))
-            }
-            if (cards.isNotEmpty()) AdaptiveGrid(minItemWidth = 320.dp, gap = gap, modifier = Modifier.fillMaxWidth()) {
-                cards.forEach { card ->
-                    DashboardActionCard(
-                        title = card.title,
-                        description = card.description,
-                        iconText = card.iconText,
-                        primaryColor = primaryColor,
-                        onClick = { onNavigateTo(NavRoute.Module(card.moduleId)) },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+            homeContent()
 
             Spacer(modifier = Modifier.height(40.dp))
         }
@@ -335,96 +272,6 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
         if (newer[i] != old[i]) return newer[i] > old[i]
     }
     return false
-}
-
-// Convierte cualquier id tecnico recibido desde el servidor en textos genericos para el dashboard.
-private fun String.toDashboardModule(): DashboardModule {
-    val title = toDisplayName()
-    return DashboardModule(
-        title = title,
-        description = tr("Abrir módulo {0}", title),
-        iconText = title.take(1).uppercase(),
-    )
-}
-
-// Convierte ids como customer-module o customer_module en nombres legibles para el usuario.
-private fun String.toDisplayName(): String = split('-', '_')
-    .filter { it.isNotBlank() }
-    .joinToString(" ") { word -> word.replaceFirstChar { char -> char.uppercase() } }
-    .ifBlank { tr("Módulo") }
-
-// Tarjeta de acceso del dashboard con la ruta del modulo que abre.
-private data class DashboardCardData(
-    val title: String,
-    val description: String,
-    val iconText: String,
-    val moduleId: String,
-)
-
-// Representa la informacion visual minima de una tarjeta de modulo.
-private data class DashboardModule(
-    val title: String,
-    val description: String,
-    val iconText: String,
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-// Renderiza una tarjeta clickeable para navegar a una accion o modulo.
-private fun DashboardActionCard(
-    title: String,
-    description: String,
-    iconText: String,
-    primaryColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // El acento solo se usa como texto si da 4.5:1 sobre la tarjeta; si no, el circulo conserva el color de marca.
-    val accentText = AppTheme.colors.accentTextOn(AppTheme.colors.surface, primaryColor)
-    // Crea la tarjeta visual y ejecuta la navegacion al hacer click.
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = AppTheme.colors.surface,
-            contentColor = AppTheme.colors.text,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(if (AdaptiveLayout.roomy) 12.dp else 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Renderiza el circulo con la inicial o icono textual del modulo.
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(accentText.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = iconText,
-                    color = accentText,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            // Renderiza el titulo y la descripcion de la accion.
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = description,
-                    fontSize = 14.sp,
-                    color = AppTheme.colors.muted
-                )
-            }
-        }
-    }
 }
 
 @Composable

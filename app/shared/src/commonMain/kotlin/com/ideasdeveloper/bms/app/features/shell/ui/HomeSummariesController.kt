@@ -35,6 +35,13 @@ internal class HomeSummariesController {
     // Cada carga lleva su numero: solo la ultima aplica su resultado (una respuesta tardia de otra empresa se descarta).
     private val epoch = LoadEpoch()
 
+    /** Quita lo que hubiera a la vista (de otra empresa u observacion) y vuelve a «cargando»; no cancela cargas en curso, que se descartan solas al llegar otra. */
+    fun clear() {
+        summaries = null
+        errorMessage = null
+        phase = HomeSummariesPhase.Loading
+    }
+
     suspend fun load(link: SidebarConnection, query: SidebarQuery) {
         val ticket = epoch.bump()
         if (phase != HomeSummariesPhase.Ready) phase = HomeSummariesPhase.Loading

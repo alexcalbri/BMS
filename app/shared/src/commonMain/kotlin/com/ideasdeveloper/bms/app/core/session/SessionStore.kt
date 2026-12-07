@@ -21,6 +21,22 @@ object SessionStore {
     private val _expired = MutableStateFlow(false)
     val expired = _expired.asStateFlow()
 
+    /**
+     * Inicio de sesion en curso: [epoch] sube cuando entra alguien (login, restauracion al abrir la app) o se cierra la sesion, y NO
+     * sube al cambiar de empresa (el servidor da otro userId pero es la misma persona), al renovar el token ni al ver como. [userId]
+     * es el de la sesion con la que se inicio: sirve de clave de las preferencias locales durante todo el inicio de sesion. Van juntos
+     * en un solo valor para que quien los lea nunca vea una epoca nueva con el usuario anterior.
+     */
+    data class SignIn(val epoch: Int, val userId: String)
+
+    private val _signIn = MutableStateFlow(SignIn(0, ""))
+    val signIn = _signIn.asStateFlow()
+
+    // Abre un nuevo inicio de sesion (o ninguno, con [userId] vacio) y lo publica junto con la sesion.
+    private fun startSignIn(userId: String) {
+        _signIn.value = SignIn(_signIn.value.epoch + 1, userId)
+    }
+
     // Momento (reloj monotono) en que vence el token de la sesion activa.
     private var expiresAt: TimeSource.Monotonic.ValueTimeMark? = null
 
@@ -29,15 +45,18 @@ object SessionStore {
         val restoredSession = PersistentSessionStore.load()
         discardOrigin()
         expiresAt = restoredSession?.let { TimeSource.Monotonic.markNow() + it.expiresInSeconds.seconds }
+        startSignIn(restoredSession?.userId.orEmpty())
         _session.value = restoredSession
         return restoredSession
     }
 
     // Guarda la sesion en memoria y, si el usuario lo pidio, tambien en almacenamiento persistente.
-    fun save(response: LoginResponse, keepSignedIn: Boolean = false) {
+    // [newSignIn] es falso cuando es la misma persona que cambia de empresa: no abre un inicio de sesion nuevo.
+    fun save(response: LoginResponse, keepSignedIn: Boolean = false, newSignIn: Boolean = true) {
         discardOrigin()
         expiresAt = TimeSource.Monotonic.markNow() + response.expiresInSeconds.seconds
         _expired.value = false
+        if (newSignIn) startSignIn(response.userId)
         _session.value = response
         // El idioma del servidor (usuario o empresa) manda sobre el del dispositivo.
         AppLanguage.applyServer(response.language, response.companyLanguage, response.userLanguage)
@@ -166,6 +185,7 @@ object SessionStore {
     fun clear() {
         discardOrigin()
         expiresAt = null
+        startSignIn("")
         _session.value = null
         PersistentSessionStore.clear()
     }

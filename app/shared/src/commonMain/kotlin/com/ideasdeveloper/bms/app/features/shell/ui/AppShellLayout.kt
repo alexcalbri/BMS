@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 // Conexion con el token vigente: justo tras un cambio de empresa la recomposicion aun no la ha actualizado y el token anterior ya esta revocado.
 private fun freshLink(serverUrl: String): SidebarConnection? =
-    SessionStore.session.value?.let { SidebarConnection(serverUrl, it.accessToken, it.companyCode) }
+    SessionStore.session.value?.let { SidebarConnection(serverUrl, it.accessToken, it.companyCode, it.viewAs != null) }
 
 // Desde este ancho la barra lateral va fija a la izquierda; por debajo es un cajon que abre el boton del menu.
 private val WideShellWidth = 840.dp
@@ -60,7 +60,7 @@ private val TreeRetryDelaysMillis = listOf(150L, 1_000L, 3_000L)
  * siempre en el mismo sitio del arbol, asi el cambio de ruta no recrea la navegacion.
  *
  * [showSidebar] es falso fuera de las pantallas de la vista principal (login, ajustes...) y con servidores anteriores al Core
- * 0.19.0: entonces no se dibuja nada y la app sigue con la rejilla de inicio.
+ * 0.19.0: entonces no se dibuja la barra y el inicio avisa de que el servidor debe actualizarse.
  *
  * [onOpenFunction] abre el modulo con la accion de la funcion (la navegacion de la app la pone App).
  */
@@ -90,7 +90,7 @@ internal fun AppShellLayout(
 
     // La conexion se actualiza en cada recomposicion: tras cambiar de empresa el token y la empresa son otros.
     SideEffect {
-        if (serverUrl != null && token != null) controller.connect(SidebarConnection(serverUrl, token, sessionCompany))
+        if (serverUrl != null && token != null) controller.connect(SidebarConnection(serverUrl, token, sessionCompany, session?.viewAs != null))
     }
     // Se pide al abrir la sesion y cuando la sesion pasa a otra empresa por un camino que no es el selector (con «Todas» el arbol
     // sigue valiendo; mientras el selector hace un cambio, el propio cambio pide el arbol cuando termina).

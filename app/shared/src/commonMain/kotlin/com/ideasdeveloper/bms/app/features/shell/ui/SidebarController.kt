@@ -21,23 +21,27 @@ internal enum class SidebarPhase {
     // Pidiendo la barra por primera vez.
     Loading,
 
-    // Hay barra lateral: sustituye a la rejilla de inicio.
+    // Hay barra lateral.
     Ready,
 
-    // El servidor es anterior al Core 0.19.0 (404): la app sigue con la rejilla.
+    // El servidor es anterior al Core 0.19.0 (404): sin barra; el inicio pide actualizar el servidor.
     Unsupported,
 
-    // El servidor no pudo darla (red, 5xx): se ofrece reintentar y la rejilla sigue a la vista.
+    // El servidor no pudo darla (red, 5xx): el inicio lo muestra con «Reintentar».
     Failed,
 }
 
-// Datos de la sesion con los que se piden los menus.
-internal data class SidebarConnection(val serverUrl: String, val accessToken: String, val companyCode: String?)
+// Datos de la sesion con los que se piden los menus; [observing] es verdadero durante «ver como» (el arbol es el del usuario observado).
+internal data class SidebarConnection(val serverUrl: String, val accessToken: String, val companyCode: String?, val observing: Boolean = false)
 
 /**
  * Estado de la barra lateral: el arbol que dio el servidor, que esta plegado (se recuerda por usuario y dispositivo, con el
  * id del nodo como clave), la opcion del selector y la funcion marcada. Vive por encima de la navegacion para no volver a pedir
  * el arbol en cada pantalla.
+ *
+ * Dura lo que un inicio de sesion (App lo recrea con login, sesion restaurada o cierre), no lo que un userId: al cambiar de empresa el
+ * servidor da otro userId y el controlador sigue siendo el mismo. [userId] es el de la sesion con la que se inicio y solo sirve de
+ * clave de las preferencias locales, asi plegado y vista elegida persisten durante la sesion y cada persona tiene las suyas.
  *
  * La empresa real es la de la sesion; el selector solo la refleja (o «Todas», que no cambia la sesion). Elegir otra empresa es un
  * cambio de sesion real ([runSwitch]): uno solo a la vez, se espera su respuesta y solo entonces se pide el arbol de la nueva.
@@ -93,8 +97,9 @@ internal class SidebarController(userId: String) {
     var chosen by mutableStateOf<SidebarQuery?>(null)
         private set
 
-    // Empresa de la sesion para la que es el arbol cargado (con «Todas» el arbol vale para cualquiera).
+    // Empresa de la sesion para la que es el arbol cargado (con «Todas» el arbol vale para cualquiera) y si era el de una observacion.
     private var treeCompany: String? = null
+    private var treeObserving = false
     private val machine = SwitchMachine()
     private val epoch = LoadEpoch()
 
@@ -172,6 +177,7 @@ internal class SidebarController(userId: String) {
         when (result) {
             is SidebarLoad.Loaded -> {
                 treeCompany = link.companyCode
+                treeObserving = link.observing
                 apply(result.sidebar)
             }
             SidebarLoad.NotFound -> phase = SidebarPhase.Unsupported
@@ -184,12 +190,24 @@ internal class SidebarController(userId: String) {
 
     /**
      * Pide el arbol solo si el que hay no vale para la sesion actual (primera vez o la sesion paso a otra empresa por otro camino).
-     * Mientras hay un cambio en curso no hace nada: [runSwitch] pide el arbol al terminar.
+     * Mientras hay un cambio en curso no hace nada: [runSwitch] pide el arbol al terminar. Como el controlador sobrevive al cambio de
+     * empresa, si el arbol a la vista es de otra empresa (o de otra observacion) se quita antes de pedir el nuevo: nada de la sesion
+     * anterior queda a la vista bajo la nueva.
      */
     suspend fun loadForSession() {
         if (switching) return
         val link = connection ?: return
-        if (phase == SidebarPhase.Ready && (viewingAll || treeCompany == link.companyCode)) return
+        val ready = phase == SidebarPhase.Ready
+        if (ready && treeObserving == link.observing && (viewingAll || treeCompany == link.companyCode)) return
+        if (ready) {
+            nodes = emptyList()
+            phase = SidebarPhase.Loading
+            home.clear()
+            // Los resumenes quitados se piden de nuevo junto con el arbol (si ya se habian pedido con esta conexion no se repetirian solos).
+            homeRequest = null
+            loadTreeAndHome()
+            return
+        }
         load()
     }
 
@@ -315,6 +333,7 @@ internal class SidebarController(userId: String) {
                 // Nada de la empresa anterior queda a la vista bajo el nombre de la nueva.
                 nodes = emptyList()
                 phase = SidebarPhase.Loading
+                home.clear()
                 // Al entrar al servidor la empresa anterior deja de estar marcada mientras llega su arbol.
                 selected = target?.code
                 // Los resumenes de la empresa nueva salen a la vez que su arbol, sin esperar a que termine el cambio.

@@ -74,8 +74,9 @@ object CompanySwitch {
     private suspend fun perform(serverUrl: String, session: LoginResponse, target: OwnedCompany?): String? = try {
         CompanyApi(serverUrl).use { api ->
             val next = api.switchCompany(session.accessToken, session.companyCode, target?.code)
-            // La nueva sesion se guarda igual que la anterior: recordada solo si el usuario lo pidio al entrar.
-            SessionStore.save(next, keepSignedIn = PersistentSessionStore.load() != null)
+            // La nueva sesion se guarda igual que la anterior: recordada solo si el usuario lo pidio al entrar. Es la misma persona
+            // (aunque el userId sea el de la base de la otra empresa), asi que no abre un inicio de sesion nuevo.
+            SessionStore.save(next, keepSignedIn = PersistentSessionStore.load() != null, newSignIn = false)
             ClientConfigurationStore.save(ClientConfiguration(serverUrl = serverUrl, companyCode = target?.code))
             CompanyIdentityStore.save(
                 if (target == null) serverIdentity(next.serverName)

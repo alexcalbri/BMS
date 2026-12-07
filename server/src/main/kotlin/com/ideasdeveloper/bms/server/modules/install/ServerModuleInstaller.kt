@@ -91,7 +91,6 @@ internal class ServerModuleInstaller(
      * Modules of a previously configured catalog that were never installed are not shown.
      */
     fun listServerModules(): List<ServerModuleResponse> {
-        ensureLockedServerModulesPersisted()
         val remotePackages = syncRemoteAvailableModules()
         val shown = moduleRegistry.availableDefinitions
             .filter { moduleRegistry.hasCode(it.id) || moduleRegistry.isInstalled(it.id) || it.id in remotePackages || installStates.containsKey(it.id) }
@@ -386,6 +385,8 @@ internal class ServerModuleInstaller(
     fun moduleMigrationFailed(moduleId: String, companyCode: String): Boolean = "$moduleId/$companyCode" in failedModuleMigrations
 
     fun applyPendingModuleMigrations() {
+        // Los módulos base se registran en cada arranque: su fila refleja la versión del Core ya sin abrir la pantalla de módulos.
+        ensureLockedServerModulesPersisted()
         val provisioningRole = firstServerOwnerRole() ?: run {
             log.warn("No server owner found; pending module migrations were not applied.")
             return
