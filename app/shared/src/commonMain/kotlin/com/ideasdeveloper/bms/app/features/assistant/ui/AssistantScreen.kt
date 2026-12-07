@@ -54,8 +54,6 @@ internal fun AssistantPanelBody(
     twoPane: Boolean,
     onActivate: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    // Crear la empresa del servidor (solo el dueno del servidor; null = solo se muestra el aviso).
-    onCreateWorkspace: (() -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
     var renaming by remember { mutableStateOf<AssistantConversationResponse?>(null) }
@@ -98,17 +96,6 @@ internal fun AssistantPanelBody(
             if (error != null) {
                 Button(onClick = { controller.loadStatus() }, colors = accentButtonColors()) { Text(tr("Reintentar")) }
             }
-        }
-    } else if (current.reason == AssistantIds.ReasonServerWorkspaceMissing) {
-        // El espacio del servidor aun no existe: sin lista ni chat, el aviso y (para el dueno) crearlo.
-        Column(modifier = modifier) {
-            UnavailableNotice(
-                status = current,
-                onActivate = null,
-                onCreateWorkspace = onCreateWorkspace,
-                creating = controller.workspaceCreating,
-                createError = controller.workspaceError,
-            )
         }
     } else {
         Column(modifier = modifier) {
@@ -168,9 +155,6 @@ internal fun AssistantPanelBody(
 private fun UnavailableNotice(
     status: AssistantStatusResponse,
     onActivate: (() -> Unit)?,
-    onCreateWorkspace: (() -> Unit)? = null,
-    creating: Boolean = false,
-    createError: String? = null,
 ) {
     val colors = AppTheme.colors
     Column(
@@ -186,14 +170,7 @@ private fun UnavailableNotice(
             status.message?.takeIf { it.isNotBlank() } ?: tr("El asistente no está disponible ahora."),
             color = colors.text,
         )
-        createError?.let { Text(it, color = colors.danger) }
-        if (status.reason == AssistantIds.ReasonServerWorkspaceMissing) {
-            if (onCreateWorkspace != null) {
-                Button(onClick = onCreateWorkspace, enabled = !creating, colors = accentButtonColors()) {
-                    Text(if (creating) tr("Cargando...") else tr("Crear empresa del servidor"))
-                }
-            }
-        } else if (status.canManage && onActivate != null) {
+        if (status.canManage && onActivate != null) {
             val settingsOnly = status.reason == AssistantIds.ReasonNoApiKey ||
                 status.reason == AssistantIds.ReasonLimitReached ||
                 status.reason == AssistantIds.ReasonSecretsUnavailable

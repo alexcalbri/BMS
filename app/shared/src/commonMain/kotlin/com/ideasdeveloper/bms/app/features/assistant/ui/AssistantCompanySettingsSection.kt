@@ -29,8 +29,8 @@ import com.ideasdeveloper.bms.app.features.shell.ui.ConfirmDialog
 import kotlinx.coroutines.launch
 
 /**
- * Seccion del business owner en Empresa: activar el asistente (con el aviso de privacidad), su clave propia de Anthropic,
- * el permiso que necesitan los usuarios y el uso del mes. No se muestra si el servidor no la tiene (Core anterior a 0.14.0)
+ * Seccion del business owner en Empresa: apagar o encender el asistente (encendido por defecto desde Core 0.27.0), su clave
+ * propia de Anthropic (el aviso de privacidad solo se pide al guardarla), los limites y el uso del mes. No se muestra si el servidor no la tiene (Core anterior a 0.14.0)
  * o si la sesion no es la del business owner.
  */
 @Composable
@@ -123,7 +123,8 @@ private fun AssistantCompanySettingsContent(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var confirmingEnable by remember { mutableStateOf(false) }
+    // Clave escrita que espera la aceptacion del aviso antes de enviarse.
+    var pendingKey by remember { mutableStateOf<String?>(null) }
     var confirmingKeyRemoval by remember { mutableStateOf(false) }
 
     fun save(request: AssistantCompanySettingsRequest, success: String) {
@@ -146,14 +147,15 @@ private fun AssistantCompanySettingsContent(
         }
     }
 
-    if (confirmingEnable) {
+    pendingKey?.let { key ->
         AssistantDisclosureDialog(
             disclosure = settings.disclosure,
             onAccept = {
-                confirmingEnable = false
-                save(AssistantCompanySettingsRequest(enabled = true, acceptDisclosure = true), tr("Asistente activado."))
+                pendingKey = null
+                save(AssistantCompanySettingsRequest(apiKey = key, acceptDisclosure = true), tr("Clave guardada."))
             },
-            onDismiss = { confirmingEnable = false },
+            onDismiss = { pendingKey = null },
+            forOwnKey = true,
         )
     }
     if (confirmingKeyRemoval) {
@@ -181,11 +183,15 @@ private fun AssistantCompanySettingsContent(
         }
         AssistantSwitchRow(
             title = tr("Activar el asistente en esta empresa"),
-            description = if (settings.enabled) tr("Activado") else tr("Desactivado"),
+            description = if (settings.enabled) {
+                tr("Encendido: lo puede usar cualquier persona activa de la empresa, solo con lo que sus permisos le dejan hacer.")
+            } else {
+                tr("Apagado: nadie de la empresa ve el asistente.")
+            },
             checked = settings.enabled,
             enabled = !busy && settings.serverEnabled && settings.companyAllowed,
             onChange = { value ->
-                if (value) confirmingEnable = true else save(AssistantCompanySettingsRequest(enabled = false), tr("Asistente desactivado."))
+                save(AssistantCompanySettingsRequest(enabled = value), if (value) tr("Asistente activado.") else tr("Asistente desactivado."))
             },
         )
 
@@ -201,6 +207,11 @@ private fun AssistantCompanySettingsContent(
             style = MaterialTheme.typography.bodySmall,
             color = colors.muted,
         )
+        Text(
+            tr("Solo si guardas una clave propia se te pedirá aceptar el aviso de privacidad."),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.muted,
+        )
         AssistantKeyEditor(
             keySet = settings.ownKeySet,
             hint = settings.ownKeyHint,
@@ -208,22 +219,15 @@ private fun AssistantCompanySettingsContent(
             onKeyInputChange = { keyInput = it },
             busy = busy,
             onSave = {
-                // La clave se envia una vez y se borra del estado de la pantalla.
-                val key = keyInput.trim()
+                // La clave se envia una vez, despues de aceptar el aviso, y se borra del campo de la pantalla.
+                pendingKey = keyInput.trim()
                 keyInput = ""
-                save(AssistantCompanySettingsRequest(apiKey = key), tr("Clave guardada."))
             },
             onRemove = { confirmingKeyRemoval = true },
         )
 
         error?.let { Text(it, color = colors.danger) }
         message?.let { Text(it, color = colors.success) }
-
-        Text(tr("Quién puede usarlo"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
-        Text(
-            tr("Los usuarios necesitan el permiso \"Usar el asistente\" ({0}) para ver y usar el asistente; el business owner lo tiene siempre. Concédelo en la sección de usuarios de esta pantalla (Usuarios y permisos).", settings.permissionId),
-            color = colors.text,
-        )
 
         Text(tr("Límites"), style = MaterialTheme.typography.titleSmall, color = colors.accentText)
         Text(

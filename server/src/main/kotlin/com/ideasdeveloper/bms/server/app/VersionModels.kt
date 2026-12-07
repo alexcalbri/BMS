@@ -3,7 +3,7 @@ package com.ideasdeveloper.bms.server.app
 import com.ideasdeveloper.bms.server.platform.coreupdate.CoreUpdateService
 import kotlinx.serialization.Serializable
 
-const val BMSVersion = "0.26.2"
+const val BMSVersion = "0.28.2"
 
 // El servidor no conoce la version de la app (cada cliente trae la suya): solo informa la ultima disponible.
 @Serializable

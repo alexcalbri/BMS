@@ -51,12 +51,19 @@ server module administration for `server_owner`.
 
 Bilingual Spanish/English since 0.2.0 (needs Core 0.10.0). Its only texts are the module name and description; the English catalog is `server/src/main/resources/modules/empresa/i18n/en.json`.
 
-## AI assistant permission (0.4.0, needs Core 0.14.0)
+## AI assistant permission (0.4.0 to 0.5.2; removed in 0.6.0)
 
-Declares `empresa.assistant.use` ("Usar el asistente de IA"): which users of the company see and use the Core's in-app
-assistant (GLOBAL_AGENT.md). The business owner always has it; it is granted in the normal permissions screen. The
-assistant itself (settings, conversations, tools) belongs to Core.
+0.4.0 declared `empresa.assistant.use` ("Usar el asistente de IA"): which users of the company saw and used the Core's in-app
+assistant. Since 0.6.0 (needs Core 0.27.0) the permission is gone: every active user of the company uses the assistant, and
+its tools are only the ones that user's permissions allow (GLOBAL_AGENT.md). Core's tenant migration V030 deletes the
+permission and its grants. The assistant itself (settings, conversations, tools) belongs to Core.
 
 ## 0.5.2: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.6.0: the assistant needs no permission
+
+`empresa.assistant.use` is no longer declared (and its English texts are gone): with Core 0.27.0 every active user uses the
+in-app assistant with the tools of their own permissions, and the business owner can still turn it off for the company.
+Needs Core 0.27.0. No routes, tools or module migrations change.

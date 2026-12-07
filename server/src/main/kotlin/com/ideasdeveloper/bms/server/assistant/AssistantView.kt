@@ -25,7 +25,12 @@ object AssistantView {
         pendingConfirmations = pending,
     )
 
-    fun confirmation(call: AssistantPendingCall) = AssistantConfirmation(
+    /**
+     * The card of [call]. Its company comes from the marks the server put on the preview; a call stored before them
+     * (Core 0.28.1) falls back to its acting_company when it is not [ownCompany] (always in [serverMode]), so the card
+     * still names where it acts.
+     */
+    fun confirmation(call: AssistantPendingCall, ownCompany: String? = null, serverMode: Boolean = false) = AssistantConfirmation(
         confirmationId = call.id.toString(),
         toolUseId = call.toolUseId,
         name = call.toolName,
@@ -37,11 +42,20 @@ object AssistantView {
         outbound = call.outbound,
         preview = rows(call.preview),
         previewError = call.previewError,
+        targetCompany = AssistantMentions.target(call.preview)?.first ?: unmarked(call, ownCompany, serverMode),
+        targetCompanyName = AssistantMentions.target(call.preview)?.second,
+        unmentioned = AssistantMentions.unmentioned(call.preview),
     )
+
+    private fun unmarked(call: AssistantPendingCall, ownCompany: String?, serverMode: Boolean): String? {
+        ownCompany ?: return null
+        val code = (AssistantActingCompany.of(call.arguments) as? AssistantActingCompany.Argument.Code)?.code ?: return null
+        return code.takeIf { serverMode || !it.equals(ownCompany, ignoreCase = true) }
+    }
 
     private fun rows(array: kotlinx.serialization.json.JsonArray) = array.mapNotNull { row ->
         val obj = row as? JsonObject ?: return@mapNotNull null
-        AssistantSummaryRow(text(obj, "label").orEmpty(), text(obj, "value").orEmpty(), (obj["hiddenCharacters"] as? JsonPrimitive)?.booleanOrNull == true)
+        AssistantSummaryRow(text(obj, "label").orEmpty(), text(obj, "value").orEmpty(), (obj["hiddenCharacters"] as? JsonPrimitive)?.booleanOrNull == true, text(obj, "kind"))
     }
 
     fun items(messages: List<AssistantStoredMessage>, pending: List<AssistantPendingCall>, labels: Map<String, String>): List<AssistantItem> {

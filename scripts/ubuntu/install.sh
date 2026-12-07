@@ -151,6 +151,7 @@ readonly REQUIRED_FILES=(
     database/control/migrations/V020__two_factor_replace.sql
     database/control/migrations/V021__create_view_as_sessions.sql
     database/control/migrations/V022__create_server_translation_usage.sql
+    database/control/migrations/V023__create_server_assistant.sql
 )
 # Both services run on this Ubuntu host. No server IP needs to be entered.
 readonly APP_HOST=127.0.0.1
@@ -811,6 +812,7 @@ apply_migration "$DB_NAME" control database/control/migrations/V019__session_sec
 apply_migration "$DB_NAME" control database/control/migrations/V020__two_factor_replace.sql
 apply_migration "$DB_NAME" control database/control/migrations/V021__create_view_as_sessions.sql
 apply_migration "$DB_NAME" control database/control/migrations/V022__create_server_translation_usage.sql
+apply_migration "$DB_NAME" control database/control/migrations/V023__create_server_assistant.sql
 # The server owner's role owns the company databases and creates them and their business owner roles. The runtime
 # role is NOT a member of it; the provisioning login may SET ROLE to it (and to the runtime role), never inherits.
 printf '%s' "$SERVER_PASSWORD" | bms_role_set_password "$SERVER_OWNER" 'INHERIT NOSUPERUSER CREATEDB CREATEROLE' ||
@@ -842,6 +844,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public_domains TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON server_owner_company_sessions TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON view_as_sessions TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON server_translation_usage TO :"db_user";
+-- The assistant in Server mode (control V023): ordinary tables, except the messages, which the runtime only reads and appends.
+GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_conversations, assistant_pending_calls, assistant_usage TO :"db_user";
+GRANT SELECT, INSERT ON assistant_messages TO :"db_user";
+GRANT USAGE, SELECT ON SEQUENCE assistant_messages_id_seq TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON company_links TO :"db_user";
 -- Server administrators (control V015): created by the owner from the app; no PostgreSQL role.
 GRANT INSERT (id, postgres_role, is_active, display_name, email) ON application_users TO :"db_user";

@@ -53,7 +53,8 @@ internal data class ChatBanner(val text: String, val error: Boolean)
 internal class AssistantChatState(
     private val serverUrl: String,
     private val token: String,
-    private val companyCode: String,
+    // Empresa de la sesion (o "servidor"): la tarjeta la compara con la empresa destino de la accion.
+    val companyCode: String,
     private val scope: CoroutineScope,
     // La lista de conversaciones cambio (nueva, titulo, estado).
     private val onConversationsChanged: () -> Unit,

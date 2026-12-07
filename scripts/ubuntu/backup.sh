@@ -24,6 +24,13 @@ readonly BMS_BACKUP_ROOT=/var/lib/bms/db-backups
 readonly BMS_BACKUP_CONF=/etc/bms/backup.conf
 readonly BMS_BACKUP_SERVER_ENV=/etc/bms/server.env
 readonly BMS_BACKUP_LOG=/var/log/bms-backup.log
+# What the server may read about the last backup (get_backup_status of the server tools): when it ended, whether it went
+# well, the name of its copy and whether an off-box copy is configured. Nothing else; mode 644 in a directory of its own that
+# only root writes (755, never a link): not /var/log (group syslog writes there) nor /var/lib/bms (700, the service cannot enter).
+readonly BMS_BACKUP_STATUS_DIR=/var/lib/bms-status
+readonly BMS_BACKUP_STATUS=$BMS_BACKUP_STATUS_DIR/backup.json
+# Where Core 0.28.1 wrote it: removed (only the name in /var/log; a link there is removed, never followed).
+readonly BMS_BACKUP_OLD_STATUS=/var/log/bms-backup-status.json
 
 # Databases to dump: the control database and every database named bms_* (company databases, even unregistered).
 # -q: rows only (a command tag such as "SET" would otherwise be taken for a database name); each name is checked again
@@ -130,7 +137,45 @@ bms_backup_offsite() {
     fi
 }
 
+# Writes the status file [file] at once (a temporary file in the same root-owned directory, then renamed): finished now,
+# ok when [status] is 0, the copy [copy] when it has the name of one and whether an off-box copy is configured.
+bms_backup_write_status() {
+    local file=$1 status=$2 copy=$3 offsite=$4 tmp ok=false
+    [[ $status == 0 ]] && ok=true
+    bms_ascii_match "$copy" '^[0-9]{8}T[0-9]{6}Z$' || copy=
+    [[ $offsite == true ]] || offsite=false
+    tmp=$(mktemp -- "$file.XXXXXX") || return 1
+    if printf '{"finishedAt":"%s","ok":%s,"copy":"%s","offsite":%s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ok" "$copy" "$offsite" > "$tmp" &&
+        chmod 644 -- "$tmp" && mv -f -- "$tmp" "$file"; then
+        return 0
+    fi
+    rm -f -- "$tmp"
+    return 1
+}
+
+# The directory [dir] of the status file: created 755 when missing, never a link, owned by whoever runs (root) and 755.
+bms_backup_status_dir() {
+    local dir=$1
+    [[ -L $dir ]] && return 1
+    install -d -m 755 -- "$dir" || return 1
+    [[ ! -L $dir && -d $dir && $(stat -c '%u %a' -- "$dir") == "$EUID 755" ]]
+}
+
+# The backup, and its status for the server whatever the outcome (only as root: anyone else is refused before anything).
 bms_backup_main() {
+    local status=0 offsite=false
+    BMS_BACKUP_LAST_COPY=
+    bms_backup_run || status=$?
+    if [[ $EUID -eq 0 ]]; then
+        [[ -n $(bms_backup_setting BACKUP_RCLONE_REMOTE) || -n $(bms_backup_setting BACKUP_RSYNC_TARGET) ]] && offsite=true
+        rm -f -- "$BMS_BACKUP_OLD_STATUS"
+        { bms_backup_status_dir "$BMS_BACKUP_STATUS_DIR" && bms_backup_write_status "$BMS_BACKUP_STATUS" "$status" "$BMS_BACKUP_LAST_COPY" "$offsite"; } ||
+            bms_backup_log 'AVISO: no se pudo escribir el estado del respaldo.'
+    fi
+    return "$status"
+}
+
+bms_backup_run() {
     local control_db db_url keep stamp dir status=0 item
     [[ $EUID -eq 0 ]] || { printf 'Debe ejecutarse como root.\n' >&2; return 1; }
     [[ -r $BMS_BACKUP_SERVER_ENV ]] || { printf 'No se encontro %s.\n' "$BMS_BACKUP_SERVER_ENV" >&2; return 1; }
@@ -166,6 +211,7 @@ bms_backup_main() {
         rm -rf --one-file-system -- "$dir"
         return 1
     fi
+    BMS_BACKUP_LAST_COPY=$stamp
     # Company files, configuration (full: root only) and its redacted copy, and the Nginx sites.
     if [[ -d /opt/bms/company-files ]]; then
         tar -C /opt/bms -czf "$dir/company-files.tar.gz" company-files || { bms_backup_log 'ERROR: fallo el respaldo de company-files.'; rm -f -- "$dir/company-files.tar.gz"; status=1; }

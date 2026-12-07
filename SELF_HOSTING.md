@@ -907,6 +907,12 @@ root-only): `db/<database>.dump` (`pg_dump -Fc`) for the control database and ev
 `/etc/bms`, **with `BMS_MASTER_KEY` and the database passwords**), `etc-bms.tar.gz` and `server.env.redactado`
 (without secrets), `nginx.tar.gz`, and `SHA256SUMS`. It keeps 7 copies and skips a run (with an error in
 `/var/log/bms-backup.log`) when the disk would keep less than 2 GiB free, because a full disk stops PostgreSQL.
+After every run, good or failed, it writes `/var/lib/bms-status/backup.json` (mode 644, replaced at once, in a directory
+of its own that only root writes, mode 755, never a link): when it ended, whether it went well, the name of the copy and
+whether an off-box copy is configured, nothing else. The server reads it for the read-only `servidor_get_backup_status`
+tool of the owner (Core 0.28.1; another path with `backup.statusFile` in `application.conf`), never through a link and at
+most 4 KiB. Core 0.28.1 wrote it in `/var/log/bms-backup-status.json`; since Core 0.28.2 the next backup removes that file
+(`/var/log` is writable by the `syslog` group). Backups are never started from the app or the assistant.
 
 ```bash
 sudo systemctl start bms-backup.service        # one now

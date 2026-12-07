@@ -99,6 +99,8 @@ internal class ServerModuleInstaller(
         return shown.map { definition -> moduleResponse(definition, remotePackages[definition.id], serverUsage, toolCounts) }
     }
 
+    /** [listServerModules] for one module, from the last catalog read only (RemoteModuleCatalog.cached): no request, nothing registered. */
+    fun cachedServerModule(moduleId: String): ServerModuleResponse? = moduleRegistry.availableDefinition(moduleId)?.let { moduleResponse(it, remoteModuleCatalog.cached(moduleCatalogUrl())?.firstOrNull { p -> p.definition.id == moduleId }) }
     // Tools each installed module offers now; a module that does not link with this Core offers none (and its health says why).
     private fun mcpToolCounts(): Map<String, Int> =
         runCatching { moduleRegistry.mcp().associate { it.moduleId to it.tools.size } }.getOrDefault(emptyMap())

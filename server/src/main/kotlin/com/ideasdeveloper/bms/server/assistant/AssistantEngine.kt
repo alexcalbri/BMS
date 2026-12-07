@@ -412,12 +412,17 @@ class AssistantEngine(
         // The list as it is now: a tool the user lost since the model saw it, or one it never had, is refused.
         val current = toolbox.tools().associateBy { it.name }
         val expires = clock().plus(limits.confirmationTtl)
-        class Planned(val use: JsonObject, val tool: AssistantTool?, val result: JsonObject?, val policy: AssistantCallPolicy = AssistantCallPolicy.None)
+        class Planned(val use: JsonObject, val tool: AssistantTool?, val result: JsonObject?, val policy: AssistantCallPolicy = AssistantCallPolicy.None, val target: AssistantTarget? = null, val unnamed: Boolean = false)
+        // What the user wrote in this conversation (only their own text, never a tool result), read once if a call names another company.
+        val written by lazy { AssistantMentions.written(store.messages(conversationId)) }
         val planned = uses.map { use ->
             val name = (use["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
             val arguments = use["input"] as? JsonObject ?: JsonObject(emptyMap())
             val tool = current[name]
-            val policy = if (tool != null) toolbox.policy(tool.name, arguments) else AssistantCallPolicy.None
+            val target = if (tool != null) toolbox.target(tool.name, arguments) else null
+            // A call in a company the user never named (injected text may ask for it): always a card, flagged (AssistantMentions).
+            val unnamed = target != null && !AssistantMentions.named(target, written, toolbox::companies)
+            val policy = AssistantMentions.policy(target, unnamed, if (tool != null) toolbox.policy(tool.name, arguments) else AssistantCallPolicy.None)
             when {
                 tool == null -> {
                     sink.event(AssistantIds.EventToolFinished, finishedEvent(id(use), name.take(96), name.take(96), "error", AssistantTools.UnknownTool))
@@ -437,7 +442,7 @@ class AssistantEngine(
                     sink.event(AssistantIds.EventToolFinished, finishedEvent(id(use), tool.name, tool.label, "error", refusal.take(300)))
                     Planned(use, tool, toolResult(id(use), false, refusal))
                 }
-                else -> Planned(use, tool, null, policy)
+                else -> Planned(use, tool, null, policy, target, unnamed)
             }
         }
         if (planned.all { it.result != null }) {
@@ -447,6 +452,7 @@ class AssistantEngine(
         val calls = planned.mapIndexed { index, plan ->
             val arguments = plan.use["input"] as? JsonObject ?: JsonObject(emptyMap())
             val preview = if (plan.result == null && plan.tool != null) toolbox.preview(plan.tool.name, arguments) else AssistantPreview(JsonArray(emptyList()))
+            val shownRows = AssistantMentions.marked(preview.rows, plan.target, plan.unnamed)
             AssistantPendingCall(
                 id = UUID.randomUUID(),
                 conversationId = conversationId,
@@ -454,14 +460,14 @@ class AssistantEngine(
                 toolUseId = id(plan.use),
                 toolName = plan.tool?.name ?: ((plan.use["name"] as? JsonPrimitive)?.contentOrNull.orEmpty().take(96)),
                 arguments = arguments,
-                label = plan.tool?.label.orEmpty(),
+                label = plan.tool?.let { tool -> plan.target?.let { "${it.name ?: it.code} · ${tool.label}" } ?: tool.label }.orEmpty(),
                 moduleName = plan.tool?.moduleName.orEmpty(),
                 destructive = (plan.tool?.destructive ?: false) || plan.policy.destructive,
                 summary = AssistantTools.summary(plan.tool, arguments),
                 status = if (plan.result == null) AssistantPendingCall.Pending else AssistantPendingCall.Done,
                 result = plan.result,
                 expiresAt = expires,
-                preview = preview.rows,
+                preview = shownRows,
                 previewError = preview.error,
                 outbound = (plan.tool?.outbound ?: false) || plan.policy.outbound,
                 previewHash = if (plan.result == null && plan.tool != null) sourceFingerprint(toolbox, plan.tool.name, arguments, preview) else null,
@@ -661,7 +667,7 @@ class AssistantEngine(
             put("text", text)
         }
 
-        private fun isUserText(block: JsonElement) = AnthropicResponses.blockType(block) == "text" &&
+        internal fun isUserText(block: JsonElement) = AnthropicResponses.blockType(block) == "text" &&
             ((block as JsonObject)["text"] as? JsonPrimitive)?.contentOrNull?.startsWith(ContextPrefix) == false
 
         /**
@@ -780,6 +786,7 @@ class AssistantEngine(
             put("summary", call.summary as JsonElement)
             put("preview", call.preview as JsonElement)
             call.previewError?.let { put("previewError", it) }
+            AssistantMentions.putMarks(this, call.preview)
             put("expiresAt", call.expiresAt.toString())
         }
     }

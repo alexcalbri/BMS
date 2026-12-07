@@ -106,6 +106,20 @@ data class ActivityActor(
             origin = Origins.Agent,
         ).rebuilt()
 
+        /**
+         * The in-app assistant of the business owner of [originCompany] acting in another company of the owner group
+         * (Core 0.28.0): [target] is the business owner there, the real person and the company of origin as in [groupAgent]:
+         * "Asistente de <dueño> (empresa <origen>)".
+         */
+        fun groupAssistant(target: ActivityActor, origin: ActivityActor, originCompany: String): ActivityActor = ActivityActor(
+            target.kind, target.userId, target.name, "",
+            agentName = AssistantAgentName,
+            realKind = origin.realKind ?: origin.kind,
+            realUserId = origin.realUserId ?: origin.userId,
+            realName = "${origin.realName ?: origin.name} (empresa ${clean(originCompany)})",
+            origin = Origins.Assistant,
+        ).rebuilt()
+
         /** Automation [name]; [startedBy] when a person started it (a manual button). */
         fun automation(name: String, startedBy: ActivityActor? = null): ActivityActor =
             started(Kinds.Automation, clean(name).ifEmpty { "Automatizacion" }, startedBy, Origins.Automation)

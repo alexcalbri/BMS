@@ -45,7 +45,11 @@ fun interface AssistantCallPolicyHook {
  *  2. servidor_update_company and servidor_create_company with a logo_url: every client of the company loads that URL, so the
  *     call is outbound;
  *  3. servidor_apply_extension_to_group with operation apply (the default) and confirm=true: outbound;
- *  4. servidor_set_company_active with active=false (also when it is missing or unreadable, which the tool takes as false): destructive.
+ *  4. servidor_set_company_active and servidor_set_admin_status with active=false (also when it is missing or unreadable, which the
+ *     tools take as false): destructive;
+ *  5. servidor_list_server_errors (Core 0.28.1): the recent errors may carry customer data of any company, so the call always
+ *     waits for a card flagged outbound;
+ *  6. servidor_create_admin and servidor_set_admin_permissions granting a high-risk permission (or one that cannot be read): destructive.
  */
 class ServerCallPolicy(
     private val optedIn: (String) -> Boolean,
@@ -54,11 +58,11 @@ class ServerCallPolicy(
     override fun evaluate(tool: String, arguments: JsonObject): AssistantCallPolicy = when (tool) {
         qualified(ActivityTool) -> companyRead(arguments, "company") { company ->
             if (company == null) tr("Lee la actividad de todas las empresas a tu alcance y la envía al proveedor de IA.")
-            else tr("Lee la actividad de {0} (no ha activado el asistente) y la envía al proveedor de IA.", label(company))
+            else tr("Lee la actividad de {0} (el asistente no está activo en esa empresa) y la envía al proveedor de IA.", label(company))
         }
         qualified(ExtensionsTool) -> companyRead(arguments, "code") { company ->
             if (company == null) tr("Lee las extensiones y los ajustes de todas las empresas y los envía al proveedor de IA.")
-            else tr("Lee las extensiones y los ajustes de {0} (no ha activado el asistente) y los envía al proveedor de IA.", label(company))
+            else tr("Lee las extensiones y los ajustes de {0} (el asistente no está activo en esa empresa) y los envía al proveedor de IA.", label(company))
         }
         qualified(UpdateCompanyTool), qualified(CreateCompanyTool) ->
             if (arguments.containsKey("logo_url")) AssistantCallPolicy(outbound = true) else AssistantCallPolicy.None
@@ -66,7 +70,12 @@ class ServerCallPolicy(
             val operation = text(arguments, "operation")?.takeIf { it.isNotEmpty() } ?: "apply"
             if (flag(arguments, "confirm") && !operation.equals("uninstall", ignoreCase = true)) AssistantCallPolicy(outbound = true) else AssistantCallPolicy.None
         }
-        qualified(SetActiveTool) -> if (flag(arguments, "active")) AssistantCallPolicy.None else AssistantCallPolicy(destructive = true)
+        qualified(SetActiveTool), qualified(SetAdminStatusTool) -> if (flag(arguments, "active")) AssistantCallPolicy.None else AssistantCallPolicy(destructive = true)
+        qualified(ErrorsTool) -> AssistantCallPolicy(
+            confirm = true, outbound = true,
+            rows = listOf(tr("Qué pasa") to tr("Lee los errores recientes del servidor, que pueden traer datos de clientes de cualquier empresa, y los envía al proveedor de IA.")),
+        )
+        qualified(CreateAdminTool), qualified(AdminPermissionsTool) -> if (highRisk(arguments)) AssistantCallPolicy(destructive = true) else AssistantCallPolicy.None
         else -> AssistantCallPolicy.None
     }
 
@@ -86,10 +95,24 @@ class ServerCallPolicy(
         const val CreateCompanyTool = "create_company"
         const val ApplyToGroupTool = "apply_extension_to_group"
         const val SetActiveTool = "set_company_active"
+        const val SetAdminStatusTool = "set_admin_status"
+        const val ErrorsTool = "list_server_errors"
+        const val CreateAdminTool = "create_admin"
+        const val AdminPermissionsTool = "set_admin_permissions"
 
         /** The read tools the policy may hold back, and the write tools whose card it may flag (checked against the registry in ToolRegistryContractTest). */
-        val HeldReads = listOf(ActivityTool, ExtensionsTool)
-        val FlaggedWrites = listOf(UpdateCompanyTool, CreateCompanyTool, ApplyToGroupTool, SetActiveTool)
+        val HeldReads = listOf(ActivityTool, ExtensionsTool, ErrorsTool)
+        val FlaggedWrites = listOf(UpdateCompanyTool, CreateCompanyTool, ApplyToGroupTool, SetActiveTool, SetAdminStatusTool, CreateAdminTool, AdminPermissionsTool)
+
+        // Any permission id that is high risk, unknown or not a text: fails closed.
+        private fun highRisk(arguments: JsonObject): Boolean {
+            val ids = arguments["permissions"] ?: return false
+            val items = ids as? kotlinx.serialization.json.JsonArray ?: return true
+            return items.any { item ->
+                val id = (item as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim() ?: return@any true
+                com.ideasdeveloper.bms.server.admins.ServerPermission.of(id)?.highRisk ?: true
+            }
+        }
 
         private fun qualified(name: String) = "${ServerMcpModuleId}_$name"
 

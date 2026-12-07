@@ -648,6 +648,8 @@ class CompanyProvisioningService(
      * Modules of a previously configured catalog that were never installed are not shown.
      */
     fun listServerModules(): List<ServerModuleResponse> = installer.listServerModules()
+    // One module as listed, from the last catalog read: no request, nothing registered (the previews of the server tools, Core 0.28.2).
+    fun cachedServerModule(moduleId: String): ServerModuleResponse? = installer.cachedServerModule(moduleId)
 
     fun serverModuleCatalog(): ServerModuleCatalogResponse = installer.serverModuleCatalog()
 
@@ -655,9 +657,8 @@ class CompanyProvisioningService(
         installer.updateServerModuleCatalog(catalogUrl, actor)
 
     /**
-     * Installs a module. Modules whose code is already loaded are activated at once. Optional
-     * modules are downloaded from the configured catalog branch and built in the background; when
-     * the package is ready the server restarts to load it. The response reports the progress.
+     * Installs a module. Modules whose code is already loaded are activated at once. Optional modules are downloaded from the
+     * configured catalog branch and built in the background; then the server restarts to load it. The response reports the progress.
      */
     fun installServerModule(moduleId: String, actor: AuditActor, appVersion: String? = null): ServerModuleResponse =
         installer.installServerModule(moduleId, actor, appVersion)

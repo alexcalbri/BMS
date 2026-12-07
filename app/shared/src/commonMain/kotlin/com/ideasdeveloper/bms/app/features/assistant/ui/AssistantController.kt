@@ -8,16 +8,17 @@ import com.ideasdeveloper.bms.AssistantStatusResponse
 import com.ideasdeveloper.bms.app.features.assistant.data.AssistantAttention
 import com.ideasdeveloper.bms.app.features.assistant.data.AssistantApi
 import com.ideasdeveloper.bms.app.features.assistant.data.use
-import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
 import com.ideasdeveloper.bms.app.features.company.data.CompanyException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.ideasdeveloper.bms.app.features.server.data.createServerWorkspace
 
 private const val PollIntervalMs = 20_000L
+
+// Con el panel cerrado y nada pendiente (app 0.22.1): ahora consulta cada usuario activo, asi que la consulta se espacia.
+private const val QuietPollIntervalMs = 60_000L
 
 // Estado del asistente que vive por encima de las pantallas (lo crea el anfitrion del boton flotante, montado en App):
 // el estado del servidor, la lista de conversaciones, el borrador y el chat en curso. Como no depende de la pantalla
@@ -43,12 +44,6 @@ internal class AssistantController(
     var showArchived by mutableStateOf(false)
         private set
     var listError by mutableStateOf<String?>(null)
-        private set
-
-    // Crear la empresa del servidor desde el panel (status.reason = server_workspace_missing): en curso y ultimo error.
-    var workspaceCreating by mutableStateOf(false)
-        private set
-    var workspaceError by mutableStateOf<String?>(null)
         private set
 
     // Pantallas estrechas: la lista y el chat se turnan; en las anchas se ven a la vez.
@@ -101,7 +96,7 @@ internal class AssistantController(
 
     // Consulta periodica de la atencion pendiente mientras el estado dice que el asistente se ve (tambien con la pestana oculta, para que el aviso aparezca sin volver). El primer
     // intento llega a los 20 s (para no competir con la carga de la pantalla principal; open() y markRead() consultan al instante);
-    // despues cada 20 s y, tras fallos seguidos, cada 60 s. Un 404 (Core anterior), un 401 (la sesion vencio: SessionExpiry la cierra) o un 403
+    // despues cada 20 s con el panel abierto o algo pendiente, cada 60 s si no (quiet) y, tras fallos seguidos, cada 60 s. Un 404 (Core anterior), un 401 (la sesion vencio: SessionExpiry la cierra) o un 403
     // (sin permiso o sesion invalida) la detienen sin avisar y queda solo lo local.
     private fun startPolling() {
         if (pollJob != null) return
@@ -116,10 +111,15 @@ internal class AssistantController(
                         false -> failures++
                     }
                 }
-                delay(if (failures >= 2) 60_000L else PollIntervalMs)
+                delay(if (failures >= 2 || quiet) QuietPollIntervalMs else PollIntervalMs)
             }
         }
     }
+
+    // Nada que vigilar de cerca: panel cerrado, sin confirmaciones ni respuestas sin ver (del servidor ni de la lista local).
+    private val quiet: Boolean
+        get() = !panelOpen && !unread && remote.pendingConfirmations + remote.unseenFinished == 0 && remote.conversationIds.isEmpty() &&
+            chat.entries.none { it is ConfirmationCard } && conversations.none { !it.archived && it.pendingConfirmations > 0 }
 
     // true = consultado; false = fallo pasajero; null = no tiene sentido seguir consultando (404, 401 o 403).
     private suspend fun refreshAttention(): Boolean? = try {
@@ -189,33 +189,6 @@ internal class AssistantController(
                 }
             } finally {
                 statusLoaded = true
-            }
-        }
-    }
-
-    // El espacio del servidor aun no existe (solo lo crea el dueno, con el mismo endpoint de la pantalla del personal del
-    // servidor). Al terminar bien avisa con el codigo creado (para actualizar la sesion) y recarga el estado y la lista.
-    fun createServerWorkspace(onCreated: (String) -> Unit) {
-        if (workspaceCreating || serverUrl.isBlank() || token.isBlank()) return
-        workspaceCreating = true
-        workspaceError = null
-        scope.launch {
-            try {
-                val api = CompanyApi(serverUrl)
-                val created = try {
-                    api.createServerWorkspace(token)
-                } finally {
-                    api.close()
-                }
-                onCreated(created.code)
-                loadStatus()
-                loadList(true)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: CompanyException) {
-                workspaceError = exception.message
-            } finally {
-                workspaceCreating = false
             }
         }
     }

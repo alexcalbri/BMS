@@ -2231,6 +2231,7 @@ require_release_files() {
         database/control/migrations/V019__session_second_factor_mark.sql \
         database/control/migrations/V021__create_view_as_sessions.sql \
         database/control/migrations/V022__create_server_translation_usage.sql \
+        database/control/migrations/V023__create_server_assistant.sql \
         database/tenant/migrations/V004__create_application_permissions.sql \
         database/tenant/migrations/V005__create_application_user_credentials.sql \
         database/tenant/migrations/V006__create_extensions.sql \
@@ -2257,6 +2258,8 @@ require_release_files() {
         database/tenant/migrations/V027__create_text_intake_usage.sql \
         database/tenant/migrations/V028__create_text_translation_settings.sql \
         database/tenant/migrations/V029__create_text_records.sql \
+        database/tenant/migrations/V030__assistant_open_to_users.sql \
+        database/tenant/migrations/V031__assistant_drop_orphan_server_people.sql \
         modules/clientes/migrations/V002__require_customer_contact_fields.sql \
         modules/clientes/migrations/V003__add_customer_type.sql \
         modules/clientes/migrations/V004__add_customer_code.sql; do
@@ -2389,6 +2392,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON server_owner_company_sessions TO :"db_us
 GRANT SELECT, INSERT, UPDATE, DELETE ON view_as_sessions TO :"db_user";
 -- What the server pays to the translator (control V022): added, changed and pruned (months older than 13) by the runtime user.
 GRANT SELECT, INSERT, UPDATE, DELETE ON server_translation_usage TO :"db_user";
+-- The assistant in Server mode (control V023): ordinary tables, except the messages, which the runtime only reads and appends.
+GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_conversations, assistant_pending_calls, assistant_usage TO :"db_user";
+GRANT SELECT, INSERT ON assistant_messages TO :"db_user";
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON assistant_messages FROM :"db_user";
+GRANT USAGE, SELECT ON SEQUENCE assistant_messages_id_seq TO :"db_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON company_links TO :"db_user";
 -- Server administrators (control V015): created by the owner from the app; no PostgreSQL role.
 GRANT INSERT (id, postgres_role, is_active, display_name, email) ON application_users TO :"db_user";

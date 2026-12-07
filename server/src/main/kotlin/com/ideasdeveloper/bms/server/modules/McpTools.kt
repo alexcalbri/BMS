@@ -156,10 +156,30 @@ class ModuleMcp(
 const val ServerMcpModuleId = "servidor"
 
 // The MCP of an installed module, as the registry exposes it, with the tools that passed McpToolRules.
-class RegisteredModuleMcp(val moduleId: String, val moduleName: String, val instructions: String, val tools: List<RegisteredMcpTool>) {
+class RegisteredModuleMcp(
+    val moduleId: String,
+    val moduleName: String,
+    val instructions: String,
+    val tools: List<RegisteredMcpTool>,
+    /**
+     * Names (without the module prefix) of the tools only the in-app assistant gets, never an MCP agent (Core 0.28.2): the
+     * server's sensitive person tools (administrators, passwords, packages, Core update, assistant and translator settings,
+     * quotas), behind the assistant's card. [forAgents] leaves them out, with [agentInstructions] instead of [instructions].
+     */
+    val assistantOnlyTools: Set<String> = emptySet(),
+    val agentInstructions: String = instructions,
+) {
+    // The constructor installed packages link against (frozen, CRM_EXTENSION_API.md 2.5).
+    constructor(moduleId: String, moduleName: String, instructions: String, tools: List<RegisteredMcpTool>) :
+        this(moduleId, moduleName, instructions, tools, emptySet(), instructions)
+
     /** Names (without the module prefix) of the tools only MCP agents get ([ServerModule.mcpAgentOnlyTools]); set by the registry. */
     var agentOnlyTools: Set<String> = emptySet()
         internal set
+
+    /** What MCP agents get of this module: every tool but [assistantOnlyTools]. */
+    fun forAgents(): RegisteredModuleMcp = if (assistantOnlyTools.isEmpty()) this else
+        RegisteredModuleMcp(moduleId, moduleName, agentInstructions, tools.filter { it.tool.name !in assistantOnlyTools }).also { it.agentOnlyTools = agentOnlyTools }
 }
 
 // A tool of an installed module, as the registry exposes it to the MCP endpoint.

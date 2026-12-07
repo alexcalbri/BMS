@@ -54,17 +54,21 @@ internal fun AssistantSwitchRow(
 
 // Aviso de privacidad antes de activar el asistente: hay que aceptarlo de forma explicita.
 @Composable
-internal fun AssistantDisclosureDialog(disclosure: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
+internal fun AssistantDisclosureDialog(disclosure: String, onAccept: () -> Unit, onDismiss: () -> Unit, forOwnKey: Boolean = false) {
+    // forOwnKey: el aviso antes de guardar la clave propia de la empresa (Core 0.27.0: activar el asistente de la empresa ya no lo pide).
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Antes de activar el asistente")) },
+        title = { Text(if (forOwnKey) tr("Antes de usar una clave propia") else tr("Antes de activar el asistente")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(disclosureText(disclosure))
-                Text(tr("Al activarlo confirmas que conoces y aceptas este aviso."), color = AppTheme.colors.muted)
+                Text(
+                    if (forOwnKey) tr("Al guardarla confirmas que conoces y aceptas este aviso.") else tr("Al activarlo confirmas que conoces y aceptas este aviso."),
+                    color = AppTheme.colors.muted,
+                )
             }
         },
-        confirmButton = { TextButton(onClick = onAccept) { Text(tr("Aceptar y activar")) } },
+        confirmButton = { TextButton(onClick = onAccept) { Text(if (forOwnKey) tr("Aceptar y guardar") else tr("Aceptar y activar")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar")) } },
     )
 }

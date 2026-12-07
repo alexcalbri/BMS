@@ -253,11 +253,52 @@ fun Application.module() {
         activity = { serverActivity },
         liveActor = { userId -> ServerOwnerAuthorizer.liveActor(loginDatabases.admins, DatabaseFactory.getDataSource(), userId) },
     )
+    // Built below; the server tools of the people of the server (Core 0.28.1) read them only when a tool runs.
+    lateinit var serverAdminsRef: com.ideasdeveloper.bms.server.admins.ServerAdminService
+    lateinit var accountServiceRef: AccountService
+    lateinit var translationAdminRef: TranslationServerAdmin
+    lateinit var assistantAdminRef: com.ideasdeveloper.bms.server.assistant.AssistantServerAdmin
+    val storageAdmin = StorageAdmin(DatabaseFactory.getDataSource(), storageQuotas, storageGuard, companyFilesRoot)
+    val coreUpdates = CoreUpdateService(
+        store = JdbcCoreUpdateStore(DatabaseFactory.getDataSource()),
+        currentVersion = BMSVersion,
+        latestVersion = {
+            VersionCatalogClient.fetch(
+                environment.config.propertyOrNull("version.catalogUrl")?.getString().orEmpty()
+            )?.latestCoreVersion
+        },
+        // The request must carry the commit the owner approved (the app sends targetCommit). Only for an
+        // older app: CORE_UPDATE_REQUIRE_APPROVED_COMMIT=false lets the server pin the commit itself.
+        requireApprovedCommit = coreUpdateRequiresApprovedCommit(System.getenv("CORE_UPDATE_REQUIRE_APPROVED_COMMIT")),
+    )
+    val serverToolGate = com.ideasdeveloper.bms.server.admins.ServerToolGate { userId ->
+        ServerOwnerAuthorizer.liveActor(loginDatabases.admins, DatabaseFactory.getDataSource(), userId)
+    }
+    val personTools = com.ideasdeveloper.bms.server.platform.mcp.ServerPersonTools.of(
+        serverToolGate,
+        admins = { serverAdminsRef },
+        provisioning = { companyProvisioning },
+        sendReset = { username, company -> accountServiceRef.requestPasswordReset(username, company) },
+        translation = { translationAdminRef },
+        assistant = { assistantAdminRef },
+        backups = com.ideasdeveloper.bms.server.platform.BackupStatusReader(
+            java.nio.file.Path.of(
+                environment.config.propertyOrNull("backup.statusFile")?.getString()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: com.ideasdeveloper.bms.server.platform.BackupStatusReader.DefaultPath,
+            ),
+        ),
+        storage = { storageAdmin },
+        coreUpdates = { coreUpdates },
+    )
     val serverMcp = ServerMcpTools.mcp(
         companyProvisioning,
         extensions = { role -> ExtensionMcpTools.tools({ extensionService }, { extensionPackages }, role, companyName = { code -> companyProvisioning.companyBrief(code)?.name }) },
         extensionInstructions = ExtensionMcpTools.Instructions,
         auditTools = serverAuditTools.tools,
+        personTools = personTools.tools,
+        personInstructions = personTools.instructions,
+        personAgentTools = com.ideasdeveloper.bms.server.platform.mcp.ServerPersonTools.AgentTools,
+        personAgentInstructions = com.ideasdeveloper.bms.server.platform.mcp.ServerPersonTools.AgentInstructions,
     )
     // Crea el servicio de autoservicio para perfil y ZIPs de empresas business_owner.
     val moduleAccessService = ModuleAccessService(
@@ -461,7 +502,7 @@ fun Application.module() {
         passwordAttempts = passwordAttempts,
         deactivateWorkspaceStaff = { adminUserId, by, reason -> companySelfServiceRef.deactivateWorkspaceStaffOf(adminUserId, by, reason) },
         twoFactorEnabled = { id -> com.ideasdeveloper.bms.server.auth.twofactor.TwoFactorPolicy.enabledOnServer(DatabaseFactory.getDataSource(), id) },
-    )
+    ).also { serverAdminsRef = it }
     val accountService = AccountService(
         central = DatabaseFactory.getDataSource(),
         loginDatabases = loginDatabases,
@@ -491,7 +532,7 @@ fun Application.module() {
                 }
             },
         ),
-    )
+    ).also { accountServiceRef = it }
     // Periodic work declared by modules (ServerModule.jobs), for every company that uses them.
     // They start once the startup migrations of modules and extensions ran; a module whose migrations failed in a company
     // does not run its jobs there until a later catch-up applies them.
@@ -531,11 +572,13 @@ fun Application.module() {
         serverActors = serverActors,
         liveServerActor = { userId -> ServerOwnerAuthorizer.liveActor(loginDatabases.admins, DatabaseFactory.getDataSource(), userId) },
     )
+    assistantAdminRef = com.ideasdeveloper.bms.server.assistant.AssistantServerAdmin(DatabaseFactory.getDataSource(), assistantService)
     // The server's translator (TRADUCTOR_SERVIDOR_DISENO.md): its settings in server_settings, the key of each company in its own database,
     // registered in Core as the last provider, with the daily limit of each company for the free text of records.
     val serverTranslation = com.ideasdeveloper.bms.server.translation.ServerTranslationConfig(DatabaseFactory.getDataSource(), secretBox)
     val companyTranslation = com.ideasdeveloper.bms.server.translation.CompanyTranslationConfig(secretBox)
     val translationQuotas = com.ideasdeveloper.bms.server.translation.TranslationQuotas(serverTranslation, DatabaseFactory.getDataSource())
+    translationAdminRef = TranslationServerAdmin(serverTranslation, translationQuotas, DatabaseFactory.getDataSource())
     // A company activated, deactivated or deleted: the split is recalculated now and no key in clear of a company stays in memory.
     companyProvisioning.companiesChanged = {
         translationQuotas.invalidate()
@@ -572,6 +615,12 @@ fun Application.module() {
                 } catch (failure: Exception) {
                     log.warn("Assistant upkeep failed for company {}: {}", code, failure.javaClass.name)
                 }
+            }
+            // The Server mode's conversations, in the control database (control V023).
+            try {
+                assistantService.dailyServer()
+            } catch (failure: Exception) {
+                log.warn("Assistant upkeep failed for the Server mode: {}", failure.javaClass.name)
             }
         } catch (failure: Throwable) {
             log.error("Assistant upkeep job failed to run", failure)
@@ -691,18 +740,7 @@ fun Application.module() {
                 authorizer = serverActors,
                 provisioning = companyProvisioning,
                 selfService = companySelfService,
-                coreUpdates = CoreUpdateService(
-                    store = JdbcCoreUpdateStore(DatabaseFactory.getDataSource()),
-                    currentVersion = BMSVersion,
-                    latestVersion = {
-                        VersionCatalogClient.fetch(
-                            environment.config.propertyOrNull("version.catalogUrl")?.getString().orEmpty()
-                        )?.latestCoreVersion
-                    },
-                    // The request must carry the commit the owner approved (the app sends targetCommit). Only for an
-                    // older app: CORE_UPDATE_REQUIRE_APPROVED_COMMIT=false lets the server pin the commit itself.
-                    requireApprovedCommit = coreUpdateRequiresApprovedCommit(System.getenv("CORE_UPDATE_REQUIRE_APPROVED_COMMIT")),
-                ),
+                coreUpdates = coreUpdates,
                 addToScope = { userId, code -> loginDatabases.admins.addCompany(userId, code) },
             )
             serverAdminRoutes(serverActors, serverAdmins, serverAudit, serverActivity, activityIntegrity)
@@ -717,15 +755,15 @@ fun Application.module() {
                     isAdmin = { id -> loginDatabases.admins.find(id)?.usable == true },
                 ),
             )
-            storageRoutes(serverActors, StorageAdmin(DatabaseFactory.getDataSource(), storageQuotas, storageGuard, companyFilesRoot))
+            storageRoutes(serverActors, storageAdmin)
             // The company's own activity log (ACTIVITY_LOG.md §3).
             companyActivityRoutes(moduleAccessService, activityModuleName)
             viewAsRoutes(loginDatabases.viewAs, serverActors)
             // The in-app assistant (GLOBAL_AGENT.md): company routes (SSE turns) and the server's settings.
             assistantRoutes(assistantService)
-            assistantServerRoutes(serverActors, com.ideasdeveloper.bms.server.assistant.AssistantServerAdmin(DatabaseFactory.getDataSource(), assistantService))
+            assistantServerRoutes(serverActors, assistantAdminRef)
             // The server's translator: key, limits and use per company (TRADUCTOR_SERVIDOR_DISENO.md).
-            translationServerRoutes(serverActors, TranslationServerAdmin(serverTranslation, translationQuotas, DatabaseFactory.getDataSource()))
+            translationServerRoutes(serverActors, translationAdminRef)
         }
         // Centro de notificaciones del Core: la campana de la app lee y marca las del usuario.
         rateLimit(RateLimitName("public")) {

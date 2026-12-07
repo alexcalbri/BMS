@@ -1,12 +1,10 @@
 package com.ideasdeveloper.bms.server.assistant
 
 import com.ideasdeveloper.bms.server.activity.ActivityActor
-import com.ideasdeveloper.bms.server.activity.ServerAuditMcpTools
+import com.ideasdeveloper.bms.server.admins.ServerToolPolicies
 import com.ideasdeveloper.bms.server.admins.ServerActorKind
 import com.ideasdeveloper.bms.server.admins.ServerActorLookup
 import com.ideasdeveloper.bms.server.admins.ServerPermission
-import com.ideasdeveloper.bms.server.platform.mcp.ServerMcpTools
-import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModulePermissions
 import com.ideasdeveloper.bms.server.modules.McpFieldLabels
@@ -77,6 +75,15 @@ interface AssistantToolbox {
      * for the usual toolbox. The engine asks before it runs a read by itself.
      */
     fun policy(name: String, arguments: JsonObject): AssistantCallPolicy = AssistantCallPolicy.None
+
+    /**
+     * The other company the call [name] with [arguments] acts in (`acting_company`, Core 0.28.0), or null when it acts in the
+     * place's own. The engine names it on the card and checks that the user named it in the conversation.
+     */
+    fun target(name: String, arguments: JsonObject): AssistantTarget? = null
+
+    /** The companies the user reaches from this place (Core 0.28.2), so a company named ambiguously is not taken as named. */
+    fun companies(): List<AssistantTarget> = emptyList()
 }
 
 object AssistantTools {
@@ -115,35 +122,16 @@ object AssistantTools {
         acceptedArguments = registered.tool.acceptedArguments,
     )
 
-    /** The argument only the MCP bridge of the agents implements: the assistant always acts in the company of its session. */
-    const val ActingCompany = "acting_company"
-
-    /** Why a call that names [ActingCompany] never runs (nor shows a card) in the assistant. */
-    fun actingCompanyRefusal(): String =
-        tr("El asistente no actúa en otra empresa desde el espacio del servidor; entra a esa empresa y úsalo allí.")
-
-    /** Whether [arguments] try to act in another company (the key, in any case). */
-    fun actsInAnotherCompany(arguments: JsonObject): Boolean = arguments.keys.any { it.trim().equals(ActingCompany, ignoreCase = true) }
-
     /** Names (without the module prefix) of the tools that only make sense for an MCP agent, as the installed modules declare them. */
     fun agentOnlyOf(modules: List<RegisteredModuleMcp>): Set<String> = modules.flatMapTo(mutableSetOf()) { it.agentOnlyTools }
 
     /**
-     * Server tools the assistant is NEVER offered, whoever the server owner is: they cannot be undone (the company and its whole
-     * database, a module's code). They stay in the app and for the MCP agents as before; the model is told to say they are done
-     * from the app ([ServerMcpTools.AssistantNote]). A tool listed here that is renamed is caught by ToolRegistryContractTest.
+     * A tool description or a module's guidance as the assistant gets it: the sentences about the tools in [agentOnly] (they
+     * only make sense for an MCP agent) are left out; the MCP agents keep the module's own text.
      */
-    val ServerDenyList: Set<String> = setOf("servidor_delete_company", "servidor_remove_module")
-
-    /**
-     * A tool description or a module's guidance as the assistant gets it: the sentences about [ActingCompany] (and about the
-     * tools in [agentOnly], which feed it) are left out; the MCP agents keep the module's own text.
-     */
-    fun forAssistant(text: String, agentOnly: Set<String> = emptySet()): String {
-        val hints = listOf(ActingCompany) + agentOnly
-        return if (hints.none { text.contains(it, ignoreCase = true) }) text
-        else text.split(Regex("(?<=\\.)\\s+")).filterNot { sentence -> hints.any { sentence.contains(it, ignoreCase = true) } }.joinToString(" ")
-    }
+    fun forAssistant(text: String, agentOnly: Set<String> = emptySet()): String =
+        if (agentOnly.none { text.contains(it, ignoreCase = true) }) text
+        else text.split(Regex("(?<=\\.)\\s+")).filterNot { sentence -> agentOnly.any { sentence.contains(it, ignoreCase = true) } }.joinToString(" ")
 
     /** The tool output as tool_result text, cut to [MaxResultChars]. */
     fun resultText(result: JsonElement): String {
@@ -155,7 +143,8 @@ object AssistantTools {
      * The top-level keys of [arguments] that [tool] does not take, checked before its confirmation card: keys outside
      * `inputSchema.properties` that are not one of its accepted legacy aliases ([AssistantTool.acceptedArguments]). A model
      * told to by injected text could otherwise send `a_mount` next to `amount` and show the user two rows that look the
-     * same. [ActingCompany] is left to its own refusal. A schema without `properties`, or open on purpose
+     * same. `acting_company` is in the schema of the tools that take it (AssistantActingCompany.withArgument), so a tool that
+     * does not take it (a server tool) refuses it here. A schema without `properties`, or open on purpose
      * (`additionalProperties` true or a schema), cannot tell: nothing is rejected there and the card alone makes rows
      * apart ([summary]).
      */
@@ -163,7 +152,7 @@ object AssistantTools {
         val properties = tool.inputSchema["properties"] as? JsonObject ?: return emptyList()
         val additional = tool.inputSchema["additionalProperties"]
         if (additional is JsonObject || (additional as? JsonPrimitive)?.booleanOrNull == true) return emptyList()
-        return arguments.keys.filter { key -> key !in properties && key !in tool.acceptedArguments && !key.trim().equals(ActingCompany, ignoreCase = true) }
+        return arguments.keys.filter { key -> key !in properties && key !in tool.acceptedArguments }
     }
 
     /** The tool error for the model when [keys] are not arguments of the tool (nothing ran, no card was shown). */
@@ -337,15 +326,25 @@ fun interface AssistantGrantSource {
     fun grants(tenant: Connection): AssistantGrants?
 }
 
-/** Guidance of the modules that have a tool in [tools]. */
-private fun guidanceOf(modules: List<RegisteredModuleMcp>, tools: List<RegisteredMcpTool>): List<Pair<String, String>> {
+/** Guidance of the modules that have a tool in [tools]; [compact] keeps only its start (modules reached in other companies). */
+internal fun guidanceOf(modules: List<RegisteredModuleMcp>, tools: List<RegisteredMcpTool>, compact: Boolean = false): List<Pair<String, String>> {
     val usable = tools.map { it.moduleId }.toSet()
     val agentOnly = AssistantTools.agentOnlyOf(modules)
     return modules.filter { it.moduleId in usable && it.instructions.isNotBlank() }.sortedBy { it.moduleId }.map { module ->
-        // The server's own guidance is rewritten for the assistant (no acting_company); the MCP agents keep theirs.
-        module.moduleName to AssistantTools.forAssistant(if (module.moduleId == ServerMcpModuleId) ServerMcpTools.forAssistant(module.instructions) else module.instructions, agentOnly)
+        val text = AssistantTools.forAssistant(module.instructions, agentOnly)
+        module.moduleName to if (compact) compactGuidance(text) else text
     }
 }
+
+/** At most [CompactGuidanceChars] of [text], cut after its last whole sentence (Core 0.28.2: the guidance of modules reached elsewhere). */
+internal fun compactGuidance(text: String): String {
+    if (text.length <= CompactGuidanceChars) return text
+    val head = text.take(CompactGuidanceChars)
+    val end = head.lastIndexOf(". ").takeIf { it > CompactGuidanceChars / 3 } ?: return head.trimEnd() + "..."
+    return head.substring(0, end + 1)
+}
+
+internal const val CompactGuidanceChars = 600
 
 /**
  * A user of a company: the tools of the modules enabled there that the user's permissions allow (the same rule as the MCP
@@ -355,30 +354,59 @@ private fun guidanceOf(modules: List<RegisteredModuleMcp>, tools: List<Registere
 class CompanyGrants(private val access: ModuleAccessService, private val companyCode: String, private val userId: UUID) : AssistantGrantSource {
     override fun grants(tenant: Connection): AssistantGrants? {
         val user = access.userAccess(tenant, companyCode, userId, serverOwner = false) ?: return null
-        val modules = access.moduleMcp()
+        val modules = access.assistantMcp()
         val tools = AssistantTools.registered(modules, user, includeServer = false)
         return AssistantGrants(tools, { registered -> user.permissions(registered.moduleId)?.takeIf { it.has(registered.tool.permission) } }, guidanceOf(modules, tools))
     }
 }
 
 /**
- * The server owner in the server workspace: exactly what the owner's own MCP agent gets there. The tools of the modules
- * enabled in the workspace and the server's own tools (companies, modules, extensions, audit); [ModuleAccessService.userAccess]
- * re-checks that the user is still an active server owner.
+ * A server person in Server mode (Core 0.28.1, no company): only the server's own tools, never a module's (those go through
+ * acting_company, AssistantReach). The owner gets every server tool; an administrator only the ones [ServerToolPolicies]
+ * offers with their permissions now, and only while they hold server.assistant.use. Neither gets the tools of a power that is
+ * not in [AssistantServerPowers.Enabled]. Read again on every call ([live]: an active owner, or an active administrator
+ * without a pending password change); each tool checks the person and the company of the call again ([ServerToolGate]).
  */
-class ServerOwnerGrants(private val access: ModuleAccessService, private val userId: UUID) : AssistantGrantSource {
+class ServerPersonGrants(
+    private val access: ModuleAccessService,
+    private val userId: UUID,
+    private val live: (UUID) -> ServerActorLookup,
+    private val enabled: Set<AssistantServerPowers> = AssistantServerPowers.Enabled,
+) : AssistantGrantSource {
     override fun grants(tenant: Connection): AssistantGrants? {
-        val user = access.userAccess(tenant, ServerWorkspace.Code, userId, serverOwner = true)?.takeIf { it.serverOwner } ?: return null
-        val modules = access.moduleMcp()
-        val tools = AssistantTools.registered(modules, user, includeServer = true).filter { it.qualifiedName !in AssistantTools.ServerDenyList }
-        return AssistantGrants(tools, { registered -> user.permissions(registered.moduleId)?.takeIf { it.has(registered.tool.permission) } }, guidanceOf(modules, tools))
+        val blocked = AssistantServerPowers.blocked(enabled)
+        val modules = access.assistantMcp()
+        val server = modules.filter { it.moduleId == ServerMcpModuleId }
+        // An active server owner now (ModuleAccessService.serverLevelAccess reads it): every server tool.
+        access.serverLevelAccess(userId)?.let { user ->
+            val tools = AssistantTools.registered(server, user, includeServer = true).filter { it.qualifiedName !in blocked }
+            return AssistantGrants(tools, { registered -> user.permissions(registered.moduleId)?.takeIf { it.has(registered.tool.permission) } }, guidanceOf(modules, tools))
+        }
+        val person = (live(userId) as? ServerActorLookup.Found)?.actor ?: return null
+        if (person.kind != ServerActorKind.Admin || !person.has(ServerPermission.AssistantUse)) return null
+        val tools = server.flatMap { module -> module.tools.filter { it.tool.name !in module.agentOnlyTools } }
+            .filter { it.qualifiedName !in blocked && ServerToolPolicies.offers(person, it.qualifiedName) }
+            .sortedBy { it.qualifiedName }
+        val name = person.displayName?.takeIf { it.isNotBlank() } ?: person.login
+        val permissions = ModulePermissions(
+            com.ideasdeveloper.bms.server.platform.ServerWorkspace.Code, accessToken = "", businessOwner = false, granted = emptySet(), userId = userId,
+            serverOwner = false, activityActor = ActivityActor.serverAdmin(userId, name),
+        )
+        val guidance = if (tools.isEmpty()) emptyList() else listOf(tr("Servidor") to AdminServerGuidance)
+        return AssistantGrants(tools, { permissions }, guidance)
+    }
+
+    companion object {
+        const val AdminServerGuidance =
+            "Eres el asistente de un administrador del servidor: de las herramientas del servidor solo tienes las que sus permisos y su " +
+                "alcance permiten ahora, y cada llamada se comprueba otra vez y queda registrada a su nombre. Lo demas lo hace el dueno del servidor."
     }
 }
 
 /**
  * A session a server person opened from the switcher (an administrator's, or the owner's) in a company: the business owner's
  * tools ([delegate]), but only while the person who opened it still may, read from the database on EVERY call (like
- * [ServerAdminGrants]): the owner is still an active owner, or the administrator is still active, still holds server.assistant.use,
+ * [ServerPersonGrants]): the owner is still an active owner, or the administrator is still active, still holds server.assistant.use,
  * the company is still in scope and [ModuleAccessService.openerMayEnter] (active, server.companies.enter, scope) still says yes.
  * The request that started the turn decided once; this is what stops a turn that is already running.
  */
@@ -398,36 +426,29 @@ class SwitcherGrants(
 }
 
 /**
- * A server administrator in the server workspace: exactly what an administrator's MCP agent gets
- * ([ModuleAccessService.serverAuditAgent]: the two audit read tools, only with server.audit.view), and only while the
- * administrator holds server.assistant.use ([live] reads their rights now).
+ * Where a toolbox opens its connections: [open] for a call (pooled), [openDedicated] for a confirmation preview (a connection
+ * of its own, closed for good afterwards). A company's database, or the control database in Server mode.
  */
-class ServerAdminGrants(
-    private val access: ModuleAccessService,
-    private val userId: UUID,
-    private val live: (UUID) -> ServerActorLookup,
-) : AssistantGrantSource {
-    override fun grants(tenant: Connection): AssistantGrants? {
-        val actor = (live(userId) as? ServerActorLookup.Found)?.actor?.takeIf { it.kind == ServerActorKind.Admin && it.has(ServerPermission.AssistantUse) } ?: return null
-        val agent = access.serverAuditAgent(userId) ?: return null
-        val tools = agent.tools.filter { it.qualifiedName in ServerAuditMcpTools.AdminAgentToolNames }.sortedBy { it.qualifiedName }
-        if (tools.isEmpty() || actor.userId != agent.userId) return null
-        return AssistantGrants(tools, { agent.permissions }, listOf("Servidor" to AdminInstructions))
-    }
-
+class AssistantConnections(val open: () -> Connection?, val openDedicated: () -> Connection?) {
     companion object {
-        const val AdminInstructions =
-            "Eres el asistente de un administrador del servidor. Solo puedes leer la auditoria del servidor (servidor_list_server_audit) " +
-                "y el registro de actividad de las empresas a su alcance (servidor_list_company_activity). No puedes cambiar nada ni entrar " +
-                "a ninguna empresa. Cada consulta queda registrada a nombre del administrador."
+        fun company(access: ModuleAccessService, companyCode: String) =
+            AssistantConnections({ access.tenantConnectionForCompany(companyCode) }, { access.dedicatedTenantConnectionForCompany(companyCode) })
+
+        fun control(access: ModuleAccessService) = AssistantConnections({ access.centralConnection() }, { access.dedicatedCentralConnection() })
     }
 }
 
 /**
  * The real toolbox: the module registry of [access] and the person's live grants ([grants], on the connection of the place
- * [companyCode]). Each call opens its own tenant connection; a tool runs with the same ModulePermissions a screen (or the
+ * [companyCode], from [connections]). Each call opens its own connection; a tool runs with the same ModulePermissions a screen (or the
  * person's own MCP agent) gets, acting as "Asistente de <persona>" ([actor] is the session's actor, switcher-aware).
  * [executed] is told after a tool of the server ran (and changed something), for the server audit.
+ *
+ * [reach] (Core 0.28.0): the other companies the person reaches with the module tools, through `acting_company`
+ * ([AssistantActingCompany]). [ownHasModules] is false in Server mode (the control database has no module): there every module
+ * tool acts in a company named by `acting_company`, "servidor" included. [optedIn] says whether a company allows the assistant
+ * (the server's allowance and its own switch); a company that does not is refused to a business owner and waits for a card,
+ * flagged outbound, for a server person ([AssistantReach.serverPerson]).
  */
 class ModuleAssistantToolbox(
     private val access: ModuleAccessService,
@@ -437,49 +458,202 @@ class ModuleAssistantToolbox(
     private val executed: (RegisteredMcpTool, JsonObject, Boolean) -> Unit = { _, _, _ -> },
     // The place's policy per call (tool name + arguments), see [AssistantCallPolicy]; none in a company.
     private val callPolicy: AssistantCallPolicyHook = AssistantCallPolicyHook.None,
+    private val connections: AssistantConnections = AssistantConnections.company(access, companyCode),
+    private val reach: AssistantReach = AssistantReach.None,
+    private val ownHasModules: Boolean = true,
+    private val optedIn: (String) -> Boolean = { false },
+    // [optedIn] read on a connection of that company already open (no second one from its pool of 4).
+    private val optedInOn: (String, Connection) -> Boolean = { code, _ -> optedIn(code) },
+    // The version of the app of the request (X-App-Version): a server tool that installs a module checks it like its route.
+    private val appVersion: String? = null,
     private val actor: () -> ActivityActor,
 ) : AssistantToolbox {
     private val log = LoggerFactory.getLogger(ModuleAssistantToolbox::class.java)
 
-    private fun <T> tenant(block: (Connection) -> T): T? = access.tenantConnectionForCompany(companyCode)?.use(block)
+    private fun <T> tenant(block: (Connection) -> T): T? = connections.open()?.use(block)
 
-    override fun tools(): List<AssistantTool> = tenant { connection ->
-        grants.grants(connection)?.tools?.map(AssistantTools::of)?.sortedBy { it.name }
-    }.orEmpty()
+    private fun isServerTool(name: String) = name.startsWith("${ServerMcpModuleId}_")
 
-    override fun instructions(): List<Pair<String, String>> = tenant { connection -> grants.grants(connection)?.guidance }.orEmpty()
+    // The module tools offered for other companies (never a server tool, never one only for agents).
+    private fun reachTools(): List<RegisteredMcpTool> {
+        val modules = reach.modules().takeIf { it.isNotEmpty() } ?: return emptyList()
+        val registry = access.assistantMcp()
+        return registry.filter { it.moduleId in modules && it.moduleId != ServerMcpModuleId }
+            .flatMap { module -> module.tools.filter { it.tool.name !in module.agentOnlyTools } }
+    }
+
+    /** Whether a call naming [code] acts outside the place: another company, or any company of a module tool in Server mode. */
+    private fun elsewhere(name: String, code: String): Boolean = code != companyCode || (!ownHasModules && !isServerTool(name))
+
+    // The place's grants on its connection, released before the reach opens any other company (pools of 4 connections).
+    override fun tools(): List<AssistantTool> {
+        val own = tenant { connection -> grants.grants(connection)?.tools } ?: return emptyList()
+        val agentOnly = AssistantTools.agentOnlyOf(access.assistantMcp())
+        val reachable = reachTools().associateBy { it.qualifiedName }
+        val description = actingDescription()
+        val ownNames = own.mapTo(HashSet()) { it.qualifiedName }
+        val offered = (own.associateBy { it.qualifiedName } + reachable.filterKeys { it !in ownNames }).values
+        val tools = offered.map { registered ->
+            val tool = AssistantTools.of(registered, agentOnly)
+            if (registered.qualifiedName !in reachable) tool
+            else AssistantTool(
+                tool.name, tool.moduleId, tool.moduleName, tool.title, tool.description,
+                AssistantActingCompany.withArgument(tool.inputSchema, description), tool.readOnly, tool.destructive,
+                tool.outbound, tool.fieldLabels, tool.acceptedArguments,
+            )
+        }
+        return (tools + listOfNotNull(listCompaniesTool())).sortedBy { it.name }
+    }
+
+    private fun actingDescription(): String = if (ownHasModules) {
+        tr("Código de otra empresa donde actuar (asistente_list_companies), solo si el usuario la nombró. Si se omite, esta empresa.")
+    } else {
+        tr("Código de la empresa donde actuar (asistente_list_companies), solo si el usuario la nombró. Obligatorio.")
+    }
+
+    private fun listCompaniesTool(): AssistantTool? {
+        // Only when there is somewhere else to act (a business owner in no group gets nothing new).
+        if (reach === AssistantReach.None || reach.companies().none { it.code != companyCode || !ownHasModules }) return null
+        return AssistantTool(
+            name = ListCompanies, moduleId = ReachModuleId, moduleName = tr("Asistente"), title = tr("Empresas a tu alcance"),
+            description = tr("Lista el código y el nombre de las otras empresas donde puedes actuar con acting_company."),
+            inputSchema = buildJsonObject { put("type", "object"); put("properties", JsonObject(emptyMap())) },
+            readOnly = true, destructive = false,
+        )
+    }
+
+    // The guidance of the modules reached only in other companies too (Core 0.28.2), compact, after the place's own.
+    override fun instructions(): List<Pair<String, String>> {
+        val own = tenant { connection -> grants.grants(connection) } ?: return emptyList()
+        val ownModules = own.tools.mapTo(HashSet()) { it.moduleId }
+        val reached = guidanceOf(access.assistantMcp(), reachTools().filter { it.moduleId !in ownModules }, compact = true)
+        return own.guidance + reached + listOfNotNull(reach.guidance()?.let { tr("Asistente") to it })
+    }
 
     /** Fails closed: a policy that cannot be worked out makes the call wait for the card, flagged outbound. */
     override fun policy(name: String, arguments: JsonObject): AssistantCallPolicy = try {
-        callPolicy.evaluate(name, arguments)
+        val place = callPolicy.evaluate(name, arguments)
+        val target = target(name, arguments)
+        if (target == null) place else {
+            // The target company first on the card: it is part of the preview, so of the fingerprint the approval is checked against.
+            val notOptedIn = reach.serverPerson && !optedIn(target.code)
+            AssistantCallPolicy(
+                confirm = place.confirm || notOptedIn,
+                outbound = place.outbound || notOptedIn,
+                destructive = place.destructive,
+                rows = listOf(tr("Empresa destino") to target.label) +
+                    (if (notOptedIn) listOf(tr("Qué pasa") to tr("El asistente no está activo en esa empresa; lo que lea o cambie se envía al proveedor de IA.")) else emptyList()) +
+                    place.rows,
+            )
+        }
     } catch (failure: Exception) {
         log.error("Assistant policy of {} in company {} failed: {}", name, companyCode, failure.javaClass.name)
         AssistantCallPolicy(confirm = true, outbound = true)
     }
 
-    override fun execute(name: String, arguments: JsonObject): AssistantToolResult = tenant { connection ->
-        // The assistant never acts in another company: only the MCP bridge implements acting_company, and this runs on the place's own connection.
-        if (AssistantTools.actsInAnotherCompany(arguments)) return@tenant AssistantToolResult(false, AssistantTools.actingCompanyRefusal())
-        // Read again now: a permission removed since the model saw the list stops the call here.
-        val now = grants.grants(connection) ?: return@tenant AssistantToolResult(false, AssistantTools.UnknownTool)
-        val registered = now.tools.firstOrNull { it.qualifiedName == name }
-        val permissions = registered?.let(now.permissions)
-        if (registered == null || permissions == null) return@tenant AssistantToolResult(false, AssistantTools.UnknownTool)
-        val call = McpToolCall(arguments, permissions.withActivityActor(actor().viaAssistant()), connection, access, ActivityActor.AssistantAgentName, registered.moduleId)
-        val result = try {
-            AssistantToolResult(true, AssistantTools.resultText(registered.tool.handler(call)))
-        } catch (failure: McpToolException) {
-            AssistantToolResult(false, failure.message.orEmpty())
-        } catch (failure: Exception) {
-            // Never the arguments or the message: they may carry customer data.
-            log.error("Assistant tool {} failed in company {}: {}", name, companyCode, failure.javaClass.name)
-            AssistantToolResult(false, "No se pudo completar la operación.")
+    override fun target(name: String, arguments: JsonObject): AssistantTarget? {
+        if (name == ListCompanies || isServerTool(name)) return null
+        val code = (AssistantActingCompany.of(arguments) as? AssistantActingCompany.Argument.Code)?.code ?: return null
+        if (!elsewhere(name, code)) return null
+        return AssistantTarget(code, reach.name(code))
+    }
+
+    override fun companies(): List<AssistantTarget> = reach.companies().map { AssistantTarget(it.code, it.name) }
+
+    override fun execute(name: String, arguments: JsonObject): AssistantToolResult {
+        if (name == ListCompanies) return listCompanies()
+        val acting = AssistantActingCompany.of(arguments)
+        // Asked for another company but not readable: refused, never run in the own company instead.
+        if (acting is AssistantActingCompany.Argument.Malformed) return AssistantToolResult(false, AssistantActingCompany.malformed())
+        if (acting is AssistantActingCompany.Argument.Code && isServerTool(name)) return AssistantToolResult(false, AssistantActingCompany.serverToolRefusal())
+        val target = (acting as? AssistantActingCompany.Argument.Code)?.code?.takeIf { elsewhere(name, it) }
+        val toolArguments = AssistantActingCompany.without(arguments)
+        if (target != null) {
+            // Read again now (a permission removed since the model saw the list stops the call here), on the place's connection,
+            // released before the other company is opened (pools of 4 connections).
+            val allowed = tenant { connection -> grants.grants(connection) != null } ?: return AssistantToolResult(false, "No se pudo abrir la empresa.")
+            return if (allowed) elsewhereCall(name, target, toolArguments) else AssistantToolResult(false, AssistantTools.UnknownTool)
         }
-        if (registered.moduleId == ServerMcpModuleId && !registered.tool.readOnly) {
-            runCatching { executed(registered, arguments, result.ok) }.onFailure { log.error("Server audit of assistant tool {} failed: {}", name, it.javaClass.name) }
+        val result = tenant { connection ->
+            // Read again now: a permission removed since the model saw the list stops the call here.
+            val now = grants.grants(connection) ?: return@tenant AssistantToolResult(false, AssistantTools.UnknownTool)
+            val registered = now.tools.firstOrNull { it.qualifiedName == name }
+            val permissions = registered?.let(now.permissions)
+            // Not here: answered once the place's connection is released (the reach may read the companies, Core 0.28.2).
+            if (registered == null || permissions == null) return@tenant NotHere
+            val call = McpToolCall(toolArguments, permissions.withActivityActor(actor().viaAssistant()), connection, access, ActivityActor.AssistantAgentName, registered.moduleId)
+            val ran = if (registered.moduleId != ServerMcpModuleId) run(name, registered, call)
+            else com.ideasdeveloper.bms.server.modules.install.ModuleInstallMcpTools.withAppVersion(appVersion) { run(name, registered, call) }
+            if (registered.moduleId == ServerMcpModuleId && !registered.tool.readOnly) {
+                runCatching { executed(registered, toolArguments, ran.ok) }.onFailure { log.error("Server audit of assistant tool {} failed: {}", name, it.javaClass.name) }
+            }
+            ran
+        } ?: return AssistantToolResult(false, "No se pudo abrir la empresa.")
+        if (result !== NotHere) return result
+        return AssistantToolResult(false, if (reachTools().any { it.qualifiedName == name }) AssistantActingCompany.missing() else AssistantTools.UnknownTool)
+    }
+
+    private fun run(name: String, registered: RegisteredMcpTool, call: McpToolCall): AssistantToolResult = try {
+        AssistantToolResult(true, AssistantTools.resultText(registered.tool.handler(call)))
+    } catch (failure: McpToolException) {
+        AssistantToolResult(false, failure.message.orEmpty())
+    } catch (failure: Exception) {
+        // Never the arguments or the message: they may carry customer data.
+        log.error("Assistant tool {} failed in company {}: {}", name, companyCode, failure.javaClass.name)
+        AssistantToolResult(false, "No se pudo completar la operación.")
+    }
+
+    /** What a call in company [target] may use now, checked again on its own connection, or why not. */
+    private class Elsewhere(val registered: RegisteredMcpTool, val permissions: ModulePermissions, val actor: ActivityActor, val optedIn: Boolean)
+
+    // [registered]: the tool among the reach's, looked up BEFORE the company was opened (the reach may read the companies: a
+    // connection of the same pool borrowed inside another would exhaust it).
+    private fun checkElsewhere(registered: RegisteredMcpTool?, target: String, opened: AssistantReachOpened): Pair<Elsewhere?, String?> {
+        registered ?: return null to AssistantTools.UnknownTool
+        // A company that does not allow the assistant: a business owner never acts there (a server person approved a card, and
+        // the server audit says so). Its switch is read on the connection already open.
+        val optedIn = optedInOn(target, opened.connection)
+        if (!reach.serverPerson && !optedIn) return null to AssistantReach.OutOfGroup
+        val permissions = opened.access.permissions(registered.moduleId)
+            ?: return null to tr("{0} no está activo en la empresa {1}.", registered.moduleName, target)
+        if (!permissions.has(registered.tool.permission)) return null to tr("No tienes permiso para esta herramienta en la empresa {0}.", target)
+        return Elsewhere(registered, permissions, opened.actor(), optedIn) to null
+    }
+
+    private fun open(target: String): AssistantReachOpened? = try {
+        reach.open(target)
+    } catch (failure: Exception) {
+        log.warn("Assistant of company {} could not open another company: {}", companyCode, failure.javaClass.name)
+        null
+    }
+
+    private fun elsewhereCall(name: String, target: String, arguments: JsonObject): AssistantToolResult {
+        val registered = reachTools().firstOrNull { it.qualifiedName == name }
+        val opened = open(target) ?: return AssistantToolResult(false, reach.outOfReach(target))
+        return opened.connection.use { connection ->
+            val (checked, refusal) = checkElsewhere(registered, target, opened)
+            if (checked == null) return@use AssistantToolResult(false, refusal.orEmpty())
+            val call = McpToolCall(arguments, checked.permissions.withActivityActor(checked.actor), connection, access, ActivityActor.AssistantAgentName, checked.registered.moduleId)
+            val result = run(name, checked.registered, call)
+            // A server person's calls elsewhere: every write, and the reads once per company and conversation (Core 0.28.2).
+            reach.audit?.let { audit ->
+                runCatching {
+                    if (checked.registered.tool.readOnly) audit.read(name, target, checked.optedIn) else audit.write(name, target, arguments, result.ok, checked.optedIn)
+                }.onFailure { log.error("Server audit of assistant tool {} failed: {}", name, it.javaClass.name) }
+            }
+            result
         }
-        result
-    } ?: AssistantToolResult(false, "No se pudo abrir la empresa.")
+    }
+
+    private fun listCompanies(): AssistantToolResult {
+        if (reach === AssistantReach.None) return AssistantToolResult(false, AssistantTools.UnknownTool)
+        // The person must still have the assistant here (the grants of the place, read now).
+        tenant { connection -> grants.grants(connection) } ?: return AssistantToolResult(false, AssistantTools.UnknownTool)
+        val companies = reach.companies().filter { it.code != companyCode || !ownHasModules }
+        return AssistantToolResult(true, kotlinx.serialization.json.JsonArray(companies.map { company ->
+            buildJsonObject { put("code", company.code); put("name", company.name) }
+        }).toString())
+    }
 
     /**
      * The tool's own preview, run before the user decided, so it can change nothing and reach nothing else (GLOBAL_AGENT.md,
@@ -488,26 +662,67 @@ class ModuleAssistantToolbox(
      * transaction, plus `SET TRANSACTION READ ONLY`); the connection the module code sees refuses commit, autocommit and
      * read-only changes, close and unwrap; and the module service refuses to open any other connection meanwhile
      * ([ModuleAccessService.withoutNewConnections]). A preview makes no HTTP request of any kind either: that is the
-     * module's rule (and its tests'), the JVM cannot enforce it here.
+     * module's rule (and its tests'), the JVM cannot enforce it here. A call in another company is checked again (the reach,
+     * the company's switch, the permission there) and previewed on a dedicated connection of THAT company. The exception: the
+     * previews of the server's own tools read the control database through their services (the person, a company, an
+     * administrator, the last catalog read, the last Core version read), never a request nor a write (Core 0.28.2).
      */
     override fun preview(name: String, arguments: JsonObject): AssistantPreview {
-        if (AssistantTools.actsInAnotherCompany(arguments)) return AssistantPreview(JsonArray(emptyList()), AssistantTools.actingCompanyRefusal())
-        // The rows the policy puts first (why a read waits), resolved before the sandbox: they may read the control database.
+        val none = JsonArray(emptyList())
+        if (name == ListCompanies) return AssistantPreview(none)
+        val acting = AssistantActingCompany.of(arguments)
+        if (acting is AssistantActingCompany.Argument.Malformed) return AssistantPreview(none, AssistantActingCompany.malformed())
+        if (acting is AssistantActingCompany.Argument.Code && isServerTool(name)) return AssistantPreview(none, AssistantActingCompany.serverToolRefusal())
+        val target = (acting as? AssistantActingCompany.Argument.Code)?.code?.takeIf { elsewhere(name, it) }
+        val toolArguments = AssistantActingCompany.without(arguments)
+        // The rows the policy puts first (the target company, why a read waits), resolved before the sandbox: they may read the control database.
         val policyRows = policy(name, arguments).rows.map { (label, value) -> AssistantTools.row(label, value) }
-        val connection = access.dedicatedTenantConnectionForCompany(companyCode) ?: return AssistantPreview(JsonArray(emptyList()), "No se pudo abrir la empresa.")
+        if (target != null) {
+            // Checked on a pooled connection first (the reach), then previewed on a dedicated one of the same company.
+            if (tenant { connection -> grants.grants(connection) } == null) return AssistantPreview(none)
+            val registered = reachTools().firstOrNull { it.qualifiedName == name }
+            val opened = open(target) ?: return AssistantPreview(none, reach.outOfReach(target))
+            val checked = opened.connection.use {
+                val (checked, refusal) = checkElsewhere(registered, target, opened)
+                checked ?: return AssistantPreview(none, refusal)
+            }
+            val preview = checked.registered.tool.preview ?: return AssistantPreview(JsonArray(policyRows))
+            val connection = access.dedicatedTenantConnectionForCompany(target) ?: return AssistantPreview(none, "No se pudo abrir la empresa.")
+            return sandbox(name, connection, policyRows) { guarded ->
+                preview(McpToolCall(toolArguments, checked.permissions.withActivityActor(checked.actor), guarded, access, ActivityActor.AssistantAgentName, checked.registered.moduleId))
+            }
+        }
+        val connection = connections.openDedicated() ?: return AssistantPreview(none, "No se pudo abrir la empresa.")
+        val now = try {
+            grants.grants(connection)
+        } catch (failure: Exception) {
+            runCatching { connection.close() }
+            log.error("Assistant preview {} failed in company {}: {}", name, companyCode, failure.javaClass.name)
+            return AssistantPreview(none, "No se pudo preparar la vista previa.")
+        }
+        val registered = now?.tools?.firstOrNull { it.qualifiedName == name }
+        val preview = registered?.tool?.preview
+        val permissions = registered?.let(now.permissions)
+        if (now == null || registered == null || preview == null || permissions == null) {
+            runCatching { connection.close() }
+            return AssistantPreview(if (registered == null || permissions == null) none else JsonArray(policyRows))
+        }
+        // Resolved before the sandbox closes: it may open a connection of its own.
+        val activity = actor().viaAssistant()
+        return sandbox(name, connection, policyRows) { guarded ->
+            preview(McpToolCall(toolArguments, permissions.withActivityActor(activity), guarded, access, ActivityActor.AssistantAgentName, registered.moduleId))
+        }
+    }
+
+    /** Runs [preview] on [connection] made read only for good, then rolls back and closes it. */
+    private fun sandbox(name: String, connection: Connection, policyRows: List<JsonObject>, preview: (Connection) -> List<com.ideasdeveloper.bms.server.modules.McpPreviewRow>): AssistantPreview {
         try {
-            val now = grants.grants(connection) ?: return AssistantPreview(JsonArray(emptyList()))
-            val registered = now.tools.firstOrNull { it.qualifiedName == name }
-            val preview = registered?.tool?.preview ?: return AssistantPreview(JsonArray(if (registered == null) emptyList() else policyRows))
-            val permissions = now.permissions(registered) ?: return AssistantPreview(JsonArray(emptyList()))
-            // Resolved before the sandbox closes: it may open a connection of its own.
-            val activity = actor().viaAssistant()
             connection.autoCommit = true
             connection.createStatement().use { it.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY") }
             connection.autoCommit = false
             connection.createStatement().use { it.execute("SET TRANSACTION READ ONLY") }
-            val call = McpToolCall(arguments, permissions.withActivityActor(activity), PreviewConnection.guard(connection), access, ActivityActor.AssistantAgentName, registered.moduleId)
-            return AssistantPreview(JsonArray(policyRows + access.withoutNewConnections { preview(call) }.map { AssistantTools.row(it.label, it.value) }))
+            val guarded = PreviewConnection.guard(connection)
+            return AssistantPreview(JsonArray(policyRows + access.withoutNewConnections { preview(guarded) }.map { AssistantTools.row(it.label, it.value) }))
         } catch (failure: McpToolException) {
             return AssistantPreview(JsonArray(emptyList()), failure.message.orEmpty())
         } catch (failure: Exception) {
@@ -517,6 +732,15 @@ class ModuleAssistantToolbox(
             runCatching { connection.rollback() }
             runCatching { connection.close() }
         }
+    }
+
+    companion object {
+        /** The Core's own tool of the assistant (Core 0.28.0): the companies a person reaches with acting_company. */
+        const val ListCompanies = "asistente_list_companies"
+        const val ReachModuleId = "asistente"
+
+        // The own place does not have the tool (execute answers it after releasing the connection).
+        private val NotHere = AssistantToolResult(false, "")
     }
 }
 

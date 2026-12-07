@@ -235,6 +235,14 @@ class ServerAdminStore(internal val central: DataSource) {
         }
     }
 
+    /** The administrator must change the password at the next sign-in; the password itself does not change. */
+    fun requirePasswordChange(userId: UUID) = transaction { connection ->
+        connection.prepareStatement("UPDATE server_admins SET must_change_password = TRUE, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").use { update ->
+            update.setObject(1, userId)
+            update.executeUpdate()
+        }
+    }
+
     fun setActive(userId: UUID, active: Boolean) = transaction { connection ->
         connection.prepareStatement("UPDATE server_admins SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").use { update ->
             update.setBoolean(1, active)
@@ -246,8 +254,18 @@ class ServerAdminStore(internal val central: DataSource) {
     /**
      * Removes the administrator. The application_users row stays (without an owner or administrator
      * row it cannot sign in anywhere) so the audit keeps pointing to it and the login is never reused.
+     * So its ON DELETE CASCADE never fires: their assistant conversations in Server mode (control V023; they may hold data
+     * read in other companies) are deleted here, in the same transaction, with their messages and calls (Core 0.28.2).
      */
     fun delete(userId: UUID) = transaction { connection ->
+        connection.prepareStatement(
+            "SELECT pg_catalog.to_regclass('public.assistant_conversations') IS NOT NULL",
+        ).use { query -> query.executeQuery().use { it.next() && it.getBoolean(1) } }.let { assistant ->
+            if (assistant) connection.prepareStatement("DELETE FROM public.assistant_conversations WHERE user_id = ?").use { delete ->
+                delete.setObject(1, userId)
+                delete.executeUpdate()
+            }
+        }
         connection.prepareStatement("DELETE FROM server_admins WHERE user_id = ?").use { delete ->
             delete.setObject(1, userId)
             delete.executeUpdate()

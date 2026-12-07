@@ -216,6 +216,13 @@ internal class TenantSchemaProvisioner(
         // What needs attention on another device: read marks and the live notification (tenant V022); no new grants.
         val attention = "database/tenant/migrations/V022__assistant_attention.sql"
         applyMigration(connection, "tenant", attention, Files.readString(Path.of(config.migrationsRoot).resolve(attention)))
+        // Every active user uses it: the company's switch on by default and empresa.assistant.use gone (tenant V030); no new grants.
+        val open = "database/tenant/migrations/V030__assistant_open_to_users.sql"
+        applyMigration(connection, "tenant", open, Files.readString(Path.of(config.migrationsRoot).resolve(open)))
+        // The Server mode keeps its conversations in the control database (control V023): those the server people left in the
+        // server company are deleted (tenant V031; nothing in any other company); no new grants.
+        val orphans = "database/tenant/migrations/V031__assistant_drop_orphan_server_people.sql"
+        applyMigration(connection, "tenant", orphans, Files.readString(Path.of(config.migrationsRoot).resolve(orphans)))
         grantIfMissing(connection, config.runtimeUser, "assistant_messages", listOf("SELECT", "INSERT"))
         grantSequenceIfMissing(connection, config.runtimeUser, "assistant_messages", "assistant_messages_id_seq", listOf("USAGE", "SELECT"))
         try {

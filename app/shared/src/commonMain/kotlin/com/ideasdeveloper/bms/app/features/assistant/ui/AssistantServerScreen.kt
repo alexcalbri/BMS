@@ -84,14 +84,14 @@ fun AssistantServerScreen(
     var keyInput by remember { mutableStateOf("") }
     var confirmingEnable by remember { mutableStateOf(false) }
     var confirmingKeyRemoval by remember { mutableStateOf(false) }
-    // Empresa cuyo asistente se va a activar desde aqui: antes se muestra el aviso de privacidad.
-    var enablingCompany by remember { mutableStateOf<AssistantServerCompanyRow?>(null) }
 
     fun show(loaded: AssistantServerSettingsResponse) {
         settings = loaded
         model = loaded.model
         effort = loaded.effort
-        tokensInput = loaded.defaultMonthlyTokens.toString()
+        // Core 0.28.2: el tope mensual total de la clave del servidor (se reparte por igual entre las empresas). Un servidor
+        // anterior solo tiene el límite por empresa.
+        tokensInput = (if (olderServer(loaded)) loaded.defaultMonthlyTokens else loaded.monthlyTotalTokens).toString()
         retentionInput = loaded.retentionDays.toString()
         limitOwnKey = loaded.limitOwnKeyCompanies
     }
@@ -142,10 +142,10 @@ fun AssistantServerScreen(
     }
 
     fun saveFields() {
-        val defaultTokens = tokensInput.trim().toLongOrNull()
+        val totalTokens = tokensInput.trim().toLongOrNull()
         val retention = retentionInput.trim().toIntOrNull()
-        if (defaultTokens == null || defaultTokens < 0) {
-            error = tr("Escribe un límite mensual válido (0 = sin límite).")
+        if (totalTokens == null || totalTokens < 0) {
+            error = tr("Escribe un tope mensual total válido (0 = sin tope).")
             message = null
             return
         }
@@ -154,10 +154,12 @@ fun AssistantServerScreen(
             message = null
             return
         }
+        val older = settings?.let(::olderServer) == true
         val request = AssistantServerSettingsRequest(
             model = model,
             effort = effort,
-            defaultMonthlyTokens = defaultTokens,
+            defaultMonthlyTokens = totalTokens.takeIf { older },
+            monthlyTotalTokens = totalTokens.takeIf { !older },
             limitOwnKeyCompanies = limitOwnKey,
             retentionDays = retention,
         )
@@ -170,7 +172,6 @@ fun AssistantServerScreen(
         allowed: Boolean,
         monthlyTokens: Long?,
         companyEnabled: Boolean?,
-        acceptDisclosure: Boolean?,
         success: String,
     ) {
         val url = serverUrl ?: return
@@ -181,7 +182,7 @@ fun AssistantServerScreen(
         scope.launch {
             try {
                 val saved = AssistantApi(url).use { api ->
-                    api.updateServerCompany(accessToken, company.code, allowed, monthlyTokens, companyEnabled, acceptDisclosure)
+                    api.updateServerCompany(accessToken, company.code, allowed, monthlyTokens, companyEnabled)
                 }
                 companies = companies.map { if (it.code == saved.code) saved else it }
                 message = success
@@ -193,16 +194,6 @@ fun AssistantServerScreen(
         }
     }
 
-    enablingCompany?.let { target ->
-        AssistantDisclosureDialog(
-            disclosure = settings?.disclosure.orEmpty(),
-            onAccept = {
-                enablingCompany = null
-                saveCompany(target, target.allowed, target.monthlyTokens, true, true, tr("Asistente activado."))
-            },
-            onDismiss = { enablingCompany = null },
-        )
-    }
     if (confirmingEnable) {
         AssistantDisclosureDialog(
             disclosure = settings?.disclosure.orEmpty(),
@@ -279,7 +270,7 @@ fun AssistantServerScreen(
                             }
                             AssistantSwitchRow(
                                 title = tr("Activar el asistente en el servidor"),
-                                description = tr("Cada empresa debe además activarlo por su cuenta."),
+                                description = tr("Las empresas lo tienen encendido por defecto; el responsable de cada empresa puede apagarlo."),
                                 checked = current.enabled,
                                 enabled = !busy,
                                 onChange = { value ->
@@ -331,13 +322,24 @@ fun AssistantServerScreen(
                             OutlinedTextField(
                                 value = tokensInput,
                                 onValueChange = { tokensInput = it.filter { char -> char.isDigit() }.take(15) },
-                                label = { Text(tr("Tokens mensuales por empresa (0 = sin límite)")) },
+                                label = {
+                                    Text(if (olderServer(current)) tr("Límite mensual por empresa (tokens, 0 = sin límite)") else tr("Tope mensual total (tokens, 0 = sin tope)"))
+                                },
                                 singleLine = true,
                                 enabled = !busy,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 colors = appFieldColors(),
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            if (!olderServer(current)) {
+                                Text(
+                                    tr("Se reparte por igual entre las empresas (y el modo Servidor); puedes fijar uno propio a cada empresa.") + " " +
+                                        tr("Cuentan todas las empresas activas que el servidor permite, aunque tengan el asistente apagado o usen su propia clave, y el modo Servidor.") +
+                                        (current.monthlyShareTokens?.let { " " + tr("A cada una le tocan ahora {0} tokens.", tokensText(it)) } ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = AppTheme.colors.muted,
+                                )
+                            }
                             AssistantSwitchRow(
                                 title = tr("Las empresas con clave propia no cuentan para el límite"),
                                 description = tr("Si lo apagas, el límite mensual también se aplica a las empresas que usan su propia clave."),
@@ -374,14 +376,14 @@ fun AssistantServerScreen(
                                     company = company,
                                     enabled = !busy,
                                     onSave = { allowed, monthlyTokens ->
-                                        saveCompany(company, allowed, monthlyTokens, null, null, tr("Empresa guardada."))
+                                        saveCompany(company, allowed, monthlyTokens, null, tr("Empresa guardada."))
                                     },
+                                    // Sin aviso: esta en los terminos de uso (Core 0.27.0).
                                     onCompanyEnabled = { value ->
-                                        if (value) {
-                                            enablingCompany = company
-                                        } else {
-                                            saveCompany(company, company.allowed, company.monthlyTokens, false, null, tr("Asistente desactivado."))
-                                        }
+                                        saveCompany(
+                                            company, company.allowed, company.monthlyTokens, value,
+                                            if (value) tr("Asistente activado.") else tr("Asistente desactivado."),
+                                        )
                                     },
                                 )
                             }
@@ -468,29 +470,36 @@ private fun CompanyAllowanceRow(
         )
         Text(
             listOf(
-                if (company.activeInCompany) tr("Activado en la empresa") else tr("Sin activar en la empresa"),
                 if (company.ownKeySet) tr("clave propia") else tr("clave del servidor"),
                 tr("uso del mes: {0} tokens", tokensText(company.monthUsedTokens)),
-                company.effectiveMonthlyTokens?.let { tr("límite efectivo: {0} tokens", tokensText(it)) } ?: tr("sin límite"),
+                // Su tope propio, o su parte del tope total (Core 0.28.2).
+                company.effectiveMonthlyTokens?.let {
+                    if (company.monthlyTokens != null) tr("tope propio: {0} tokens", tokensText(it)) else tr("su parte del total: {0} tokens", tokensText(it))
+                } ?: tr("sin límite"),
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = colors.muted,
         )
-        AssistantSwitchRow(
-            title = tr("Permitir el asistente en esta empresa"),
-            description = null,
-            checked = allowed,
-            enabled = enabled,
-            onChange = { allowed = it },
-        )
-        // Activar o desactivar el asistente de la empresa lo hace el gestor del servidor en el momento (con el aviso de privacidad).
-        AssistantSwitchRow(
-            title = tr("Activado en la empresa"),
-            description = if (company.allowed) null else tr("Guarda primero el permiso para poder activarlo."),
-            checked = company.activeInCompany,
-            enabled = enabled && company.allowed,
-            onChange = onCompanyEnabled,
-        )
+        // El espacio del servidor no tiene interruptores propios: se enciende y apaga con el del servidor, arriba.
+        if (company.isServerWorkspace) {
+            Text(tr("Se enciende y se apaga con el interruptor del servidor."), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        } else {
+            AssistantSwitchRow(
+                title = tr("Permitir el asistente en esta empresa"),
+                description = null,
+                checked = allowed,
+                enabled = enabled,
+                onChange = { allowed = it },
+            )
+            // Encendido por defecto; aqui lo apaga o lo enciende quien gestiona el servidor, igual que el responsable de la empresa.
+            AssistantSwitchRow(
+                title = tr("Asistente encendido en la empresa"),
+                description = if (company.allowed) null else tr("Guarda primero el permiso para poder cambiarlo."),
+                checked = company.activeInCompany,
+                enabled = enabled && company.allowed,
+                onChange = onCompanyEnabled,
+            )
+        }
         OutlinedTextField(
             value = tokens,
             onValueChange = {
@@ -522,3 +531,7 @@ private fun CompanyAllowanceRow(
         }
     }
 }
+
+// Un servidor anterior a Core 0.28.2: sin total ni parte, solo el límite por empresa (defaultMonthlyTokens).
+private fun olderServer(settings: AssistantServerSettingsResponse) =
+    settings.monthlyShareTokens == null && settings.monthlyTotalTokens == 0L && settings.defaultMonthlyTokens > 0

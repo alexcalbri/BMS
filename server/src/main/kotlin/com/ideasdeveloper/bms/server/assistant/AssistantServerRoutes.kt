@@ -14,6 +14,7 @@ import com.ideasdeveloper.bms.server.admins.isServerWorkspace
 import com.ideasdeveloper.bms.server.admins.serverActor
 import com.ideasdeveloper.bms.server.company.api.CompanyErrorResponse
 import com.ideasdeveloper.bms.server.i18n.tr
+import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -38,70 +39,72 @@ class AssistantServerAdmin(val central: DataSource, val service: AssistantServic
     val config: AssistantServerConfig get() = service.serverConfig
 
     /**
-     * Companies the actor may act on, by name. The server workspace comes first and only for the server owner: it is not a
-     * company of any administrator's scope, but it has its own entry for the allowance and the monthly limit.
+     * Companies the actor may act on, by name. The Server mode comes first (code "servidor", the server's name) and only for the
+     * server owner, whether or not the server company exists: it is not a company of any administrator's scope, but it has its
+     * own entry for the allowance and the monthly limit.
      */
     fun companies(actor: ServerActor): List<Pair<String, String>> = central.connection.use { connection ->
         connection.prepareStatement("SELECT code, name FROM companies WHERE NOT is_server_workspace ORDER BY lower(name), code").use { query ->
             query.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1) to rows.getString(2)) } }
         }
     }.filter { (code, _) -> actor.mayActOn(code) }.let { companies ->
-        if (actor.isOwner) listOfNotNull(workspace()) + companies else companies
+        if (actor.isOwner) listOf(ServerWorkspace.Code to service.access.serverName()) + companies else companies
     }
 
-    /** The server workspace's code and name, when it exists. */
-    fun workspace(): Pair<String, String>? = central.connection.use { connection ->
-        connection.prepareStatement("SELECT code, name FROM companies WHERE is_server_workspace").use { query ->
-            query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getString(2) else null }
-        }
-    }
+    /**
+     * The usage store of [code]: the control database for the Server mode, the company's database otherwise (a company that is
+     * not available fails with an SQLException when read, one connection per company; Core 0.28.2).
+     */
+    private fun usageStore(code: String): AssistantStore = if (isServerWorkspace(code)) service.controlStore() else service.store(code)
 
     fun settings(): AssistantServerSettingsResponse {
         val settings = config.read()
+        val share = config.monthlyLimits().share
         return AssistantServerSettingsResponse(
             enabled = settings.enabled, keySet = settings.keySet, keyHint = settings.keyHint, model = settings.model, effort = settings.effort,
-            defaultMonthlyTokens = settings.defaultMonthlyTokens, limitOwnKeyCompanies = settings.limitOwnKeyCompanies,
+            // Older apps (before 0.22.1) read the per-company default, where 0 means "no cap": the equal share now, 0 when there
+            // is no total, and 1 when the share is 0 (the own caps took the whole total), so they show a limit and not "sin límite".
+            defaultMonthlyTokens = share?.coerceAtLeast(1) ?: 0, monthlyTotalTokens = settings.monthlyTotalTokens, monthlyShareTokens = share,
+            limitOwnKeyCompanies = settings.limitOwnKeyCompanies,
             retentionDays = settings.retentionDays, secretsAvailable = config.secretsAvailable, disclosure = serverAssistantDisclosure(),
         )
     }
 
-    fun company(code: String, name: String, settings: AssistantServerSettings, allowance: AssistantAllowance): AssistantServerCompany {
+    fun company(code: String, name: String, settings: AssistantServerSettings, allowance: AssistantAllowance, limits: AssistantMonthlyLimits): AssistantServerCompany {
         val month = YearMonth.now(ZoneOffset.UTC)
         val workspace = isServerWorkspace(code)
-        // The workspace has no company switch or key: its switch is the server's and it only ever uses the server key.
+        // The Server mode has no company switch or key: its switch is the server's and it only ever uses the server key; its
+        // usage is in the control database.
         val limited = if (settings.limitOwnKeyCompanies && !workspace) setOf("server", "company") else setOf("server")
         val (company, used) = try {
-            service.access.tenantConnectionForCompany(code)?.use { tenant ->
-                (if (workspace) AssistantCompanySettings(enabled = settings.enabled) else AssistantCompanyConfig.read(tenant)) to service.store(code).monthUsage(month, limited)
-            }
+            if (workspace) AssistantCompanySettings(enabled = settings.enabled) to service.controlStore().monthUsage(month, limited)
+            // One connection of the company at a time (pools of 4): its switch, then its usage.
+            else service.access.tenantConnectionForCompany(code)?.use(AssistantCompanyConfig::read)?.let { it to service.store(code).monthUsage(month, limited) }
         } catch (_: SQLException) {
             null
         } ?: ((if (workspace) AssistantCompanySettings(enabled = settings.enabled) else AssistantCompanySettings()) to 0L)
         return AssistantServerCompany(
             code = code, name = name, allowed = allowance.allowed, monthlyTokens = allowance.monthlyTokens,
-            effectiveMonthlyTokens = config.monthlyLimit(settings, allowance), enabled = company.enabled, companyEnabled = company.enabled, ownKeySet = company.ownKeySet,
+            effectiveMonthlyTokens = limits.of(code), enabled = company.enabled, companyEnabled = company.enabled, ownKeySet = company.ownKeySet,
             monthUsedTokens = used, serverWorkspace = workspace,
         )
     }
 
     /**
      * Turns the assistant of company [code] on or off as the server person [actor] (the same change the business owner makes:
-     * the company's activity row names the person "(desde el servidor)", the disclosure acceptance is recorded as given by
-     * them, and `company.assistant_changed` goes to the server audit in the same transaction).
+     * the company's activity row names the person "(desde el servidor)", and `company.assistant_changed` goes to the server
+     * audit first). No disclosure: it is in the terms of use (Core 0.27.0).
      */
-    fun setCompanyEnabled(code: String, enabled: Boolean, acceptDisclosure: Boolean?, actor: ServerActor) {
+    fun setCompanyEnabled(code: String, enabled: Boolean, actor: ServerActor) {
         val tenant = service.access.tenantConnectionForCompany(code)
             ?: throw AssistantSettingsException("COMPANY_NOT_FOUND", tr("Empresa no encontrada."), 404)
         tenant.use {
             val before = AssistantCompanyConfig.read(tenant)
             val details = if (before.enabled == enabled) emptyList() else listOf<Pair<String, Any?>>(
-                "enabled.from" to before.enabled, "enabled.to" to enabled, "disclosureAccepted" to (acceptDisclosure == true), "via" to "server",
+                "enabled.from" to before.enabled, "enabled.to" to enabled, "via" to "server",
             )
-            config.auditedCompanyChange(
-                actor.audit, code, details,
-                precheck = { AssistantCompanyConfig.check(tenant, service.access.secrets, enabled, acceptDisclosure, null) },
-            ) {
-                AssistantCompanyConfig.update(tenant, service.access.secrets, service.access.serverPersonActor(actor.userId, code), enabled, acceptDisclosure, null, null)
+            config.auditedCompanyChange(actor.audit, code, details) {
+                AssistantCompanyConfig.update(tenant, service.access.secrets, service.access.serverPersonActor(actor.userId, code), enabled, null, null, null)
             }
         }
     }
@@ -110,7 +113,7 @@ class AssistantServerAdmin(val central: DataSource, val service: AssistantServic
         month.toString(),
         companies(actor).map { (code, name) ->
             val rows = try {
-                service.access.tenantConnectionForCompany(code)?.use { service.store(code).usage(month) }
+                usageStore(code).usage(month)
             } catch (_: SQLException) {
                 null
             }.orEmpty()
@@ -151,7 +154,9 @@ fun Route.assistantServerRoutes(authorizer: ServerActorResolver, admin: Assistan
         try {
             withContext(Dispatchers.IO) {
                 assistant.config.update(
-                    request.enabled, request.acceptDisclosure, request.model, request.effort, request.defaultMonthlyTokens,
+                    // An older app's per-company default (defaultMonthlyTokens) is ignored (Core 0.28.2): the total is only
+                    // changed by monthlyTotalTokens, so an old screen saving other settings never rewrites it.
+                    request.enabled, request.acceptDisclosure, request.model, request.effort, request.monthlyTotalTokens,
                     request.limitOwnKeyCompanies, request.retentionDays, actor.audit,
                 )
             }
@@ -190,8 +195,9 @@ fun Route.assistantServerRoutes(authorizer: ServerActorResolver, admin: Assistan
         val answer = withContext(Dispatchers.IO) {
             val settings = assistant.config.read()
             val allowances = assistant.config.allowances()
+            val limits = assistant.config.monthlyLimits()
             AssistantServerCompaniesResponse(
-                assistant.companies(actor).map { (code, name) -> assistant.company(code, name, settings, allowances[code] ?: AssistantAllowance()) },
+                assistant.companies(actor).map { (code, name) -> assistant.company(code, name, settings, allowances[code] ?: AssistantAllowance(), limits) },
             )
         }
         call.respond(HttpStatusCode.OK, answer)
@@ -214,10 +220,10 @@ fun Route.assistantServerRoutes(authorizer: ServerActorResolver, admin: Assistan
         }
         val answer = try {
             withContext(Dispatchers.IO) {
-                // The switch first: without the disclosure nothing else changes.
-                switch?.let { assistant.setCompanyEnabled(code, it, request.acceptDisclosure, actor) }
+                // The switch first: when it fails nothing else changes.
+                switch?.let { assistant.setCompanyEnabled(code, it, actor) }
                 val allowance = request.allowed?.let { assistant.config.setAllowance(code, it, request.monthlyTokens, actor.audit) } ?: assistant.config.allowance(code)
-                assistant.company(code, name, assistant.config.read(), allowance)
+                assistant.company(code, name, assistant.config.read(), allowance, assistant.config.monthlyLimits())
             }
         } catch (failure: AssistantSettingsException) {
             return@put call.settingsFailure(failure)

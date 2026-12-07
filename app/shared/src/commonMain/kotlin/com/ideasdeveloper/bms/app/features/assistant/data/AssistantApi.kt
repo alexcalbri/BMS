@@ -281,20 +281,19 @@ class AssistantApi(serverUrl: String) {
         client.get("$baseUrl/server/assistant/companies") { bearerAuth(token) }
     }.companies
 
-    // monthlyTokens null = el limite por defecto del servidor. companyEnabled y acceptDisclosure null = no se envian (no cambian).
+    // monthlyTokens null = el limite por defecto del servidor. companyEnabled null = no se envia (no cambia).
     suspend fun updateServerCompany(
         token: String,
         code: String,
         allowed: Boolean,
         monthlyTokens: Long?,
         companyEnabled: Boolean? = null,
-        acceptDisclosure: Boolean? = null,
     ): AssistantServerCompanyRow =
         call(tr("No se pudo guardar la empresa.")) {
             client.put("$baseUrl/server/assistant/companies/${code.encodeURLPathPart()}") {
                 bearerAuth(token)
                 contentType(ContentType.Application.Json)
-                setBody(AssistantServerCompanyUpdateRequest(allowed, monthlyTokens, companyEnabled, acceptDisclosure))
+                setBody(AssistantServerCompanyUpdateRequest(allowed, monthlyTokens, companyEnabled))
             }
         }
 

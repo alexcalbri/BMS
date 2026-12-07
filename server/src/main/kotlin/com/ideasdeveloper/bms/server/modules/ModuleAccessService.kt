@@ -1,6 +1,5 @@
 package com.ideasdeveloper.bms.server.modules
 
-import com.ideasdeveloper.bms.server.auth.application.OwnerAccountMatch
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.activity.ActivityLog
 import com.ideasdeveloper.bms.server.auth.domain.LoginCredentials
@@ -227,8 +226,10 @@ class ModuleAccessService(
     // Public module endpoints (e.g. a captive portal) must check this before serving anything.
     fun isInstalled(moduleId: String): Boolean = moduleInstalled(moduleId)
 
-    // The MCP of every installed module; the MCP endpoint filters it per company and user.
-    fun moduleMcp(): List<RegisteredModuleMcp> = moduleMcp.invoke()
+    // The MCP of every installed module as MCP agents get it (never RegisteredModuleMcp.assistantOnlyTools); the MCP endpoint filters it per company and user.
+    fun moduleMcp(): List<RegisteredModuleMcp> = moduleMcp.invoke().map { it.forAgents() }
+    // As the in-app assistant gets it (Core 0.28.2): also the tools only it may offer, behind its card.
+    fun assistantMcp(): List<RegisteredModuleMcp> = moduleMcp.invoke()
 
     // Agent tools of every installed module.
     fun mcpTools(): List<RegisteredMcpTool> = moduleMcp().flatMap { it.tools }
@@ -319,6 +320,12 @@ class ModuleAccessService(
         return UserModuleAccess(companyCode, userId, businessOwner, serverOwner = false, granted, enabled, actorResolver = { tenantUserActor(tenant, userId, businessOwner) }, installed = moduleInstalled)
     }
 
+    /** The server owner at server level, in no company (the assistant's Server mode), or null: see [ServerLevelAccess.of]. */
+    fun serverLevelAccess(userId: UUID): UserModuleAccess? = ServerLevelAccess.of(this, userId, isActiveServerOwner(userId), moduleInstalled)
+
+    /** The name the server owner gave the server, or the default. */
+    fun serverName(): String = loginDatabases.serverName()
+
     /**
      * A server owner acting in any active company of the server, with every permission there, like
      * in the server workspace (their AI agent manages the companies of the server). Null when the user
@@ -345,33 +352,14 @@ class ModuleAccessService(
         central.connection.use { connection -> OwnerGroupScope.companies(connection, companyCode) }
 
     /**
-     * The business owner of [fromCode] acting in [toCode], another company of the same owner group, as the business owner
-     * of [toCode]: the same owner group, the same owner email and the same account (user and stored password, the rule of
-     * the owner's switch, OwnerAccountMatch) in both, read now. [fromTenant] and [fromUserId] are
-     * the caller's own company and user; that user must be its active business owner now. Null when
-     * any rule fails, without saying which, so the answer never tells whether a company exists.
-     * [fromTenant] stays the caller's (agents reuse it for every company); with [closeOrigin] it is closed once checked, before the target's is asked for (pools).
+     * The business owner of [fromCode] acting in [toCode], another company of the same owner group, as its business owner: the
+     * same group, owner email and account (user and stored password, OwnerAccountMatch) in both, read now. [fromUserId] must be
+     * the active business owner of [fromTenant] now. Null when any rule fails, without saying which (never whether a company
+     * exists). [fromTenant] stays the caller's (agents reuse it); with [closeOrigin] it is closed once checked, before the target's (pools).
      */
-    @JvmOverloads fun groupOwnerAccess(fromTenant: Connection, fromCode: String, fromUserId: UUID, toCode: String, closeOrigin: Boolean = false): Pair<Connection, UserModuleAccess>? {
-        if (fromCode == toCode || !CompanyCodePattern.matches(toCode) || !CompanyCodePattern.matches(fromCode)) return null
-        val fromOwner = OwnerGroupScope.activeBusinessOwner(fromTenant)?.takeIf { it.id == fromUserId } ?: return null
-        val fromAccount = OwnerAccountMatch.ownerAccount(fromTenant) ?: return null
-        if (ownerGroupCompanies(fromCode).none { it.code == toCode }) return null
-        if (closeOrigin) fromTenant.close()
-        val tenant = tenantConnectionForCompany(toCode) ?: return null
-        val granted = try {
-            // The group alone is not enough: the same owner email and the same account now (a company linked by mistake or whose owner changed is out).
-            OwnerGroupScope.activeBusinessOwner(tenant)
-                ?.takeIf { OwnerGroupScope.sameOwner(fromOwner, it) && OwnerAccountMatch.ownerAccount(tenant)?.let { to -> OwnerAccountMatch.sameAccount(fromAccount, to) } == true }
-                ?.let { owner -> userAccess(tenant, toCode, owner.id, serverOwner = false) }
-                ?.takeIf { it.businessOwner }
-        } catch (failure: Exception) {
-            tenant.close()
-            throw failure
-        }
-        if (granted == null) return null.also { tenant.close() }
-        return tenant to granted
-    }
+    @JvmOverloads fun groupOwnerAccess(fromTenant: Connection, fromCode: String, fromUserId: UUID, toCode: String, closeOrigin: Boolean = false): Pair<Connection, UserModuleAccess>? =
+        if (fromCode == toCode || !CompanyCodePattern.matches(toCode) || !CompanyCodePattern.matches(fromCode)) null
+        else ServerLevelAccess.groupOwner(this, fromTenant, fromCode, fromUserId, toCode, closeOrigin)
 
     internal fun enabledModules(tenant: Connection): Set<String> =
         tenant.prepareStatement("SELECT module_id FROM tenant_modules WHERE status = 'enabled'").use { query ->
@@ -486,6 +474,12 @@ class ModuleAccessService(
         noNewConnection()
         com.ideasdeveloper.bms.server.viewas.ViewAsContext.requireNotObserving("usar la base central")
         return central.connection
+    }
+
+    /** A connection of its own to the control database, NOT from the pool (the assistant's Server mode previews): [ServerLevelAccess.dedicated]. */
+    fun dedicatedCentralConnection(): Connection {
+        noNewConnection()
+        return ServerLevelAccess.dedicated(central)
     }
 
     /** A central connection for a read a screen needs (names of companies): while observing it can only read. */

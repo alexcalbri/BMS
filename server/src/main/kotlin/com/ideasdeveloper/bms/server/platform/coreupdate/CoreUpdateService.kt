@@ -107,11 +107,12 @@ class CoreUpdateService(
      * Ultima version del catalogo con cache: se refresca cada [CacheRefreshAfter] y, si la lectura
      * falla, se sigue devolviendo la ultima buena hasta [CacheKeepFor]. Solo se guardan lecturas buenas.
      */
-    private fun cachedLatestVersion(): String? {
+    private fun cachedLatestVersion(fetch: Boolean = true): String? {
         val current = now()
         val at = cachedAt
         val value = cachedLatest
         if (value != null && at != null && Duration.between(at, current) < CacheRefreshAfter) return value
+        if (!fetch) return if (value != null && at != null && Duration.between(at, current) < CacheKeepFor) value else null
         val fresh = latestVersion()?.trim()?.takeIf { it.isNotEmpty() }
         if (fresh != null) {
             synchronized(this) {
@@ -124,12 +125,12 @@ class CoreUpdateService(
     }
 
     // Mismo esquema de cache que la version; solo se guardan lecturas buenas.
-    private fun cachedLatestCommit(): CoreCommit? {
+    private fun cachedLatestCommit(fetch: Boolean = true): CoreCommit? {
         val current = now()
         val at = cachedCommitAt
         val value = cachedCommit
         if (value != null && at != null && Duration.between(at, current) < CacheRefreshAfter) return value
-        val fresh = freshCommit()
+        val fresh = if (fetch) freshCommit() else null
         if (fresh != null) return fresh
         return if (value != null && at != null && Duration.between(at, current) < CacheKeepFor) value else null
     }
@@ -145,14 +146,18 @@ class CoreUpdateService(
         return fresh
     }
 
-    fun status(): CoreUpdateStatusResponse {
+    /**
+     * El estado de la actualizacion. Con [fetch] false (Core 0.28.2, la vista previa de la herramienta del servidor) no hace
+     * ninguna peticion: usa solo lo ultimo leido.
+     */
+    fun status(fetch: Boolean = true): CoreUpdateStatusResponse {
         val last = store.latest()
         // Con una solicitud activa no se consulta el catalogo: el destino ya esta decidido.
         val active = last != null && (last.status == "pending" || last.status == "running")
-        val latest = if (active) last?.targetVersion else cachedLatestVersion()
+        val latest = if (active) last?.targetVersion else cachedLatestVersion(fetch)
         val commit = when {
             active -> last?.targetCommit
-            isUpdateAvailable(currentVersion, latest) -> cachedLatestCommit()?.takeIf { it.version == latest }?.sha
+            isUpdateAvailable(currentVersion, latest) -> cachedLatestCommit(fetch)?.takeIf { it.version == latest }?.sha
             else -> null
         }
         return CoreUpdateStatusResponse(

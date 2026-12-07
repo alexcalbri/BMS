@@ -7,8 +7,7 @@ import kotlinx.serialization.Serializable
  * and the JSON of the /companies/me/assistant/... and /server/assistant/... routes. Shared by the server and the app.
  */
 object AssistantIds {
-    // Company permission (module empresa): see and use the assistant. The business owner always has it.
-    const val UsePermission = "empresa.assistant.use"
+    // Every active user of a company sees and uses the assistant (Core 0.27.0); its tools are the ones their permissions allow.
     // Server administrator permission: the server's assistant settings, key, allowance and usage.
     const val ManagePermission = "server.assistant.manage"
     // Server administrator permission: use the assistant in the server workspace (audit tools) and in the companies the
@@ -16,11 +15,9 @@ object AssistantIds {
     const val ServerUsePermission = "server.assistant.use"
 
     // Why the assistant is not available (AssistantStatusResponse.reason), in the order they are checked.
-    const val ReasonServerWorkspace = "SERVER_WORKSPACE"
-    // The server's own company (its workspace) has not been created yet: the owner creates it from the app.
-    const val ReasonServerWorkspaceMissing = "server_workspace_missing"
     const val ReasonServerDisabled = "SERVER_DISABLED"
     const val ReasonCompanyNotAllowed = "COMPANY_NOT_ALLOWED"
+    // The business owner (or a server person) turned the company's switch off; it is on by default (Core 0.27.0).
     const val ReasonCompanyDisabled = "COMPANY_DISABLED"
     const val ReasonNoApiKey = "NO_API_KEY"
     const val ReasonSecretsUnavailable = "SECRETS_UNAVAILABLE"
@@ -54,9 +51,9 @@ data class AssistantStatusResponse(
     val reason: String? = null,
     val message: String? = null,
     // This session may change the assistant switch of this place (business owner, server person behind a switcher session
-    // with the right, server owner / administrator with server.assistant.manage in the workspace).
+    // with the right, server owner / administrator with server.assistant.manage in Server mode).
     val canManage: Boolean = false,
-    // The server workspace (its switch is the server's).
+    // The Server mode of a server person (X-Company-Code "servidor"; no company since Core 0.27.0): its switch is the server's.
     val workspace: Boolean = false,
     // The person behind the session is the server owner or an administrator.
     val serverPerson: Boolean = false,
@@ -141,7 +138,14 @@ data class AssistantItem(
  * hide or reorder text (bidi, zero-width, control); they are written as [U+XXXX] and the app must say so.
  */
 @Serializable
-data class AssistantSummaryRow(val label: String, val value: String, val hiddenCharacters: Boolean = false)
+data class AssistantSummaryRow(
+    val label: String,
+    val value: String,
+    val hiddenCharacters: Boolean = false,
+    // Core 0.28.2: a row the server itself adds ("target": the target company; "unmentioned": the warning that the user never
+    // named it), never one a tool or the model writes. Null for every other row; optional for older apps.
+    val kind: String? = null,
+)
 
 /** An open confirmation: the `confirmation_required` event and the `pending` list of a conversation. */
 @Serializable
@@ -161,6 +165,13 @@ data class AssistantConfirmation(
     val preview: List<AssistantSummaryRow> = emptyList(),
     // Why the module could not resolve the preview (the call may still be approved or rejected).
     val previewError: String? = null,
+    // Core 0.28.0: the code of the other company the call acts in (acting_company), null for the place's own. Optional for older apps.
+    // Since Core 0.28.2 only when the call really acts outside the place (never the own company; "servidor" in Server mode is another one).
+    val targetCompany: String? = null,
+    // Core 0.28.2: the name of [targetCompany] when the person reaches it, and whether the user never named that company in the
+    // conversation (the app shows its own warning). Optional for older apps.
+    val targetCompanyName: String? = null,
+    val unmentioned: Boolean = false,
 )
 
 @Serializable
@@ -172,6 +183,7 @@ data class AssistantConversationDetailResponse(
 
 @Serializable
 data class AssistantCompanySettingsResponse(
+    // The company's switch: on by default (Core 0.27.0), the business owner may turn it off.
     val enabled: Boolean,
     val serverEnabled: Boolean,
     val companyAllowed: Boolean,
@@ -183,12 +195,12 @@ data class AssistantCompanySettingsResponse(
     val model: String,
     val retentionDays: Int,
     val disclosure: String,
-    val permissionId: String = AssistantIds.UsePermission,
 )
 
 @Serializable
 data class AssistantCompanySettingsRequest(
     val enabled: Boolean? = null,
+    // Only the company's own key needs it (Core 0.27.0): once accepted it is recorded and not asked again.
     val acceptDisclosure: Boolean? = null,
     val apiKey: String? = null,
     val removeApiKey: Boolean? = null,
@@ -228,11 +240,17 @@ data class AssistantServerSettingsResponse(
     val models: List<String> = AssistantIds.Models,
     val effort: String,
     val efforts: List<String> = AssistantIds.Efforts,
+    // Older apps (before 0.22.1) read it as the per-company default: since Core 0.28.2 it is the equal share now (0 = no
+    // cap; 1 when the share is 0, so they show a limit reached and not "no cap").
     val defaultMonthlyTokens: Long,
     val limitOwnKeyCompanies: Boolean,
     val retentionDays: Int,
     val secretsAvailable: Boolean,
     val disclosure: String,
+    // Core 0.28.2: the monthly total of the server key (0 = no cap), split in equal parts among the companies without an own
+    // cap and the Server mode; [monthlyShareTokens] is that part now (null = no cap).
+    val monthlyTotalTokens: Long = 0,
+    val monthlyShareTokens: Long? = null,
 )
 
 @Serializable
@@ -241,9 +259,13 @@ data class AssistantServerSettingsRequest(
     val acceptDisclosure: Boolean? = null,
     val model: String? = null,
     val effort: String? = null,
+    // Older apps only (before 0.22.1), the per-company default: a Core 0.28.2 server ignores it (only monthlyTotalTokens
+    // changes the total); a 0.28.1 server still reads it.
     val defaultMonthlyTokens: Long? = null,
     val limitOwnKeyCompanies: Boolean? = null,
     val retentionDays: Int? = null,
+    // Core 0.28.2: the monthly total of the server key (0 = no cap).
+    val monthlyTotalTokens: Long? = null,
 )
 
 @Serializable
@@ -261,7 +283,7 @@ data class AssistantServerCompany(
     val companyEnabled: Boolean = enabled,
     val ownKeySet: Boolean,
     val monthUsedTokens: Long,
-    // The server workspace's own row (code "servidor"; server owner only): its switch is the server one.
+    // The Server mode's own row (code "servidor"; server owner only, even without a server company): its switch is the server one.
     val serverWorkspace: Boolean = false,
 )
 
@@ -273,11 +295,10 @@ data class AssistantCompanyAllowanceRequest(
     // With allowed present the allowance is replaced (monthlyTokens null clears the override); without it, untouched.
     val allowed: Boolean? = null,
     val monthlyTokens: Long? = null,
-    // The company's own assistant switch, set by the server person; turning it on needs acceptDisclosure.
+    // The company's own assistant switch, set by the server person (on by default since Core 0.27.0).
     // [companyEnabled] is the current name; [enabled] is accepted as the same thing when companyEnabled is absent.
     val companyEnabled: Boolean? = null,
     val enabled: Boolean? = null,
-    val acceptDisclosure: Boolean? = null,
 )
 
 @Serializable

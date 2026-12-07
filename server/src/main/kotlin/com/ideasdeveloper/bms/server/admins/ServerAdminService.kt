@@ -103,6 +103,31 @@ class ServerAdminService(
         audit(by.audit, "server_admin.password_reset", details(admin.userId, admin.login))
     }
 
+    /**
+     * The administrator must change the password at the next sign-in (with the current one, which does not change); their
+     * sessions end now. Nobody sees or sets a password here (the in-app assistant and the agents use it).
+     */
+    fun requirePasswordChange(by: ServerActor, id: String): ServerAdminResponse {
+        by.requireOwner()
+        val admin = require(id)
+        store.requirePasswordChange(admin.userId)
+        endSessions(admin.userId)
+        audit(by.audit, "server_admin.password_change_required", details(admin.userId, admin.login))
+        return require(id).response()
+    }
+
+    /**
+     * Emails the administrator a password reset code through [send] (the "Olvidaste tu contraseña" of the sign-in, which
+     * never says whether anything was sent): the code goes to their own email only. Audited.
+     */
+    fun sendPasswordReset(by: ServerActor, id: String, send: (login: String) -> Unit) {
+        by.requireOwner()
+        val admin = require(id)
+        if (!admin.usable) throw ServerAdminException("ADMIN_INACTIVE", tr("El administrador está desactivado."), 409)
+        send(admin.login)
+        audit(by.audit, "server_admin.password_reset_sent", details(admin.userId, admin.login))
+    }
+
     fun setActive(by: ServerActor, id: String, active: Boolean): ServerAdminResponse {
         by.requireOwner()
         val admin = require(id)

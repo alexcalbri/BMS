@@ -41,20 +41,29 @@ class AssistantAvailability(
 )
 
 /**
- * One request of the assistant: the caller, the session actor and the store of the place (a company or the server
- * workspace). [mayUse] and [mayManage] are what the person may do NOW (decided from the session, never from the request):
- * use the assistant, and change its switch here. [serverPerson] is the server owner or administrator behind the session
- * (their own session in the workspace, or the one who opened a switcher session), read live for this request.
+ * Where a request of the assistant works: a company (its database, open for the request) or the Server mode of a server
+ * person (Core 0.27.0: no company at all; the conversations live in the control database).
+ */
+sealed interface AssistantPlace {
+    class Company(val tenant: Connection) : AssistantPlace
+    data object Server : AssistantPlace
+}
+
+/**
+ * One request of the assistant: the caller, the session actor and the store of the place (a company, or the control database
+ * in Server mode). [mayUse] and [mayManage] are what the person may do NOW (decided from the session, never from the request):
+ * use the assistant (every active user in their own session, Core 0.27.0), and change its switch here. [serverPerson] is the
+ * server owner or administrator behind the session (their own session in Server mode, or the one who opened a switcher
+ * session), read live for this request. [serverMode]: the server person's own assistant (X-Company-Code "servidor").
  */
 class AssistantContext(
     val caller: AssistantCaller,
-    val hasUsePermission: Boolean,
     private val actorResolver: () -> ActivityActor,
     val store: AssistantStore,
-    val mayUse: Boolean = caller.businessOwner || hasUsePermission,
+    val mayUse: Boolean = true,
     val mayManage: Boolean = caller.businessOwner,
     val serverPerson: ServerActor? = null,
-    val workspace: Boolean = false,
+    val serverMode: Boolean = false,
     // Who opened the company session (a switcher), when it is not the account's own: the toolbox re-checks it on every call.
     val opener: SessionOpener? = null,
 ) {
@@ -170,21 +179,24 @@ class AssistantService(
         access.tenantConnectionForCompany(companyCode) ?: throw java.sql.SQLException("company not available", "08001")
     }
 
-    /** The engine of [store]; with [companyCode] it also notifies the owner's inbox (a store without a connection source never does). */
-    fun engine(store: AssistantStore, companyCode: String? = null): AssistantEngine {
-        val notifier = companyCode?.takeIf { store.connections != null }?.let { code ->
-            AssistantNotifier(access, code) { userId -> (liveServerActor?.invoke(userId) as? ServerActorLookup.Found)?.actor?.isOwner == true }
-        }
+    /** The store of the Server mode: the control database (control V023), the conversations of the server people. */
+    fun controlStore(): AssistantStore = JdbcAssistantStore { access.centralConnection() }
+
+    /** The engine of [store]; with [inbox] it also notifies the owner's inbox (a store without a connection source never does). */
+    private fun engine(store: AssistantStore, inbox: Boolean): AssistantEngine {
+        val notifier = if (inbox && store.connections != null) AssistantNotifier(access) else null
         return AssistantEngine(store, models, clock, turnLimits, notifier = notifier)
     }
 
+    /** The engine of a request: a company's notifies the person's inbox; the Server mode has no inbox (the control database). */
+    fun engine(context: AssistantContext): AssistantEngine = engine(context.store, inbox = !context.serverMode)
+
     /**
      * The caller of a company request: [companyCode] and [userId] come from the validated session (userSession),
-     * [token] is that session's token. Null for the server workspace (its people go through [serverContext]; its staff
-     * accounts are out) or an inactive user.
+     * [token] is that session's token. The staff accounts of the server company are company users like any other (never a
+     * server tool). Null for an inactive user.
      */
     fun context(tenant: Connection, companyCode: String, userId: UUID, token: String): AssistantContext? {
-        if (companyCode.equals(ServerWorkspace.Code, ignoreCase = true)) return null
         // Who is behind the session decides whose conversations it sees: when that cannot be read, nothing is shown
         // (never the account's own conversations by default).
         val opener = openerOf(companyCode, token)
@@ -201,50 +213,45 @@ class AssistantService(
             businessOwner = user.businessOwner,
             ownHosts = serverHosts + ownDomains(companyCode),
         )
-        val permitted = user.permissions(EmpresaModuleId)?.has(AssistantIds.UsePermission) == true
         val store = store(companyCode)
         val resolver = { access.sessionActor(companyCode, token, userId, user.businessOwner) }
-        if (opener?.kind != SessionOpener.Server) return AssistantContext(caller, permitted, resolver, store)
+        // Every active user uses the assistant in their own session; the tools are the ones their permissions allow.
+        if (opener?.kind != SessionOpener.Server) return AssistantContext(caller, resolver, store)
         // A session opened from the server: the business owner's tools, but the right to use the assistant and to change
-        // its switch is the server person's own, read now (the empresa permission does not count, and a business owner
-        // session an administrator opened is not the business owner's assistant).
+        // its switch is the server person's own, read now (a business owner session an administrator opened is not the
+        // business owner's assistant).
         val server = (liveServerActor?.invoke(opener.userId) as? ServerActorLookup.Found)?.actor
         val mayUse = server != null && (server.isOwner || (server.has(ServerPermission.AssistantUse) && server.mayActOn(companyCode)))
         val mayManage = server != null && (server.isOwner || (server.has(ServerPermission.AssistantManage) && server.mayActOn(companyCode)))
-        return AssistantContext(caller, permitted, resolver, store, mayUse = mayUse, mayManage = mayManage, serverPerson = server, opener = opener)
+        return AssistantContext(caller, resolver, store, mayUse = mayUse, mayManage = mayManage, serverPerson = server, opener = opener)
     }
 
     /**
      * The lean path of the attention poll (every open app asks every 15-30 s): what waits for the person, with the fewest reads.
      * Not [context]: no module or tool resolution, no company or domain lookups, no activity actor. A server person's switcher
-     * session is decided by their live rights (one read of the central rights) and the workspace by the rights the caller
-     * already holds in [serverMayUse]; any other session by ONE read of the user in the company's database (business owner, or
-     * holding empresa.assistant.use) on the same connection as the query itself. [opener] is the session's opener, already read.
+     * session is decided by their live rights (one read of the central rights); any other session by ONE read of the user in the
+     * company's database (still active) on the same connection as the query itself. [opener] is the session's opener, already read.
      */
-    fun attention(companyCode: String, userId: UUID, ownerKey: String, opener: SessionOpener?, serverMayUse: Boolean? = null): AssistantAttention {
+    fun attention(companyCode: String, userId: UUID, ownerKey: String, opener: SessionOpener?): AssistantAttention {
         val none = AssistantAttention(0, 0, emptyList())
         val now = java.time.Instant.now()
-        val liveServer = if (opener?.kind == SessionOpener.Server) {
+        val decided = if (opener?.kind == SessionOpener.Server) {
             val server = (liveServerActor?.invoke(opener.userId) as? ServerActorLookup.Found)?.actor
             server != null && (server.isOwner || (server.has(ServerPermission.AssistantUse) && server.mayActOn(companyCode)))
         } else null
-        val decided = serverMayUse ?: liveServer
         if (decided == false) return none
         return access.tenantConnectionForCompany(companyCode)?.use { tenant ->
-            if (decided == null && !tenant.prepareStatement(
-                    """
-                    SELECT EXISTS (SELECT 1 FROM business_owner o WHERE o.user_id = u.id)
-                        OR EXISTS (SELECT 1 FROM application_user_permissions p WHERE p.user_id = u.id AND p.permission_id = ?)
-                    FROM application_users u WHERE u.id = ? AND u.is_active
-                    """.trimIndent(),
-                ).use { query ->
-                    query.setString(1, AssistantIds.UsePermission)
-                    query.setObject(2, userId)
-                    query.executeQuery().use { rows -> rows.next() && rows.getBoolean(1) }
+            if (decided == null && !tenant.prepareStatement("SELECT 1 FROM application_users WHERE id = ? AND is_active").use { query ->
+                    query.setObject(1, userId)
+                    query.executeQuery().use { rows -> rows.next() }
                 }
             ) none else attentionOn(tenant, userId, ownerKey, now)
         } ?: none
     }
+
+    /** The attention poll of the Server mode: the person's own conversations in the control database (the rights already read). */
+    fun serverAttention(actor: ServerActor): AssistantAttention =
+        if (!serverMayUse(actor)) AssistantAttention(0, 0, emptyList()) else controlStore().attention(actor.userId, ownerKey(null), Instant.now())
 
     /** The opener of the session [token] in [companyCode] as [context] reads it; a failed read is the same 503. */
     fun openerOf(companyCode: String, token: String): SessionOpener? = token.takeIf { it.isNotEmpty() }?.let {
@@ -257,17 +264,16 @@ class AssistantService(
     }
 
     /**
-     * The request of the server owner or an administrator in the server workspace ([tenant] is the workspace's database):
-     * the owner always may use it; an administrator needs server.assistant.use. Conversations are the person's own (their
-     * central user id, owner key "self"). Null when the workspace company cannot be read.
+     * The request of the server owner or an administrator in Server mode (no company: Core 0.27.0): the owner always may use
+     * it; an administrator needs server.assistant.use. Conversations are the person's own (their central user id, owner key
+     * "self"), in the control database.
      */
-    fun serverContext(tenant: Connection, actor: ServerActor): AssistantContext? {
-        val company = access.companyOf(tenant)
+    fun serverContext(actor: ServerActor): AssistantContext {
         // Their name as the server's audit and activity logs show it (display name, else login); the owner's session actor carries none.
         val name = actor.displayName?.takeIf { it.isNotBlank() } ?: access.serverPersonActor(actor.userId, ServerWorkspace.Code).name.ifBlank { actor.login }
         val caller = AssistantCaller(
             companyCode = ServerWorkspace.Code,
-            companyName = company?.name ?: ServerWorkspace.Name,
+            companyName = access.serverName(),
             userId = actor.userId,
             ownerKey = ownerKey(null),
             displayName = name,
@@ -277,11 +283,11 @@ class AssistantService(
             serverRole = if (actor.isOwner) "owner" else "admin",
         )
         val mayUse = serverMayUse(actor)
-        // The workspace has no switch of its own: it is the server's, which an administrator changes with every company in scope.
+        // The Server mode has no switch of its own: it is the server's, which an administrator changes with every company in scope.
         val mayManage = serverMayManage(actor)
         return AssistantContext(
-            caller, mayUse, { access.serverPersonActor(actor.userId, ServerWorkspace.Code) }, store(ServerWorkspace.Code),
-            mayUse = mayUse, mayManage = mayManage, serverPerson = actor, workspace = true,
+            caller, { access.serverPersonActor(actor.userId, ServerWorkspace.Code) }, controlStore(),
+            mayUse = mayUse, mayManage = mayManage, serverPerson = actor, serverMode = true,
         )
     }
 
@@ -311,22 +317,26 @@ class AssistantService(
         else -> "company:${opener.companyCode.orEmpty()}:${opener.userId}"
     }
 
-    fun availability(tenant: Connection, context: AssistantContext): AssistantAvailability {
+    fun availability(place: AssistantPlace, context: AssistantContext): AssistantAvailability {
         val server = serverConfig.read()
         val allowance = serverConfig.allowance(context.caller.companyCode)
-        // The workspace has no switch and no key of its own: the server's switch and key are the ones (rule 3 does not exist there).
-        val company = if (context.workspace) AssistantCompanySettings(enabled = server.enabled) else AssistantCompanyConfig.read(tenant)
+        // The Server mode has no switch and no key of its own: the server's switch and key are the ones (rule 3 does not exist there).
+        val company = when (place) {
+            is AssistantPlace.Company -> AssistantCompanyConfig.read(place.tenant)
+            AssistantPlace.Server -> AssistantCompanySettings(enabled = server.enabled)
+        }
         val keySource = when {
-            !context.workspace && company.ownKeySet -> "company"
+            place is AssistantPlace.Company && company.ownKeySet -> "company"
             server.keySet -> "server"
             else -> null
         }
         val limitedSources = if (server.limitOwnKeyCompanies) setOf("server", "company") else setOf("server")
-        val monthlyLimit = serverConfig.monthlyLimit(server, allowance)
+        // Its own cap, or its share of the server's monthly total (Core 0.28.2).
+        val monthlyLimit = serverConfig.monthlyLimit(context.caller.companyCode)
         val used = runCatching { context.store.monthUsage(YearMonth.from(clock().atZone(ZoneOffset.UTC)), limitedSources) }.getOrDefault(0L)
         val reason = when {
             !server.enabled -> AssistantUnavailable(AssistantIds.ReasonServerDisabled, tr("El dueño del servidor no activo el asistente."))
-            !allowance.allowed && context.workspace ->
+            !allowance.allowed && context.serverMode ->
                 AssistantUnavailable(AssistantIds.ReasonCompanyNotAllowed, tr("El dueño del servidor no permite el asistente en el espacio del servidor."))
             !allowance.allowed -> AssistantUnavailable(AssistantIds.ReasonCompanyNotAllowed, tr("El servidor no permite el asistente en esta empresa."))
             !company.enabled -> AssistantUnavailable(AssistantIds.ReasonCompanyDisabled, tr("El dueño de la empresa no activo el asistente."))
@@ -350,7 +360,7 @@ class AssistantService(
         reason = availability.unavailable?.reason,
         message = availability.unavailable?.message,
         canManage = context.mayManage,
-        workspace = context.workspace,
+        workspace = context.serverMode,
         serverPerson = context.serverPerson != null,
         manageHint = if (context.mayManage) null else manageHint(availability.unavailable?.reason, context),
         model = availability.server.model,
@@ -360,7 +370,7 @@ class AssistantService(
         limitApplies = availability.keySource == null || availability.keySource in availability.limitedSources,
         confirmationHours = turnLimits.confirmationTtl.toHours().toInt(),
         maxMessageChars = turnLimits.maxMessageChars,
-        disclosure = if (context.workspace) serverAssistantDisclosure() else assistantDisclosure(),
+        disclosure = if (context.serverMode) serverAssistantDisclosure() else assistantDisclosure(),
     )
 
     /** Who can fix [reason], when this session cannot (one sentence for the screen that explains why it is off). */
@@ -369,18 +379,19 @@ class AssistantService(
             tr("Lo configura el dueño del servidor (Ajustes del servidor > Asistente de IA).")
         AssistantIds.ReasonCompanyDisabled ->
             tr("Lo activa el dueño de la empresa (Ajustes > Asistente de IA) o el dueño del servidor.")
+        // Only a server person can lack the right to use it (every user of a company may).
         AssistantIds.ReasonPermissionRequired ->
-            if (context.serverPerson != null) tr("Pídele el permiso {0} al dueño del servidor.", AssistantIds.ServerUsePermission)
-            else tr("Pide el permiso al dueño de la empresa.")
+            if (context.serverPerson != null) tr("Pídele el permiso {0} al dueño del servidor.", AssistantIds.ServerUsePermission) else null
         else -> null
     }
 
     /** The runtime of a model request: the key opened now (never kept), the model settings and the limit. */
-    fun runtime(tenant: Connection, availability: AssistantAvailability): AssistantRuntime {
+    fun runtime(place: AssistantPlace, availability: AssistantAvailability): AssistantRuntime {
         availability.unavailable?.let { throw AssistantRefusal(403, it.reason, it.message) }
         val key = try {
             when (availability.keySource) {
-                "company" -> AssistantCompanyConfig.ownKey(tenant, secrets)
+                // Only a company has a key of its own.
+                "company" -> (place as? AssistantPlace.Company)?.let { AssistantCompanyConfig.ownKey(it.tenant, secrets) }
                 else -> serverConfig.apiKey()
             }
         } catch (failure: Exception) {
@@ -397,36 +408,66 @@ class AssistantService(
         )
     }
 
-    fun toolbox(context: AssistantContext): AssistantToolbox {
+    /**
+     * The toolbox of one request; [conversationId] names the conversation in the server audit of a server person's reads elsewhere,
+     * [appVersion] is the request's X-App-Version (installing a module checks it like its route).
+     */
+    fun toolbox(context: AssistantContext, conversationId: UUID? = null, appVersion: String? = null): AssistantToolbox {
         val caller = context.caller
-        if (!context.workspace) {
+        if (!context.serverMode) {
             val own = CompanyGrants(access, caller.companyCode, caller.userId)
             // A session a server person opened: their rights are read again on every call, not once per request.
             val opener = context.opener?.takeIf { it.kind == SessionOpener.Server }
             val grants = if (opener == null) own else SwitcherGrants(own, access, caller.companyCode, opener, liveServerActor ?: { ServerActorLookup.None })
-            return ModuleAssistantToolbox(access, caller.companyCode, caller.userId, grants) { context.actor }
+            // The business owner in their own session (or their owner switch) also reaches the other companies of their group;
+            // a session opened from the server never does.
+            val reach = if (opener == null && context.caller.businessOwner && context.opener?.kind != SessionOpener.Server) {
+                AssistantReach.GroupOwner(access, caller.companyCode, caller.userId)
+            } else {
+                AssistantReach.None
+            }
+            return ModuleAssistantToolbox(access, caller.companyCode, caller.userId, grants, reach = reach, optedIn = ::companyOptedIn, optedInOn = ::companyOptedInOn) { context.actor }
         }
-        // The server workspace: the owner's own tools there, or the administrator's (the same as their MCP agents).
-        val person = context.serverPerson ?: return ModuleAssistantToolbox(access, caller.companyCode, caller.userId, AssistantGrantSource { null }) { context.actor }
-        val grants = if (person.isOwner) ServerOwnerGrants(access, person.userId)
-        else ServerAdminGrants(access, person.userId, liveServerActor ?: { ServerActorLookup.None })
+        // The Server mode: the server tools of the owner, or of an administrator by ServerToolPolicies, on the control database.
+        val connections = AssistantConnections.control(access)
+        val person = context.serverPerson
+            ?: return ModuleAssistantToolbox(access, caller.companyCode, caller.userId, AssistantGrantSource { null }, connections = connections) { context.actor }
+        val live = liveServerActor ?: { ServerActorLookup.None }
+        val grants = ServerPersonGrants(access, person.userId, live)
+        // A write in a company leaves a server audit row too (the company, the tool and the argument names); the reads one per
+        // company and conversation (Core 0.28.2).
+        val audit = object : AssistantReachAudit {
+            override fun write(tool: String, target: String, arguments: kotlinx.serialization.json.JsonObject, ok: Boolean, optedIn: Boolean) =
+                serverConfig.auditAssistantCall(person.audit, caller.displayName, tool, target, arguments, ok, optedIn)
+
+            override fun read(tool: String, target: String, optedIn: Boolean) =
+                serverConfig.auditAssistantRead(person.audit, caller.displayName, tool, target, conversationId, optedIn)
+        }
+        val reach = if (person.isOwner) AssistantReach.ServerOwner(access, person.userId, audit) else AssistantReach.ServerAdmin(access, person.userId, live, audit)
         return ModuleAssistantToolbox(
-            access, caller.companyCode, caller.userId, grants,
+            access, caller.companyCode, caller.userId, grants, connections = connections,
             executed = { tool, arguments, ok ->
                 // The tool wrote its own row (who did it, as the owner); this one says it was the assistant of that person.
-                serverConfig.auditAssistantTool(person.audit, caller.displayName, tool.qualifiedName, arguments, ok)
+                serverConfig.auditAssistantCall(person.audit, caller.displayName, tool.qualifiedName, null, arguments, ok)
             },
             callPolicy = ServerCallPolicy(::companyOptedIn, ::companyName),
+            reach = reach, ownHasModules = false, optedIn = ::companyOptedIn, optedInOn = ::companyOptedInOn, appVersion = appVersion,
         ) { context.actor }
     }
 
     /**
      * Whether the assistant may read data of company [code] without asking: the server allows it there AND the company's own
-     * switch is on (the server workspace has no switch of its own: the server's). Anything that cannot be read counts as "no".
+     * switch is on (on by default since Core 0.27.0: only a business owner who turned it off says "no"; the server workspace has
+     * no switch of its own: the server's). Anything that cannot be read counts as "no".
      */
-    internal fun companyOptedIn(code: String): Boolean = try {
-        serverConfig.allowance(code).allowed &&
-            (code.equals(ServerWorkspace.Code, ignoreCase = true) || access.tenantConnectionForCompany(code)?.use { AssistantCompanyConfig.read(it).enabled } == true)
+    internal fun companyOptedIn(code: String): Boolean =
+        optedIn(code) { access.tenantConnectionForCompany(code)?.use { AssistantCompanyConfig.read(it).enabled } == true }
+
+    /** [companyOptedIn] with the company's switch read on [tenant], a connection of that company already open (no second one). */
+    internal fun companyOptedInOn(code: String, tenant: java.sql.Connection): Boolean = optedIn(code) { AssistantCompanyConfig.read(tenant).enabled }
+
+    private fun optedIn(code: String, switchOn: () -> Boolean): Boolean = try {
+        serverConfig.allowance(code).allowed && (code.equals(ServerWorkspace.Code, ignoreCase = true) || switchOn())
     } catch (failure: Exception) {
         log.warn("Assistant could not read whether company {} opted in: {}", code, failure.javaClass.name)
         false
@@ -453,15 +494,26 @@ class AssistantService(
         val store = if (databaseName == null) store(companyCode) else JdbcAssistantStore {
             access.tenantConnectionForDatabase(databaseName) ?: throw java.sql.SQLException("company not available", "08001")
         }
-        val expired = engine(store, companyCode).expireAll()
-        val retention = serverConfig.read().retentionDays
-        val now = clock()
-        val purged = store.purge(now.minus(java.time.Duration.ofDays(retention.toLong())), now.atZone(ZoneOffset.UTC).toLocalDate().minusMonths(13).withDayOfMonth(1))
+        val (expired, purged) = upkeep(store, engine(store, inbox = true))
         if (expired > 0 || purged > 0) log.info("Assistant upkeep of company {}: {} confirmations expired, {} conversations deleted", companyCode, expired, purged)
     }
 
+    /** The daily job of the Server mode (the control database), the same as [daily] for a company, without inbox. */
+    fun dailyServer() {
+        val store = controlStore()
+        val (expired, purged) = upkeep(store, engine(store, inbox = false))
+        if (expired > 0 || purged > 0) log.info("Assistant upkeep of the Server mode: {} confirmations expired, {} conversations deleted", expired, purged)
+    }
+
+    private fun upkeep(store: AssistantStore, engine: AssistantEngine): Pair<Int, Int> {
+        val expired = engine.expireAll()
+        val retention = serverConfig.read().retentionDays
+        val now = clock()
+        val purged = store.purge(now.minus(java.time.Duration.ofDays(retention.toLong())), now.atZone(ZoneOffset.UTC).toLocalDate().minusMonths(13).withDayOfMonth(1))
+        return expired to purged
+    }
+
     companion object {
-        const val EmpresaModuleId = "empresa"
         // Conversations a person may keep (archived included); past it, delete some first.
         const val MaxConversationsPerUser = 500
     }

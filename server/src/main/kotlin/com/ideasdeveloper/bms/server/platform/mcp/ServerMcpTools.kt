@@ -36,7 +36,7 @@ object ServerMcpTools {
     private val json = Json { encodeDefaults = true }
     private val random = SecureRandom()
 
-    // The sentence only the MCP agents get: their bridge implements acting_company. The assistant never gets it ([forAssistant]).
+    // How a server owner acts inside a company: the agents' bridge and the in-app assistant (Core 0.28.0) both implement acting_company.
     const val ActingCompanySentence =
         "Para trabajar dentro de una empresa con las herramientas de los modulos, " +
             "pasa su codigo en el argumento acting_company; el modulo debe estar activo en esa empresa (servidor_set_company_module). "
@@ -44,20 +44,10 @@ object ServerMcpTools {
     const val Instructions =
         "Administras el servidor como su dueno. Las empresas (servidor_list_companies) tienen cada una su propia base de datos; " +
             "el espacio del servidor no aparece en esa lista. " + ActingCompanySentence +
-            "Un modulo debe estar instalado en el servidor (desde la app; el agente no instala modulos) antes de poder activarlo en una empresa. " +
+            "Un modulo debe estar instalado en el servidor antes de poder activarlo en una empresa (servidor_list_modules dice cuales lo estan). " +
             "Las contrasenas nunca pasan por aqui: una empresa creada con servidor_create_company no tiene contrasena utilizable " +
             "hasta que el business owner la pone con el codigo que le llega a su correo (\"Olvidaste tu contrasena\" en el login) " +
             "o el dueno del servidor la pone desde la app (Empresas > Editar > Contrasena del business owner); avisale."
-
-    // What the in-app assistant is told about acting in other companies and about what it never does (ASSISTANT_NOTES in GLOBAL_AGENT.md).
-    const val AssistantNote =
-        "Desde este espacio solo trabajas en el espacio del servidor: no puedes actuar dentro de otra empresa; " +
-            "si el usuario quiere algo dentro de otra empresa, dile que entre a esa empresa y use alli el asistente. " +
-            "Eliminar una empresa y quitar un modulo del servidor no los haces tu: son irreversibles y se hacen desde la app; dilo asi."
-
-    /** The guidance of the server module as the in-app assistant gets it: no acting_company sentence, plus [AssistantNote]. */
-    fun forAssistant(instructions: String): String =
-        (instructions.replace(ActingCompanySentence, "").trim() + "\n\n" + AssistantNote).trim()
 
     /**
      * [extensions] adds more server tools (the extension tools); it receives the function that gives
@@ -70,12 +60,36 @@ object ServerMcpTools {
         extensionInstructions: String = "",
         // Read-only audit tools (list_server_audit, list_company_activity; ServerAuditMcpTools).
         auditTools: List<McpTool> = emptyList(),
-    ): RegisteredModuleMcp =
-        RegisteredModuleMcp(
+        // Administrators, translator, assistant, status, storage, packages and Core update (Core 0.28.1): each checks the person and
+        // ServerToolPolicies on every call (ServerToolGate), so they serve the owner's agent and the in-app assistant of any server person.
+        personTools: List<McpTool> = emptyList(),
+        personInstructions: String = "",
+        // Of [personTools], the ones MCP agents get too (ServerPersonTools.AgentTools: harmless reads); the rest only the in-app assistant.
+        personAgentTools: Set<String> = emptySet(),
+        personAgentInstructions: String = "",
+    ): RegisteredModuleMcp = mcpOf({ provisioning }, extensions, extensionInstructions, auditTools, personTools, personInstructions, personAgentTools, personAgentInstructions)
+
+    /** [mcp] with [provisioning] reached only when a tool runs (the contract tests build it with no server). */
+    fun mcpOf(
+        provisioning: () -> CompanyProvisioningService,
+        extensions: ((McpToolCall) -> String) -> List<McpTool>,
+        extensionInstructions: String,
+        auditTools: List<McpTool>,
+        personTools: List<McpTool>,
+        personInstructions: String,
+        personAgentTools: Set<String>,
+        personAgentInstructions: String,
+    ): RegisteredModuleMcp {
+        fun instructions(person: String) =
+            listOf(Instructions, extensionInstructions, if (auditTools.isEmpty()) "" else AuditInstructions, person).filter { it.isNotBlank() }.joinToString("\n\n")
+        return RegisteredModuleMcp(
             ServerMcpModuleId, Name,
-            listOf(Instructions, extensionInstructions, if (auditTools.isEmpty()) "" else AuditInstructions).filter { it.isNotBlank() }.joinToString("\n\n"),
-            (toolsWith({ provisioning }, extensions) + auditTools).map { RegisteredMcpTool(ServerMcpModuleId, Name, it) },
+            instructions(personInstructions),
+            (toolsWith(provisioning, extensions) + auditTools + personTools).map { RegisteredMcpTool(ServerMcpModuleId, Name, it) },
+            assistantOnlyTools = personTools.map { it.name }.filterNot { it in personAgentTools }.toSet(),
+            agentInstructions = instructions(personAgentInstructions),
         )
+    }
 
     private const val AuditInstructions =
         "Para auditar: servidor_list_server_audit lista la auditoria del servidor y servidor_list_company_activity el registro de actividad " +
@@ -328,8 +342,7 @@ object ServerMcpTools {
                 permission = Permission,
                 readOnly = true,
             ) { json.encodeToJsonElement(ListSerializer(ServerModuleResponse.serializer()), provisioning().listServerModules()) },
-            // install_module no se expone por MCP: instalar un modulo compila y ejecuta codigo en el servidor
-            // y los modulos aun no tienen firma. Solo se hace desde la app.
+            // install_module y update_module estan en ModuleInstallMcpTools (Core 0.28.1); autorizar un paquete sin firma solo desde la app.
             McpTool(
                 name = "remove_module",
                 title = "Quitar modulo del servidor",

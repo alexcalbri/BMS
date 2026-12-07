@@ -1,6 +1,5 @@
 package com.ideasdeveloper.bms.server.assistant
 
-import com.ideasdeveloper.bms.server.platform.ServerWorkspace
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.notifications.NotificationTarget
@@ -16,15 +15,11 @@ import java.util.UUID
  *
  * Who can be addressed: the inbox of a company is read by that company's session user, so only a person's own session
  * ("self") is notified. A server person's switcher session (owner key `server:<id>`) is skipped: the notification would sit in
- * the company's inbox addressed to a central id nobody reads there, and must never reach the business owner. In the server
- * workspace only the server owner is notified (an administrator has no inbox there). There are no per-user notification
- * preferences in the Core to honour.
+ * the company's inbox addressed to a central id nobody reads there, and must never reach the business owner. The Server mode
+ * (control database) has no inbox and no notifier (Core 0.27.0). There are no per-user notification preferences in the Core
+ * to honour.
  */
-class AssistantNotifier(
-    private val access: ModuleAccessService,
-    private val companyCode: String,
-    private val isServerOwner: (UUID) -> Boolean,
-) {
+class AssistantNotifier(private val access: ModuleAccessService) {
     private val log = LoggerFactory.getLogger(AssistantNotifier::class.java)
 
     /** A turn paused with confirmations pending. */
@@ -44,7 +39,6 @@ class AssistantNotifier(
     private fun push(store: AssistantStore, conversationId: UUID, pending: Boolean) {
         val owner = store.owner(conversationId) ?: return
         if (owner.second != "self") return
-        if (companyCode.equals(ServerWorkspace.Code, ignoreCase = true) && !isServerOwner(owner.first)) return
         // One live notification: the previous one is resolved before the new one is created.
         resolve(store, conversationId)
         val target = NotificationTarget("assistant", mapOf("conversationId" to conversationId.toString()))

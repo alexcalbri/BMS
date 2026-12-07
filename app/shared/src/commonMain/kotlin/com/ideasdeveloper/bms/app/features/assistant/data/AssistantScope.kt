@@ -43,13 +43,12 @@ data class AssistantServerCompanyRow(
 @Serializable
 data class AssistantServerCompanyRowsResponse(val companies: List<AssistantServerCompanyRow> = emptyList())
 
-// PUT /server/assistant/companies/{code}: [companyEnabled] y [acceptDisclosure] son opcionales (null = no se envian).
+// PUT /server/assistant/companies/{code}: [companyEnabled] es opcional (null = no se envia).
 @Serializable
 data class AssistantServerCompanyUpdateRequest(
     val allowed: Boolean,
     val monthlyTokens: Long? = null,
     val companyEnabled: Boolean? = null,
-    val acceptDisclosure: Boolean? = null,
 )
 
 // GET /companies/me/assistant/attention: lo que espera a la persona en todos sus dispositivos (en una empresa y en el

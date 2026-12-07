@@ -105,6 +105,11 @@ fun parseAssistantEvent(name: String, payload: String): AssistantEvent? {
                     outbound = obj.flag("outbound"),
                     preview = obj.rows("preview"),
                     previewError = obj.text("previewError")?.takeIf { it.isNotBlank() },
+                    // Core 0.28.0: empresa en la que actua la accion; ausente = la propia (servidores anteriores).
+                    targetCompany = obj.text("targetCompany")?.takeIf { it.isNotBlank() },
+                    // Core 0.28.2: su nombre y si la persona nunca la nombro (el aviso lo pinta la app); ausentes en servidores anteriores.
+                    targetCompanyName = obj.text("targetCompanyName")?.takeIf { it.isNotBlank() },
+                    unmentioned = obj.flag("unmentioned"),
                 ),
             )
         }
@@ -129,5 +134,5 @@ private fun JsonObject.number(key: String): Long? = (this[key] as? JsonPrimitive
 // Filas de resumen o de vista previa; lo que no sea una fila valida se ignora.
 private fun JsonObject.rows(key: String): List<AssistantSummaryRow> = (this[key] as? JsonArray).orEmpty().mapNotNull { row ->
     val rowObject = row as? JsonObject ?: return@mapNotNull null
-    AssistantSummaryRow(rowObject.text("label").orEmpty(), rowObject.text("value").orEmpty(), rowObject.flag("hiddenCharacters"))
+    AssistantSummaryRow(rowObject.text("label").orEmpty(), rowObject.text("value").orEmpty(), rowObject.flag("hiddenCharacters"), rowObject.text("kind"))
 }

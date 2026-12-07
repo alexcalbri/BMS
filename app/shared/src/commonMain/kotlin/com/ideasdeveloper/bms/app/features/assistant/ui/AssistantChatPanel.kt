@@ -257,13 +257,41 @@ private fun ConfirmationCardView(card: ConfirmationCard, chat: AssistantChatStat
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 640.dp)
-            .border(1.dp, if (confirmation.destructive || confirmation.outbound) colors.danger else colors.border, MaterialTheme.shapes.medium)
+            .border(
+                if (confirmation.destructive) 2.dp else 1.dp,
+                if (confirmation.destructive || confirmation.outbound) colors.danger else colors.border,
+                MaterialTheme.shapes.medium,
+            )
             .background(colors.surfaceAlt, MaterialTheme.shapes.medium)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(tr("El asistente quiere hacer esto"), style = MaterialTheme.typography.labelMedium, color = colors.muted)
         Text(confirmation.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.text)
+        // Otra empresa: el servidor solo la manda cuando la accion actua fuera del lugar (nunca la propia; "servidor" en el modo
+        // Servidor si lo es). Se ve antes que nada, con su nombre cuando la persona la alcanza.
+        // Un servidor anterior (0.28.1) mandaba la propia empresa sin nombre ni marca: esa no se muestra como "otra".
+        val target = confirmation.targetCompany
+            ?.takeIf { confirmation.targetCompanyName != null || confirmation.unmentioned || !it.equals(chat.companyCode, ignoreCase = true) }
+            ?.let { code -> confirmation.targetCompanyName?.let { "$it ($code)" } ?: code }
+        if (confirmation.unmentioned) {
+            Text(
+                tr("No mencionaste esta empresa en la conversación."),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.danger,
+                modifier = Modifier.fillMaxWidth().border(1.dp, colors.danger, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+        if (target != null) {
+            Text(
+                tr("Actúa en otra empresa: {0}", target),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.accentText,
+                modifier = Modifier.fillMaxWidth().background(colors.surface, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
         if (confirmation.module.isNotBlank()) {
             Text(tr("Módulo: {0}", confirmation.module), style = MaterialTheme.typography.bodySmall, color = colors.muted)
         }
@@ -277,6 +305,7 @@ private fun ConfirmationCardView(card: ConfirmationCard, chat: AssistantChatStat
             )
         }
         if (confirmation.destructive) {
+            Text(tr("Acción delicada"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.danger)
             Text(tr("Esta acción elimina o cambia datos y no se puede deshacer fácilmente."), style = MaterialTheme.typography.bodySmall, color = colors.danger)
         }
         confirmation.previewError?.let {
@@ -284,8 +313,9 @@ private fun ConfirmationCardView(card: ConfirmationCard, chat: AssistantChatStat
         }
         if (confirmation.preview.isNotEmpty()) {
             Text(tr("Vista previa"), style = MaterialTheme.typography.labelLarge, color = colors.accentText)
+            // El aviso ya se ve arriba (campo unmentioned): su fila no se repite.
             confirmation.preview.forEachIndexed { index, row ->
-                ConfirmationRow(row, "p$index" in expanded) { expanded = expanded + "p$index" }
+                if (row.kind != "unmentioned") ConfirmationRow(row, "p$index" in expanded) { expanded = expanded + "p$index" }
             }
         }
         if (confirmation.summary.isNotEmpty()) {

@@ -104,6 +104,9 @@ class RemoteModuleCatalog(
     // a module installs, so without this the limit runs out and the catalog looks empty for an hour.
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Cached>()
 
+    /** The last good reading of [catalogUrl] whatever its age, or null: never a request (the previews of the server tools). */
+    fun cached(catalogUrl: String): List<RemoteModulePackage>? = cache[catalogUrl.trim()]?.modules
+
     fun modules(catalogUrl: String): List<RemoteModulePackage> {
         val key = catalogUrl.trim()
         if (key.isBlank()) return emptyList()
