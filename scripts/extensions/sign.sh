@@ -61,7 +61,10 @@ hash="$(tree_hash "$dir")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 # Los 32 bytes del hash, a partir de su hex.
-printf "$(printf '%s' "$hash" | sed 's/../\x&/g')" > "$work/hash.bin"
+# La barra va doblada: con una sola, sed escribe «x41» en vez de «\\x41» y se firmaria el texto, no los bytes.
+# shellcheck disable=SC2059
+printf "$(printf '%s' "$hash" | sed 's/../\\x&/g')" > "$work/hash.bin"
+[ "$(wc -c < "$work/hash.bin")" -eq 32 ] || { echo "No se pudieron obtener los 32 bytes del hash." >&2; exit 1; }
 openssl pkeyutl -sign -inkey "$key" -rawin -in "$work/hash.bin" -out "$work/signature.bin"
 signature="$(openssl base64 -A -in "$work/signature.bin")"
 
