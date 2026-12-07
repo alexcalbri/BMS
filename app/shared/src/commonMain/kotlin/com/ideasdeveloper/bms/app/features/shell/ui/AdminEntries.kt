@@ -15,12 +15,25 @@ import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
 import com.ideasdeveloper.bms.app.features.auth.data.can
 import com.ideasdeveloper.bms.app.features.auth.data.isServerLevel
 import com.ideasdeveloper.bms.app.features.auth.data.isServerOwner
+import com.ideasdeveloper.bms.ui.UiSidebarNode
+import com.ideasdeveloper.bms.ui.UiSidebarNodeType
 
-// Pantalla de administracion de empresa o servidor (no es un modulo de negocio): entrada del menu de la cuenta.
-internal data class AdminEntry(val title: String, val moduleId: String)
+// Entrada del menu de la cuenta: una pantalla de administracion de empresa o servidor, o un modulo que el servidor manda a
+// los ajustes ([module]: su nodo de UiSidebar.settings, Core 0.28.3; se abre como una funcion de la barra).
+internal data class AdminEntry(val title: String, val moduleId: String, val module: UiSidebarNode? = null)
 
 // Entradas del menu de la cuenta cuando la barra lateral esta lista; nulo = no hay (cargando, con error o sin barra).
-internal class AdminMenu(val entries: List<AdminEntry>, val onOpen: (String) -> Unit)
+internal class AdminMenu(val entries: List<AdminEntry>, val onOpen: (AdminEntry) -> Unit)
+
+/**
+ * Una entrada por cada modulo de ajustes de la empresa de la sesion que mando el servidor (UiSidebar.settings), con su nombre
+ * ya traducido. Un servidor anterior no manda ninguno: el modulo sigue en la barra.
+ */
+internal fun settingsModuleEntries(settings: List<UiSidebarNode>, sessionCompany: String?): List<AdminEntry> =
+    settings.filter { it.type == UiSidebarNodeType.Module && it.moduleId != null && it.children.isNotEmpty() && it.companyCode == sessionCompany }
+        .distinctBy { it.moduleId }
+        .map { node -> AdminEntry(node.label, node.moduleId!!, node) }
+        .sortedBy { it.title.lowercase() }
 
 internal val LocalAdminMenu = compositionLocalOf<AdminMenu?> { null }
 
@@ -31,6 +44,7 @@ internal fun adminEntries(
     assistantSupported: Boolean,
     translationSupported: Boolean,
     activityLogAvailable: Boolean,
+    moduleEntries: List<AdminEntry> = emptyList(),
 ): List<AdminEntry> = buildList {
     val canSeeEmpresa = session?.role == "business_owner" || session.can(ServerPermission.CompaniesView)
     if (canSeeEmpresa) {
@@ -65,11 +79,14 @@ internal fun adminEntries(
     if (activityLogAvailable) {
         add(AdminEntry(tr("Registro de actividad"), "company-activity"))
     }
+    // Los modulos van despues (el menu los separa); uno con el mismo titulo que una entrada del sistema no se agrega.
+    val system = map { it.title.lowercase() }.toSet()
+    addAll(moduleEntries.filter { it.title.lowercase() !in system })
 }
 
 /** Lo que el servidor admite (Core, registro de actividad) y las entradas resultantes; solo consulta con [enabled]. */
 @Composable
-internal fun rememberAdminEntries(serverUrl: String?, session: LoginResponse?, enabled: Boolean): List<AdminEntry> {
+internal fun rememberAdminEntries(serverUrl: String?, session: LoginResponse?, enabled: Boolean, moduleEntries: List<AdminEntry> = emptyList()): List<AdminEntry> {
     var serverAdminsSupported by remember { mutableStateOf(false) }
     var assistantSupported by remember { mutableStateOf(false) }
     var translationSupported by remember { mutableStateOf(false) }
@@ -91,5 +108,5 @@ internal fun rememberAdminEntries(serverUrl: String?, session: LoginResponse?, e
         assistantSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 14, 0) } == true
         translationSupported = version?.coreVersion?.let { isCoreAtLeast(it, 0, 26, 0) } == true
     }
-    return adminEntries(session, serverAdminsSupported, assistantSupported, translationSupported, activityLogAvailable)
+    return adminEntries(session, serverAdminsSupported, assistantSupported, translationSupported, activityLogAvailable, moduleEntries)
 }

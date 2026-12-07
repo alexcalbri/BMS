@@ -389,6 +389,13 @@ class ModulePackageBuilder(
         // The version names the jar (<id>-<version>.jar): only digits and dots, so it can never leave the module's folder.
         if (manifest["version"]?.jsonPrimitive?.contentOrNull?.let { VersionPattern.matches(it) } != true) problems += "module.json requiere version con la forma MAYOR.MENOR.PARCHE (solo cifras)."
         if (manifest["bundled"]?.jsonPrimitive?.booleanOrNull == true) problems += "es un modulo base; ya viene con el servidor."
+        manifest["placement"]?.let { placement ->
+            val value = (placement as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.trim()
+            if (value !in ModulePlacement.all) problems += "module.json 'placement' debe ser \"sidebar\" o \"settings\"."
+            if (value == ModulePlacement.Settings && sourcesDeclareNavigation(moduleDir)) {
+                problems += "un modulo con placement \"settings\" abre una sola pantalla (su inicio): no puede declarar navigation."
+            }
+        }
         // El catalogo y el paquete pueden no coincidir: el module.json del paquete tambien se revisa.
         ModuleRequirementGate.coreProblem(manifest["minCoreVersion"]?.jsonPrimitive?.contentOrNull, coreVersion)
             ?.let { throw ModuleBuildException(it.message) }
@@ -419,6 +426,15 @@ class ModulePackageBuilder(
         }
         if (problems.isNotEmpty()) throw ModuleBuildException("El modulo no cumple la estructura: " + problems.joinToString(" "))
         return manifest
+    }
+
+    // Whether the module's sources give it its own navigation (`override val navigation`): several functions, not one screen.
+    private fun sourcesDeclareNavigation(moduleDir: Path): Boolean {
+        val kotlinRoot = moduleDir.resolve("server/src/main/kotlin")
+        if (!Files.isDirectory(kotlinRoot)) return false
+        return Files.walk(kotlinRoot).use { files ->
+            files.filter { Files.isRegularFile(it) && it.toString().endsWith(".kt") }.anyMatch { NavigationOverride.containsMatchIn(Files.readString(it)) }
+        }
     }
 
     private fun compile(sources: Path, classes: Path, work: Path) {
@@ -502,6 +518,8 @@ class ModulePackageBuilder(
         private val signatureJson = Json { ignoreUnknownKeys = true }
         private val CommitPattern = Regex("[a-f0-9]{40}")
         private val VersionPattern = Regex("[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}")
+        // `override val navigation` (ServerModule.navigation) in a module's sources.
+        private val NavigationOverride = Regex("override\\s+val\\s+navigation\\b")
         private val RefPattern = Regex("[A-Za-z0-9._/-]+")
 
         fun providerClassName(moduleId: String): String =
@@ -540,6 +558,7 @@ object ModulePackageLoader {
                 minCoreVersion = manifest["minCoreVersion"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
                 minAppVersion = manifest["minAppVersion"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
                 extensionApiSince = manifest["extensionApiSince"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
+                placement = manifest["placement"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it in ModulePlacement.all },
             )
         }
     }.getOrDefault(ModuleRequirements())

@@ -113,6 +113,15 @@ Validation rules:
 - `packageUrl`, when present, must start with `http://` or `https://`.
 - `packageSha256`, when present, must be a 64-character SHA-256 hex digest.
 - `locked` is ignored for remote modules; base locked modules belong to Core.
+- `placement` (optional, Core 0.28.3): `"sidebar"` (default) or `"settings"`. A
+  module with `"settings"` is not shown in the app's sidebar but in its settings
+  menu, under its display name, with the same permissions and per-company rules
+  (`UiSidebar.settings`, only for the session's company). Read from the installed
+  package's `module.json`; a module compiled into the server for `:server:run`
+  keeps the sidebar. A settings module opens ONE screen (its home): it cannot
+  declare `navigation` (`validateModules` and the package build reject it), and if
+  it still shows more than one function it stays in the sidebar. Apps before
+  0.22.2 do not show the settings menu entry: there the module is not reachable.
 
 ## How optional modules reach a server
 

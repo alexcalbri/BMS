@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ideasdeveloper.bms"
-version = "0.28.2"
+version = "0.28.3"
 application {
     mainClass = "com.ideasdeveloper.bms.server.app.ApplicationKt"
 }
@@ -170,6 +170,15 @@ val validateModules = tasks.register("validateModules") {
                         if ((json[key] as? String).isNullOrBlank()) problem("module.json requires '$key'.")
                     }
                     if (json.containsKey("bundled") && json["bundled"] !is Boolean) problem("module.json 'bundled' must be true or false.")
+                    val placement = (json["placement"] as? String)?.trim()
+                    if (json.containsKey("placement") && placement !in listOf("sidebar", "settings")) {
+                        problem("module.json 'placement' must be \"sidebar\" or \"settings\" (where the app shows the module).")
+                    }
+                    // A settings module opens one screen (its home) from the settings menu: no navigation of its own.
+                    val navigationOverride = Regex("override\\s+val\\s+navigation\\b")
+                    if (placement == "settings" && module.resolve("server/src/main/kotlin").walkTopDown().any { it.isFile && it.extension == "kt" && navigationOverride.containsMatchIn(it.readText()) }) {
+                        problem("module.json 'placement' \"settings\" opens one screen: the module cannot declare navigation (see modules/README.md).")
+                    }
                     manifestVersion = json["version"] as? String
                 }
             }

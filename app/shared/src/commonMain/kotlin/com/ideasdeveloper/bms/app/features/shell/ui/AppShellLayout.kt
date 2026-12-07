@@ -233,9 +233,18 @@ internal fun AppShellLayout(
     val barVisible = showSidebar && controller.phase != SidebarPhase.Unsupported
     val colors = AppTheme.colors
     // Con la barra lista, las pantallas de administracion pasan al menu de la cuenta de la barra superior.
-    val entries = rememberAdminEntries(serverUrl, session, enabled = controller.phase == SidebarPhase.Ready)
+    // Los modulos que el servidor manda a los ajustes (Core 0.28.3) van al mismo menu y se abren como su funcion de la barra.
+    val moduleEntries = remember(controller.settings, sessionCompany) { settingsModuleEntries(controller.settings, sessionCompany) }
+    val entries = rememberAdminEntries(serverUrl, session, enabled = controller.phase == SidebarPhase.Ready, moduleEntries = moduleEntries)
     val adminMenu = remember(entries, controller.phase) {
-        if (controller.phase == SidebarPhase.Ready && entries.isNotEmpty()) AdminMenu(entries) { id -> currentAdmin(id) } else null
+        if (controller.phase == SidebarPhase.Ready && entries.isNotEmpty()) {
+            AdminMenu(entries) { entry ->
+                val module = entry.module
+                val function = module?.children?.firstOrNull()
+                if (module == null || function == null) currentAdmin(entry.moduleId)
+                else openTarget(entry.moduleId, function.action, function.switchToCompany, module.companyCode, null, null)
+            }
+        } else null
     }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wide = maxWidth >= WideShellWidth

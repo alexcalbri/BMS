@@ -27,6 +27,7 @@ private fun buildEnglishStrings(): Map<String, String> {
 
 private fun englishPart0(): Map<String, String> = mapOf(
     "Registro de actividad" to "Activity log",
+    "Módulos" to "Modules",
     "Quién hizo qué, cuándo y dónde en la empresa" to "Who did what, when and where in the company",
     "Auditoría del servidor" to "Server audit",
     "Actividad en empresas" to "Activity in companies",

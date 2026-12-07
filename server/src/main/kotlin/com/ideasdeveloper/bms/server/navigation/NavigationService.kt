@@ -94,7 +94,8 @@ class NavigationService(
     private val log = LoggerFactory.getLogger(NavigationService::class.java)
 
     private sealed interface Load {
-        class Ok(val modules: List<UiSidebarNode>) : Load
+        // [settings]: the modules the app shows in its settings menu (module.json `placement`), never in [modules].
+        class Ok(val modules: List<UiSidebarNode>, val settings: List<UiSidebarNode> = emptyList()) : Load
         data object Denied : Load
         data object Failed : Load
     }
@@ -127,15 +128,16 @@ class NavigationService(
         val single = resolved.single
         val selector = if (visible.size > 1) selectorOf(visible) else null
         val selected = single?.code ?: UiSidebarOption.AllId
+        val settings = mutableListOf<UiSidebarNode>()
         val nodes = when {
             single != null -> when (val load = load(caller, single)) {
-                is Load.Ok -> load.modules
+                is Load.Ok -> load.modules.also { settings += load.settings }
                 Load.Denied -> return NavigationResult.NotFound
                 Load.Failed -> return NavigationResult.Unavailable
             }
-            else -> allNodes(caller, visible, resolved.own)
+            else -> allNodes(caller, visible, resolved.own, settings)
         }
-        return NavigationResult.Found(UiSidebar(caller.companyCode, selected, selector, nodes, resolved.truncated.takeIf { it }))
+        return NavigationResult.Found(UiSidebar(caller.companyCode, selected, selector, nodes, resolved.truncated.takeIf { it }, settings.takeIf { it.isNotEmpty() }))
     }
 
     private fun selectorOf(visible: List<ScopeCompany>) = UiSidebarSelector(
@@ -145,7 +147,7 @@ class NavigationService(
 
     // ---- «Todas»: companies (and, for a server owner or administrator, the groups of their business owner) ----
 
-    private suspend fun allNodes(caller: ScopeCaller, visible: List<ScopeCompany>, own: ScopeCompany?): List<UiSidebarNode> {
+    private suspend fun allNodes(caller: ScopeCaller, visible: List<ScopeCompany>, own: ScopeCompany?, settings: MutableList<UiSidebarNode>): List<UiSidebarNode> {
         val groupNames = if (caller.serverPerson) ownerNames(visible) else emptyMap()
         // Display order: by group (server persons) and then by name; the modules of the first [companiesLoaded] come in the response, the session's own first.
         fun groupName(company: ScopeCompany) = company.group?.let { groupNames[it] }.orEmpty().lowercase()
@@ -160,6 +162,8 @@ class NavigationService(
             eager.associateWith { company -> async { gate.withPermit { load(caller, company) } } }.mapValues { it.value.await() }
         }
         // A company the user could not open the usual way is left out; one that failed or was not read keeps its node, to be asked for later.
+        // The settings modules of the session's own company only (the app's settings menu acts there).
+        own?.let { (loads[it] as? Load.Ok)?.let { load -> settings += load.settings } }
         val nodes = displayed.mapNotNull { company ->
             when (val load = loads[company]) {
                 Load.Denied -> null
@@ -222,7 +226,12 @@ class NavigationService(
         return try {
             val outcome = withTimeoutOrNull(limits.companyMillis) {
                 val granted = runInterruptible(Dispatchers.IO) { scope.accessIn(caller, company)?.let(slot::offer) } ?: return@withTimeoutOrNull Load.Denied
-                Load.Ok(modules(caller, company, granted))
+                // A settings module goes there only with one function and no submenu (its home); otherwise it stays in the
+                // sidebar, so no function becomes unreachable.
+                val (settings, sidebar) = modules(caller, company, granted).partition { node ->
+                    registry.inSettings(node.moduleId.orEmpty()) && node.children.size == 1 && node.children.single().children.isEmpty()
+                }
+                Load.Ok(sidebar, settings)
             }
             outcome ?: Load.Failed.also { log.warn("Navegacion: la empresa '{}' tardo mas de {} ms.", company.code, limits.companyMillis) }
         } catch (failure: CancellationException) {
@@ -298,7 +307,8 @@ class NavigationService(
     }
 
     private companion object {
-        // Base modules the app shows in its own screens, never as a module of the sidebar.
+        // Base modules the app shows in its own screens, never as a module of the sidebar. The modules whose module.json says
+        // `"placement": "settings"` (Core 0.28.3) are read the same way (same permissions) and go to UiSidebar.settings.
         val Hidden: Set<String> = AlwaysEnabledModules + ServerMcpModuleId
     }
 }

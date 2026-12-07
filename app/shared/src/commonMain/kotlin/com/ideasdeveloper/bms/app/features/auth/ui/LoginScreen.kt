@@ -7,6 +7,7 @@ import com.ideasdeveloper.bms.app.core.theme.appFieldColors
 import com.ideasdeveloper.bms.app.core.layout.AdaptiveLayout
 import com.ideasdeveloper.bms.app.core.layout.ContentWidth
 import com.ideasdeveloper.bms.app.core.layout.contentWidth
+import com.ideasdeveloper.bms.app.core.ui.isEnterKey
 import com.ideasdeveloper.bms.app.features.shell.ui.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,9 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
@@ -102,8 +101,7 @@ fun LoginScreen(
 
     // Enter de teclados fisicos (escritorio, web y tabletas con teclado).
     val submitOnEnter = Modifier.onPreviewKeyEvent { event ->
-        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-        if (enter && event.type == KeyEventType.KeyDown && canSubmit) {
+        if (event.isEnterKey() && event.type == KeyEventType.KeyDown && canSubmit) {
             submit()
             true
         } else {

@@ -25,6 +25,9 @@ data class UiSidebar(
     val nodes: List<UiSidebarNode> = emptyList(),
     // Verdadero si habia mas empresas de las que el servidor lista por peticion (piden una por una con `company`).
     val truncated: Boolean? = null,
+    // Core 0.28.3: los modulos que la app muestra en su menu de ajustes y no en la barra (module.json "placement": "settings"),
+    // como nodos de modulo con sus funciones, de las empresas leidas en esta respuesta. Nulo con un servidor anterior o si no hay.
+    val settings: List<UiSidebarNode>? = null,
 )
 
 @Serializable

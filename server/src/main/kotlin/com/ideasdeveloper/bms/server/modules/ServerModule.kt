@@ -219,6 +219,9 @@ class ModuleRegistry(
     /** module.json's extensionApiSince of an installed package: its extensions must declare a minModuleVersion at least that high. */
     fun extensionApiSince(moduleId: String): String? = packageRequirements[moduleId]?.extensionApiSince
 
+    /** module.json's `placement` of an installed package (Core 0.28.3): true when the app shows it in its settings menu. */
+    fun inSettings(moduleId: String): Boolean = packageRequirements[moduleId]?.placement == ModulePlacement.Settings
+
     fun installedModuleIds(): Set<String> = installedIds.toSet()
 
     /**

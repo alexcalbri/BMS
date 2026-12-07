@@ -37,8 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.ideasdeveloper.bms.AssistantStatusResponse
 import com.ideasdeveloper.bms.AssistantSummaryRow
@@ -46,6 +48,7 @@ import com.ideasdeveloper.bms.app.core.i18n.tr
 import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import com.ideasdeveloper.bms.app.core.theme.appFieldColors
+import com.ideasdeveloper.bms.app.core.ui.sendOnEnter
 
 // Panel del chat: mensajes (con la respuesta llegando en directo), avisos, uso del mes y campo de texto.
 @Composable
@@ -98,15 +101,38 @@ internal fun AssistantChatPanel(
                 TextButton(onClick = chat::reload) { Text(tr("Actualizar"), color = colors.accentText) }
             }
             else -> Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Misma condicion para el boton y para Enter.
+                val canSend = draft.isNotBlank() && !chat.loading && !chat.streaming
+                // El campo lleva cursor y seleccion (para el salto con Ctrl/Shift+Enter); el texto manda el borrador:
+                // si cambia desde fuera (se limpia al enviar o vuelve si el servidor lo rechaza), el cursor va al final.
+                var typed by remember { mutableStateOf(TextFieldValue(draft)) }
+                val field = if (typed.text == draft) typed else TextFieldValue(draft, TextRange(draft.length))
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = { onDraftChange(it.take(status.maxMessageChars)) },
+                    value = field,
+                    onValueChange = { value ->
+                        val text = value.text.take(status.maxMessageChars)
+                        typed = if (text == value.text) value else TextFieldValue(text, TextRange(text.length))
+                        onDraftChange(text)
+                    },
                     placeholder = { Text(tr("Escribe tu mensaje")) },
                     minLines = 1,
                     maxLines = 5,
                     enabled = !chat.streaming,
                     colors = appFieldColors(),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).sendOnEnter(
+                        canSend = canSend,
+                        composing = field.composition != null,
+                        onSend = onSend,
+                        onNewLine = {
+                            // Reemplaza la seleccion (o inserta en el cursor) y respeta el maximo de caracteres.
+                            val start = field.selection.min
+                            val text = field.text.replaceRange(start, field.selection.max, "\n")
+                            if (text.length <= status.maxMessageChars) {
+                                typed = TextFieldValue(text, TextRange(start + 1))
+                                onDraftChange(text)
+                            }
+                        },
+                    ),
                 )
                 if (chat.streaming) {
                     Button(
@@ -116,7 +142,7 @@ internal fun AssistantChatPanel(
                 } else {
                     Button(
                         onClick = onSend,
-                        enabled = draft.isNotBlank() && !chat.loading,
+                        enabled = canSend,
                         colors = accentButtonColors(),
                     ) { Text(tr("Enviar")) }
                 }

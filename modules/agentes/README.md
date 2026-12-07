@@ -273,3 +273,10 @@ names this module. Warnings about agents that could not be disconnected say "rev
 ## 0.9.1: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.9.2: in the app's settings menu
+
+`module.json` declares `"placement": "settings"`: from Core 0.28.3 the app shows "Agentes IA" in its settings menu instead of the sidebar
+(same screen, same permissions). An older Core ignores the field and keeps it in the sidebar. An app before 0.22.2 does not have
+the entry, so with Core 0.28.3 it no longer shows "Agentes IA" anywhere (the owner's decision: no compatibility for older apps). No
+change in tools, routes, permissions or migrations; the package must be signed again.

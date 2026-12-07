@@ -70,6 +70,10 @@ internal class SidebarController(userId: String) {
     var selector by mutableStateOf<UiSidebarSelector?>(null)
         private set
 
+    // Modulos que el servidor manda al menu de ajustes y no a la barra (UiSidebar.settings, Core 0.28.3); vacio con un servidor anterior.
+    var settings by mutableStateOf<List<UiSidebarNode>>(emptyList())
+        private set
+
     // Rotulo de la entrada «Servidor» (nombre del servidor o «Servidor») si el selector debe ofrecer volver a el (dueno o administrador dentro de una empresa); nulo = sin entrada.
     var serverEntry by mutableStateOf<String?>(null)
 
@@ -360,8 +364,11 @@ internal class SidebarController(userId: String) {
             if (!epoch.isCurrent(ticket)) return
             when (result) {
                 is SidebarLoad.Loaded -> nodes = withCompanyModules(nodes, company.id, sanitizeSidebar(result.sidebar.nodes))
-                // La empresa ya no esta disponible: se quita sin avisar.
-                SidebarLoad.NotFound -> nodes = withoutSidebarNode(nodes, company.id)
+                // La empresa ya no esta disponible: se quita sin avisar (y sus modulos de ajustes, si los hubiera).
+                SidebarLoad.NotFound -> {
+                    nodes = withoutSidebarNode(nodes, company.id)
+                    settings = settings.filter { it.companyCode != code }
+                }
                 is SidebarLoad.Failed -> companyErrors = companyErrors + (company.id to result.message)
             }
         } finally {
@@ -373,6 +380,7 @@ internal class SidebarController(userId: String) {
     private fun apply(sidebar: UiSidebar) {
         val tree = sanitizeSidebar(sidebar.nodes)
         nodes = tree
+        settings = sanitizeSidebar(sidebar.settings.orEmpty())
         selector = sidebar.selector?.takeIf { it.options.isNotEmpty() }
         selected = sidebar.selected
         // La primera vez todo va plegado (salvo una empresa con un modulo); despues manda lo que dejo el usuario.

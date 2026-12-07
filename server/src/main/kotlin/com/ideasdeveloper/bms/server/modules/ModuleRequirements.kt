@@ -10,7 +10,17 @@ data class ModuleRequirements(
     // First module version whose extension API the extensions of this module must have been written for (module.json,
     // CRM_EXTENSION_API.md C0.6). An extension whose minModuleVersion is lower becomes incompatible. Null: no baseline.
     val extensionApiSince: String? = null,
+    // Where the app shows the module (module.json `placement`, Core 0.28.3): [ModulePlacement.Settings] in the settings
+    // menu instead of the sidebar; null is the sidebar.
+    val placement: String? = null,
 )
+
+/** Values of module.json `placement` (Core 0.28.3): the sidebar (default) or the app's settings menu. */
+object ModulePlacement {
+    const val Sidebar = "sidebar"
+    const val Settings = "settings"
+    val all = setOf(Sidebar, Settings)
+}
 
 /** Un minimo no cumplido: [code] es MODULE_NEEDS_CORE o MODULE_NEEDS_APP. */
 data class ModuleRequirementProblem(val code: String, val message: String)

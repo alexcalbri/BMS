@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,12 +201,22 @@ fun AuthenticatedTopBar(
                     )
                 }
                 if (visibility.adminEntries) {
-                    adminMenu?.entries?.forEach { entry ->
+                    val (modules, system) = adminMenu?.entries.orEmpty().partition { it.module != null }
+                    (system + modules).forEach { entry ->
+                        // Los modulos del servidor van aparte, bajo «Módulos».
+                        if (entry === modules.firstOrNull()) {
+                            if (system.isNotEmpty()) HorizontalDivider()
+                            Text(
+                                tr("Módulos"),
+                                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(entry.title) },
                             onClick = {
                                 menuExpanded = false
-                                adminMenu.onOpen(entry.moduleId)
+                                adminMenu?.onOpen?.invoke(entry)
                             },
                         )
                     }
