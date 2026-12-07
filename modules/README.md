@@ -51,7 +51,7 @@ Rules:
 
 - `<id>` is the folder name, the module id and the last part of the Kotlin
   package. It must match `[a-z][a-z0-9_]{0,62}`.
-- Only `README.md`, `module.json`, `api-surface.txt`, `migrations/` and `server/` are allowed at the
+- Only `README.md`, `module.json`, `api-surface.txt`, `extension.sig.json` (the signature of the package, written by `scripts/dev/sign-release.sh`), `migrations/` and `server/` are allowed at the
   module root (hidden files are ignored). There is no `shared/` or client folder:
   **modules never contain app code**. The app draws modules from the server
   (native pieces) or shows their web pages (see *Module user interface*).

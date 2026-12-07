@@ -140,7 +140,7 @@ val validateModules = tasks.register("validateModules") {
     doLast {
         val idPattern = Regex("[a-z][a-z0-9_]{0,62}")
         val migrationPattern = Regex("V[0-9]{3}__[a-z0-9_]+\\.sql")
-        val allowedTopLevel = setOf("README.md", "module.json", "api-surface.txt", "migrations", "server")
+        val allowedTopLevel = setOf("README.md", "module.json", "api-surface.txt", "extension.sig.json", "migrations", "server")
         val allowedSourceRoots = setOf("src/main/kotlin", "src/main/resources", "src/test/kotlin")
         val problems = mutableListOf<String>()
 
