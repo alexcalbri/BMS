@@ -8,6 +8,7 @@ import com.ideasdeveloper.bms.server.http.ClientAddresses
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.CustomerSql
 import com.ideasdeveloper.bms.server.mail.MailException
+import com.ideasdeveloper.bms.server.mail.MailLimitException
 import com.ideasdeveloper.bms.server.mail.MailSender
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.notifications.NotificationText
@@ -280,15 +281,24 @@ class HotspotPortal(private val access: ModuleAccessService) {
             Instant.now().plus(Duration.ofMinutes(settings.codeTtlMinutes.toLong())),
         )
 
+        // Por el rele del servidor el nombre libre del portal se limpia (sin enlaces); con el SMTP de la empresa se mantiene tal cual.
+        val greetingName = if (smtp.localRelay) HotspotMail.relayGuestName(values.name).ifBlank { tr("invitado") } else values.name
         try {
             MailSender.sendText(
                 settings = smtp,
                 to = values.email,
                 subject = settings.emailSubject,
-                body = tr("Hola {0},\n\nTu codigo de acceso a {1} es: {2}\n\nVence en {3} minutos si no lo usas. Puedes usarlo en hasta 2 dispositivos, y la sesion termina al mismo tiempo en los dos.\nSi no lo solicitaste, ignora este correo.", values.name, settings.networkName, code, settings.codeTtlMinutes),
+                body = tr("Hola {0},\n\nTu codigo de acceso a {1} es: {2}\n\nVence en {3} minutos si no lo usas. Puedes usarlo en hasta 2 dispositivos, y la sesion termina al mismo tiempo en los dos.\nSi no lo solicitaste, ignora este correo.", greetingName, settings.networkName, code, settings.codeTtlMinutes),
             )
+        } catch (failure: MailLimitException) {
+            // El servidor llego a su limite de correos: el codigo no sale, y la persona no tiene que revisar su direccion.
+            connection.prepareStatement("DELETE FROM hotspot_codes WHERE id = ?").use { delete ->
+                delete.setObject(1, codeId)
+                delete.executeUpdate()
+            }
+            return retry(tr("Ya se enviaron varios codigos. Espera un rato y vuelve a intentarlo."))
         } catch (failure: MailException) {
-            log.warn("Hotspot {}: no se pudo enviar el codigo a {}: {}", target.companyCode, values.email, failure.cause?.message ?: failure.message)
+            log.warn("Hotspot {}: no se pudo enviar el codigo ({})", target.companyCode, (failure.cause ?: failure).javaClass.simpleName)
             connection.prepareStatement("DELETE FROM hotspot_codes WHERE id = ?").use { delete ->
                 delete.setObject(1, codeId)
                 delete.executeUpdate()

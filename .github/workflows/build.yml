@@ -114,6 +114,36 @@ jobs:
       # El SDK de Android viene en la imagen ubuntu-latest (ANDROID_HOME) con las licencias aceptadas.
       - run: ./gradlew :app:shared:compileKotlinJvm :app:shared:compileKotlinJs :app:shared:compileAndroidMain --continue
 
+  # Instalable de Android para pruebas en un dispositivo: APK de depuracion (firmado con la llave de depuracion
+  # que genera el propio Gradle, sin secretos). Solo en el repositorio privado. Se descarga desde la pagina de
+  # la ejecucion (Artifacts) y caduca a los 14 dias. No es el APK de publicacion.
+  android-apk:
+    name: APK de Android para pruebas
+    if: github.event.repository.private
+    needs: wrapper-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: liberica
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref_name != 'develop' && github.ref_name != 'main' && github.ref_name != 'master' }}
+      - run: ./gradlew :app:androidApp:assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bms-android-debug-apk
+          path: app/androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
   # Compila y empaqueta sin ningun permiso de escritura ni acceso a secretos: aqui corre codigo de
   # Gradle/npm y, en un PR, codigo del propio PR.
   web-dist:

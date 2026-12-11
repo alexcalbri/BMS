@@ -32,6 +32,9 @@ import com.ideasdeveloper.bms.app.features.viewas.viewAsErrorMessage
 import com.ideasdeveloper.bms.ui.UiAutosaveProtocol
 import com.ideasdeveloper.bms.ui.UiFormSaved
 import com.ideasdeveloper.bms.ui.UiJson
+import com.ideasdeveloper.bms.ui.UiPrint
+import com.ideasdeveloper.bms.ui.UiPrintReport
+import com.ideasdeveloper.bms.ui.UiPrintResult
 import com.ideasdeveloper.bms.ui.UiRequest
 import com.ideasdeveloper.bms.ui.UiScreen
 import com.ideasdeveloper.bms.ui.UiSuggestions
@@ -293,6 +296,23 @@ class ModuleApi(serverUrl: String) {
     suspend fun request(accessToken: String, companyCode: String, action: UiRequest, formValues: Map<String, String>?): UiScreen {
         val body = formValues?.let { values -> JsonObject(values.mapValues { JsonPrimitive(it.value) }).toString() }
         return decodeScreen(send(action.method, action.route, accessToken, companyCode, action.params, body))
+    }
+
+    // Pide los trabajos de una accion UiPrint: la ruta del modulo responde una UiPrintResult.
+    suspend fun printJobs(accessToken: String, companyCode: String, action: UiPrint, formValues: Map<String, String>?): UiPrintResult {
+        val body = formValues?.let { values -> JsonObject(values.mapValues { JsonPrimitive(it.value) }).toString() }
+        val text = send(action.method, action.route, accessToken, companyCode, action.params, body)
+        return try {
+            UiJson.decodeFromString(UiPrintResult.serializer(), text)
+        } catch (_: IllegalArgumentException) {
+            throw ModuleException(tr("El servidor devolvió una impresión que esta versión de la app no entiende."))
+        }
+    }
+
+    // Cuenta al modulo como salio cada trabajo (solo codigos). Si responde una pantalla la devuelve; si no, null.
+    suspend fun printReport(accessToken: String, companyCode: String, route: String, report: UiPrintReport): UiScreen? {
+        val text = send("POST", route, accessToken, companyCode, emptyMap(), UiJson.encodeToString(UiPrintReport.serializer(), report))
+        return runCatching { UiJson.decodeFromString(UiScreen.serializer(), text) }.getOrNull()
     }
 
     /**

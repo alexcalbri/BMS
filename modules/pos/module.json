@@ -1,0 +1,8 @@
+{
+  "id": "pos",
+  "displayName": "Punto de venta",
+  "description": "Catalogo de productos con modificadores y variantes, precios sin impuesto con tasas que se activan o se exoneran por fechas, estaciones de preparacion y series de numeracion para recibos y comandas.",
+  "version": "0.2.1",
+  "minCoreVersion": "0.29.0",
+  "extensionPermissions": []
+}

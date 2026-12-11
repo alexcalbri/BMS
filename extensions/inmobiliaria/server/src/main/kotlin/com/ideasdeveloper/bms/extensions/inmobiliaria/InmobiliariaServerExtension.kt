@@ -47,7 +47,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         module = "crm",
         displayName = "Inmobiliaria (corretaje)",
         description = "Convierte el CRM en una herramienta de corretaje: inventario de propiedades con enlaces por portal e historial de precios, captaciones, transacciones con partes y comisiones, y herramientas para agentes de IA.",
-        version = "2.1.0",
+        version = "2.1.1",
         minModuleVersion = "0.40.0", // the CRM with its crm.api (CRM_EXTENSION_API.md)
         source = ExtensionSource(
             ExtensionSourceType.GitHub,
@@ -72,10 +72,10 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
 
     // El Core instala la columna text_original y los disparadores (una migracion de paquete no puede llamar funciones ni crear disparadores).
     override val textTables = listOf(
-        ExtensionTextTable(InmobiliariaStore.PropertiesTable, "property", listOf("description", "notes")),
-        ExtensionTextTable(InmobiliariaStore.DealsTable, "deal", listOf("comments")),
-        ExtensionTextTable(InmobiliariaStore.PartiesTable, "party", listOf("notes")),
-        ExtensionTextTable(InmobiliariaStore.PriceChangesTable, "price_change", listOf("note")),
+        ExtensionTextTable(InmobiliariaPropiedadesStore.PropertiesTable, "property", listOf("description", "notes")),
+        ExtensionTextTable(InmobiliariaTransaccionesStore.DealsTable, "deal", listOf("comments")),
+        ExtensionTextTable(InmobiliariaTransaccionesStore.PartiesTable, "party", listOf("notes")),
+        ExtensionTextTable(InmobiliariaPropiedadesStore.PriceChangesTable, "price_change", listOf("note")),
     )
 
     // El texto libre de propiedades, transacciones, partes y cambios de precio (TRADUCCION_FASES_FINALES.md F-E): lo evalua el trabajo unico `text-intake` del Core.
@@ -89,13 +89,13 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
     )
 
     override val runtimeTables = listOf(
-        InmobiliariaStore.SettingsTable,
-        InmobiliariaStore.PropertiesTable,
-        InmobiliariaStore.LinksTable,
-        InmobiliariaStore.PriceChangesTable,
-        InmobiliariaStore.StagesTable,
-        InmobiliariaStore.DealsTable,
-        InmobiliariaStore.PartiesTable,
+        InmobiliariaTransaccionesStore.SettingsTable,
+        InmobiliariaPropiedadesStore.PropertiesTable,
+        InmobiliariaPropiedadesStore.LinksTable,
+        InmobiliariaPropiedadesStore.PriceChangesTable,
+        InmobiliariaTransaccionesStore.StagesTable,
+        InmobiliariaTransaccionesStore.DealsTable,
+        InmobiliariaTransaccionesStore.PartiesTable,
     )
 
     /** Sin rutas propias: solo toma el acceso a Clientes para escribir en el historial del cliente. */
@@ -106,7 +106,7 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
 
     /** Crea las etapas de la plantilla si la empresa aun no tiene ninguna. */
     override fun onEnable(context: ExtensionContext) {
-        InmobiliariaStore.seedTemplate(context.tenant)
+        InmobiliariaTransaccionesStore.seedTemplate(context.tenant)
     }
 
     // ---- CrmScreenProvider: lo que el CRM invoca sin depender del codigo de la extension ----
@@ -151,10 +151,10 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         val tenant = context.tenant
         fun count(table: String) = CrmExtensions.count(tenant, "SELECT count(*) FROM $table")
         return listOf(
-            CrmExtensions.item(null, tr("Ajustes de la extension (moneda y comision por defecto, se borran)"), count(InmobiliariaStore.SettingsTable), "delete"),
-            CrmExtensions.item(null, tr("Etapas de las transacciones (se borran si no quedan transacciones)"), count(InmobiliariaStore.StagesTable), "delete"),
-            CrmExtensions.item(PropertiesOption, tr("Inventario de propiedades, enlaces e historial de precios (si se borran, tambien las transacciones y los intereses de leads con esas propiedades)"), count(InmobiliariaStore.PropertiesTable), UninstallDefault.Keep),
-            CrmExtensions.item(DealsOption, tr("Transacciones y sus partes"), count(InmobiliariaStore.DealsTable), UninstallDefault.Keep),
+            CrmExtensions.item(null, tr("Ajustes de la extension (moneda y comision por defecto, se borran)"), count(InmobiliariaTransaccionesStore.SettingsTable), "delete"),
+            CrmExtensions.item(null, tr("Etapas de las transacciones (se borran si no quedan transacciones)"), count(InmobiliariaTransaccionesStore.StagesTable), "delete"),
+            CrmExtensions.item(PropertiesOption, tr("Inventario de propiedades, enlaces e historial de precios (si se borran, tambien las transacciones y los intereses de leads con esas propiedades)"), count(InmobiliariaPropiedadesStore.PropertiesTable), UninstallDefault.Keep),
+            CrmExtensions.item(DealsOption, tr("Transacciones y sus partes"), count(InmobiliariaTransaccionesStore.DealsTable), UninstallDefault.Keep),
         )
     }
 
@@ -165,20 +165,20 @@ object InmobiliariaServerExtension : ServerExtension, CrmScreenProvider, CrmImpo
         val deleteDeals = deleteProperties || choices[DealsOption] == UninstallDefault.Delete
         // Orden por claves foraneas: partes -> transacciones -> etapas -> (enlaces e historial caen con la propiedad) -> propiedades.
         if (deleteDeals) {
-            CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaStore.PartiesTable}")
-            CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaStore.DealsTable}")
+            CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaTransaccionesStore.PartiesTable}")
+            CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaTransaccionesStore.DealsTable}")
         }
         // Las etapas se borran siempre; si se conservan transacciones, sus etapas tambien (las referencian).
         CrmExtensions.update(
             tenant,
-            "DELETE FROM ${InmobiliariaStore.StagesTable} WHERE NOT EXISTS (SELECT 1 FROM ${InmobiliariaStore.DealsTable} d WHERE d.stage_id = ${InmobiliariaStore.StagesTable}.id)",
+            "DELETE FROM ${InmobiliariaTransaccionesStore.StagesTable} WHERE NOT EXISTS (SELECT 1 FROM ${InmobiliariaTransaccionesStore.DealsTable} d WHERE d.stage_id = ${InmobiliariaTransaccionesStore.StagesTable}.id)",
         )
         if (deleteProperties) {
-            CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaStore.PropertiesTable}")
+            CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaPropiedadesStore.PropertiesTable}")
             // Los intereses de leads con propiedades de la extension se van con las propiedades; los leads se conservan.
             CrmExtensions.update(tenant, "DELETE FROM crm_lead_items WHERE source = ?", InmobiliariaService.Source)
         }
-        CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaStore.SettingsTable} WHERE id = 1")
+        CrmExtensions.update(tenant, "DELETE FROM ${InmobiliariaTransaccionesStore.SettingsTable} WHERE id = 1")
     }
 }
 

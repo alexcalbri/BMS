@@ -12,6 +12,8 @@ sealed class NavRoute {
     // Extensiones de un modulo (pantalla nativa filtrada); se abre desde su Configuracion.
     data class ModuleExtensions(val moduleId: String) : NavRoute()
     object Settings : NavRoute()
+    // Impresoras de este equipo (Ajustes).
+    object SettingsPrinters : NavRoute()
 
     companion object {
         // Reconstruye una ruta tipada desde el nombre usado por Compose Navigation.
@@ -19,6 +21,7 @@ sealed class NavRoute {
             "login" -> Login
             "dashboard" -> Dashboard
             "settings" -> Settings
+            "settings/printers" -> SettingsPrinters
             else -> if (route.startsWith("module/") && route.endsWith("/extensions")) {
                 ModuleExtensions(route.removePrefix("module/").removeSuffix("/extensions"))
             } else if (route.startsWith("module/")) {
@@ -35,6 +38,7 @@ sealed class NavRoute {
             is Module -> "module/$moduleId"
             is ModuleExtensions -> "module/$moduleId/extensions"
             is Settings -> "settings"
+            is SettingsPrinters -> "settings/printers"
         }
     }
 }

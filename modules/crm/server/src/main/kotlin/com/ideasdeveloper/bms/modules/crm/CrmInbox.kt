@@ -508,12 +508,15 @@ object CrmEmailChannel : CrmChannel {
         else -> null
     }
 
-    override fun send(context: CrmChannelContext, lead: CrmLead, email: CrmEmail): String? {
+    override fun send(context: CrmChannelContext, lead: CrmLead, email: CrmEmail): String? = send(context, lead, email, null)
+
+    /** Como [send]; [replyTo] (quien responde) solo se usa si sale por el rele del servidor, donde el remitente es `no-reply@`. */
+    internal fun send(context: CrmChannelContext, lead: CrmLead, email: CrmEmail, replyTo: String?): String? {
         if (CrmGenericEmail.isGeneric(lead.email)) throw CrmChannelException(tr("Correo por verificar: escribe el correo real."))
         val smtp = CrmMail.smtp(context.tenant, context.serverMail) ?: throw CrmChannelException(tr("Configura el correo de la empresa (SMTP)."))
         if (email.subject.isBlank()) throw CrmChannelException(tr("Escribe el asunto del correo."))
         try {
-            MailSender.sendHtml(smtp, lead.email, email.subject, email.html, email.text)
+            MailSender.sendHtml(smtp, lead.email, email.subject, email.html, email.text, replyTo = replyTo.takeIf { smtp.localRelay })
         } catch (failure: MailException) {
             // El mensaje de MailException ya es generico; el detalle tecnico queda en la causa.
             org.slf4j.LoggerFactory.getLogger(CrmEmailChannel::class.java).warn("CRM: no se pudo enviar el correo: {}", failure.cause?.message ?: failure.message)
@@ -522,6 +525,10 @@ object CrmEmailChannel : CrmChannel {
         return null
     }
 }
+
+/** Envia por [channel]; el canal de correo recibe ademas el correo de quien responde para el Reply-To (los demas canales, igual que antes). */
+internal fun CrmChannel.sendFrom(context: CrmChannelContext, lead: CrmLead, email: CrmEmail, actor: CrmActor?): String? =
+    if (this is CrmEmailChannel) send(context, lead, email, CrmMail.replyTo(context.tenant, actor?.userId)) else send(context, lead, email)
 
 object CrmChannels {
     // Channels in the order offered to users: the email one and then the ones the extensions bring (CrmChannelProvider).

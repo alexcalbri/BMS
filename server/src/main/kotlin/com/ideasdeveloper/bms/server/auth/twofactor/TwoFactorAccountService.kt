@@ -70,6 +70,8 @@ class TwoFactorAccountService(
         com.ideasdeveloper.bms.server.mail.MailSender.sendText(settings, to, subject, body)
     },
     private val clock: () -> java.time.Instant = java.time.Instant::now,
+    // A quien se cuenta el correo por el rele local del servidor: la empresa de la cuenta (null: el sistema).
+    private val quotaKeyOf: (companyCode: String?) -> String? = loginDatabases::mailQuotaKey,
 ) {
     companion object {
         /** After a sign-in with a recovery code, how long the session may replace the authenticator with the password alone. */
@@ -227,7 +229,7 @@ class TwoFactorAccountService(
                 val text = tr("El autenticador de la verificación en dos pasos de tu cuenta {0} se cambió y se generaron códigos de recuperación nuevos. Si no fuiste tú, avisa a tu administrador y cambia tu contraseña.", account.username)
                 val settings = mail()?.takeIf { it.isUsable }
                 val address = email?.trim()?.takeIf { com.ideasdeveloper.bms.server.auth.application.UserProfileRules.validEmail(it) }
-                if (settings != null && address != null) sendMail(settings, address, subject, tr("Hola {0}:", account.username) + "\n\n" + text + "\n")
+                if (settings != null && address != null) sendMail(settings.forAccount(quotaKeyOf(account.companyCode)), address, subject, tr("Hola {0}:", account.username) + "\n\n" + text + "\n")
                 notify(account.companyCode, account.userId, subject, text)
             }
         }.onFailure { org.slf4j.LoggerFactory.getLogger(TwoFactorAccountService::class.java).warn("The replaced-authenticator notice for {} failed", account.username, it) }

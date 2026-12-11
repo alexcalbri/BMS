@@ -560,6 +560,11 @@ Document verified variables in a table here as they are implemented:
 | `BMS_NGINX_REPLACE_SITE` | No | Environment of `update.sh` (not `server.env`): `yes` replaces a BMS Nginx site that has lines no installer wrote (move them to `/etc/nginx/bms.d/` first). |
 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY` | No | Server-wide SMTP for password reset codes ("¿Olvidaste tu contraseña?" in the login; without it users cannot recover their password by email) and for modules that send email (hotspot codes). `SMTP_SECURITY` is `starttls` (default), `ssl` or `none`. Empty `SMTP_HOST` disables it; companies can still use their own SMTP. |
+| `MAIL_LOCAL_ENABLED` | No (installer and `update.sh` write it) | `true` when `bms-mail apply` ended well and `SMTP_HOST` is empty: the server then delivers mail through its own Postfix on `127.0.0.1` (third level, "Outbound mail" in section 10). `false` otherwise. `update.sh` writes `true` only when it prepared the mail and the variable is absent or already `true`; it never overwrites an explicit `false` (yours, the installer's after a failed first attempt, or `bms-mail disable`): only `sudo bms-mail enable` turns it back on. On servers that never had the variable, `update.sh` turns it on as described. Restart `bms` after changing it. |
+| `MAIL_LOCAL_FROM` | No | Always `no-reply@<domain>` (the domain of `BMS_PUBLIC_BASE_URL`); `bms-mail` refuses any other value. |
+| `MAIL_LOCAL_LIMITS` | No | Optional, read by the server: `company/hour,company/day,total/hour,total/day,system/hour,system/day,reserve/hour,reserve/day` for the server's own mail (default `30,150,300,1500,200,1000,100,300`). The system (password codes and notices of server-level accounts, the server's test mail) has its own quota, and the companies together can only use the total minus the reserve, so one abusive company cannot block the others or the system. Mail of a company's accounts is counted to that company. With only the first four numbers the system quota stays at its default and the reserve is the default or a third of the total, whichever is smaller. Anything else keeps the defaults. Counters are in memory and restart with `bms`. |
+| `MAIL_LOCAL_IPV6` | No | Read by `bms-mail apply`: `false` (default) delivers over IPv4 only; `true` also uses IPv6, only if the IPv6 address has a PTR. |
+| `MAIL_LOCAL_TLS` | No | Read by `bms-mail apply`: `may` (default) encrypts the delivery with STARTTLS when the destination offers it; `encrypt` always requires it (some small domains would stop receiving). |
 | `PUBLIC_SCHEME`, `ACME_EMAIL` | No | Read only by the root helper `bms-domains-sync`, which publishes module domains (hotspot portals) in Nginx with Let's Encrypt (`https`) or plain HTTP (`http`). |
 The root `version.json` file exposes:
 
@@ -739,6 +744,37 @@ For every implemented provider, document:
 -   synchronization behavior;
 -   retry behavior;
 -   provider-specific setup.
+
+### Outbound mail
+
+BMS sends mail (password reset codes, two-step verification, hotspot codes, notifications) in three levels, tried in this order:
+
+1.  The company's own SMTP (Empresa settings), when the company has one.
+2.  The server's SMTP, `SMTP_*` in `/etc/bms/server.env`. Use it with a provider where you have an account (Brevo, SES, Mailgun, Google Workspace...) on port 587 (`starttls`) or 465 (`ssl`). It is also the way out when your VPS provider blocks outbound port 25.
+3.  The server's own mail, only when `SMTP_HOST` is empty and `MAIL_LOCAL_ENABLED=true`: BMS hands the message to a Postfix that listens on `127.0.0.1` only, which signs it with DKIM (OpenDKIM) and delivers it directly to Gmail, Outlook and the rest. The sender is always `no-reply@<domain of the server>`; Postfix refuses any other `From` (exactly one address, `no-reply@<domain>`, alone or after a display name), OpenDKIM signs only that address, only `root` can use the local `sendmail`, and mail addressed to the server's own domain (`root`, `postmaster`, `no-reply`) is dropped instead of leaving for the Internet. Companies cannot change the sender. Sending is limited (per company and in total) because this level is for transactional mail, not for campaigns.
+
+The server owner (permission "Ajustes del servidor") sees the active level and the result of `bms-mail check` in the app and can send a test message to their own address (at most one per minute); the limits above also apply to it.
+
+Direct delivery between mail servers always uses **port 25** (it is the only port a mail server accepts from other servers); BMS encrypts that connection with STARTTLS whenever the destination offers it, which Gmail and Outlook always do. Ports 587 and 465 are for handing mail to a provider with an account (level 2), never for direct delivery. The encryption does not depend on the HTTPS certificate of BMS. Nothing is opened in the firewall: Postfix does not listen outside loopback.
+
+`install.sh` and `update.sh` run `scripts/ubuntu/mail-relay.sh apply` (installs Postfix and OpenDKIM, applies the configuration, creates the DKIM key once and never regenerates or prints it) and install it as `/usr/local/sbin/bms-mail`. A failure only warns: mail is optional and the update does not roll back for it. `update.sh` skips it when `SMTP_HOST` has a value, and also when `server.env` already says `MAIL_LOCAL_ENABLED=false` (your choice is respected; `sudo bms-mail enable` is the only way back on). If the server already had a Postfix of its own that is not loopback-only (other `inet_interfaces`, a `relayhost` or its own `mydestination`), `apply` stops with a clear message and changes nothing. If `apply` fails and Postfix or OpenDKIM were not running before, it stops and disables them again. A systemd drop-in (`/etc/systemd/system/opendkim.service.d/bms.conf`) makes OpenDKIM read only `/etc/opendkim.conf`, and `apply` fails unless the socket `/var/spool/postfix/opendkim/opendkim.sock` appears; `bms-mail disable` removes the drop-in. All of it is idempotent; running `sudo bash update.sh` again is enough.
+
+```bash
+sudo bms-mail dns            # the DNS records to publish and the PTR to ask for
+sudo bms-mail check          # OK / FALTA / AVISO per line: SPF, DKIM, DMARC, PTR, port 25, queue, bounces
+sudo bms-mail test you@example.com   # sends one test message from no-reply@<domain>
+sudo bms-mail enable         # apply + MAIL_LOCAL_ENABLED=true + restart bms (refused while SMTP_HOST has a value)
+sudo bms-mail disable        # stops Postfix and OpenDKIM, MAIL_LOCAL_ENABLED=false; the key and the configuration stay
+```
+
+What you do by hand, once:
+
+1.  **DNS records** (TXT, in the panel of the domain; `sudo bms-mail dns` prints them with your values): SPF `v=spf1 ip4:<public IPv4 of the server> -all` (when the default route of the server has a public address, `bms-mail dns` and `check` use that one and warn if it differs from the A record of the domain; behind NAT they use the A record); DKIM at `<selector>._domainkey.<domain>` (the selector is `bms<YYYYMM>`, printed in one line and in chunks of at most 255 characters); DMARC at `_dmarc.<domain>`: `v=DMARC1; p=quarantine; adkim=s; aspf=s`. A name can have only one SPF record: if the domain already has one, `bms-mail dns` does not propose a second, it tells you which `ip4:` to add to it (and suggests `~all` while you test). If the domain is the root that already carries your corporate mail, use a dedicated subdomain.
+2.  **PTR (reverse DNS)** of the server's IPv4 pointing to `<domain>`: only your VPS provider can set it. Without it Gmail and others reject or junk the mail.
+3.  **Outbound port 25.** AWS, GCP, Azure and DigitalOcean block it, and Hetzner does on new accounts: ask the provider to open it, or use level 2 (`SMTP_*` with a provider on 587).
+4.  Run `sudo bms-mail check` until no line says `FALTA`. If something fails: `sudo journalctl -u 'postfix*' -n 50` and `sudo postqueue -p`.
+
+`check` does not send mail: for port 25 it connects to the first MX of gmail.com, reads the `220` banner and says `QUIT`. Its answers (and the last result of `apply`) are also written to `/var/lib/bms-status/mail.json` (mode 644, in the directory of `backup.json`, nothing but fixed words and numbers); the state with the domain and selector is in `/var/lib/bms/mail/state` (root, 600). `bms-backup` copies `/etc/opendkim` (the DKIM private key) and `/etc/postfix/bms-*` into `etc-bms-secret.tar.gz` (root only, left out of the off-box copy unless `BACKUP_OFFSITE_INCLUDE_SECRETS=true`).
 
 ------------------------------------------------------------------------
 

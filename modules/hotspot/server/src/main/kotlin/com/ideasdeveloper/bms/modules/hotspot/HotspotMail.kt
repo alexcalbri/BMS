@@ -51,11 +51,16 @@ object HotspotMail {
         }
     }
 
-    /** El SMTP de la empresa y, si esta incompleto o no hay, el del servidor; null cuando ninguno sirve. */
-    fun resolveSmtp(company: SmtpSettings?, serverMail: SmtpSettings?): SmtpSettings? = CompanyMail.resolveUsable(company, serverMail)
+    /**
+     * El nombre del invitado para el cuerpo del correo cuando sale por el rele del servidor: lo escribe cualquiera desde el portal, asi que
+     * solo quedan letras, espacios, apostrofos y guiones (sin `.`, `/`, `:`, `@` ni digitos): no cabe un enlace ni un telefono.
+     */
+    fun relayGuestName(name: String): String =
+        name.filter { it.isLetter() || it == ' ' || it == '\'' || it == '\u2019' || it == '-' }
+            .replace(Regex("\\s+"), " ").trim(' ', '-', '\'', '\u2019').take(40).trim()
 
     fun smtp(tenant: Connection, serverMail: SmtpSettings?, secrets: SecretBox?): SmtpSettings? =
-        resolveSmtp(companySmtp(tenant, secrets), serverMail)
+        CompanyMail.resolveUsable(companySmtp(tenant, secrets), serverMail, tenant)
 }
 
 /**

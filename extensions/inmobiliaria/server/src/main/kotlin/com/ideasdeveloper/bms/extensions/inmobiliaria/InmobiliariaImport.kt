@@ -287,8 +287,8 @@ object InmobiliariaImport {
         val tenant: Connection get() = session.tenant
         val users: List<CrmUser> = CrmHost.users(session.tenant)
 
-        /** Codigos reservados para el tramo en curso (ver [InmobiliariaStore.reserveCodes]); nulo si ningun registro del tramo los necesita. */
-        var codes: InmobiliariaStore.CodeReservation? = null
+        /** Codigos reservados para el tramo en curso (ver [InmobiliariaPropiedadesStore.reserveCodes]); nulo si ningun registro del tramo los necesita. */
+        var codes: InmobiliariaPropiedadesStore.CodeReservation? = null
 
         /** El usuario del CRM por nombre o correo (sin distinguir mayusculas). */
         fun findUser(text: String): CrmUser? =
@@ -328,15 +328,15 @@ object InmobiliariaImport {
         val problems = mutableListOf<String>()
         val failedKeys = mutableListOf<String>()
         val allWarnings = mutableListOf<String>()
-        if (kind == KindDeal) InmobiliariaStore.seedTemplate(tenant)
+        if (kind == KindDeal) InmobiliariaTransaccionesStore.seedTemplate(tenant)
         val context = Context(sessionFor(tenant, actor))
         // Una transaccion corta por tramo de ImportChunk registros (no una para todo el lote): el bloqueo de los codigos y las filas
         // tocadas se sueltan al terminar cada tramo. Cada registro sigue aislado por su savepoint.
-        for (chunk in records.chunked(ImportChunk)) InmobiliariaStore.inTransaction(tenant) {
+        for (chunk in records.chunked(ImportChunk)) InmobiliariaSql.inTransaction(tenant) {
             // Lo que escribe una importacion no se encola: se traduce cuando alguien abre la propiedad o la transaccion.
             RecordTexts.importing(tenant)
             // Los codigos del tramo se reservan una vez (un bloqueo y un max()), antes de los savepoints, solo si algun registro los necesita.
-            context.codes = if (kind == KindProperty && chunk.any { InmobiliariaImportRules.clip(it.values["code"]).isEmpty() }) InmobiliariaStore.reserveCodes(tenant) else null
+            context.codes = if (kind == KindProperty && chunk.any { InmobiliariaImportRules.clip(it.values["code"]).isEmpty() }) InmobiliariaPropiedadesStore.reserveCodes(tenant) else null
             for (record in chunk) {
                 val key = record.importKey.trim()
                 if (key.isEmpty() || key.length > MaxKey) {
@@ -437,8 +437,8 @@ object InmobiliariaImport {
 
     // Una propiedad existente que sea la misma que el registro (por codigo o por titulo y zona), para no duplicar entre tableros.
     private fun findDuplicate(c: Context, parsed: ParsedProperty): Property? {
-        val byCode = parsed.code?.let { InmobiliariaStore.findPropertyByCode(c.tenant, it) }
-        val titleMatches = if (parsed.code == null) InmobiliariaStore.searchProperties(c.tenant, PropertyFilter(text = parsed.title), 50, 0).items else emptyList()
+        val byCode = parsed.code?.let { InmobiliariaPropiedadesStore.findPropertyByCode(c.tenant, it) }
+        val titleMatches = if (parsed.code == null) InmobiliariaPropiedadesStore.searchProperties(c.tenant, PropertyFilter(text = parsed.title), 50, 0).items else emptyList()
         val pick = InmobiliariaImportRules.pickDuplicate(parsed.code, parsed.title, parsed.zone, byCode?.let(::candidateOf), titleMatches.map(::candidateOf)) ?: return null
         return byCode?.takeIf { it.id == pick.id } ?: titleMatches.firstOrNull { it.id == pick.id }
     }
@@ -446,10 +446,10 @@ object InmobiliariaImport {
     private fun importProperty(c: Context, key: String, values: Map<String, String>, warnings: MutableList<String>): Boolean {
         val s = c.session
         val parsed = parsePropertyFields(values, warnings)
-        var existing = InmobiliariaStore.findPropertyByImportKey(c.tenant, key)
+        var existing = InmobiliariaPropiedadesStore.findPropertyByImportKey(c.tenant, key)
         if (existing == null) {
             existing = findDuplicate(c, parsed)
-            if (existing != null && !InmobiliariaStore.setImportKey(c.tenant, existing.id, key)) {
+            if (existing != null && !InmobiliariaPropiedadesStore.setImportKey(c.tenant, existing.id, key)) {
                 warnings += tr("Fusionada con {0}.", existing.code.ifEmpty { existing.title })
             }
         }
@@ -463,7 +463,7 @@ object InmobiliariaImport {
 
         if (existing == null) return createImportedProperty(c, key, parsed, agent?.id, owner, notes, warnings)
 
-        if (parsed.code != null && !parsed.code.equals(existing.code, ignoreCase = true) && InmobiliariaStore.codeTaken(c.tenant, parsed.code, existing.id)) {
+        if (parsed.code != null && !parsed.code.equals(existing.code, ignoreCase = true) && InmobiliariaPropiedadesStore.codeTaken(c.tenant, parsed.code, existing.id)) {
             throw InmobiliariaException(tr("El codigo {0} ya lo tiene otra propiedad.", parsed.code))
         }
         // Lo que la fuente trae vacio no borra lo que ya hay.
@@ -480,7 +480,7 @@ object InmobiliariaImport {
         if (parsed.price != null) InmobiliariaService.changePrice(s, existing.id, parsed.price, "Importado")
         updateImportedStatus(c, existing, parsed, warnings)
         if (parsed.links.isNotEmpty()) {
-            val current = InmobiliariaStore.links(c.tenant, existing.id).map { LinkInput(it.label, it.url) }
+            val current = InmobiliariaPropiedadesStore.links(c.tenant, existing.id).map { LinkInput(it.label, it.url) }
             val merged = InmobiliariaImportRules.mergeLinks(current, parsed.links)
             val capped = InmobiliariaImportRules.capLinks(merged)
             if (capped.size < merged.size) warnings += tr("Una propiedad admite hasta {0} enlaces: se omitieron {1}.", InmobiliariaService.MaxLinks, merged.size - capped.size)
@@ -497,8 +497,8 @@ object InmobiliariaImport {
             warnings += tr("No se reconoce el estado '{0}': se dejo el que tenia.", parsed.statusText)
             return
         }
-        val hasWon = InmobiliariaStore.wonDealCount(c.tenant, existing.id, null) > 0
-        val current = InmobiliariaStore.findProperty(c.tenant, existing.id)?.status ?: existing.status
+        val hasWon = InmobiliariaTransaccionesStore.wonDealCount(c.tenant, existing.id, null) > 0
+        val current = InmobiliariaPropiedadesStore.findProperty(c.tenant, existing.id)?.status ?: existing.status
         if (!InmobiliariaImportRules.shouldChangeStatus(current, reading.status, hasWon)) return
         try {
             InmobiliariaService.changeStatus(c.session, existing.id, reading.status)
@@ -511,7 +511,7 @@ object InmobiliariaImport {
         val s = c.session
         val reading = InmobiliariaImportRules.readStatus(parsed.statusText, parsed.intake)
         if (reading.unknown) warnings += tr("No se reconoce el estado '{0}': se uso {1}.", parsed.statusText, reading.status.display)
-        if (parsed.code != null && InmobiliariaStore.codeTaken(c.tenant, parsed.code)) throw InmobiliariaException(tr("El codigo {0} ya lo tiene otra propiedad.", parsed.code))
+        if (parsed.code != null && InmobiliariaPropiedadesStore.codeTaken(c.tenant, parsed.code)) throw InmobiliariaException(tr("El codigo {0} ya lo tiene otra propiedad.", parsed.code))
         val fields = PropertyFields(
             code = parsed.code, title = parsed.title, kind = parsed.kind ?: PropertyKind.Other, zone = parsed.zone, development = parsed.development,
             listingAgentId = agentId, ownerCustomerId = owner, lotAreaM2 = parsed.lot, builtAreaM2 = parsed.built, bedrooms = parsed.bedrooms,
@@ -529,9 +529,9 @@ object InmobiliariaImport {
 
     // La propiedad por su clave de importacion, su codigo o su titulo exacto (si es unico).
     private fun resolveProperty(c: Context, ref: String): Property {
-        InmobiliariaStore.findPropertyByImportKey(c.tenant, ref)?.let { return it }
-        InmobiliariaStore.findPropertyByCode(c.tenant, ref)?.let { return it }
-        val matches = InmobiliariaStore.searchProperties(c.tenant, PropertyFilter(text = ref), 50, 0).items.filter { it.title.equals(ref, ignoreCase = true) }
+        InmobiliariaPropiedadesStore.findPropertyByImportKey(c.tenant, ref)?.let { return it }
+        InmobiliariaPropiedadesStore.findPropertyByCode(c.tenant, ref)?.let { return it }
+        val matches = InmobiliariaPropiedadesStore.searchProperties(c.tenant, PropertyFilter(text = ref), 50, 0).items.filter { it.title.equals(ref, ignoreCase = true) }
         return when (matches.size) {
             1 -> matches.first()
             0 -> throw InmobiliariaException(tr("No se encontro la propiedad '{0}'.", ref))
@@ -542,7 +542,7 @@ object InmobiliariaImport {
     // La etapa por nombre (ver InmobiliariaImportRules.pickStage); solo se crea si no hay ninguna con ese resultado.
     private fun resolveStage(c: Context, rawName: String, warnings: MutableList<String>): DealStage? {
         if (rawName.trim().isEmpty()) return null
-        val stages = InmobiliariaStore.stages(c.tenant)
+        val stages = InmobiliariaTransaccionesStore.stages(c.tenant)
         when (val pick = InmobiliariaImportRules.pickStage(stages, rawName)) {
             is InmobiliariaImportRules.StagePick.Use -> {
                 pick.warning?.let { warnings += it }
@@ -550,7 +550,7 @@ object InmobiliariaImport {
             }
             is InmobiliariaImportRules.StagePick.Create -> {
                 InmobiliariaService.saveStages(c.session, stages.map { StageInput(it.id, it.name, it.outcome) } + StageInput(null, pick.name, pick.outcome))
-                return InmobiliariaStore.stages(c.tenant).first { it.name.equals(pick.name, ignoreCase = true) }
+                return InmobiliariaTransaccionesStore.stages(c.tenant).first { it.name.equals(pick.name, ignoreCase = true) }
             }
         }
     }
@@ -581,7 +581,7 @@ object InmobiliariaImport {
     private fun importDeal(c: Context, key: String, values: Map<String, String>, warnings: MutableList<String>): Boolean {
         fun text(field: String) = values[field].orEmpty().trim()
         val s = c.session
-        val existing = InmobiliariaStore.findDealByImportKey(c.tenant, key)
+        val existing = InmobiliariaTransaccionesStore.findDealByImportKey(c.tenant, key)
 
         val agreedPrice = InmobiliariaInput.parseMoney(text("agreed_price"), msg("El precio acordado"))
         val commissionPct = InmobiliariaInput.parsePercent(text("commission_pct"), msg("El porcentaje de comision"))
@@ -610,7 +610,7 @@ object InmobiliariaImport {
         if (stage != null && (stage.id != existing.stageId || sameStageNewClose)) {
             var close = closedOn
             if (stage.outcome == DealOutcome.Won && stage.id != existing.stageId) {
-                val soldOn = InmobiliariaStore.findProperty(c.tenant, existing.propertyId)?.soldOn
+                val soldOn = InmobiliariaPropiedadesStore.findProperty(c.tenant, existing.propertyId)?.soldOn
                 val resolved = InmobiliariaImportRules.closedOnFor(closedOn, soldOn)
                 if (resolved.defaulted) warnings += tr("La venta no trae fecha de cierre: se uso hoy.")
                 close = resolved.date
@@ -639,7 +639,7 @@ object InmobiliariaImport {
         val property = resolveProperty(c, ref)
         // Sin etapa el servicio usa la primera abierta.
         val outcome = stage?.outcome ?: DealOutcome.Open
-        val hasWon = InmobiliariaStore.wonDealCount(c.tenant, property.id, null) > 0
+        val hasWon = InmobiliariaTransaccionesStore.wonDealCount(c.tenant, property.id, null) > 0
         val plan = InmobiliariaImportRules.planDeal(property.status, outcome, hasWon)
         if (plan == InmobiliariaImportRules.DealPlan.RejectWon) throw InmobiliariaException(tr("La propiedad {0} ya tiene una transaccion ganada.", property.code))
         val effects = plan == InmobiliariaImportRules.DealPlan.Normal

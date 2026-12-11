@@ -564,7 +564,7 @@ internal object InmobiliariaDealScreens {
                 val keep = InmobiliariaDealForms.parseKeep(params["keep"])
                 val reader = InmobiliariaTexts.reader(context.permissions.companyCode)
                 val resolved = reader?.let { InmobiliariaTexts.resolve(it, s.tenant, InmobiliariaTextSpecs.Deal, id, InmobiliariaTexts.dealTexts(current), params + values, values) }
-                InmobiliariaStore.inTransaction(s.tenant) {
+                InmobiliariaSql.inTransaction(s.tenant) {
                     InmobiliariaService.updateDeal(s, id, edit.copy(comments = (values + resolved?.values.orEmpty())["comments"].orEmpty()), InmobiliariaDealForms.parseParties(values, context.users, keep = keep, rows = InmobiliariaDealForms.parseKeep(params["rows"])))
                     if (resolved != null) RecordTextForm.reset(s.tenant, InmobiliariaTextSpecs.Deal, id, resolved.reset)
                 }

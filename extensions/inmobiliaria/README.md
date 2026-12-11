@@ -134,7 +134,7 @@ leads y los clientes nunca se borran.
 ## Código y pruebas
 
 `server/src/main/kotlin/com/ideasdeveloper/bms/extensions/inmobiliaria/`: `InmobiliariaServerExtension` (+ proveedor),
-`InmobiliariaModel` (tipos y cálculos puros), `InmobiliariaAccess` (permisos), `InmobiliariaStore` (SQL parametrizado),
+`InmobiliariaModel` (tipos y cálculos puros), `InmobiliariaAccess` (permisos), `InmobiliariaPropiedadesStore` e `InmobiliariaTransaccionesStore` (SQL parametrizado; `InmobiliariaSql` guarda las ayudas comunes),
 `InmobiliariaService` (operaciones), `InmobiliariaImport` (destino de importación), `InmobiliariaMcpTools`, `InmobiliariaScreens`/`*PropertyScreens`/`*DealScreens`/`Ui`.
 
 El build central no compila `extensions/**`. Para compilar y probar este paquete junto con el servidor sin tocar el
@@ -165,6 +165,7 @@ migración pasa `MigrationTableValidator`. El SQL del almacén aún no se ha pro
 
 ## Versiones
 
+- **2.1.1** — sin cambios de comportamiento: el acceso a datos se separa por tema en `InmobiliariaPropiedadesStore` y `InmobiliariaTransaccionesStore`, con las ayudas SQL comunes en `InmobiliariaSql`.
 - **2.1.0** — traducción de textos (necesita Core 0.26.0). Migración V002 (`text_record_install` del Core). La descripción y las notas de la propiedad, los comentarios de la transacción, las notas de sus partes y la nota de cada cambio de precio se traducen al español con el mecanismo común del Core (la extensión declara sus `textSpecs` y las evalúa el único trabajo `text-intake` del Core donde está habilitada; la limpieza conserva su caché mientras siga habilitada en `tenant_extensions`); el original queda en `text_original` y quien lee en otro idioma lo ve tal cual. Nunca van al traductor el código, el título, la zona, el desarrollo, los enlaces ni el nombre de las partes. Las listas solo leen la caché; abrir la ficha encola; importar no encola; «Ver como» no escribe. Guardar una transacción reescribe sus partes en su mismo sitio (misma fila) para no perder la traducción de las que no cambiaron. El registro de actividad guarda solo «N caracteres» de esos textos. En el formulario de una transacción la nota de cada parte muestra el español guardado.
   Cada fila de partes del formulario lleva el id de la parte que edita (parámetro `rows`): borrar o mover una parte no cruza las notas ni sus originales de las demás. Los textos de una parte, de la transacción y de la propiedad enmascaran a todas las personas de la transacción (las demás partes, sus clientes y agentes, el comprador, el propietario y el agente del listado); los de la propiedad y de sus cambios de precio, a las de todas sus transacciones (también el cliente del lead y los contactos de los clientes de las partes y de los compradores); con más de 500 en una lista el texto no se envía al traductor. El código, el título y la zona de la propiedad se ocultan enteros, nunca como nombres. Guardar una propiedad o una transacción comprueba el permiso antes de leer sus textos.
 - **1.1.1** — declara las columnas de cliente (`customerReferences`) para que Clientes las reapunte al fusionar o separar empresas; rendimiento: importación por tramos de 50, códigos reservados por tramo y menos consultas.

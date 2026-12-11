@@ -321,6 +321,16 @@ suspend fun CompanyApi.requestCoreUpdate(accessToken: String, targetCommit: Stri
     }
 }
 
+// Estado del correo del servidor (solo quien administra los ajustes del servidor).
+suspend fun CompanyApi.serverMail(accessToken: String): ServerMailResponse = call(tr("No se pudo cargar el estado del correo del servidor.")) {
+    client.get("$baseUrl/server/mail") { bearerAuth(accessToken) }
+}
+
+// Envia una prueba a la cuenta de quien la pide; el servidor limita a una cada 60 s (429 MAIL_TEST_TOO_SOON).
+suspend fun CompanyApi.sendServerMailTest(accessToken: String): ServerMailTestResponse = call(tr("No se pudo enviar el correo de prueba.")) {
+    client.post("$baseUrl/server/mail/test") { bearerAuth(accessToken) }
+}
+
 // Almacenamiento de las empresas (STORAGE_QUOTA.md, solo el dueno del servidor): cuota por defecto, espacio libre y uso.
 suspend fun CompanyApi.serverStorage(accessToken: String): ServerStorageResponse = call(tr("No se pudo cargar el almacenamiento.")) {
     client.get("$baseUrl/server/storage") { bearerAuth(accessToken) }

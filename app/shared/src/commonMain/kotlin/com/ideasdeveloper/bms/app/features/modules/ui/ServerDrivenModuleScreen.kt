@@ -107,6 +107,7 @@ fun ServerDrivenModuleScreen(
     onOpenModule: (UiOpenModule) -> Unit = {},
     // Abre la pantalla nativa de extensiones de un modulo (entrada de su Configuracion).
     onOpenExtensions: (String) -> Unit = {},
+    onOpenPrinters: () -> Unit = {},
 ) {
     val companyIdentity = remember { CompanyIdentityStore.current() }
     // Pantalla pedida por otro modulo al abrir este (ModuleDeepLinks).
@@ -269,7 +270,7 @@ fun ServerDrivenModuleScreen(
             ) {
                 val panel = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
                 if (ui.type == "native") {
-                    NativeModuleHost(ui, callContext, primaryColor, panel, initial = deepLink, onOpenModule = onOpenModule, onOpenExtensions = onOpenExtensions)
+                    NativeModuleHost(ui, callContext, primaryColor, panel, initial = deepLink, onOpenModule = onOpenModule, onOpenExtensions = onOpenExtensions, onOpenPrinters = onOpenPrinters)
                 } else {
                     // Los navegadores embebidos se dibujan encima de Compose: se deja aire para que no tapen la X.
                     WebModuleHost(moduleId, callContext, primaryColor, Modifier.padding(top = 20.dp).then(panel))

@@ -38,6 +38,10 @@ interface ServerModule {
     // The summaries the module offers to the main view of the app (see ModuleSummaries); null = none. Override it with a getter.
     val summaries: ModuleSummaries?
         get() = null
+    // The print targets the module offers to the app (see ModulePrintTargets, GET /modules/print-targets, Core 0.29.0); null = none.
+    // Override it with a getter.
+    val printTargets: com.ideasdeveloper.bms.server.printing.ModulePrintTargets?
+        get() = null
     // Names (without the module prefix) of tools in [mcp] that only make sense for an MCP agent, never offered to the in-app
     // assistant: they feed arguments only the agents' bridge implements (acting_company). The assistant leaves out the
     // sentences that name them too. Override it with a getter.
@@ -302,6 +306,17 @@ class ModuleRegistry(
             module.summaries
         } catch (e: LinkageError) {
             linkageFailed(moduleId, "summaries", e)
+            null
+        }
+    }
+
+    /** The print targets of an installed module, or null when it declares none or does not link with this Core (an older package). */
+    fun printTargets(moduleId: String): com.ideasdeveloper.bms.server.printing.ModulePrintTargets? {
+        val module = modulesById[moduleId]?.takeIf { installedIds.contains(moduleId) } ?: return null
+        return try {
+            module.printTargets
+        } catch (e: LinkageError) {
+            linkageFailed(moduleId, "printTargets", e)
             null
         }
     }

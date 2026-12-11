@@ -21,6 +21,7 @@ import com.ideasdeveloper.bms.modules.crm.api.CrmFieldType
 import com.ideasdeveloper.bms.modules.crm.CrmForms
 import com.ideasdeveloper.bms.modules.crm.screens.CrmImportScreens
 import com.ideasdeveloper.bms.modules.crm.CrmInbox
+import com.ideasdeveloper.bms.modules.crm.sendFrom
 import com.ideasdeveloper.bms.modules.crm.CrmItems
 import com.ideasdeveloper.bms.modules.crm.CrmLeadItemActions
 import com.ideasdeveloper.bms.modules.crm.CrmMentions
@@ -204,7 +205,7 @@ internal object CrmLeadActions {
                 translationNotes.forEach { CrmRepository.addActivity(tenant, lead.id, "item", it, actor) }
                 val body = email.text
                 try {
-                    val externalId = channel.send(CrmChannelContext(tenant, serverMail), lead, email)
+                    val externalId = channel.sendFrom(CrmChannelContext(tenant, serverMail), lead, email, actor)
                     CrmInbox.addMessage(tenant, lead.id, "out", channel.id, email.subject, body, externalId, "sent", "", actor.userId, actor.name, actor.activity, template = chosenTemplate(values), to = recipient(channel, lead))
                     show("lead", UiNotice(tr("Mensaje enviado por {0}.", channel.label), UiTone.Success))
                 } catch (failure: CrmChannelException) {

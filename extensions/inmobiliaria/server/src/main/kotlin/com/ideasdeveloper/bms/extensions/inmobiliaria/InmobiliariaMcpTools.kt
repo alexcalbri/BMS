@@ -415,7 +415,7 @@ object InmobiliariaMcpTools {
         val estimatedCloseOn = if (call.has("estimatedCloseOn")) call.date("estimatedCloseOn") else null
         val closedOn = call.date("closedOn")
         val stage = if (call.has("stage")) InmobiliariaService.findStage(s, call.requiredString("stage", 100)) else null
-        val result = InmobiliariaStore.inTransaction(s.tenant) {
+        val result = InmobiliariaSql.inTransaction(s.tenant) {
             var current = DealResult(InmobiliariaService.getDeal(s, id))
             if (stage == null && closedOn != null && current.deal.stageOutcome != DealOutcome.Won) {
                 // Solo la fecha real de cierre: tiene sentido en una transaccion que ya esta en una etapa ganada.

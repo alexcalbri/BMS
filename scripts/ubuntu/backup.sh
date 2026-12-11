@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Backups of BMS (SELF_HOSTING.md section 14), as root:
 #   bms-backup                 daily (bms-backup.timer): pg_dump of every BMS database, PostgreSQL roles, the company
-#                              files, /etc/bms and the Nginx site into /var/lib/bms/db-backups/<UTC time> (root only),
+#                              files, /etc/bms (and the DKIM key and maps of bms-mail) and the Nginx site into /var/lib/bms/db-backups/<UTC time> (root only),
 #                              keeping BACKUP_KEEP (default 7) copies, then the optional off-box copy.
 #   backup.sh --install        installs this script as /usr/local/sbin/bms-backup with its timer (install.sh, update.sh).
 #   sourced                    bms_dump_databases <dir> <control db>: the same database dump, used by update.sh before
@@ -216,7 +216,14 @@ bms_backup_run() {
     if [[ -d /opt/bms/company-files ]]; then
         tar -C /opt/bms -czf "$dir/company-files.tar.gz" company-files || { bms_backup_log 'ERROR: fallo el respaldo de company-files.'; rm -f -- "$dir/company-files.tar.gz"; status=1; }
     fi
-    tar -C / -czf "$dir/etc-bms-secret.tar.gz" etc/bms || { bms_backup_log 'ERROR: fallo el respaldo de /etc/bms.'; rm -f -- "$dir/etc-bms-secret.tar.gz"; status=1; }
+    # The DKIM private key of the server's own mail and its Postfix maps (bms-mail): the same root-only treatment as /etc/bms. Without the
+    # key a restored server would need a new DKIM record; the files only exist where the mail was set up.
+    local secret_paths=(etc/bms) mail_path
+    for mail_path in etc/opendkim /etc/postfix/bms-*; do
+        mail_path=${mail_path#/}
+        [[ -e /$mail_path ]] && secret_paths+=("$mail_path")
+    done
+    tar -C / -czf "$dir/etc-bms-secret.tar.gz" "${secret_paths[@]}" || { bms_backup_log 'ERROR: fallo el respaldo de /etc/bms.'; rm -f -- "$dir/etc-bms-secret.tar.gz"; status=1; }
     bms_redacted_env > "$dir/server.env.redactado" || status=1
     tar -C / -czf "$dir/etc-bms.tar.gz" --exclude 'etc/bms/server.env*' --exclude 'etc/bms/backup.conf' etc/bms 2>/dev/null || rm -f -- "$dir/etc-bms.tar.gz"
     local nginx_files=()

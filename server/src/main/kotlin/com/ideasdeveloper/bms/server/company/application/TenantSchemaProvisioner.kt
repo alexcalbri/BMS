@@ -120,6 +120,17 @@ internal class TenantSchemaProvisioner(
         applyTextIntakeMigration(connection)
         applyTextTranslationSettingsMigration(connection)
         applyTextRecordsMigration(connection)
+        applyDocumentSequencesMigration(connection)
+    }
+
+    /**
+     * The numbering series of the documents of the modules (tenant V032, `numbering` package); also brought to existing companies at startup.
+     * The runtime role reads, adds and changes its rows.
+     */
+    internal fun applyDocumentSequencesMigration(connection: Connection) {
+        val relativePath = "database/tenant/migrations/V032__create_document_sequences.sql"
+        applyMigration(connection, "tenant", relativePath, Files.readString(Path.of(config.migrationsRoot).resolve(relativePath)))
+        grantIfMissing(connection, config.runtimeUser, "document_sequences", listOf("SELECT", "INSERT", "UPDATE"))
     }
 
     /**

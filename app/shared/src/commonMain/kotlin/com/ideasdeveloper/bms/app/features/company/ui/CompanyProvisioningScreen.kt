@@ -1,15 +1,5 @@
 package com.ideasdeveloper.bms.app.features.company.ui
 
-import com.ideasdeveloper.bms.app.core.i18n.tr
-import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
-import com.ideasdeveloper.bms.app.core.layout.AdaptiveLayout
-import com.ideasdeveloper.bms.app.core.layout.ContentWidth
-import com.ideasdeveloper.bms.app.core.layout.contentWidth
-import com.ideasdeveloper.bms.app.features.shell.ui.CollapsibleSection
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.selection.selectable
-import com.ideasdeveloper.bms.app.core.theme.AppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import com.ideasdeveloper.bms.app.core.layout.AdaptiveGrid
-import com.ideasdeveloper.bms.app.features.extensions.data.ExtensionTarget
-import com.ideasdeveloper.bms.app.features.extensions.ui.ExtensionsScreen
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,29 +35,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ideasdeveloper.bms.app.core.company.CompanyIdentityStore
+import com.ideasdeveloper.bms.app.core.i18n.tr
+import com.ideasdeveloper.bms.app.core.layout.AdaptiveGrid
+import com.ideasdeveloper.bms.app.core.layout.AdaptiveLayout
+import com.ideasdeveloper.bms.app.core.layout.ContentWidth
+import com.ideasdeveloper.bms.app.core.layout.contentWidth
+import com.ideasdeveloper.bms.app.core.theme.AppTheme
+import com.ideasdeveloper.bms.app.core.theme.accentButtonColors
 import com.ideasdeveloper.bms.app.features.auth.data.LoginResponse
 import com.ideasdeveloper.bms.app.features.auth.data.ServerPermission
 import com.ideasdeveloper.bms.app.features.auth.data.can
+import com.ideasdeveloper.bms.app.features.server.ui.ServerMailCard
 import com.ideasdeveloper.bms.app.features.auth.data.isServerOwner
-import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
 import com.ideasdeveloper.bms.app.features.company.data.BusinessOwnerResponse
-import com.ideasdeveloper.bms.app.features.company.data.UpdateBusinessOwnerRequest
+import com.ideasdeveloper.bms.app.features.company.data.CompanyApi
 import com.ideasdeveloper.bms.app.features.company.data.CompanyException
 import com.ideasdeveloper.bms.app.features.company.data.CompanyStorageResponse
-import com.ideasdeveloper.bms.app.features.company.data.TwoFactorResetResponse
 import com.ideasdeveloper.bms.app.features.company.data.CompanySummaryResponse
 import com.ideasdeveloper.bms.app.features.company.data.CreateCompanyRequest
+import com.ideasdeveloper.bms.app.features.company.data.DuplicateOwnerRequest
+import com.ideasdeveloper.bms.app.features.company.data.TwoFactorResetResponse
+import com.ideasdeveloper.bms.app.features.company.data.UpdateBusinessOwnerRequest
 import com.ideasdeveloper.bms.app.features.company.data.UpdateCompanyRequest
+import com.ideasdeveloper.bms.app.features.extensions.data.ExtensionTarget
+import com.ideasdeveloper.bms.app.features.extensions.ui.ExtensionsScreen
+import com.ideasdeveloper.bms.app.features.server.data.serverStorage
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedScreen
 import com.ideasdeveloper.bms.app.features.shell.ui.AuthenticatedTopBar
 import com.ideasdeveloper.bms.app.features.shell.ui.ClosableView
+import com.ideasdeveloper.bms.app.features.shell.ui.CollapsibleSection
 import com.ideasdeveloper.bms.app.features.shell.ui.toComposeColor
 import kotlinx.coroutines.launch
-import com.ideasdeveloper.bms.app.features.server.data.serverStorage
+
+// Alta y gestion de empresas del servidor: pantalla, fila de modulos, campos del dueno y dialogos de vincular y duplicar.
+
+// ── Pantalla ──
 
 @Composable
 // Renderiza la administracion de empresas disponible para el dueno del servidor.
@@ -489,6 +496,9 @@ fun CompanyProvisioningScreen(
                     // Cuota de almacenamiento por defecto y uso de las empresas: solo el dueno del servidor.
                     if (isOwner) ServerStorageSection(serverUrl = serverUrl, accessToken = session?.accessToken, primaryColor = primaryColor)
 
+                    // Correo del servidor (estado y prueba): quien tiene el permiso de ajustes del servidor; el servidor lo vuelve a comprobar.
+                    if (session.can(ServerPermission.Settings)) ServerMailCard(serverUrl = serverUrl, accessToken = session?.accessToken, primaryColor = primaryColor)
+
                     Text(tr("Empresas"), style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.accentText)
 
                     if (isRefreshing) {
@@ -735,5 +745,529 @@ private suspend inline fun <T> CompanyApi.use(block: suspend (CompanyApi) -> T):
         block(this)
     } finally {
         close()
+    }
+}
+
+// ── Fila de modulos ──
+
+@Composable
+// Renderiza una empresa existente y sus modulos activables.
+internal fun CompanyModulesRow(
+    company: CompanySummaryResponse,
+    primaryColor: Color,
+    canEdit: Boolean,
+    canChangeStatus: Boolean,
+    canChangeModules: Boolean,
+    canManageExtensions: Boolean,
+    canOwnerPassword: Boolean,
+    canResetOwnerTwoFactor: Boolean,
+    canDuplicate: Boolean,
+    isOwner: Boolean,
+    enabled: Boolean,
+    pendingDeletion: Boolean,
+    onChangeStatus: (active: Boolean) -> Unit,
+    onRequestDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onDuplicate: () -> Unit,
+    linkedNames: List<String>,
+    onLink: () -> Unit,
+    onExtensions: () -> Unit,
+    onUnlink: () -> Unit,
+    isEditing: Boolean,
+    editingName: String,
+    editingLogoUrl: String,
+    editingPrimaryColor: String,
+    editingSecondaryColor: String,
+    editingAccentColor: String,
+    onEditNameChange: (String) -> Unit,
+    onEditLogoUrlChange: (String) -> Unit,
+    onEditPrimaryColorChange: (String) -> Unit,
+    onEditSecondaryColorChange: (String) -> Unit,
+    onEditAccentColorChange: (String) -> Unit,
+    onStartEdit: () -> Unit,
+    onCancelEdit: () -> Unit,
+    onSaveEdit: () -> Unit,
+    loadOwner: suspend () -> BusinessOwnerResponse,
+    onSaveOwner: (request: UpdateBusinessOwnerRequest, onSaved: (BusinessOwnerResponse) -> Unit) -> Unit,
+    resetOwnerTwoFactor: suspend (ownerUserId: String?, currentPassword: String) -> TwoFactorResetResponse,
+    loadStorage: suspend () -> CompanyStorageResponse?,
+    saveStorage: suspend (Long?) -> CompanyStorageResponse,
+    onChangeModule: (moduleId: String, enabled: Boolean) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppTheme.colors.surfaceAlt, MaterialTheme.shapes.small)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (isEditing && canEdit) {
+            CompanyProfileFields(
+                name = editingName,
+                logoUrl = editingLogoUrl,
+                primaryColor = editingPrimaryColor,
+                secondaryColor = editingSecondaryColor,
+                accentColor = editingAccentColor,
+                enabled = enabled,
+                onNameChange = onEditNameChange,
+                onLogoUrlChange = onEditLogoUrlChange,
+                onPrimaryColorChange = onEditPrimaryColorChange,
+                onSecondaryColorChange = onEditSecondaryColorChange,
+                onAccentColorChange = onEditAccentColorChange,
+            )
+        } else {
+            Text(company.name, style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.accentText)
+        }
+        Text(tr("Código: {0}", company.code), style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.muted)
+        Text(
+            if (company.isActive) tr("Estado: activa") else tr("Estado: desactivada"),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (company.isActive) AppTheme.colors.success else AppTheme.colors.warning,
+        )
+        Text(
+            if (linkedNames.isEmpty()) tr("Sin empresas vinculadas") else tr("Mismo business owner que: {0}", linkedNames.joinToString()),
+            style = MaterialTheme.typography.bodySmall,
+            color = AppTheme.colors.muted,
+        )
+        if (!isEditing) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isOwner) TextButton(enabled = enabled, onClick = onLink) { Text(tr("Vincular"), color = AppTheme.colors.accentText) }
+                // Extensiones de los modulos de esa empresa y revision de su grupo.
+                if (canManageExtensions && company.isActive) {
+                    TextButton(enabled = enabled, onClick = onExtensions) { Text(tr("Extensiones"), color = AppTheme.colors.accentText) }
+                }
+                if (isOwner && linkedNames.isNotEmpty()) {
+                    TextButton(enabled = enabled, onClick = onUnlink) { Text(tr("Desvincular"), color = AppTheme.colors.danger) }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isEditing) {
+                if (canEdit) Button(
+                    enabled = enabled && editingName.isNotBlank(),
+                    onClick = onSaveEdit,
+                    colors = accentButtonColors(),
+                ) {
+                    Text(tr("Guardar"))
+                }
+                Button(
+                    enabled = enabled,
+                    onClick = onCancelEdit,
+                    colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText),
+                ) {
+                    Text(tr("Cancelar"))
+                }
+            } else if (canEdit || canChangeModules || canOwnerPassword) {
+                Button(
+                    enabled = enabled,
+                    onClick = onStartEdit,
+                    colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText),
+                ) {
+                    Text(tr("Editar"))
+                }
+            }
+            if (canDuplicate && company.isActive && !isEditing) {
+                // Copia modulos y configuracion en una empresa nueva del mismo business owner.
+                Button(
+                    enabled = enabled,
+                    onClick = onDuplicate,
+                    colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText),
+                ) {
+                    Text(tr("Duplicar"))
+                }
+            }
+            // Cambia entre activar y desactivar la empresa completa.
+            if (canChangeStatus) Button(
+                enabled = enabled && !isEditing,
+                onClick = { onChangeStatus(!company.isActive) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (company.isActive) AppTheme.colors.surfaceAlt else primaryColor,
+                    contentColor = if (company.isActive) AppTheme.colors.accentText else AppTheme.colors.onAccent,
+                ),
+            ) {
+                Text(if (company.isActive) tr("Desactivar empresa") else tr("Reactivar empresa"))
+            }
+            if (isOwner && !company.isActive) {
+                // Exige una segunda pulsacion antes de borrar la base tenant.
+                Button(
+                    enabled = enabled && !isEditing,
+                    onClick = if (pendingDeletion) onConfirmDelete else onRequestDelete,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (pendingDeletion) AppTheme.colors.danger else AppTheme.colors.surfaceAlt,
+                        contentColor = if (pendingDeletion) Color.White else AppTheme.colors.danger,
+                    ),
+                ) {
+                    Text(if (pendingDeletion) tr("Confirmar borrar DB") else tr("Eliminar"))
+                }
+                if (pendingDeletion) {
+                    Button(
+                        enabled = enabled,
+                        onClick = onCancelDelete,
+                        colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.surfaceAlt, contentColor = AppTheme.colors.accentText),
+                    ) {
+                        Text(tr("Cancelar"))
+                    }
+                }
+            }
+        }
+
+        if (isEditing) {
+            // Datos del business owner. Las empresas creadas por un agente IA quedan con una contrasena
+            // aleatoria porque las credenciales no pasan por el MCP: aqui se pone la primera.
+            if (canEdit || canOwnerPassword) CollapsibleSection(tr("Business owner"), primaryColor, subtitle = tr("Usuario, nombre, correo y contraseña")) {
+                BusinessOwnerFields(
+                    companyCode = company.code,
+                    canEditDetails = canEdit,
+                    canPassword = canOwnerPassword,
+                    enabled = enabled,
+                    primaryColor = primaryColor,
+                    loadOwner = loadOwner,
+                    onSave = onSaveOwner,
+                    canResetTwoFactor = canResetOwnerTwoFactor,
+                    resetTwoFactor = resetOwnerTwoFactor,
+                )
+            }
+
+            // Cuota de archivos de la empresa: solo el dueno del servidor.
+            if (isOwner) CollapsibleSection(tr("Almacenamiento"), primaryColor, subtitle = tr("Cuota de archivos y uso")) {
+                CompanyStorageQuotaFields(
+                    companyCode = company.code,
+                    enabled = enabled,
+                    loadStorage = loadStorage,
+                    saveStorage = saveStorage,
+                )
+            }
+
+            if (canChangeModules) CollapsibleSection(
+                tr("Módulos disponibles"),
+                primaryColor,
+                subtitle = tr("{0} de {1} activos", company.modules.count { it.enabled }, company.modules.size),
+            ) {
+                Text(
+                    tr("Solo se listan módulos instalados en este servidor. Los módulos externos deben instalarse antes de poder activarlos por empresa."),
+                    color = AppTheme.colors.muted,
+                )
+                company.modules.forEach { module ->
+                    // Permite activar o desactivar cada modulo no bloqueado de la empresa.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (module.enabled) tr("{0}: activo", module.displayName) else tr("{0}: inactivo", module.displayName),
+                            color = AppTheme.colors.text,
+                        )
+                        Button(
+                            enabled = enabled && company.isActive && !module.locked,
+                            onClick = { onChangeModule(module.moduleId, !module.enabled) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (module.enabled) AppTheme.colors.surfaceAlt else primaryColor,
+                                contentColor = if (module.enabled) AppTheme.colors.accentText else AppTheme.colors.onAccent,
+                            ),
+                        ) {
+                            Text(if (module.enabled) tr("Desactivar módulo") else tr("Activar módulo"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── Campos del dueno ──
+
+/**
+ * Usuario, nombre, correo y contrasena del business owner. Su usuario es un rol de PostgreSQL que
+ * comparten todas sus empresas: el cambio se aplica en todas y cambiar el usuario pide contrasena.
+ */
+@Composable
+internal fun BusinessOwnerFields(
+    companyCode: String,
+    // Editar nombre y correo es companies.edit; poner contrasena (y por tanto cambiar el usuario) es companies.owner_password.
+    canEditDetails: Boolean,
+    canPassword: Boolean,
+    enabled: Boolean,
+    primaryColor: Color,
+    loadOwner: suspend () -> BusinessOwnerResponse,
+    onSave: (request: UpdateBusinessOwnerRequest, onSaved: (BusinessOwnerResponse) -> Unit) -> Unit,
+    canResetTwoFactor: Boolean,
+    resetTwoFactor: suspend (ownerUserId: String?, currentPassword: String) -> TwoFactorResetResponse,
+) {
+    val scope = rememberCoroutineScope()
+    var resetting by remember(companyCode) { mutableStateOf(false) }
+    var resetMessage by remember(companyCode) { mutableStateOf<String?>(null) }
+    var owner by remember(companyCode) { mutableStateOf<BusinessOwnerResponse?>(null) }
+    var loadError by remember(companyCode) { mutableStateOf<String?>(null) }
+    var username by remember(companyCode) { mutableStateOf("") }
+    var displayName by remember(companyCode) { mutableStateOf("") }
+    var email by remember(companyCode) { mutableStateOf("") }
+    var password by remember(companyCode) { mutableStateOf("") }
+    var confirmation by remember(companyCode) { mutableStateOf("") }
+    fun show(loaded: BusinessOwnerResponse) {
+        owner = loaded
+        username = loaded.username
+        displayName = loaded.displayName
+        email = loaded.email
+        password = ""
+        confirmation = ""
+    }
+    LaunchedEffect(companyCode) {
+        try {
+            show(loadOwner())
+        } catch (exception: CompanyException) {
+            loadError = exception.message
+        }
+    }
+
+    loadError?.let { Text(it, color = AppTheme.colors.danger) }
+    val current = owner ?: return
+    if (resetting) {
+        TwoFactorResetDialog(
+            targetName = current.displayName.ifBlank { current.username },
+            submit = { currentPassword -> resetTwoFactor(current.userId, currentPassword) },
+            onDone = { doneMessage ->
+                resetting = false
+                resetMessage = doneMessage
+                // Se vuelve a leer el business owner para ver el estado nuevo.
+                scope.launch {
+                    try {
+                        show(loadOwner())
+                    } catch (exception: CompanyException) {
+                        loadError = exception.message
+                    }
+                }
+            },
+            onDismiss = { resetting = false },
+        )
+    }
+    current.twoFactorEnabled?.let { enabled ->
+        Text(
+            if (enabled) tr("Verificación en dos pasos: activada") else tr("Verificación en dos pasos: desactivada"),
+            color = AppTheme.colors.muted,
+        )
+    }
+    if (canResetTwoFactor && current.twoFactorEnabled == true) {
+        OutlinedButton(enabled = enabled, onClick = { resetMessage = null; resetting = true }) {
+            Text(tr("Desactivar verificación en dos pasos"), color = AppTheme.colors.danger)
+        }
+    }
+    resetMessage?.let { Text(it, color = AppTheme.colors.success) }
+    val renamed = username.trim() != current.username
+    val passwordProblem = when {
+        password.isNotEmpty() && password.length < 12 -> tr("Mínimo 12 caracteres.")
+        confirmation.isNotEmpty() && password != confirmation -> tr("Las contraseñas no coinciden.")
+        renamed && password.isEmpty() -> tr("Para cambiar el usuario escribe una contraseña nueva.")
+        else -> null
+    }
+    OutlinedTextField(
+        value = username,
+        onValueChange = { username = it.trim() },
+        label = { Text(tr("Usuario")) },
+        singleLine = true,
+        enabled = enabled && canEditDetails && canPassword,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = displayName,
+        onValueChange = { displayName = it },
+        label = { Text(tr("Nombre completo")) },
+        singleLine = true,
+        enabled = enabled && canEditDetails,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = email,
+        onValueChange = { email = it.trim() },
+        label = { Text(tr("Correo")) },
+        singleLine = true,
+        enabled = enabled && canEditDetails,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (canPassword) OutlinedTextField(
+        value = password,
+        onValueChange = { password = it },
+        label = { Text(tr("Contraseña nueva")) },
+        singleLine = true,
+        enabled = enabled,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (canPassword) OutlinedTextField(
+        value = confirmation,
+        onValueChange = { confirmation = it },
+        label = { Text(tr("Confirmar contraseña")) },
+        singleLine = true,
+        enabled = enabled,
+        visualTransformation = PasswordVisualTransformation(),
+        isError = passwordProblem != null,
+        supportingText = {
+            Text(passwordProblem ?: tr("Vacía mantiene la actual. Si la cambias se cierran sus sesiones. Se aplica en todas sus empresas."))
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Button(
+            enabled = enabled && username.isNotBlank() && displayName.isNotBlank() && email.isNotBlank() &&
+                passwordProblem == null && (password.isEmpty() || password == confirmation),
+            onClick = {
+                onSave(UpdateBusinessOwnerRequest(username.trim(), displayName.trim(), email.trim(), password)) { saved -> show(saved) }
+            },
+            colors = accentButtonColors(),
+        ) {
+            Text(tr("Guardar business owner"))
+        }
+    }
+}
+
+// ── Dialogo de vincular ──
+
+/**
+ * Elige la empresa con la que [company] comparte business owner. Vincularlas deja que su dueno
+ * cambie entre ellas desde el panel sin volver a iniciar sesion.
+ */
+@Composable
+internal fun LinkCompanyDialog(
+    company: CompanySummaryResponse,
+    candidates: List<CompanySummaryResponse>,
+    busy: Boolean,
+    onConfirm: (targetCode: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selected by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(tr("Vincular {0}", company.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    tr("Vincula solo empresas del mismo dueño: el business owner de una podrá entrar a la otra sin contraseña."),
+                    color = AppTheme.colors.muted,
+                )
+                if (candidates.isEmpty()) Text(tr("No hay otras empresas para vincular."), color = AppTheme.colors.muted)
+                candidates.forEach { candidate ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = selected == candidate.code, enabled = !busy, role = Role.RadioButton, onClick = { selected = candidate.code },
+                        ),
+                    ) {
+                        RadioButton(selected = selected == candidate.code, onClick = null, enabled = !busy)
+                        Text("${candidate.name} (${candidate.code})", color = AppTheme.colors.text, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { selected?.let(onConfirm) }, enabled = selected != null && !busy) { Text(tr("Vincular")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(tr("Cancelar")) } },
+    )
+}
+
+// ── Dialogo de duplicar ──
+
+private val CodePattern = Regex("[a-z][a-z0-9_]{0,62}")
+private val EmailPattern = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+/**
+ * Datos para duplicar [sourceName] (solo el dueno del servidor): el codigo de la empresa nueva y si
+ * mantiene el business owner de la original o recibe uno nuevo. La copia la hace el servidor.
+ */
+@Composable
+fun DuplicateCompanyDialog(
+    sourceName: String,
+    busy: Boolean,
+    error: String?,
+    onConfirm: (code: String, newOwner: DuplicateOwnerRequest?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+    var keepOwner by remember { mutableStateOf(true) }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    val ownerValid = keepOwner ||
+        (CodePattern.matches(username) && password.length >= 12 && name.isNotBlank() && EmailPattern.matches(email.trim()))
+    val valid = CodePattern.matches(code) && ownerValid
+
+    fun identifier(input: String) = input.lowercase().filter { it.isLetterOrDigit() || it == '_' }.take(63)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(tr("Duplicar {0}", sourceName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    tr("Se crea una empresa nueva con los mismos módulos y su configuración (etapas, campos, plantillas, redes WiFi...). No se copian clientes, leads ni usuarios del personal, y las integraciones con otros servicios se conectan de nuevo."),
+                    color = AppTheme.colors.muted,
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = identifier(it) },
+                    label = { Text(tr("Código de la nueva empresa")) },
+                    placeholder = { Text("mi_empresa_2") },
+                    singleLine = true,
+                    enabled = !busy,
+                    isError = code.isNotEmpty() && !CodePattern.matches(code),
+                    supportingText = { Text(tr("Empieza con una letra; solo minúsculas, números y guion bajo.")) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(tr("Business owner"), color = AppTheme.colors.text)
+                OwnerOption(tr("Mantener el de {0}", sourceName), tr("Entra con el mismo usuario y contraseña y cambia entre ambas empresas desde el panel."), keepOwner, !busy) { keepOwner = true }
+                OwnerOption(tr("Crear uno nuevo"), tr("La empresa queda con su propio dueño, sin vincular a {0}.", sourceName), !keepOwner, !busy) { keepOwner = false }
+                if (!keepOwner) {
+                    OutlinedTextField(
+                        value = username, onValueChange = { username = identifier(it) }, label = { Text(tr("Usuario")) },
+                        singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it }, label = { Text(tr("Contraseña (12 caracteres o más)")) },
+                        singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = name, onValueChange = { name = it }, label = { Text(tr("Nombre")) },
+                        singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = email, onValueChange = { email = it }, label = { Text(tr("Correo")) },
+                        singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (busy) Text(tr("Duplicando... puede tardar un minuto."), color = AppTheme.colors.muted)
+                error?.let { Text(it, color = AppTheme.colors.danger) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(code, if (keepOwner) null else DuplicateOwnerRequest(username, password, name.trim(), email.trim())) },
+                enabled = valid && !busy,
+            ) { Text(tr("Duplicar")) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(tr("Cancelar")) }
+        },
+    )
+}
+
+@Composable
+private fun OwnerOption(title: String, detail: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Column(modifier = Modifier.padding(start = 8.dp)) {
+            Text(title, color = AppTheme.colors.text)
+            Text(detail, color = AppTheme.colors.muted)
+        }
     }
 }

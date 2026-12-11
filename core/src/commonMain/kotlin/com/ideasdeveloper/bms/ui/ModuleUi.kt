@@ -637,6 +637,7 @@ object UiActionSerializer : JsonContentPolymorphicSerializer<UiAction>(UiAction:
             "openUrl" -> UiOpenUrl.serializer()
             "openModule" -> UiOpenModule.serializer()
             "open_extensions" -> UiOpenExtensions.serializer()
+            "print" -> UiPrint.serializer()
             else -> UiUnknownAction.serializer()
         }
 }

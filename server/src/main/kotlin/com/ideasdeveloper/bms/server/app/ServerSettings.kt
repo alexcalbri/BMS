@@ -50,6 +50,9 @@ import com.ideasdeveloper.bms.server.modules.RemoteModuleCatalog
 import com.ideasdeveloper.bms.server.modules.ServerMcpModuleId
 import com.ideasdeveloper.bms.server.modules.ServerModule
 import com.ideasdeveloper.bms.server.modules.ServerModuleProvider
+import com.ideasdeveloper.bms.server.mail.LocalRelayFrom
+import com.ideasdeveloper.bms.server.mail.LocalRelayLimiter
+import com.ideasdeveloper.bms.server.mail.MailSender
 import com.ideasdeveloper.bms.server.mail.SmtpSettings
 import com.ideasdeveloper.bms.server.modules.moduleRoutes
 import com.ideasdeveloper.bms.server.extensions.ExtensionActors
@@ -96,9 +99,14 @@ import kotlin.time.Duration.Companion.seconds
 /** CORE_UPDATE_REQUIRE_APPROVED_COMMIT: on unless it says false (review item 7). */
 internal fun coreUpdateRequiresApprovedCommit(value: String?): Boolean = value?.trim()?.equals("false", ignoreCase = true) != true
 
+/**
+ * El correo del servidor, en dos niveles: el SMTP externo (`SMTP_*`) si sirve; si no, el rele local del propio servidor
+ * (`MAIL_LOCAL_ENABLED=true` con `MAIL_LOCAL_FROM` = no-reply@<dominio>); si no, null. Con `SMTP_HOST` el rele local nunca se usa.
+ * Se lee una vez al arrancar: cambiarlo exige reiniciar.
+ */
 internal fun Application.serverMailSettings(): SmtpSettings? {
     fun value(key: String) = environment.config.propertyOrNull("mail.$key")?.getString()?.trim().orEmpty()
-    return SmtpSettings(
+    val external = SmtpSettings(
         host = value("host"),
         port = value("port").toIntOrNull() ?: 587,
         username = value("username"),
@@ -108,7 +116,16 @@ internal fun Application.serverMailSettings(): SmtpSettings? {
         // SMTP del servidor (lo configura el dueno del servidor): se permite un relay local o interno,
         // a diferencia del SMTP por empresa que valida el host contra redes privadas (anti-SSRF).
         trusted = true,
-    ).takeIf { it.isUsable }
+    )
+    if (external.isUsable) return external
+    // Sin MAIL_LOCAL_ENABLED (ausente) o con algo distinto de "true" el rele local esta apagado.
+    val enabled = value("local.enabled").equals("true", ignoreCase = true)
+    return LocalRelayFrom.settings(enabled && value("host").isEmpty(), value("local.from"))
+}
+
+/** Aplica `MAIL_LOCAL_LIMITS` (opcional) a los contadores del rele local; se llama una vez al arrancar. */
+internal fun Application.configureLocalRelayLimits() {
+    MailSender.localRelayLimiter = LocalRelayLimiter.parse(environment.config.propertyOrNull("mail.local.limits")?.getString())
 }
 
 internal fun Application.companyProvisioningConfig(): CompanyProvisioningConfig {

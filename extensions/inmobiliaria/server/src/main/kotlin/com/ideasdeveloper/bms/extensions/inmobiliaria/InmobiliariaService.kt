@@ -91,7 +91,7 @@ object InmobiliariaService {
             ?: throw InmobiliariaException(tr("El lead no existe o no esta a tu alcance."))
 
     private fun requireProperty(s: InmobiliariaSession, id: UUID): Property =
-        InmobiliariaStore.findProperty(s.tenant, id) ?: throw InmobiliariaException(tr("La propiedad no existe."))
+        InmobiliariaPropiedadesStore.findProperty(s.tenant, id) ?: throw InmobiliariaException(tr("La propiedad no existe."))
 
     private fun requireEditableProperty(s: InmobiliariaSession, id: UUID): Property {
         val property = requireProperty(s, id)
@@ -102,7 +102,7 @@ object InmobiliariaService {
     }
 
     private fun requireDeal(s: InmobiliariaSession, id: UUID): Deal {
-        val deal = InmobiliariaStore.findDeal(s.tenant, id)
+        val deal = InmobiliariaTransaccionesStore.findDeal(s.tenant, id)
         // Una transaccion que el usuario no ve se responde igual que una que no existe.
         if (deal == null || !s.access.canSeeDeal(deal)) throw InmobiliariaException(tr("La transaccion no existe o no esta a tu alcance."))
         return deal
@@ -112,17 +112,17 @@ object InmobiliariaService {
 
     fun settings(s: InmobiliariaSession): Settings {
         requireView(s)
-        return InmobiliariaStore.loadSettings(s.tenant)
+        return InmobiliariaTransaccionesStore.loadSettings(s.tenant)
     }
 
     fun searchProperties(s: InmobiliariaSession, filter: PropertyFilter, limit: Int = 20, offset: Int = 0): PropertyPage {
         requireView(s)
-        return InmobiliariaStore.searchProperties(s.tenant, filter, limit, offset)
+        return InmobiliariaPropiedadesStore.searchProperties(s.tenant, filter, limit, offset)
     }
 
     fun zones(s: InmobiliariaSession): List<String> {
         requireView(s)
-        return InmobiliariaStore.zones(s.tenant)
+        return InmobiliariaPropiedadesStore.zones(s.tenant)
     }
 
     fun getProperty(s: InmobiliariaSession, id: UUID): PropertyDetail {
@@ -130,9 +130,9 @@ object InmobiliariaService {
         val property = requireProperty(s, id)
         return PropertyDetail(
             property,
-            InmobiliariaStore.links(s.tenant, id),
-            InmobiliariaStore.priceChanges(s.tenant, id),
-            InmobiliariaStore.listDeals(s.tenant, s.access, DealFilter(propertyId = id), 50, 0).items,
+            InmobiliariaPropiedadesStore.links(s.tenant, id),
+            InmobiliariaPropiedadesStore.priceChanges(s.tenant, id),
+            InmobiliariaTransaccionesStore.listDeals(s.tenant, s.access, DealFilter(propertyId = id), 50, 0).items,
         )
     }
 
@@ -140,13 +140,13 @@ object InmobiliariaService {
     fun findPropertyByRef(s: InmobiliariaSession, ref: String): Property {
         requireView(s)
         val wanted = ref.trim()
-        val byId = runCatching { UUID.fromString(wanted) }.getOrNull()?.let { InmobiliariaStore.findProperty(s.tenant, it) }
-        return byId ?: InmobiliariaStore.findPropertyByCode(s.tenant, wanted) ?: throw InmobiliariaException(tr("No hay una propiedad con el id o codigo '{0}'.", wanted))
+        val byId = runCatching { UUID.fromString(wanted) }.getOrNull()?.let { InmobiliariaPropiedadesStore.findProperty(s.tenant, it) }
+        return byId ?: InmobiliariaPropiedadesStore.findPropertyByCode(s.tenant, wanted) ?: throw InmobiliariaException(tr("No hay una propiedad con el id o codigo '{0}'.", wanted))
     }
 
     fun stages(s: InmobiliariaSession): List<DealStage> {
         requireView(s)
-        return InmobiliariaStore.stages(s.tenant)
+        return InmobiliariaTransaccionesStore.stages(s.tenant)
     }
 
     /** La etapa por id o nombre (sin distinguir mayusculas). */
@@ -158,7 +158,7 @@ object InmobiliariaService {
 
     fun listDeals(s: InmobiliariaSession, filter: DealFilter, limit: Int = 50, offset: Int = 0): DealPage {
         requireView(s)
-        return InmobiliariaStore.listDeals(s.tenant, s.access, filter, limit, offset)
+        return InmobiliariaTransaccionesStore.listDeals(s.tenant, s.access, filter, limit, offset)
     }
 
     fun getDeal(s: InmobiliariaSession, id: UUID): Deal {
@@ -169,7 +169,7 @@ object InmobiliariaService {
     /** Cierres estimados por mes de las transacciones abiertas que el usuario ve ([agentId]: solo las de ese agente). */
     fun closingsByMonth(s: InmobiliariaSession, agentId: UUID? = null): List<ClosingMonth> {
         requireView(s)
-        return InmobiliariaStore.closingsByMonth(s.tenant, s.access, agentId)
+        return InmobiliariaTransaccionesStore.closingsByMonth(s.tenant, s.access, agentId)
     }
 
     // ---- Propiedades ----
@@ -185,7 +185,7 @@ object InmobiliariaService {
     /**
      * Capta una propiedad. Sin agente del listado queda el usuario que la capta; sin codigo se genera uno (P-0001).
      * Con precio queda el primer registro del historial de precios. [nextCode] permite a una importacion dar codigos ya reservados
-     * en lote (ver [InmobiliariaStore.reserveCodes]); sin el, cada propiedad sin codigo pide el suyo.
+     * en lote (ver [InmobiliariaPropiedadesStore.reserveCodes]); sin el, cada propiedad sin codigo pide el suyo.
      */
     fun createProperty(
         s: InmobiliariaSession,
@@ -198,10 +198,10 @@ object InmobiliariaService {
         requireCreate(s)
         val checked = checkedFields(s, fields.copy(listingAgentId = fields.listingAgentId ?: s.access.userId))
         val validPrice = price?.let { InmobiliariaInput.requireMoney(it, msg("El precio")) }
-        return InmobiliariaStore.inTransaction(s.tenant) {
-            val code = checked.code?.takeIf { it.isNotEmpty() } ?: (nextCode?.invoke() ?: InmobiliariaStore.nextCode(s.tenant))
-            val currency = checked.currency ?: InmobiliariaStore.loadSettings(s.tenant).currency
-            InmobiliariaStore.createProperty(s.tenant, checked, code, currency, validPrice, status, s.access.userId, importKey).also {
+        return InmobiliariaSql.inTransaction(s.tenant) {
+            val code = checked.code?.takeIf { it.isNotEmpty() } ?: (nextCode?.invoke() ?: InmobiliariaPropiedadesStore.nextCode(s.tenant))
+            val currency = checked.currency ?: InmobiliariaTransaccionesStore.loadSettings(s.tenant).currency
+            InmobiliariaPropiedadesStore.createProperty(s.tenant, checked, code, currency, validPrice, status, s.access.userId, importKey).also {
                 // Captada a mano con propietario: queda en su historial (las importaciones no: intakeEvents lo decide por importKey).
                 InmobiliariaCustomerEvents.intake(s.tenant, it, s.actor.name)
                 InmobiliariaAudit.created(
@@ -217,9 +217,9 @@ object InmobiliariaService {
         requireCreate(s)
         val current = requireEditableProperty(s, id)
         val checked = checkedFields(s, fields, current.ownerCustomerId)
-        InmobiliariaStore.inTransaction(s.tenant) {
-            InmobiliariaStore.updateProperty(s.tenant, id, checked, checked.code?.takeIf { it.isNotEmpty() } ?: current.code, checked.currency ?: current.currency)
-            val saved = InmobiliariaStore.findProperty(s.tenant, id)
+        InmobiliariaSql.inTransaction(s.tenant) {
+            InmobiliariaPropiedadesStore.updateProperty(s.tenant, id, checked, checked.code?.takeIf { it.isNotEmpty() } ?: current.code, checked.currency ?: current.currency)
+            val saved = InmobiliariaPropiedadesStore.findProperty(s.tenant, id)
             // Propietario nuevo o cambiado a mano: entrada de captacion para el nuevo.
             if (checked.ownerCustomerId != null && checked.ownerCustomerId != current.ownerCustomerId) {
                 saved?.let { InmobiliariaCustomerEvents.intake(s.tenant, it, s.actor.name) }
@@ -240,9 +240,9 @@ object InmobiliariaService {
         requireEditableProperty(s, id)
         val valid = InmobiliariaInput.requireMoney(price, msg("El precio"))
         if (note.length > 500) throw InmobiliariaException(tr("La nota del cambio de precio admite hasta 500 caracteres."))
-        InmobiliariaStore.inTransaction(s.tenant) {
+        InmobiliariaSql.inTransaction(s.tenant) {
             val current = requireProperty(s, id)
-            if (InmobiliariaStore.changePrice(s.tenant, id, valid, s.access.userId, note.trim())) {
+            if (InmobiliariaPropiedadesStore.changePrice(s.tenant, id, valid, s.access.userId, note.trim())) {
                 CrmAudit.record(
                     s.tenant, s.actor.activity, InmobiliariaAudit.PropertyType, id.toString(), InmobiliariaAudit.propertyLabel(current), ActivityActions.Updated,
                     "Cambio el precio de la propiedad ${InmobiliariaAudit.propertyLabel(current)}.",
@@ -256,16 +256,16 @@ object InmobiliariaService {
     /** Cambia el estado de la propiedad; Vendida guarda la fecha de venta ([soldOn] o hoy). */
     fun changeStatus(s: InmobiliariaSession, id: UUID, status: PropertyStatus, soldOn: LocalDate? = null): Property {
         requireCreate(s)
-        InmobiliariaStore.inTransaction(s.tenant) {
+        InmobiliariaSql.inTransaction(s.tenant) {
             // Se bloquea la fila antes de decidir: dos cambios a la vez no deben pisarse.
-            InmobiliariaStore.lockProperty(s.tenant, id)
+            InmobiliariaPropiedadesStore.lockProperty(s.tenant, id)
             requireEditableProperty(s, id)
             // Vendida o Retirada con una transaccion abierta dejaria la venta en el aire.
-            if ((status == PropertyStatus.Sold || status == PropertyStatus.Withdrawn) && InmobiliariaStore.openDealCount(s.tenant, id, null) > 0) {
+            if ((status == PropertyStatus.Sold || status == PropertyStatus.Withdrawn) && InmobiliariaTransaccionesStore.openDealCount(s.tenant, id, null) > 0) {
                 throw InmobiliariaException(tr("Cierra o cancela primero sus transacciones abiertas."))
             }
             val before = requireProperty(s, id)
-            InmobiliariaStore.changeStatus(s.tenant, id, status, soldOn)
+            InmobiliariaPropiedadesStore.changeStatus(s.tenant, id, status, soldOn)
             val after = requireProperty(s, id)
             InmobiliariaAudit.status(
                 s.tenant, s.actor.activity, InmobiliariaAudit.PropertyType, id, InmobiliariaAudit.propertyLabel(after),
@@ -281,8 +281,8 @@ object InmobiliariaService {
         requireCreate(s)
         val property = requireEditableProperty(s, id)
         if (property.status != PropertyStatus.Intake) throw InmobiliariaException(tr("Solo se publica una propiedad en captacion."))
-        InmobiliariaStore.inTransaction(s.tenant) {
-            InmobiliariaStore.changeStatus(s.tenant, id, PropertyStatus.ForSale)
+        InmobiliariaSql.inTransaction(s.tenant) {
+            InmobiliariaPropiedadesStore.changeStatus(s.tenant, id, PropertyStatus.ForSale)
             val after = requireProperty(s, id)
             InmobiliariaAudit.status(
                 s.tenant, s.actor.activity, InmobiliariaAudit.PropertyType, id, InmobiliariaAudit.propertyLabel(after),
@@ -303,9 +303,9 @@ object InmobiliariaService {
             if (label.isEmpty() || label.length > 60) throw InmobiliariaException(tr("El nombre del enlace debe tener entre 1 y 60 caracteres."))
             LinkInput(label, InmobiliariaInput.requireUrl(link.url, tr("El enlace '{0}'", label)))
         }
-        InmobiliariaStore.inTransaction(s.tenant) {
-            val before = InmobiliariaStore.links(s.tenant, id).map { "${it.label}: ${it.url}" }
-            InmobiliariaStore.replaceLinks(s.tenant, id, clean)
+        InmobiliariaSql.inTransaction(s.tenant) {
+            val before = InmobiliariaPropiedadesStore.links(s.tenant, id).map { "${it.label}: ${it.url}" }
+            InmobiliariaPropiedadesStore.replaceLinks(s.tenant, id, clean)
             val property = requireProperty(s, id)
             val changes = ActivityChanges.diff(mapOf("links" to before), mapOf("links" to clean.map { "${it.label}: ${it.url}" }), mapOf("links" to "Enlaces por portal"))
             if (changes.isNotEmpty()) {
@@ -315,7 +315,7 @@ object InmobiliariaService {
                 )
             }
         }
-        return InmobiliariaStore.links(s.tenant, id)
+        return InmobiliariaPropiedadesStore.links(s.tenant, id)
     }
 
     // ---- Lead ----
@@ -325,7 +325,7 @@ object InmobiliariaService {
         requireCreate(s)
         val property = requireProperty(s, propertyId)
         val lead = visibleLead(s, leadId)
-        return InmobiliariaStore.inTransaction(s.tenant) {
+        return InmobiliariaSql.inTransaction(s.tenant) {
             val created = linkItem(s, lead.id, property, "interested")
             CrmHost.addActivity(s.tenant, lead.id, "item", "Propiedad vinculada: ${property.code} ${property.title}.", s.actor)
             created
@@ -335,7 +335,7 @@ object InmobiliariaService {
     private fun itemTitle(property: Property) = "${property.code} - ${property.title}"
 
     private fun linkItem(s: InmobiliariaSession, leadId: UUID, property: Property, status: String, price: BigDecimal? = property.price): Boolean {
-        val firstUrl = InmobiliariaStore.links(s.tenant, property.id).firstOrNull()?.url.orEmpty()
+        val firstUrl = InmobiliariaPropiedadesStore.links(s.tenant, property.id).firstOrNull()?.url.orEmpty()
         val subtitle = listOf(property.kind.label, property.zone).filter { it.isNotEmpty() }.joinToString(" - ")
         return CrmHost.linkItem(s.tenant, leadId, Source, property.id.toString(), itemTitle(property), subtitle, firstUrl, price, status)
     }
@@ -399,30 +399,30 @@ object InmobiliariaService {
     fun createDeal(s: InmobiliariaSession, draft: DealDraft, applyPropertyEffects: Boolean = true, external: Boolean = true): DealResult {
         requireCreate(s)
         val effects = StageEffects()
-        val deal = InmobiliariaStore.inTransaction(s.tenant) {
-            InmobiliariaStore.lockProperty(s.tenant, draft.propertyId)
+        val deal = InmobiliariaSql.inTransaction(s.tenant) {
+            InmobiliariaPropiedadesStore.lockProperty(s.tenant, draft.propertyId)
             val property = requireProperty(s, draft.propertyId)
             if (applyPropertyEffects && (property.status == PropertyStatus.Sold || property.status == PropertyStatus.Withdrawn)) {
                 throw InmobiliariaException(tr("No se puede abrir una transaccion de una propiedad {0}.", property.status.display.lowercase()))
             }
-            val stages = InmobiliariaStore.stages(s.tenant).ifEmpty {
+            val stages = InmobiliariaTransaccionesStore.stages(s.tenant).ifEmpty {
                 // The first deal of a company creates the stages of the template: that is a change of the configuration too.
-                if (InmobiliariaStore.seedTemplate(s.tenant)) {
-                    val seeded = InmobiliariaStore.stages(s.tenant)
+                if (InmobiliariaTransaccionesStore.seedTemplate(s.tenant)) {
+                    val seeded = InmobiliariaTransaccionesStore.stages(s.tenant)
                     CrmAudit.record(
                         s.tenant, s.actor.activity, CrmAudit.Settings, "Etapas de las transacciones", "Etapas de las transacciones", ActivityActions.SettingsChanged,
                         "Creo las etapas de la plantilla de corretaje al abrir la primera transaccion.",
                         listOf(ActivityChange("stages", "Etapas", null, seeded.joinToString(", ") { "${it.name} (${it.outcome.label})" })),
                     )
                 }
-                InmobiliariaStore.stages(s.tenant)
+                InmobiliariaTransaccionesStore.stages(s.tenant)
             }
             val stage = if (draft.stageId != null) {
                 stages.firstOrNull { it.id == draft.stageId } ?: throw InmobiliariaException(tr("La etapa ya no existe."))
             } else {
                 stages.firstOrNull { it.outcome == DealOutcome.Open } ?: throw InmobiliariaException(tr("No hay etapas abiertas: crea una en las etapas de cierres."))
             }
-            val settings = InmobiliariaStore.loadSettings(s.tenant)
+            val settings = InmobiliariaTransaccionesStore.loadSettings(s.tenant)
             val customer = draft.buyerCustomerId ?: draft.buyerLeadId?.let { visibleLead(s, it).customerId }
             val edit = checkedEdit(
                 s,
@@ -440,15 +440,15 @@ object InmobiliariaService {
                 null,
             )
             val parties = checkedParties(s, draft.parties)
-            val id = InmobiliariaStore.createDeal(s.tenant, property.id, stage.id, edit, s.access.userId, draft.importKey)
+            val id = InmobiliariaTransaccionesStore.createDeal(s.tenant, property.id, stage.id, edit, s.access.userId, draft.importKey)
             InmobiliariaParties.replace(s.tenant, id, parties)
-            val created = requireNotNull(InmobiliariaStore.findDeal(s.tenant, id)) { "La transaccion recien creada no existe" }
+            val created = requireNotNull(InmobiliariaTransaccionesStore.findDeal(s.tenant, id)) { "La transaccion recien creada no existe" }
             InmobiliariaAudit.created(
                 s.tenant, s.actor.activity, InmobiliariaAudit.DealType, id, InmobiliariaAudit.dealLabel(created), "la transaccion",
                 InmobiliariaAudit.dealValues(s.tenant, created), InmobiliariaAudit.DealLabels,
             )
             enterStage(s, created, null, stage, null, effects, applyPropertyEffects, external)
-            requireNotNull(InmobiliariaStore.findDeal(s.tenant, id))
+            requireNotNull(InmobiliariaTransaccionesStore.findDeal(s.tenant, id))
         }
         finishWordPress(s, effects)
         return DealResult(deal, effects.warnings)
@@ -461,15 +461,15 @@ object InmobiliariaService {
      */
     fun updateDeal(s: InmobiliariaSession, id: UUID, edit: DealEdit, parties: List<PartyInput>? = null): Deal {
         requireCreate(s)
-        return InmobiliariaStore.inTransaction(s.tenant) {
-            InmobiliariaStore.lockDealAndProperty(s.tenant, id)
+        return InmobiliariaSql.inTransaction(s.tenant) {
+            InmobiliariaTransaccionesStore.lockDealAndProperty(s.tenant, id)
             val current = requireDeal(s, id)
             if (!s.access.canEditDeal(current)) throw InmobiliariaException(tr("No puedes cambiar esta transaccion."))
             val checked = checkedEdit(s, edit.copy(closedOn = current.closedOn), DealEdit.of(current))
-            InmobiliariaStore.updateDeal(s.tenant, id, checked)
+            InmobiliariaTransaccionesStore.updateDeal(s.tenant, id, checked)
             if (parties != null) InmobiliariaParties.replace(s.tenant, id, checkedParties(s, parties, current.parties))
             if (current.stageOutcome == DealOutcome.Won && checked.agreedPrice != current.agreedPrice) syncSoldItemPrice(s, current, checked.agreedPrice)
-            val saved = requireNotNull(InmobiliariaStore.findDeal(s.tenant, id))
+            val saved = requireNotNull(InmobiliariaTransaccionesStore.findDeal(s.tenant, id))
             InmobiliariaAudit.updated(
                 s.tenant, s.actor.activity, InmobiliariaAudit.DealType, id, InmobiliariaAudit.dealLabel(saved), "la transaccion",
                 InmobiliariaAudit.dealValues(s.tenant, current), InmobiliariaAudit.dealValues(s.tenant, saved), InmobiliariaAudit.DealLabels,
@@ -506,16 +506,16 @@ object InmobiliariaService {
     ): DealResult {
         requireCreate(s)
         val effects = StageEffects()
-        val deal = InmobiliariaStore.inTransaction(s.tenant) {
+        val deal = InmobiliariaSql.inTransaction(s.tenant) {
             // Se bloquea la transaccion y su propiedad antes de decidir la etapa y el estado.
-            InmobiliariaStore.lockDealAndProperty(s.tenant, dealId)
+            InmobiliariaTransaccionesStore.lockDealAndProperty(s.tenant, dealId)
             val current = requireDeal(s, dealId)
             if (!s.access.canEditDeal(current)) throw InmobiliariaException(tr("No puedes mover esta transaccion."))
-            val stage = InmobiliariaStore.stages(s.tenant).firstOrNull { it.id == stageId } ?: throw InmobiliariaException(tr("La etapa ya no existe."))
+            val stage = InmobiliariaTransaccionesStore.stages(s.tenant).firstOrNull { it.id == stageId } ?: throw InmobiliariaException(tr("La etapa ya no existe."))
             if (current.stageId != stage.id) {
-                InmobiliariaStore.moveDeal(s.tenant, dealId, stage.id)
+                InmobiliariaTransaccionesStore.moveDeal(s.tenant, dealId, stage.id)
                 enterStage(s, current, current.stageOutcome, stage, closedOn, effects, applyPropertyEffects, external)
-                val moved = InmobiliariaStore.findDeal(s.tenant, dealId)
+                val moved = InmobiliariaTransaccionesStore.findDeal(s.tenant, dealId)
                 InmobiliariaAudit.status(
                     s.tenant, s.actor.activity, InmobiliariaAudit.DealType, dealId, InmobiliariaAudit.dealLabel(current),
                     "Movio la transaccion de ${current.propertyCode} - ${current.propertyTitle} a la etapa ${stage.name}.",
@@ -525,7 +525,7 @@ object InmobiliariaService {
                     ),
                 )
             } else if (stage.outcome == DealOutcome.Won && closedOn != null) {
-                InmobiliariaStore.setClosedOn(s.tenant, dealId, closedOn)
+                InmobiliariaTransaccionesStore.setClosedOn(s.tenant, dealId, closedOn)
                 if (current.closedOn != closedOn) {
                     CrmAudit.record(
                         s.tenant, s.actor.activity, InmobiliariaAudit.DealType, dealId.toString(), InmobiliariaAudit.dealLabel(current), ActivityActions.Updated,
@@ -533,13 +533,13 @@ object InmobiliariaService {
                     )
                 }
                 // La fecha de venta de la propiedad sigue a la fecha de cierre de su venta.
-                val property = InmobiliariaStore.findProperty(s.tenant, current.propertyId)
+                val property = InmobiliariaPropiedadesStore.findProperty(s.tenant, current.propertyId)
                 if (applyPropertyEffects && property != null && property.status == PropertyStatus.Sold && property.soldOn != closedOn) {
                     if (s.access.canEditProperty(property)) setPropertyStatus(s, property, PropertyStatus.Sold, closedOn)
                     else effects.warnings += tr(PropertyNotUpdatedWarning)
                 }
             }
-            requireNotNull(InmobiliariaStore.findDeal(s.tenant, dealId))
+            requireNotNull(InmobiliariaTransaccionesStore.findDeal(s.tenant, dealId))
         }
         finishWordPress(s, effects)
         return DealResult(deal, effects.warnings)
@@ -559,14 +559,14 @@ object InmobiliariaService {
         external: Boolean = true,
     ) {
         val tenant = s.tenant
-        val property = InmobiliariaStore.findProperty(tenant, deal.propertyId) ?: return
+        val property = InmobiliariaPropiedadesStore.findProperty(tenant, deal.propertyId) ?: return
         val canEditProperty = applyPropertyEffects && s.access.canEditProperty(property)
         val lead = deal.buyerLeadId?.let { visibleLeadOrNull(s, it) }
         if (deal.buyerLeadId != null && lead == null) effects.warnings += tr("No se actualizo el lead comprador: no esta a tu alcance.")
         // Aplica un cambio de la propiedad solo con permiso; sin permiso lo recuerda para avisar una vez.
         val onProperty: (() -> Unit) -> Unit = { change -> if (canEditProperty) change() else if (applyPropertyEffects) effects.propertyDenied = true }
         // Abiertas y ganadas de las demas transacciones de la propiedad, en una sola consulta.
-        val counts = InmobiliariaStore.dealCounts(tenant, property.id, deal.id)
+        val counts = InmobiliariaTransaccionesStore.dealCounts(tenant, property.id, deal.id)
         val otherWon = counts.won
         if (stage.outcome == DealOutcome.Won && otherWon > 0) throw InmobiliariaException(tr("Esa propiedad ya tiene una transaccion cerrada."))
         val otherOpen = counts.open
@@ -574,7 +574,7 @@ object InmobiliariaService {
         when (stage.outcome) {
             DealOutcome.Won -> {
                 val closed = requestedClose ?: deal.closedOn ?: LocalDate.now()
-                InmobiliariaStore.setClosedOn(tenant, deal.id, closed)
+                InmobiliariaTransaccionesStore.setClosedOn(tenant, deal.id, closed)
                 if (newStatus != null || property.soldOn != closed) onProperty { setPropertyStatus(s, property, PropertyStatus.Sold, closed) }
                 if (lead != null) {
                     setLeadItem(s, lead, property, "sold", deal.agreedPrice, "Venta cerrada: ${itemTitle(property)}.")
@@ -598,8 +598,8 @@ object InmobiliariaService {
 
     // The status of the property changes as an effect of its deal: the property gets its own row, next to the one of the deal.
     private fun setPropertyStatus(s: InmobiliariaSession, property: Property, status: PropertyStatus, soldOn: LocalDate? = null) {
-        InmobiliariaStore.changeStatus(s.tenant, property.id, status, soldOn)
-        val after = InmobiliariaStore.findProperty(s.tenant, property.id) ?: return
+        InmobiliariaPropiedadesStore.changeStatus(s.tenant, property.id, status, soldOn)
+        val after = InmobiliariaPropiedadesStore.findProperty(s.tenant, property.id) ?: return
         val changes = ActivityChanges.diff(
             InmobiliariaAudit.propertyValues(s.tenant, property), InmobiliariaAudit.propertyValues(s.tenant, after),
             InmobiliariaAudit.PropertyLabels.filterKeys { it in setOf("status", "soldOn", "publishedOn") },
@@ -617,7 +617,7 @@ object InmobiliariaService {
     // Salir de una etapa ganada: la transaccion pierde su fecha de cierre (el estado de la propiedad lo decide propertyStatusAfter).
     private fun undoSale(s: InmobiliariaSession, deal: Deal, property: Property, previous: DealOutcome?, effects: StageEffects) {
         if (previous != DealOutcome.Won) return
-        InmobiliariaStore.setClosedOn(s.tenant, deal.id, null)
+        InmobiliariaTransaccionesStore.setClosedOn(s.tenant, deal.id, null)
         if (property.wordpressListingId != null) effects.warnings += tr("La propiedad sigue marcada vendida en el sitio WordPress; cambiala alli si hace falta.")
     }
 
@@ -661,10 +661,10 @@ object InmobiliariaService {
         if (clean.map { it.name.lowercase() }.toSet().size != clean.size) throw InmobiliariaException(tr("Los nombres de las etapas no pueden repetirse."))
         if (clean.none { it.outcome == DealOutcome.Open }) throw InmobiliariaException(tr("Debe haber al menos una etapa abierta."))
         if (clean.none { it.outcome == DealOutcome.Won }) throw InmobiliariaException(tr("Debe haber al menos una etapa ganada."))
-        InmobiliariaStore.inTransaction(s.tenant) {
-            val before = InmobiliariaStore.stages(s.tenant)
-            InmobiliariaStore.saveStages(s.tenant, clean)
-            val after = InmobiliariaStore.stages(s.tenant)
+        InmobiliariaSql.inTransaction(s.tenant) {
+            val before = InmobiliariaTransaccionesStore.stages(s.tenant)
+            InmobiliariaTransaccionesStore.saveStages(s.tenant, clean)
+            val after = InmobiliariaTransaccionesStore.stages(s.tenant)
             fun shown(stages: List<DealStage>) = stages.joinToString(", ") { "${it.name} (${it.outcome.label})" }
             CrmAudit.settingsChanged(
                 s.tenant, s.actor.activity, "Etapas de las transacciones", "Cambio las etapas de las transacciones de corretaje.",
@@ -678,9 +678,9 @@ object InmobiliariaService {
         if (!s.access.canEditStages) throw InmobiliariaException(tr("No tienes permiso para cambiar los ajustes."))
         if (!InmobiliariaInput.isCurrency(settings.currency)) throw InmobiliariaException(tr("La moneda es un codigo de 3 letras mayusculas (USD)."))
         val saved = settings.copy(defaultCommissionPct = InmobiliariaInput.requirePercent(settings.defaultCommissionPct, msg("La comision por defecto")))
-        InmobiliariaStore.inTransaction(s.tenant) {
-            val before = InmobiliariaStore.loadSettings(s.tenant)
-            InmobiliariaStore.saveSettings(s.tenant, saved)
+        InmobiliariaSql.inTransaction(s.tenant) {
+            val before = InmobiliariaTransaccionesStore.loadSettings(s.tenant)
+            InmobiliariaTransaccionesStore.saveSettings(s.tenant, saved)
             CrmAudit.settingsChanged(
                 s.tenant, s.actor.activity, "Inmobiliaria", "Cambio los ajustes de Inmobiliaria.",
                 mapOf("currency" to before.currency, "defaultCommissionPct" to before.defaultCommissionPct), mapOf("currency" to saved.currency, "defaultCommissionPct" to saved.defaultCommissionPct),
@@ -721,7 +721,7 @@ object InmobiliariaService {
         requireCreate(s)
         CrmHost.extensionInactiveReason(s.tenant, WordPressExtensionId)?.let { throw InmobiliariaException(it) }
         if (!CrmHost.listingsActive(s.tenant)) throw InmobiliariaException(tr("WordPress no esta configurado: conectalo antes en Integraciones."))
-        InmobiliariaStore.findPropertyByWordPressListing(s.tenant, listingId)?.let { existing ->
+        InmobiliariaPropiedadesStore.findPropertyByWordPressListing(s.tenant, listingId)?.let { existing ->
             if (existing.id != propertyId) throw InmobiliariaException(tr("Ese listado ya esta importado como {0}.", existing.code))
         }
         val listing = try {
@@ -730,7 +730,7 @@ object InmobiliariaService {
             throw InmobiliariaException(failure.message.orEmpty())
         }
         val warnings = mutableListOf<String>()
-        val property = InmobiliariaStore.inTransaction(s.tenant) {
+        val property = InmobiliariaSql.inTransaction(s.tenant) {
             if (propertyId == null) createFromListing(s, listing, warnings) else completeFromListing(s, requireEditableProperty(s, propertyId), listing, warnings)
         }
         return ImportResult(property, warnings)
@@ -793,7 +793,7 @@ object InmobiliariaService {
     // Agrega el enlace del listado del sitio web si es valido y la propiedad aun no lo tiene.
     private fun addListingLink(s: InmobiliariaSession, property: Property, listing: CrmListing) {
         if (!InmobiliariaInput.isValidUrl(listing.url)) return
-        val current = InmobiliariaStore.links(s.tenant, property.id)
+        val current = InmobiliariaPropiedadesStore.links(s.tenant, property.id)
         if (current.any { it.url == listing.url } || current.size >= MaxLinks) return
         replaceLinks(s, property.id, current.map { LinkInput(it.label, it.url) } + LinkInput("Sitio web", listing.url))
     }

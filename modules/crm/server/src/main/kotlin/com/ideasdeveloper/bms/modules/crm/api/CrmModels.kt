@@ -1,6 +1,6 @@
 package com.ideasdeveloper.bms.modules.crm.api
 
-import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadQueries.where
+import com.ideasdeveloper.bms.modules.crm.CrmLeadQueries.where
 import com.ideasdeveloper.bms.modules.crm.screens.CrmButtons
 import com.ideasdeveloper.bms.server.activity.ActivityActor
 import com.ideasdeveloper.bms.server.i18n.msg

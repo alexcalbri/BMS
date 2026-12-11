@@ -397,6 +397,7 @@
   "codigo de cliente": "customer code",
   "el de la configuracion general": "the one from the general settings",
   "formulario y codigo por correo": "form and code by email",
+  "invitado": "guest",
   "{0} debe estar entre {1} y {2} minutos, o vacio para usar el general.": "{0} must be between {1} and {2} minutes, or empty to use the general one.",
   "{0} debe estar entre {1} y {2}.": "{0} must be between {1} and {2}.",
   "{0} debe ser un numero entero.": "{0} must be a whole number.",

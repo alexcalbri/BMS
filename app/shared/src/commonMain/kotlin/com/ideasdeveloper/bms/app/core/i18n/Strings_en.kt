@@ -22,6 +22,8 @@ private fun buildEnglishStrings(): Map<String, String> {
     map.putAll(englishAutosavePart())
     map.putAll(englishCustomersPart())
     map.putAll(englishTranslationPart())
+    map.putAll(englishMailPart())
+    map.putAll(englishPrintingPart())
     return map
 }
 

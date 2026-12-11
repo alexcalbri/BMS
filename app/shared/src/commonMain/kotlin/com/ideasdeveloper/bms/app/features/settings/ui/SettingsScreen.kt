@@ -61,6 +61,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.Role
 import com.ideasdeveloper.bms.app.core.theme.BuiltInThemes
 import com.ideasdeveloper.bms.app.core.theme.ThemeStore
+import com.ideasdeveloper.bms.app.features.printing.data.PrintTargetsCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -72,6 +73,8 @@ fun SettingsScreen(
     onReturnToDashboard: () -> Unit,
     onLogout: () -> Unit,
     onClearLocalConfiguration: () -> Unit,
+    // Abre «Impresoras de este equipo»; la entrada solo aparece si el servidor dice que el usuario puede configurarlas.
+    onOpenPrinters: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val companyIdentity = remember { CompanyIdentityStore.current() }
@@ -86,6 +89,17 @@ fun SettingsScreen(
     val moduleThemes by ThemeStore.moduleThemes.collectAsState()
     // Al abrir Ajustes vuelve a pedir los temas por si se instalo o quito un modulo.
     LaunchedEffect(configuration?.serverUrl) { ThemeStore.refresh(configuration?.serverUrl) }
+    // El permiso lo calcula el servidor con los permisos de ahora; sin respuesta (servidor antiguo, sin conexion) no se muestra.
+    var canConfigurePrinters by remember { mutableStateOf(false) }
+    LaunchedEffect(configuration?.serverUrl, session?.accessToken, session?.companyCode) {
+        val url = configuration?.serverUrl
+        val company = session?.companyCode ?: session?.workspaceCompanyCode
+        canConfigurePrinters = if (url != null && company != null && session != null) {
+            PrintTargetsCache.get(url, session.accessToken, company)?.canConfigure == true
+        } else {
+            false
+        }
+    }
 
     if (confirmingClear) {
         ConfirmDialog(
@@ -220,6 +234,19 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         TwoFactorSection(serverUrl = configuration?.serverUrl, session = session)
+                    }
+                }
+
+                if (canConfigurePrinters) {
+                    SettingsCard(primaryColor = primaryColor) {
+                        Text(tr("Impresoras de este equipo"), fontWeight = FontWeight.Bold, color = AppTheme.colors.accentText)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tr("Elige qué impresora usa este equipo para cada tipo de ticket. Se guarda solo en este dispositivo."),
+                            color = AppTheme.colors.muted,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = onOpenPrinters) { Text(tr("Configurar impresoras")) }
                     }
                 }
 

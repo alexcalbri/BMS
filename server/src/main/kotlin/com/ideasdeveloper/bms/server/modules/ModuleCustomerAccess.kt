@@ -161,6 +161,14 @@ internal class ModuleCustomerAccess(
     }
 
     /**
+     * Companies where the AI agent of the business owner of [companyCode] may act: that company and
+     * the others of its owner group, see [OwnerGroupScope.companies]. Only [companyCode] for a company
+     * in no group; empty when it is not active, is suspended in its group or is the server workspace.
+     */
+    fun ownerGroupCompanies(companyCode: String): List<GroupCompany> =
+        central.connection.use { connection -> OwnerGroupScope.companies(connection, companyCode) }
+
+    /**
      * The active companies of the business owner of [companyCode] (its owner group), itself included,
      * by name. Only the company itself for the server workspace or a company in no group.
      */

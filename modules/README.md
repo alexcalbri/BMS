@@ -241,6 +241,76 @@ because each one records its backend. Delete stored files only after the transac
 dropped their rows has committed (the CRM marks rows and a job deletes them). The files of a
 company are removed when the company is deleted.
 
+## Money and taxes
+
+Package `server.money` (no database). `Money` reads, checks and formats amounts for a currency:
+`currency(text)` ("usd" -> "USD"), `scale(currency)` (decimals of the currency: USD 2, JPY 0),
+`parse(text, currency)` (accepts "1,234.50" and "1.234,50"; blank gives `null`), `check(amount, currency)`
+and `format(amount, currency)` ("USD 1,234.50"). Amounts are always `BigDecimal` with the scale of the
+currency, never `Double`; a bad value throws `MoneyException` with a message that can be shown.
+
+`TaxMath.compute(lines, pricesIncludeTax, currency)` is a pure function that gives the net, the taxes and
+the gross of each `TaxableLine` and the totals. Each line is rounded to the scale of the currency and the
+totals are the sum of the lines, so the result equals what the module copies into each sale line. With
+prices that include tax, net = gross / (1 + sum of the rates) and the last tax of the line absorbs the
+residual cent, so net + taxes = gross exactly. Taxes are not compounded. Each line carries the rates in
+force for it: an empty list means no tax (a rate that is switched off or exempt is simply not passed). The
+module stores the rates, and copies the result into each document line (code, name, percent, base and
+amount) without recomputing it later. `discount` is an amount off the whole line, not per unit.
+
+## Numbering
+
+Package `server.numbering`. `access.documentNumbersFor(moduleId)` gives the module its own numbering (a
+`ModuleDocumentNumbers`); it only sees its own series (table `document_sequences`, tenant migration
+`V032__create_document_sequences.sql`, one per company database, including the server workspace). A
+series has a `key`, a `prefix` (up to 16 characters, with the marks `{YYYY}`, `{YY}` and `{MM}`), a
+`padding` (1 to 12 digits), a `ResetPolicy` (`Never`, `Yearly`, `Monthly`, `Daily`) and a time zone that
+decides when the period changes.
+
+- `define(tenant, spec)` creates the series if it is missing and never overwrites its configuration; call
+  it when the module is enabled and at startup.
+- `next(tenant, key)` returns a `DocumentNumber(seriesKey, period, value, formatted)`. It needs an open
+  transaction (`autoCommit` off) and throws otherwise: it locks the series row (`SELECT ... FOR UPDATE`)
+  until the caller commits, so numbers are never duplicated, and a rollback leaves no gap. Ask for the
+  number at the end of the transaction that saves the document, to hold the lock as little as possible.
+  It is refused while the app is viewed as another user. Add `UNIQUE (series_key, period, number)` to the
+  document table as a second defense.
+- `list(tenant)` and `configure(tenant, key, prefix, padding, reset, timeZone, nextValue)` read and change
+  the series. `nextValue` can only go up (a lower one is refused); changing the reset or the time zone does
+  not restart the counter by itself.
+
+## Printing: print targets and UiPrint
+
+Core 0.29.0. The server never connects to a printer and stores nothing about printing: a module describes the ticket and the app of the
+device prints it. Everything below is shared contract in `core/` (`com.ideasdeveloper.bms.printing`, `ui/UiPrint.kt`, `ui/UiPrintTargets.kt`,
+`PrintingContracts.kt`), so the server, the web app, Android, desktop and iOS compile the same classes.
+
+- **The ticket** is a `TicketDocument(lines, cut = true, openDrawer = false)`. Lines are `TicketText(text, align, bold, size)`
+  (`"left"|"center"|"right"`, `"normal"|"double"`), `TicketColumns(left, right, bold)` (a name and an amount on one line),
+  `TicketSeparator(char)`, `TicketFeed(lines)` and `TicketQr(data)` (at most 300 characters). A line type the reader does not know is read as
+  `TicketUnknownLine` and ignored, like the nodes of the UI. `TicketLayout.layout(doc, columns)` wraps the words and aligns the two columns;
+  `TicketLayout.plainText(doc, columns)` gives the same ticket as text, which is what module tests assert on. `EscPosEncoder.encode(doc, columns,
+  codepage, copies)` is what the app sends (`TicketCodepage`: `cp858` with the euro, `cp850`, `ascii` without accents; an unknown character is `?`).
+  Pass the data already calculated to your ticket builders: do not recompute amounts while drawing.
+- **Print targets** say where a ticket goes ("Recibos", "Cocina"). Override `ServerModule.printTargets` with a getter returning a
+  `ModulePrintTargets` (`server.printing`): `targets(tenant, access)` gives the `UiPrintTarget(key, label)` the user may print to **in that company**
+  (reuse the permission check of the screens). `key` follows `[a-z][a-z0-9_:-]{0,60}` (`PrintingIds.TargetKeyPattern`); the app keeps it as
+  `<moduleId>.<key>`, so two modules never clash. `GET /modules/print-targets` (read only, session and `X-Company-Code`) gathers the targets of the
+  active modules the user can use, with the rule and the 2 s per module limit of the sidebar; a module that fails or takes longer is left out and
+  logged. It answers `UiPrintTargets(groups, canConfigure)`.
+- **`canConfigure`** is `true` when the user holds `empresa.printers.manage` ("Configurar las impresoras de este equipo", declared by Empresa,
+  `PrintingIds.ManagePrinters`), read live on every request. The printers live on each device, so the app enforces it: without it the user prints
+  with what is already configured but cannot change it.
+- **`UiPrint(route, method = "POST", params, formId)`** is a `UiAction`: the app calls the module route and expects a `UiPrintResult(jobs, notice,
+  screen, reportRoute)`. Each `UiPrintJob(id, target, document, copies)` has the module's reference (at most 120 characters), the target key of the
+  module, the ticket and 1 to 3 copies. The app finds the printer assigned to the target (or the device default; otherwise the job is `no_printer`),
+  sends the bytes and, when `reportRoute` is set, posts a `UiPrintReport(results)` with one `UiPrintOutcome(jobId, outcome, errorCode)` per job
+  (`sent`, `no_printer`, `failed`, `browser`; codes only, never free text). `sent` means the bytes left, not that paper came out. In a browser the
+  jobs go through the print dialog. Older apps decode `UiPrint` as an unknown action and disable the control, so a module that prints needs
+  `minCoreVersion` 0.29.0 and says so in its README.
+- Check the `reportRoute` and the test route with the permission of the module; print targets and tickets carry no secrets and no free text of customers
+  beyond what the ticket itself shows.
+
 ## Duplicating a company
 
 Only the server owner duplicates a company (Empresas > Duplicar), giving the new code and

@@ -1,6 +1,8 @@
 {
   "Administracion de empresas, identidad y configuracion de cada empresa.": "Company administration, identity and settings of each company.",
+  "Configurar las impresoras de este equipo": "Configure the printers of this device",
   "Empresa": "Company",
+  "Permite anadir, cambiar y quitar las impresoras que usa la app en este equipo y elegir a cual va cada ticket (recibos, cocina). Sin este permiso el usuario imprime con lo que ya este configurado.": "Lets the user add, change and remove the printers the app uses on this device and choose which one each ticket goes to (receipts, kitchen). Without this permission the user prints with what is already configured.",
   "Permite ver la app exactamente como la ve otro usuario de la empresa que tenga los mismos permisos que tu o menos, nunca al dueno del negocio (business owner), solo para mirar: no se puede cambiar nada, ni descargar archivos. Queda registrado en el registro de actividad. Riesgo alto: da acceso a todo lo que ese usuario ve.": "Lets you view the app exactly as another user of the company with the same permissions as you or fewer sees it, never the business owner, only to look: nothing can be changed and no files can be downloaded. It is recorded in the activity log. High risk: it gives access to everything that user sees.",
   "Permite ver quien hizo cada cambio en la empresa (usuario, modulo, registro y fecha) y exportarlo.": "Lets the user see who made each change in the company (user, module, record and date) and export it.",
   "Ver el registro de actividad": "View the activity log",

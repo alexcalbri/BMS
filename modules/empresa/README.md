@@ -67,3 +67,11 @@ The descriptions, schemas and guide (`instructions`) of the MCP tools were short
 `empresa.assistant.use` is no longer declared (and its English texts are gone): with Core 0.27.0 every active user uses the
 in-app assistant with the tools of their own permissions, and the business owner can still turn it off for the company.
 Needs Core 0.27.0. No routes, tools or module migrations change.
+
+## 0.7.0: permission to configure the printers of a device
+
+Declares `empresa.printers.manage` ("Configurar las impresoras de este equipo", constant `PrintingIds.ManagePrinters` in
+`core/.../PrintingContracts.kt`). The app keeps the printers of each device on the device itself, so the server has nothing to protect:
+`GET /modules/print-targets` answers `canConfigure` from this permission (read live for the user, as for everyone) and the app shows
+"Ajustes > Impresoras de este equipo" only when it is true. Without it the user prints with what is already configured but cannot change it.
+The business owner holds it like every permission. Needs Core 0.29.0. No routes, tools or module migrations change.

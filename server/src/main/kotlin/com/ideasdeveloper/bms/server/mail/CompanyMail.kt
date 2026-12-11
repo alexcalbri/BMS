@@ -75,9 +75,27 @@ object CompanyMail {
         }
     }
 
-    /** SMTP de la empresa si sirve; si no, el del servidor si sirve; si no, null. */
+    /**
+     * Los tres niveles del correo: el SMTP de la empresa si sirve; si no, el SMTP externo del servidor (`SMTP_*`); si no, el rele local del
+     * propio servidor (solo existe con MAIL_LOCAL_ENABLED=true y sin SMTP_HOST); si no, null.
+     *
+     * El rele local es solo para correo transaccional (contrasenas, 2FA, avisos, codigos, respuestas 1:1). Cualquier envio masivo futuro debe
+     * exigir el SMTP de la empresa y no caer nunca al rele local.
+     */
     fun resolveUsable(company: SmtpSettings?, server: SmtpSettings?): SmtpSettings? =
         company?.takeIf { it.isUsable } ?: server?.takeIf { it.isUsable }
+
+    /** Como [resolveUsable], y si cae en el rele local lo marca con la empresa de [tenant] (su base es unica) para contar sus envios. */
+    fun resolveUsable(company: SmtpSettings?, server: SmtpSettings?, tenant: Connection): SmtpSettings? {
+        val usable = resolveUsable(company, server) ?: return null
+        return if (usable.localRelay) usable.withQuota(quotaKey(tenant.catalog)) else usable
+    }
+
+    /**
+     * A quien se cuentan los envios por el rele local de una empresa: su base de datos (unica). Es la unica forma de derivar la clave: la usan
+     * [resolveUsable] (con la base del tenant) y el correo de cuentas (con la base de la empresa de la cuenta).
+     */
+    internal fun quotaKey(databaseName: String): String = databaseName
 
     /** Datos para mostrar en pantalla; nunca la contrasena. */
     fun load(tenant: Connection): CompanyMailForm = toForm(loadRow(tenant))

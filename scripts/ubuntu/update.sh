@@ -2036,6 +2036,66 @@ plan_update_config() {
     fi
 }
 
+# 2b. Outbound mail of the server itself (mail-relay.sh; SELF_HOSTING.md "Outbound mail"). Optional: it never stops the update and
+# never rolls back; a failure only warns. MAIL_APPLY_RESULT: ready (apply ended 0), disabled (the owner ran bms-mail disable),
+# skipped (SMTP_HOST is set: the external SMTP has priority, or this is a rehearsal or a web-only update), owner_off
+# (server.env says MAIL_LOCAL_ENABLED=false: the owner's choice, nothing is applied; only bms-mail enable turns it on again) or failed.
+MAIL_APPLY_RESULT=skipped
+prepare_local_mail() {
+    local status=0
+    MAIL_APPLY_RESULT=skipped
+    [[ $REHEARSE != true ]] || return 0
+    if [[ -n $(config_value SMTP_HOST) ]]; then
+        printf 'Correo propio: SMTP_HOST tiene valor (SMTP externo con prioridad); no se prepara Postfix.\n'
+        return 0
+    fi
+    if [[ $(config_value MAIL_LOCAL_ENABLED) == false ]]; then
+        MAIL_APPLY_RESULT=owner_off
+        printf 'Correo propio: server.env dice MAIL_LOCAL_ENABLED=false; se respeta y no se prepara. sudo bms-mail enable lo activa.\n'
+        return 0
+    fi
+    if [[ ! -f $TRUSTED_DIR/scripts/ubuntu/mail-relay.sh ]]; then
+        warn 'esta referencia no trae scripts/ubuntu/mail-relay.sh; el correo propio no se prepara.'
+        return 0
+    fi
+    printf 'Preparando el correo propio del servidor (Postfix en loopback + OpenDKIM)...\n'
+    # "|| status=$?": an optional step must not trip set -e or the ERR trap.
+    bash "$TRUSTED_DIR/scripts/ubuntu/mail-relay.sh" apply || status=$?
+    case "$status" in
+        0) MAIL_APPLY_RESULT=ready ;;
+        3)
+            MAIL_APPLY_RESULT=disabled
+            printf 'Correo propio: desactivado por el dueño (bms-mail disable); se deja asi. sudo bms-mail enable lo activa.\n'
+            ;;
+        *)
+            MAIL_APPLY_RESULT=failed
+            warn "no se pudo preparar el correo propio (codigo $status); la actualizacion sigue. Reintenta despues: sudo bms-mail enable."
+            ;;
+    esac
+    return 0
+}
+
+# MAIL_LOCAL_* of server.env from what prepare_local_mail found: true only when apply ended well and SMTP_HOST is empty; a failure
+# keeps what the file already says (a transient failure must not switch a working mail off, and writes nothing when the key is
+# absent so that a later update can still turn it on). An explicit false is never overwritten here (only bms-mail enable does).
+configure_local_mail_env() {
+    local domain
+    case "$MAIL_APPLY_RESULT" in
+        ready) set_config_value MAIL_LOCAL_ENABLED true ;;
+        disabled) set_config_value MAIL_LOCAL_ENABLED false ;;
+        *) ;;
+    esac
+    domain=$(config_value BMS_PUBLIC_BASE_URL)
+    domain=${domain#*://}
+    domain=${domain%%/*}
+    if bms_ascii_match "$domain" '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' && (( ${#domain} <= 240 )); then
+        append_config_value MAIL_LOCAL_FROM "no-reply@$domain"
+    fi
+    append_config_value MAIL_LOCAL_IPV6 false
+    append_config_value MAIL_LOCAL_TLS may
+    return 0
+}
+
 configure_server_env() {
     local db_url tenant_prefix
     install -d -m 755 "$APP_DIR/company-backups"
@@ -2095,6 +2155,7 @@ configure_server_env() {
     append_config_value SMTP_PASSWORD ''
     append_config_value SMTP_FROM ''
     append_config_value SMTP_SECURITY starttls
+    configure_local_mail_env
     # Login propio del aprovisionamiento de empresas (SELF_HOSTING.md, Roles de PostgreSQL): los valores ya se generaron y
     # validaron en plan_update_config, antes de compilar y de detener el servicio.
     append_config_value DB_PROVISIONING_USER "$PLANNED_PROVISIONER"
@@ -2912,7 +2973,7 @@ print_database_restore_help() {
 # Root helpers and their units as they were before this update (L5): the previous release's update requests keep
 # going to the helper that release expects. /usr/local/lib/bms holds keys too: only mirror.sh is saved and restored.
 readonly HELPER_FILES=(
-    /usr/local/sbin/bms-domains-sync /usr/local/sbin/bms-core-update /usr/local/sbin/bms-backup /usr/local/lib/bms/mirror.sh
+    /usr/local/sbin/bms-domains-sync /usr/local/sbin/bms-core-update /usr/local/sbin/bms-backup /usr/local/sbin/bms-mail /usr/local/lib/bms/mirror.sh
     /etc/systemd/system/bms-domains.service /etc/systemd/system/bms-domains.timer
     /etc/systemd/system/bms-domains-renew.service /etc/systemd/system/bms-domains-renew.timer
     /etc/systemd/system/bms-core-update.service /etc/systemd/system/bms-core-update.timer
@@ -3504,6 +3565,11 @@ backup_helpers "$BACKUP_DIR"
 printf '%s\n' "$BUILD_SHA" > "$BACKUP_DIR/source-commit.txt"
 [[ -z $PREVIOUS_SOURCE_COMMIT ]] || printf '%s\n' "$PREVIOUS_SOURCE_COMMIT" > "$BACKUP_DIR/previous-commit.txt"
 
+# 2b. Outbound mail of the server (optional, never rolls back; only a real server update, never the rehearsal).
+if [[ $UPDATE_TARGET == server || $UPDATE_TARGET == ambos ]]; then
+    prepare_local_mail
+fi
+
 # 3. Server: stop, configuration, roles, migrations, helpers, unit settings; from here a failure rolls back.
 if [[ $UPDATE_TARGET == server || $UPDATE_TARGET == ambos ]]; then
     # The health file of the release that is running now: what the new one is compared with (CRM_EXTENSION_API.md C0.12).
@@ -3525,6 +3591,9 @@ if [[ $UPDATE_TARGET == server || $UPDATE_TARGET == ambos ]]; then
     bash "$TRUSTED_DIR/scripts/ubuntu/domains-sync.sh" --install
     bash "$TRUSTED_DIR/scripts/ubuntu/core-update.sh" --install
     bash "$TRUSTED_DIR/scripts/ubuntu/backup.sh" --install
+    if [[ -f $TRUSTED_DIR/scripts/ubuntu/mail-relay.sh ]]; then
+        bash "$TRUSTED_DIR/scripts/ubuntu/mail-relay.sh" --install || warn 'no se pudo instalar bms-mail.'
+    fi
     configure_service_hardening
 fi
 
@@ -3626,4 +3695,8 @@ fi
 printf 'BMS actualizado (%s) de %s a %s.\n' "$UPDATE_TARGET" "$CURRENT_COMMIT" "$TARGET_COMMIT"
 printf 'Respaldo: %s\n' "$BACKUP_DIR"
 printf 'Logs: sudo journalctl -u bms -f\n'
+if [[ $MAIL_APPLY_RESULT == ready ]]; then
+    printf '\nCorreo propio listo. Registros DNS (y PTR) que debe tener el dominio; despues: sudo bms-mail check\n'
+    /usr/local/sbin/bms-mail dns || warn 'no se pudieron imprimir los registros; ejecuta sudo bms-mail dns.'
+fi
 exit 0

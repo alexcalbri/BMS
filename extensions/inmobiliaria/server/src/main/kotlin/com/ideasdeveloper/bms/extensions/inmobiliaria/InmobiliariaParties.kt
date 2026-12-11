@@ -13,8 +13,8 @@ import java.util.UUID
  */
 object InmobiliariaParties {
     /** Replaces the parties of the deal (already validated by the service), in the order given. */
-    fun replace(tenant: Connection, dealId: UUID, parties: List<PartyInput>) = InmobiliariaStore.inTransaction(tenant) {
-        val table = InmobiliariaStore.PartiesTable
+    fun replace(tenant: Connection, dealId: UUID, parties: List<PartyInput>) = InmobiliariaSql.inTransaction(tenant) {
+        val table = InmobiliariaTransaccionesStore.PartiesTable
         val ids = tenant.prepareStatement("SELECT id FROM $table WHERE deal_id = ? ORDER BY position, id FOR UPDATE").use { query ->
             query.setObject(1, dealId)
             query.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getObject(1, UUID::class.java)) } }
@@ -64,7 +64,7 @@ object InmobiliariaParties {
             }
             insert.executeBatch()
         }
-        tenant.prepareStatement("UPDATE ${InmobiliariaStore.DealsTable} SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { touch ->
+        tenant.prepareStatement("UPDATE ${InmobiliariaTransaccionesStore.DealsTable} SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").use { touch ->
             touch.setObject(1, dealId)
             touch.executeUpdate()
         }

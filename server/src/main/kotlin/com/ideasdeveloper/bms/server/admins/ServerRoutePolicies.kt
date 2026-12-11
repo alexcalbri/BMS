@@ -116,6 +116,9 @@ object ServerRoutePolicies {
         put("POST /server/core-update", needs(ServerPermission.CoreUpdate))
         put("GET /server/logs", needs(ServerPermission.LogsView))
         put("PUT /server/name", needs(ServerPermission.Settings))
+        // The server's own outbound mail: its state and a test mail to the caller's own address.
+        put("GET /server/mail", needs(ServerPermission.Settings))
+        put("POST /server/mail/test", needs(ServerPermission.Settings))
         put("GET /server/audit", needs(ServerPermission.AuditView))
         // Companies' activity logs: the optional ?company= is checked against the scope by ServerActivity.
         put("GET /server/activity", needs(ServerPermission.AuditView))

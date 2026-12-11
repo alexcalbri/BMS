@@ -1302,3 +1302,13 @@ TRADUCCION_FASES_FINALES.md F-C. `CrmTextSpecs.all` has three specs now: `Lead` 
 - **Search** also looks in `text_original->'details'->>'o'`. There is no export of leads in the CRM.
 - **Outward.** Nothing of the CRM quotes or forwards `crm_messages.body`; what an extension or a channel receives is what the CRM sends, never the saved translation of a message.
 - Risk: texts longer than 4 000 characters once masked stay `fallido` and are shown as they arrived.
+
+## 0.48.1: one file, one topic
+
+- No behaviour change. `CrmRepository.kt` now holds the lead writes and queries (`CrmLeadWrites`, `CrmLeadQueries`), `CrmImport.kt` the application of each imported row (`CrmImportApply`), `mcp/CrmMcpTools.kt` the lead write tools (`CrmLeadWriteTools`) and `leads/CrmHistoryRows.kt` the merge of change lines (`CrmHistoryMerge`). The classes keep their names; `CrmLeadWrites`, `CrmLeadQueries` and `CrmImportApply` moved to the `crm` package (all `internal`).
+
+## 0.49.0: mail through the server's relay does not lose notices and carries a Reply-To
+
+- **V034** adds `crm_outbox.reply_to`. When a mail goes out through the server's own relay (third level, sender `no-reply@<domain>`) the customer's reply would go nowhere, so 1:1 replies and template mails carry a `Reply-To` with the email of the user who sent them (the one written in *Equipo* or, if none, the profile email). Only through the relay: with the company's SMTP nothing changes. The address is validated as a single address (no line breaks, no lists); an invalid one adds no header.
+- When the server reaches its mail limit (`MailLimitException`) the queued notices are no longer given up: the attempt is not counted, the batch stops (one log line per run) and the next run sends them. Before, five runs at the limit abandoned them.
+- Removed `CrmMail.resolveSmtp` (only tests used it; `CompanyMail.resolveUsable` and `CrmMail.smtp` replace it). The relay is counted to the company's database through `CrmMail.smtp`.

@@ -75,6 +75,7 @@ import com.ideasdeveloper.bms.app.features.modules.ui.ModuleDeepLinks
 import com.ideasdeveloper.bms.app.features.notifications.ui.LocalNotificationNavigator
 import com.ideasdeveloper.bms.app.features.notifications.ui.NotificationCenter
 import com.ideasdeveloper.bms.app.features.settings.ui.SettingsScreen
+import com.ideasdeveloper.bms.app.features.printing.ui.DevicePrintersScreen
 import com.ideasdeveloper.bms.app.features.shell.ui.AppShellLayout
 import com.ideasdeveloper.bms.app.features.shell.ui.ConfirmDialog
 import com.ideasdeveloper.bms.app.features.shell.ui.SidebarController
@@ -477,6 +478,8 @@ fun App(initialServerUrl: String = "") {
                                     },
                                     // Entrada "Extensiones" de la Configuracion del modulo.
                                     onOpenExtensions = { id -> navController.navigate(NavRoute.ModuleExtensions(id).routeName()) },
+                                    // Aviso de una impresion que no salio: lleva a «Impresoras de este equipo».
+                                    onOpenPrinters = { navController.navigate(NavRoute.SettingsPrinters.routeName()) },
                                 )
                             }
                         }
@@ -501,12 +504,22 @@ fun App(initialServerUrl: String = "") {
                                 )
                             }
                         }
+                        composable(NavRoute.SettingsPrinters.routeName()) {
+                            DevicePrintersScreen(
+                                configuration = clientConfiguration,
+                                session = currentSession,
+                                onSettings = { navController.navigate(NavRoute.Settings.routeName()) },
+                                onLogout = ::requestLogout,
+                                onClose = { navController.popBackStack() },
+                            )
+                        }
                         composable("settings") {
                             SettingsScreen(
                                 configuration = clientConfiguration,
                                 session = currentSession,
                                 onLogout = ::requestLogout,
                                 onReturnToDashboard = ::openDashboard,
+                                onOpenPrinters = { navController.navigate(NavRoute.SettingsPrinters.routeName()) },
                                 onClearLocalConfiguration = {
                                     // Durante una observacion no se borra la configuracion: solo se sale de ella.
                                     if (observing) {

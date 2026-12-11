@@ -498,3 +498,7 @@ registration, so a person who registered twice appears twice there). Without the
 ## 0.19.1: shorter MCP tool texts
 
 The descriptions, schemas and guide (`instructions`) of the MCP tools were shortened so the assistant sends less fixed text: shared rules (notices, confirmations, permissions) are said once in the module guide and properties no longer repeat their name or "optional". No change in behavior, tool names, properties or migrations.
+
+## 0.19.2: safer access-code email
+
+When the code goes out through the server's own mail relay (third level), the guest's name, which anyone can type in the portal, is cleaned before it enters the body: only letters, spaces, apostrophes and hyphens stay (no `.`, `/`, `:`, `@` or digits, 40 characters at most; "guest" if nothing is left), so the email cannot carry a link. With the company's SMTP the body is as before. If the server reached its mail limit the guest is told to wait and try again (the code is discarded) instead of being asked to check the address. The log no longer writes the guest's address. `HotspotMail.resolveSmtp` was removed (`HotspotMail.smtp` and `CompanyMail.resolveUsable` replace it).

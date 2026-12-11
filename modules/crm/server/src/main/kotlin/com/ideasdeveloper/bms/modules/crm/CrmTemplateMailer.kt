@@ -78,7 +78,7 @@ object CrmTemplateMailer {
         val actor = requestedBy ?: CrmActor(null, "Automatizacion", com.ideasdeveloper.bms.server.activity.ActivityActor.automation("Plantilla ${template.name}"))
         // The email in the outbox, its message row (who sent which template to whom, never the body) and the history are saved together.
         CrmAudit.atomically(tenant) {
-            CrmNotify.enqueue(tenant, OutboxKind, lead.email, mail.toEmail(), lead.id)
+            CrmNotify.enqueue(tenant, OutboxKind, lead.email, mail.toEmail(), lead.id, replyTo = CrmMail.replyTo(tenant, actor.userId))
             CrmInbox.addMessage(tenant, lead.id, "out", "email", mail.subject, mail.text, null, "sent", "", actor.userId, actor.name, actor.activity, template = template.name, to = lead.email)
             val language = if (mail.translated) " (traducida al ${mail.language})" else ""
             CrmRepository.addActivity(tenant, lead.id, "item", "Plantilla ${template.name} enviada a ${lead.email}$language.", actor, audit = CrmLeadAudit.None)

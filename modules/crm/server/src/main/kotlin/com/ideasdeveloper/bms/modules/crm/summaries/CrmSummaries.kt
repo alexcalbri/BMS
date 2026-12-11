@@ -7,7 +7,7 @@ import com.ideasdeveloper.bms.modules.crm.CrmScreens
 import com.ideasdeveloper.bms.modules.crm.api.CrmLeadFilter
 import com.ideasdeveloper.bms.modules.crm.CrmRepository.LeadFrom
 import com.ideasdeveloper.bms.modules.crm.CrmRepository.bind
-import com.ideasdeveloper.bms.modules.crm.leads.CrmLeadQueries
+import com.ideasdeveloper.bms.modules.crm.CrmLeadQueries
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.modules.ModuleSummaries
 import com.ideasdeveloper.bms.server.modules.ModuleSummaryDefinition

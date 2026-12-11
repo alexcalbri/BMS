@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ideasdeveloper.bms"
-version = "0.28.3"
+version = "0.29.1"
 application {
     mainClass = "com.ideasdeveloper.bms.server.app.ApplicationKt"
 }
@@ -252,7 +252,7 @@ tasks.withType<Test>().configureEach {
     val compilerFiles = moduleCompilerFiles
     inputs.files(compilerFiles).withPropertyName("moduleCompiler").optional()
     jvmArgumentProviders.add(ModuleCompilerArgument(compilerFiles))
-    // SourceLayoutTest ratchet: ./gradlew :server:test -Dbms.layout.strict=true (ARCHITECTURE.md 16.1).
+    // SourceLayoutTest ratchet: ./gradlew :server:test -Dbms.layout.strict=true (ARCHITECTURE.md 16.3).
     System.getProperty("bms.layout.strict")?.let { systemProperty("bms.layout.strict", it) }
     // SdkSignatureTest: ./gradlew :server:test --tests "*SdkSignatureTest*" -Dbms.sdk.writeSignatures=true rewrites sdk/released-signatures.txt.
     System.getProperty("bms.sdk.writeSignatures")?.let { systemProperty("bms.sdk.writeSignatures", it) }

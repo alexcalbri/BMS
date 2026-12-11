@@ -119,6 +119,7 @@ readonly REQUIRED_FILES=(
     scripts/ubuntu/units.sh
     scripts/ubuntu/dist.sh
     scripts/ubuntu/backup.sh
+    scripts/ubuntu/mail-relay.sh
     scripts/ubuntu/harden-host.sh
     scripts/ubuntu/domains-sync.sh
     scripts/ubuntu/core-update.sh
@@ -876,6 +877,19 @@ if PGPASSWORD="$(openssl rand -hex 32)" psql -X -h 127.0.0.1 -U "$SERVER_OWNER" 
     die 'PostgreSQL acepta una contrasena incorrecta. Configura scram-sha-256 en pg_hba.conf.'
 fi
 
+# 3b. Outbound mail of this server itself (mail-relay.sh: Postfix on loopback + OpenDKIM, SELF_HOSTING.md "Outbound mail").
+# Optional: a failure only warns, and server.env then says MAIL_LOCAL_ENABLED=false. Before server.env, which records the result.
+MAIL_LOCAL_ENABLED=false
+MAIL_APPLY_STATUS=0
+bash "$TRUSTED_DIR/scripts/ubuntu/mail-relay.sh" --domain "$DOMAIN" apply || MAIL_APPLY_STATUS=$?
+if (( MAIL_APPLY_STATUS == 0 )); then
+    MAIL_LOCAL_ENABLED=true
+elif (( MAIL_APPLY_STATUS == 3 )); then
+    printf 'Correo propio: el dueño lo desactivo antes (sudo bms-mail disable); queda desactivado. sudo bms-mail enable lo vuelve a activar.\n'
+else
+    printf 'AVISO: no se pudo preparar el correo propio del servidor (codigo %s); queda desactivado. Reintenta: sudo bms-mail enable (o completa SMTP_* en server.env).\n' "$MAIL_APPLY_STATUS" >&2
+fi
+
 # 4. systemd reads this root-only file; it must never be committed to Git.
 install -d -m 700 "$CONFIG_DIR"
 {
@@ -910,6 +924,8 @@ install -d -m 700 "$CONFIG_DIR"
     printf 'ACME_EMAIL=%s\n' "${ACME_EMAIL:-}"
     # Server-wide SMTP used by modules that send email; edit and restart bms to enable.
     printf 'SMTP_HOST=\nSMTP_PORT=587\nSMTP_USERNAME=\nSMTP_PASSWORD=\nSMTP_FROM=\nSMTP_SECURITY=starttls\n'
+    # Third level, used only while SMTP_HOST is empty: the server's own Postfix on loopback (bms-mail), always from no-reply@<domain>.
+    printf 'MAIL_LOCAL_ENABLED=%s\nMAIL_LOCAL_FROM=no-reply@%s\nMAIL_LOCAL_IPV6=false\nMAIL_LOCAL_TLS=may\n' "$MAIL_LOCAL_ENABLED" "$DOMAIN"
 } > "$CONFIG_DIR/server.env"
 chmod 600 "$CONFIG_DIR/server.env"
 printf 'Respalda BMS_MASTER_KEY (%s/server.env) fuera del servidor: sin ella no se pueden leer los secretos guardados (SELF_HOSTING.md, seccion 14).\n' "$CONFIG_DIR"
@@ -1084,6 +1100,7 @@ fi
 bash "$TRUSTED_DIR/scripts/ubuntu/domains-sync.sh" --install
 bash "$TRUSTED_DIR/scripts/ubuntu/core-update.sh" --install
 bash "$TRUSTED_DIR/scripts/ubuntu/backup.sh" --install
+bash "$TRUSTED_DIR/scripts/ubuntu/mail-relay.sh" --install || printf 'AVISO: no se pudo instalar /usr/local/sbin/bms-mail; el correo propio queda sin el comando.\n' >&2
 # What the root helper compares app update requests with (only later versions are accepted).
 printf '%s\n' "$BUILD_SHA" > "$ROOT_STATE_DIR/deployed-commit"
 chmod 600 "$ROOT_STATE_DIR/deployed-commit"
@@ -1091,7 +1108,12 @@ if [[ $HARDEN_HOST == true ]]; then
     bash "$TRUSTED_DIR/scripts/ubuntu/harden-host.sh"
 fi
 printf 'Configuracion: /etc/bms/server.env\nLogs: sudo journalctl -u bms -f\n'
-printf 'Correo SMTP del servidor: completa SMTP_* en server.env y ejecuta sudo systemctl restart bms.\n'
+if [[ $MAIL_LOCAL_ENABLED == true ]]; then
+    printf 'Correo del servidor: sale desde no-reply@%s. Publica estos registros DNS y pide el PTR (despues: sudo bms-mail check):\n' "$DOMAIN"
+    /usr/local/sbin/bms-mail dns || printf 'AVISO: no se pudieron imprimir los registros; ejecuta sudo bms-mail dns.\n' >&2
+else
+    printf 'Correo SMTP del servidor: sudo bms-mail enable (correo propio) o completa SMTP_* en server.env y ejecuta sudo systemctl restart bms.\n'
+fi
 printf 'Login disponible: POST %s://%s/auth/login\n' "$PUBLIC_SCHEME" "$DOMAIN"
 printf 'Aplicacion web disponible: %s://%s/\n' "$PUBLIC_SCHEME" "$DOMAIN"
 printf 'Propietario del servidor: %s\n' "$SERVER_OWNER"

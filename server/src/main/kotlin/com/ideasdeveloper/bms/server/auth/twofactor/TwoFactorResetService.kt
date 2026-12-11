@@ -55,6 +55,8 @@ class TwoFactorResetService(
     private val notify: (companyCode: String?, userId: UUID, title: String, text: String) -> Unit = { _, _, _, _ -> },
     private val sendMail: (SmtpSettings, String, String, String) -> Unit = { settings, to, subject, body -> MailSender.sendText(settings, to, subject, body) },
     private val clock: () -> Instant = Instant::now,
+    // A quien se cuenta el correo por el rele local del servidor: la empresa de la cuenta (null: el sistema).
+    private val quotaKeyOf: (companyCode: String?) -> String? = loginDatabases::mailQuotaKey,
 ) {
     companion object {
         const val MaxResetsPerHour = 10
@@ -175,7 +177,7 @@ class TwoFactorResetService(
             val settings = mail()?.takeIf { it.isUsable }
             val address = email?.trim()?.takeIf { UserProfileRules.validEmail(it) }
             if (settings != null && address != null) {
-                runCatching { sendMail(settings, address, subject, tr("Hola {0}:", login) + "\n\n" + text + "\n") }
+                runCatching { sendMail(settings.forAccount(quotaKeyOf(companyCode)), address, subject, tr("Hola {0}:", login) + "\n\n" + text + "\n") }
                     .onFailure { log.warn("Two-step verification reset notice for {} could not be mailed", login, it) }
             }
             runCatching { notify(companyCode, userId, subject, text) }.onFailure { log.warn("Reset notification for {} failed", login, it) }

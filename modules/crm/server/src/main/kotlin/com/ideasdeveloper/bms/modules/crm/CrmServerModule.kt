@@ -126,6 +126,7 @@ object CrmServerModule : ServerModule {
         "modules/crm/migrations/V031__translator_to_core.sql",
         "modules/crm/migrations/V032__text_records_core.sql",
         "modules/crm/migrations/V033__text_records_notes_messages.sql",
+        "modules/crm/migrations/V034__outbox_reply_to.sql",
     )
 
     override val runtimeTables = listOf(
@@ -299,7 +300,7 @@ object CrmServerModule : ServerModule {
         id = CrmModule.id,
         displayName = CrmModule.displayName,
         description = "Leads ligados a Clientes con pipeline de etapas, seguimientos, actividad e intereses opcionales que reparten los leads entre usuarios.",
-        version = "0.48.0",
+        version = "0.49.0",
         minCoreVersion = "0.26.0",
         minAppVersion = "0.16.0",
         supportsExtensions = true,

@@ -549,7 +549,7 @@ internal object InmobiliariaPropertyScreens {
                     val created = InmobiliariaService.createProperty(s, fields, price)
                     InmobiliariaUi.success(screenId, tr("Propiedad {0} captada.", created.code), mapOf("id" to created.id.toString()))
                 } else {
-                    val updated = InmobiliariaStore.inTransaction(s.tenant) {
+                    val updated = InmobiliariaSql.inTransaction(s.tenant) {
                         InmobiliariaService.updateProperty(s, id, fields).also { if (resolved != null) RecordTextForm.reset(s.tenant, InmobiliariaTextSpecs.Property, id, resolved.reset) }
                     }
 

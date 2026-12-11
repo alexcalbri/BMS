@@ -205,6 +205,22 @@ class LoginDatabases(
         return tenantScope(database)?.dataSource
     }
 
+    /**
+     * A quien se cuenta el correo por el rele local de una cuenta ([CompanyMail.quotaKey] de la base de su empresa): null para las cuentas del
+     * servidor (se cuentan al sistema) y para una empresa que no se encuentra.
+     */
+    fun mailQuotaKey(companyCode: String?): String? {
+        if (companyCode == null || !tenantDatabaseNamePattern.matches(companyCode)) return null
+        return runCatching {
+            central.connection.use { connection ->
+                connection.prepareStatement("SELECT database_name FROM companies WHERE code = ?").use { query ->
+                    query.setString(1, companyCode)
+                    query.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                }
+            }
+        }.getOrNull()?.let(com.ideasdeveloper.bms.server.mail.CompanyMail::quotaKey)
+    }
+
     /** Whether [host] (without port) is a domain this server publishes (public_domains, active). */
     fun knownPublicHost(host: String): Boolean = try {
         central.connection.use { connection ->

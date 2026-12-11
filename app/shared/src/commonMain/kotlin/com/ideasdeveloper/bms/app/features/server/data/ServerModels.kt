@@ -128,3 +128,28 @@ data class ModulePackageInspection(
 
 @Serializable
 data class ServerNameResponse(val name: String)
+
+// Correo del servidor (GET /server/mail): nivel en uso, remitente y, si existe, el archivo de estado que deja bms-mail.
+// Cada comprobacion es "ok", "missing", "warn" o "unknown".
+@Serializable
+data class ServerMailStatus(
+    val checkedAt: String = "",
+    val mode: String = "none",
+    val from: String = "",
+    val selector: String = "",
+    val spf: String = "unknown",
+    val dkim: String = "unknown",
+    val dmarc: String = "unknown",
+    val ptr: String = "unknown",
+    val port25: String = "unknown",
+    val queue: Int = 0,
+    val bounced24h: Int = 0,
+)
+
+// [mode] es "external" (proveedor SMTP), "local" (correo propio del servidor) o "none"; [status] es null si no hay archivo de estado.
+@Serializable
+data class ServerMailResponse(val mode: String, val from: String = "", val status: ServerMailStatus? = null)
+
+// Resultado del correo de prueba (POST /server/mail/test); [message] viene del servidor.
+@Serializable
+data class ServerMailTestResponse(val ok: Boolean, val message: String)

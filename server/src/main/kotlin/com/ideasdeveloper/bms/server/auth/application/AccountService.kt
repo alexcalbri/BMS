@@ -51,6 +51,8 @@ class AccountService(
     private val clock: () -> Instant = Instant::now,
     // Fallos de contrasena actual por usuario; se comparte con CompanySelfService para que ambas rutas sumen en el mismo contador.
     private val passwordAttempts: PasswordAttemptLimiter = PasswordAttemptLimiter(),
+    // A quien se cuenta el correo por el rele local del servidor: la empresa de la cuenta (null: el sistema).
+    private val quotaKeyOf: (companyCode: String?) -> String? = loginDatabases::mailQuotaKey,
 ) {
     private val log = LoggerFactory.getLogger(AccountService::class.java)
     private val tokens = SessionTokenGenerator()
@@ -244,7 +246,7 @@ class AccountService(
                     (companyCode?.let { tr(" (empresa {0})", it) } ?: tr(" (dueño del servidor)")) + tr(" es:") + "\n\n    $code\n\n" +
                     tr("Vence en {0} minutos. Si no lo pediste, ignora este correo; tu contraseña no cambia.", CodeLifetime.toMinutes()) + "\n"
             }
-            MailSender.sendText(settings, account.email!!, subject, body)
+            MailSender.sendText(settings.forAccount(quotaKeyOf(companyCode)), account.email!!, subject, body)
         } catch (failure: MailException) {
             log.warn("Password reset code for {} could not be sent", account.username, failure)
         }
@@ -387,7 +389,7 @@ class AccountService(
                     tr("Se cambió la contraseña del dueño del servidor") to
                         tr("La contraseña del usuario {0} (dueño del servidor) se cambió con un código enviado a este correo. Si no fuiste tú, revisa el servidor de inmediato.", account.username) + "\n"
                 }
-                MailSender.sendText(settings, email, subject, body)
+                MailSender.sendText(settings.forSystem(), email, subject, body)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

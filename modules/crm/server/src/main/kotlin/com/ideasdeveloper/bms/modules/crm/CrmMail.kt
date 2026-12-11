@@ -101,12 +101,25 @@ object CrmMail {
         }
     }
 
-    /** Con que envia el CRM: el SMTP de la empresa y, si no hay, el del servidor; null cuando ninguno sirve. */
-    fun resolveSmtp(company: SmtpSettings?, serverMail: SmtpSettings?): SmtpSettings? = CompanyMail.resolveUsable(company, serverMail)
-
-    /** [resolveSmtp] leyendo el SMTP de la empresa de su base; [secrets] es la caja de cifrado de la empresa. */
+    /** Con que envia el CRM: el SMTP de la empresa y, si no hay, el del servidor (contado a la empresa); null cuando ninguno sirve. [secrets] es la caja de cifrado de la empresa. */
     fun smtp(tenant: Connection, serverMail: SmtpSettings?, secrets: SecretBox? = CrmSecrets.box): SmtpSettings? =
-        resolveSmtp(companySmtp(tenant, secrets), serverMail)
+        CompanyMail.resolveUsable(companySmtp(tenant, secrets), serverMail, tenant)
+
+    /**
+     * Donde debe llegar la respuesta del cliente cuando el correo sale por el rele del servidor (su remitente es `no-reply@`): el correo de avisos
+     * que el usuario escribio en Equipo o, si no, el de su perfil. null sin usuario, sin correo o con un correo que no sirve.
+     */
+    fun replyTo(tenant: Connection, userId: java.util.UUID?): String? {
+        if (userId == null) return null
+        val own = com.ideasdeveloper.bms.modules.crm.people.CrmNotify.userSettings(tenant)[userId]?.email?.trim().orEmpty()
+        val address = own.ifEmpty {
+            tenant.prepareStatement("SELECT email FROM application_users WHERE id = ?").use { query ->
+                query.setObject(1, userId)
+                query.executeQuery().use { rows -> if (rows.next()) rows.getString(1)?.trim().orEmpty() else "" }
+            }
+        }
+        return address.takeIf { com.ideasdeveloper.bms.modules.crm.people.CrmContacts.isEmail(it) }
+    }
 
     // ---- Settings ----
 

@@ -59,6 +59,8 @@ import com.ideasdeveloper.bms.app.features.shell.ui.LocalSidebarShowsNavigation
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleApi
 import com.ideasdeveloper.bms.app.features.modules.data.ModuleException
 import com.ideasdeveloper.bms.app.features.modules.data.TablePrefsApi
+import com.ideasdeveloper.bms.app.features.printing.PrintActionOutcome
+import com.ideasdeveloper.bms.app.features.printing.runPrintAction
 import com.ideasdeveloper.bms.ui.ModuleUiEntry
 import com.ideasdeveloper.bms.ui.UiAction
 import com.ideasdeveloper.bms.ui.UiDownload
@@ -70,6 +72,7 @@ import com.ideasdeveloper.bms.ui.UiNotice
 import com.ideasdeveloper.bms.ui.UiOpenExtensions
 import com.ideasdeveloper.bms.ui.UiOpenUrl
 import com.ideasdeveloper.bms.ui.UiOpenModule
+import com.ideasdeveloper.bms.ui.UiPrint
 import com.ideasdeveloper.bms.ui.UiRequest
 import com.ideasdeveloper.bms.ui.UiScreen
 import com.ideasdeveloper.bms.ui.UiTone
@@ -134,6 +137,8 @@ fun NativeModuleHost(
     onOpenModule: (UiOpenModule) -> Unit = {},
     // Abre la pantalla nativa de extensiones filtrada a un modulo (UiOpenExtensions).
     onOpenExtensions: (String) -> Unit = {},
+    // Abre «Impresoras de este equipo» desde el aviso de una impresión que no salió.
+    onOpenPrinters: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -143,6 +148,8 @@ fun NativeModuleHost(
     var error by remember(ui.entry) { mutableStateOf<String?>(null) }
     var message by remember(ui.entry) { mutableStateOf<UiNotice?>(null) }
     var pendingConfirm by remember(ui.entry) { mutableStateOf<UiRequest?>(null) }
+    // Impresión que no salió del todo: se avisa con un diálogo para que no pase desapercibida.
+    var printAttention by remember(ui.entry) { mutableStateOf<PrintActionOutcome?>(null) }
     var lastNavigation by remember(ui.entry) { mutableStateOf(initial ?: UiNavigate(ui.home)) }
     val controllers = remember(ui.entry) { AutosaveControllers() }
     var exitPrompt by remember(ui.entry) { mutableStateOf<ExitPrompt?>(null) }
@@ -214,6 +221,12 @@ fun NativeModuleHost(
             is UiDownload -> run { api ->
                 val text = api.download(context.accessToken, context.companyCode, action.route, action.params + formValues.orEmpty())
                 message = UiNotice(saveTextFile(action.fileName, text, "text/csv;charset=utf-8"), UiTone.Success)
+            }
+            is UiPrint -> run { api ->
+                val outcome = runPrintAction(api, context.serverUrl, context.accessToken, context.companyCode, action, formValues)
+                outcome.screen?.let { show(it) }
+                message = outcome.notice
+                printAttention = outcome.takeIf { it.attention }
             }
             is UiOpenUrl -> runCatching { uriHandler.openUri(action.url) }
             is UiOpenModule -> onOpenModule(action)
@@ -354,6 +367,27 @@ fun NativeModuleHost(
             },
             dismissButton = {
                 TextButton(onClick = { exitPrompt = null }) { Text(if (prompt.discard) tr("Seguir editando") else tr("Quedarme")) }
+            },
+        )
+    }
+
+    printAttention?.let { outcome ->
+        AlertDialog(
+            onDismissRequest = { printAttention = null },
+            title = { Text(tr("Impresión")) },
+            text = { Text(outcome.notice?.text.orEmpty()) },
+            confirmButton = {
+                if (outcome.canConfigure) {
+                    TextButton(onClick = {
+                        printAttention = null
+                        onOpenPrinters()
+                    }) { Text(tr("Configurar impresoras")) }
+                } else {
+                    TextButton(onClick = { printAttention = null }) { Text(tr("Entendido")) }
+                }
+            },
+            dismissButton = {
+                if (outcome.canConfigure) TextButton(onClick = { printAttention = null }) { Text(tr("Cerrar")) }
             },
         )
     }

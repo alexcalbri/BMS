@@ -4,6 +4,7 @@ import com.ideasdeveloper.bms.server.i18n.I18n
 import com.ideasdeveloper.bms.server.i18n.msg
 import com.ideasdeveloper.bms.server.i18n.tr
 import com.ideasdeveloper.bms.server.mail.MailException
+import com.ideasdeveloper.bms.server.mail.MailLimitException
 import com.ideasdeveloper.bms.server.mail.MailSender
 import com.ideasdeveloper.bms.server.notifications.ModuleNotifier
 import com.ideasdeveloper.bms.server.notifications.NotificationTarget
@@ -227,8 +228,8 @@ object CrmNotify {
         )
     }
 
-    fun enqueue(tenant: Connection, kind: String, to: String, email: CrmEmail, leadId: UUID? = null) {
-        tenant.prepareStatement("INSERT INTO crm_outbox (id, lead_id, kind, to_email, subject, html, text) VALUES (?, ?, ?, ?, ?, ?, ?)").use { insert ->
+    fun enqueue(tenant: Connection, kind: String, to: String, email: CrmEmail, leadId: UUID? = null, replyTo: String? = null) {
+        tenant.prepareStatement("INSERT INTO crm_outbox (id, lead_id, kind, to_email, subject, html, text, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").use { insert ->
             insert.setObject(1, UUID.randomUUID())
             insert.setObject(2, leadId)
             insert.setString(3, kind)
@@ -236,6 +237,7 @@ object CrmNotify {
             insert.setString(5, email.subject.take(300))
             insert.setString(6, email.html)
             insert.setString(7, email.text)
+            insert.setString(8, replyTo?.take(254))
             insert.executeUpdate()
         }
     }
@@ -403,21 +405,29 @@ object CrmNotify {
         org.slf4j.LoggerFactory.getLogger(CrmNotify::class.java).warn("CRM {}: {} correo(s) en cola y no hay SMTP (ni de la empresa ni del servidor).", companyCode, pending)
     }
 
-    /** Sends up to [limit] queued emails; failed ones are retried up to [MaxAttempts] times. */
-    fun sendQueued(tenant: Connection, smtp: SmtpSettings?, limit: Int): Int {
+    /**
+     * Sends up to [limit] queued emails; failed ones are retried up to [MaxAttempts] times. When the server reached its mail limit
+     * ([MailLimitException]) the mail was never attempted: it does not spend an attempt, the batch stops (the rest would fail the same)
+     * and it is logged once; the next run tries again. [send] is replaced in tests.
+     */
+    fun sendQueued(
+        tenant: Connection, smtp: SmtpSettings?, limit: Int,
+        send: (SmtpSettings, to: String, subject: String, html: String, text: String, replyTo: String?) -> Unit =
+            { settings, to, subject, html, text, replyTo -> MailSender.sendHtml(settings, to, subject, html, text, replyTo = replyTo) },
+    ): Int {
         if (smtp == null) return 0
-        data class Pending(val id: UUID, val to: String, val subject: String, val html: String, val text: String)
+        data class Pending(val id: UUID, val to: String, val subject: String, val html: String, val text: String, val replyTo: String?)
         val pending = tenant.prepareStatement(
-            "SELECT id, to_email, subject, html, text FROM crm_outbox WHERE sent_at IS NULL AND attempts < ? ORDER BY created_at LIMIT ?"
+            "SELECT id, to_email, subject, html, text, reply_to FROM crm_outbox WHERE sent_at IS NULL AND attempts < ? ORDER BY created_at LIMIT ?"
         ).use { query ->
             query.setInt(1, MaxAttempts)
             query.setInt(2, limit)
             query.executeQuery().use { rows ->
-                buildList { while (rows.next()) add(Pending(rows.getObject(1, UUID::class.java), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5))) }
+                buildList { while (rows.next()) add(Pending(rows.getObject(1, UUID::class.java), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6))) }
             }
         }
         var sent = 0
-        pending.forEach { mail ->
+        for (mail in pending) {
             // Never to a generic address (CrmGenericEmail): it is a placeholder, not a mailbox. It is given up for good, not retried.
             if (CrmGenericEmail.isGeneric(mail.to)) {
                 tenant.prepareStatement("UPDATE crm_outbox SET attempts = ?, last_error = 'correo por verificar' WHERE id = ?").use { update ->
@@ -425,12 +435,16 @@ object CrmNotify {
                     update.setObject(2, mail.id)
                     update.executeUpdate()
                 }
-                return@forEach
+                continue
             }
             val error = try {
-                MailSender.sendHtml(smtp, mail.to, mail.subject, mail.html, mail.text)
+                // Reply-To only goes out through the server's relay (its sender is no-reply@); with the company's SMTP the sender is the company's.
+                send(smtp, mail.to, mail.subject, mail.html, mail.text, mail.replyTo.takeIf { smtp.localRelay })
                 sent++
                 null
+            } catch (exhausted: MailLimitException) {
+                org.slf4j.LoggerFactory.getLogger(CrmNotify::class.java).warn("CRM: se alcanzo el limite de correos del servidor; los avisos pendientes se reintentan despues.")
+                break
             } catch (failure: MailException) {
                 org.slf4j.LoggerFactory.getLogger(CrmNotify::class.java).warn("CRM: no se pudo enviar un aviso por correo: {}", failure.cause?.message ?: failure.message)
                 failure.message.orEmpty()

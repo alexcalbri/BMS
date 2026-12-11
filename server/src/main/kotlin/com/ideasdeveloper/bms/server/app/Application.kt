@@ -6,6 +6,8 @@ import com.ideasdeveloper.bms.server.assistant.assistantRoutes
 import com.ideasdeveloper.bms.server.assistant.assistantServerRoutes
 import com.ideasdeveloper.bms.server.translation.TranslationServerAdmin
 import com.ideasdeveloper.bms.server.translation.translationServerRoutes
+import com.ideasdeveloper.bms.server.platform.ServerMailAdmin
+import com.ideasdeveloper.bms.server.platform.serverMailRoutes
 import com.ideasdeveloper.bms.server.admins.serverAdminRoutes
 import com.ideasdeveloper.bms.sayHello
 import com.ideasdeveloper.bms.server.auth.api.authRoutes
@@ -39,6 +41,7 @@ import com.ideasdeveloper.bms.server.http.ClientAddresses
 import com.ideasdeveloper.bms.server.http.PublicOrigin
 import com.ideasdeveloper.bms.server.modules.ModuleAccessService
 import com.ideasdeveloper.bms.server.navigation.navigationRoutes
+import com.ideasdeveloper.bms.server.printing.printTargetRoutes
 import com.ideasdeveloper.bms.server.summaries.summaryRoutes
 import com.ideasdeveloper.bms.server.tableprefs.tablePrefsRoutes
 import com.ideasdeveloper.bms.server.modules.PackageInstallQueue
@@ -104,6 +107,7 @@ fun main(args: Array<String>) {
 }
 
 fun Application.module() {
+    configureLocalRelayLimits()
     // Language of every request (Accept-Language, then the user's stored language) and the Core catalog.
     installI18n()
     installHttpPlugins()
@@ -348,6 +352,7 @@ fun Application.module() {
         mail = serverMailSettings().let { settings -> { settings } },
         twoFactor = loginDatabases.twoFactor,
         notify = notifyAccount,
+        quotaKeyOf = loginDatabases::mailQuotaKey,
     ).also { loginDatabases.emailRecovery = it }
     val emailRecoveryJob = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "two-factor-email-recovery").apply { isDaemon = true } }
     emailRecoveryJob.scheduleWithFixedDelay({
@@ -579,6 +584,7 @@ fun Application.module() {
     val companyTranslation = com.ideasdeveloper.bms.server.translation.CompanyTranslationConfig(secretBox)
     val translationQuotas = com.ideasdeveloper.bms.server.translation.TranslationQuotas(serverTranslation, DatabaseFactory.getDataSource())
     translationAdminRef = TranslationServerAdmin(serverTranslation, translationQuotas, DatabaseFactory.getDataSource())
+    val serverMailAdmin = ServerMailAdmin.of(serverMailSettings(), DatabaseFactory.getDataSource())
     // A company activated, deactivated or deleted: the split is recalculated now and no key in clear of a company stays in memory.
     companyProvisioning.companiesChanged = {
         translationQuotas.invalidate()
@@ -724,6 +730,12 @@ fun Application.module() {
                     moduleAccessService, moduleRegistry, com.ideasdeveloper.bms.server.navigation.CompanyScope(moduleAccessService, loginDatabases::switchTargets, loginDatabases::switchNeedsSecondFactor),
                 ),
             )
+            // The print targets of the modules and whether the user may configure the printers of the device (Core 0.29.0).
+            printTargetRoutes(
+                com.ideasdeveloper.bms.server.printing.PrintTargetService(
+                    moduleRegistry, com.ideasdeveloper.bms.server.navigation.CompanyScope(moduleAccessService, loginDatabases::switchTargets, loginDatabases::switchNeedsSecondFactor),
+                ),
+            )
             // The order of columns and groups each user chose for a grouped table (Core 0.19.0).
             tablePrefsRoutes(tablePrefs)
             accountProfileRoutes(accountService)
@@ -764,6 +776,8 @@ fun Application.module() {
             assistantServerRoutes(serverActors, assistantAdminRef)
             // The server's translator: key, limits and use per company (TRADUCTOR_SERVIDOR_DISENO.md).
             translationServerRoutes(serverActors, translationAdminRef)
+            // The server's own outbound mail: state and a test mail to the caller (CORREO_PROPIO_DISENO.md).
+            serverMailRoutes(serverActors, serverMailAdmin)
         }
         // Centro de notificaciones del Core: la campana de la app lee y marca las del usuario.
         rateLimit(RateLimitName("public")) {

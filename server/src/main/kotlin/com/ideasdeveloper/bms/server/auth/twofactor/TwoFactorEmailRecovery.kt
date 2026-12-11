@@ -65,6 +65,8 @@ class TwoFactorEmailRecovery(
     private val notify: (companyCode: String?, userId: UUID, title: String, text: String) -> Unit = { _, _, _, _ -> },
     private val sendMail: (SmtpSettings, String, String, String) -> Unit = { settings, to, subject, body -> MailSender.sendText(settings, to, subject, body) },
     private val clock: () -> Instant = Instant::now,
+    // A quien se cuenta el correo por el rele local del servidor: la empresa de la cuenta (null: el sistema).
+    private val quotaKeyOf: (companyCode: String?) -> String? = { null },
     // How long the code waits after the start. The constant is the rule; tests shorten it.
     val wait: Duration = DefaultWait,
     // Where the start's work runs (off the request); tests run it inline.
@@ -168,7 +170,7 @@ class TwoFactorEmailRecovery(
     }
 
     private fun startNow(companyCode: String?, userId: UUID, clientAddress: String, publicBase: String?) {
-        val settings = mail()?.takeIf { it.isUsable } ?: return
+        val settings = mail()?.takeIf { it.isUsable }?.forAccount(quotaKeyOf(companyCode)) ?: return
         val source = sources(companyCode) ?: return
         val now = clock()
         val token = tokens.generate()
@@ -298,7 +300,7 @@ class TwoFactorEmailRecovery(
             done
         }
         if (cancelled && notifyByMail) {
-            val settings = mail()?.takeIf { it.isUsable }
+            val settings = mail()?.takeIf { it.isUsable }?.forAccount(quotaKeyOf(companyCode))
             val email = account.email?.takeIf { UserProfileRules.validEmail(it) }
             if (settings != null && email != null) {
                 runCatching {
@@ -483,7 +485,8 @@ class TwoFactorEmailRecovery(
         return mailed
     }
 
-    private fun runDueIn(connection: Connection, companyCode: String?, settings: SmtpSettings): Int {
+    private fun runDueIn(connection: Connection, companyCode: String?, server: SmtpSettings): Int {
+        val settings = server.forAccount(quotaKeyOf(companyCode))
         val now = clock()
         resendWarnings(connection, companyCode, settings, now)
         // Unused codes and their processes end.
